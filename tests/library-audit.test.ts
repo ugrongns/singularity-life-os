@@ -37,6 +37,7 @@ import { GET as getLibrary, POST as postLibrary, DELETE as deleteLibrary } from 
 import { POST as postSession } from '../src/app/api/library/sessions/route';
 import { GET as getQuotes, POST as postQuote, DELETE as deleteQuote } from '../src/app/api/library/quotes/route';
 import { POST as scanIsbn } from '../src/app/api/library/scan-isbn/route';
+import { POST as scanPage } from '../src/app/api/library/scan-page/route';
 import { POST as uploadCover } from '../src/app/api/library/upload-cover/route';
 import { POST as postVoiceCommand } from '../src/app/api/voice-command/route';
 import { POST as postBackup } from '../src/app/api/backup/route';
@@ -487,9 +488,13 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
     mockSelect.mockImplementation(() => createSelectChain([]));
 
     const calledUrls: string[] = [];
-    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+    const geminiBodies: Array<{ url: string; body: any }> = [];
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       calledUrls.push(url);
+      if (url.includes('generativelanguage.googleapis.com') && init?.body && typeof init.body === 'string') {
+        geminiBodies.push({ url, body: JSON.parse(init.body) });
+      }
 
       if (url.includes('googleapis.com/books/v1/volumes')) {
         return new Response(
@@ -578,6 +583,9 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
       expect(calledUrls.some((u) => u.includes('googleapis.com/books'))).toBe(true);
       expect(calledUrls.some((u) => u.includes('openlibrary.org/api/books'))).toBe(true);
       expect(calledUrls.some((u) => u.includes('kitapsepeti.com/arama'))).toBe(true);
+      expect(geminiBodies.length).toBeGreaterThanOrEqual(2);
+      expect(geminiBodies[0].url).toContain('models/gemini-flash-lite-latest:generateContent');
+      expect(geminiBodies[0].body.generationConfig.thinkingConfig).toBeUndefined();
       expect(json.data.cover_url).toBe('https://covers.openlibrary.org/b/id/999-M.jpg');
       expect(json.data.total_pages).toBe(320);
       expect(json.data.author).toBe('José Saramago');
@@ -679,5 +687,104 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
       })
     );
     expect(res.status).toBe(400);
+  });
+
+  it('16. POST /api/library/scan-page geçerli hızlı Gemini modelleri ve thinkingBudget: 0 ile OCR yapmalı, zaman aşımında net Türkçe hata mesajı dönmelidir', async () => {
+    mockGetAuthUser.mockResolvedValue({ id: 'u1', family_id: 'fam-1' });
+    const prevGeminiKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+
+    const calledUrls: string[] = [];
+    const calledBodies: any[] = [];
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      calledUrls.push(url);
+      if (init?.body && typeof init.body === 'string') {
+        calledBodies.push(JSON.parse(init.body));
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: 'Bir zamanlar uzak bir ülkede kitapları çok seven bilge bir okur yaşardı ve her gün sayfalarca okurdu.',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const res = await scanPage(
+        new Request('http://localhost/api/library/scan-page', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image_base64: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+            mime_type: 'image/jpeg',
+          }),
+        })
+      );
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.model_name).toBe('gemini-flash-lite-latest');
+      expect(calledUrls[0]).toContain('models/gemini-flash-lite-latest:generateContent');
+      expect(calledUrls.some((u) => u.includes('gemini-2.5'))).toBe(false);
+      expect(calledBodies[0].generationConfig.thinkingConfig).toBeUndefined();
+      expect(json.data.word_count).toBeGreaterThan(10);
+
+      // Timeout senaryosu testi (ve yedek modellerde thinkingConfig uyumluluğu)
+      const fallbackBodies: Array<{ url: string; body: any }> = [];
+      const timeoutFetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (init?.body && typeof init.body === 'string') {
+          fallbackBodies.push({ url, body: JSON.parse(init.body) });
+        }
+        const err = new Error('The operation was aborted due to timeout');
+        err.name = 'TimeoutError';
+        throw err;
+      });
+      vi.stubGlobal('fetch', timeoutFetchMock);
+
+      const timeoutRes = await scanPage(
+        new Request('http://localhost/api/library/scan-page', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image_base64: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+          }),
+        })
+      );
+      const timeoutJson = await timeoutRes.json();
+      expect(timeoutRes.status).toBe(502);
+      expect(timeoutJson.success).toBe(false);
+      expect(timeoutJson.error).toContain('Sayfa analizi zaman aşımına uğradı');
+      const flashLiteCall = fallbackBodies.find((c) => c.url.includes('models/gemini-flash-lite-latest:generateContent'));
+      expect(flashLiteCall).toBeDefined();
+      expect(flashLiteCall?.body.generationConfig.thinkingConfig).toBeUndefined();
+      const flash35LiteCall = fallbackBodies.find((c) => c.url.includes('models/gemini-3.5-flash-lite:generateContent'));
+      expect(flash35LiteCall).toBeDefined();
+      expect(flash35LiteCall?.body.generationConfig.thinkingConfig).toBeUndefined();
+      const flash3PreviewCall = fallbackBodies.find((c) => c.url.includes('models/gemini-3-flash-preview:generateContent'));
+      expect(flash3PreviewCall).toBeDefined();
+      expect(flash3PreviewCall?.body.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    } finally {
+      if (prevGeminiKey === undefined) {
+        delete process.env.GEMINI_API_KEY;
+      } else {
+        process.env.GEMINI_API_KEY = prevGeminiKey;
+      }
+    }
   });
 });

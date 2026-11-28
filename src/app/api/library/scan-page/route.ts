@@ -32,16 +32,22 @@ Eğer görüntü net değilse, sayfa eğikse veya bazı kelimeleri kesin olarak 
 Başka hiçbir açıklama veya giriş cümlesi yazma, SADECE sayfadan okuduğun ham metni döndür.`;
 
     const MODELS = [
-      'gemini-flash-lite-latest',
-      'gemini-3.5-flash-lite',
-      'gemini-3-flash-preview',
-      'gemini-3.5-flash',
-      'gemini-flash-latest'
+      { name: 'gemini-flash-lite-latest', supportsThinkingConfig: false },
+      { name: 'gemini-3.5-flash-lite', supportsThinkingConfig: false },
+      { name: 'gemini-3-flash-preview', supportsThinkingConfig: true }
     ];
     let lastError = 'Yapay Zekâ Görsel OCR servisine erişilemedi.';
 
-    for (const modelName of MODELS) {
+    for (const model of MODELS) {
+      const modelName = model.name;
       try {
+        const generationConfig: Record<string, any> = {
+          temperature: 0.0
+        };
+        if (model.supportsThinkingConfig) {
+          generationConfig.thinkingConfig = { thinkingBudget: 0 };
+        }
+
         const response = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
           {
@@ -62,9 +68,7 @@ Başka hiçbir açıklama veya giriş cümlesi yazma, SADECE sayfadan okuduğun 
                   ]
                 }
               ],
-              generationConfig: {
-                temperature: 0.0
-              }
+              generationConfig
             })
           }
         );
@@ -91,7 +95,9 @@ Başka hiçbir açıklama veya giriş cümlesi yazma, SADECE sayfadan okuduğun 
           continue;
         }
 
-        const rawText = jsonResult.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const rawText = (jsonResult.candidates?.[0]?.content?.parts || [])
+          .map((p: any) => p.text || '')
+          .join('');
         const trimmedText = rawText.trim();
 
         if (trimmedText.length > 10) {
@@ -142,7 +148,15 @@ Başka hiçbir açıklama veya giriş cümlesi yazma, SADECE sayfadan okuduğun 
         }
       } catch (mErr: any) {
         console.warn(`[AI Vision Page Scan Model ${modelName} Error]`, mErr);
-        lastError = mErr.message || lastError;
+        if (
+          mErr?.name === 'TimeoutError' ||
+          mErr?.name === 'AbortError' ||
+          String(mErr?.message || '').toLowerCase().includes('timeout')
+        ) {
+          lastError = 'Sayfa analizi zaman aşımına uğradı (15 sn). Lütfen internet bağlantınızı kontrol edip tekrar deneyin.';
+        } else {
+          lastError = mErr.message || lastError;
+        }
       }
     }
 

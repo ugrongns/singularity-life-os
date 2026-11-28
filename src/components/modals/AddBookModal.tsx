@@ -111,13 +111,14 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // İstemci tarafında hızlı görsel sıkıştırma (Max 1024px, 0.75 Kalite)
+  // İstemci tarafında hızlı ve bellek dostu görsel sıkıştırma (URL.createObjectURL + Max 1024px, 0.75 Kalite)
   const compressImage = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        try {
           const canvas = document.createElement('canvas');
           let width = img.width;
           let height = img.height;
@@ -134,18 +135,27 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, width, height);
-            resolve(canvas.toDataURL('image/jpeg', 0.75));
-          } else {
-            resolve(e.target?.result as string);
+          if (!ctx) {
+            canvas.width = 0;
+            canvas.height = 0;
+            reject(new Error('Görsel sıkıştırma bağlamı oluşturulamadı.'));
+            return;
           }
-        };
-        img.onerror = reject;
-        img.src = e.target?.result as string;
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          canvas.width = 0;
+          canvas.height = 0;
+          img.src = '';
+          resolve(dataUrl);
+        } catch (err) {
+          reject(err);
+        }
       };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+      img.onerror = (err) => {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      };
+      img.src = objectUrl;
     });
   };
 
@@ -406,7 +416,6 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
             <input
               type="file"
               accept="image/*"
-              capture="environment"
               ref={fileInputRef}
               onChange={handlePhotoCapture}
               style={{ display: 'none' }}

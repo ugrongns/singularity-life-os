@@ -284,11 +284,9 @@ async function fetchFromKitapsepeti(queryOrIsbn: string): Promise<BookSearchResu
 }
 
 const GEMINI_CATALOG_MODELS = [
-  'gemini-flash-lite-latest',
-  'gemini-3.5-flash-lite',
-  'gemini-3-flash-preview',
-  'gemini-3.5-flash',
-  'gemini-flash-latest'
+  { name: 'gemini-flash-lite-latest', supportsThinkingConfig: false },
+  { name: 'gemini-3.5-flash-lite', supportsThinkingConfig: false },
+  { name: 'gemini-3-flash-preview', supportsThinkingConfig: true }
 ];
 
 // Paylaşılan Gemini AI Künye Sorgulayıcı (Google Search Grounding destekli)
@@ -301,16 +299,20 @@ async function queryGeminiBookMetadata(
 
   let searchAvailable = true;
 
-  for (const modelName of GEMINI_CATALOG_MODELS) {
+  for (const model of GEMINI_CATALOG_MODELS) {
+    const modelName = model.name;
     const searchOptions = searchAvailable ? [true, false] : [false];
     for (const withSearch of searchOptions) {
       try {
+        const generationConfig: Record<string, any> = {
+          temperature: 0.0
+        };
+        if (model.supportsThinkingConfig) {
+          generationConfig.thinkingConfig = { thinkingBudget: 0 };
+        }
         const body: any = {
           contents: [{ parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.0,
-            thinkingConfig: { thinkingBudget: 0 }
-          }
+          generationConfig
         };
         if (withSearch) {
           body.tools = [{ googleSearch: {} }];

@@ -19,12 +19,20 @@ export default function LiveBarcodeScannerModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const animFrameRef = useRef<number | null>(null);
   const isCancelledRef = useRef<boolean>(false);
+  const mountedRef = useRef<boolean>(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [manualIsbn, setManualIsbn] = useState('');
   const [showManualInput, setShowManualInput] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // Titreşim veya Sesli Bip Bildirimi
   const playBeep = () => {
@@ -40,8 +48,16 @@ export default function LiveBarcodeScannerModal({
       gain.gain.setValueAtTime(0.12, ctx.currentTime);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      osc.onended = () => {
+        ctx.close().catch(() => {});
+      };
       osc.start();
       osc.stop(ctx.currentTime + 0.14);
+      setTimeout(() => {
+        if (ctx.state !== 'closed') {
+          ctx.close().catch(() => {});
+        }
+      }, 250);
     } catch (e) {
       // Audio context fallthrough
     }
@@ -63,6 +79,9 @@ export default function LiveBarcodeScannerModal({
       streamRef.current = null;
     }
     if (videoRef.current) {
+      try {
+        videoRef.current.pause();
+      } catch (e) {}
       videoRef.current.srcObject = null;
     }
     setIsScanning(false);
@@ -82,56 +101,68 @@ export default function LiveBarcodeScannerModal({
     setIsProcessingImage(true);
     setErrorMsg(null);
 
+    const objUrl = URL.createObjectURL(file);
     try {
-      const reader = new FileReader();
-      reader.onload = async (ev) => {
-        const dataUrl = ev.target?.result as string;
-        const img = new Image();
-        img.onload = async () => {
-          try {
-            // 1. Native BarcodeDetector (Chrome/Android)
-            if ('BarcodeDetector' in window) {
-              try {
-                const detector = new (window as any).BarcodeDetector({
-                  formats: ['ean_13', 'ean_8', 'code_128', 'upc_a']
-                });
-                const barcodes = await detector.detect(img);
-                if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-                  handleDetectedCode(barcodes[0].rawValue);
-                  setIsProcessingImage(false);
-                  return;
-                }
-              } catch (e) {}
-            }
-
-            // 2. ZXing MultiFormat Reader
-            const hints = new Map();
-            hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-              BarcodeFormat.EAN_13,
-              BarcodeFormat.EAN_8,
-              BarcodeFormat.CODE_128,
-              BarcodeFormat.UPC_A
-            ]);
-            const zxingReader = new BrowserMultiFormatReader(hints);
-            const result = await zxingReader.decodeFromImageElement(img);
-            if (result && result.getText()) {
-              handleDetectedCode(result.getText());
-              setIsProcessingImage(false);
-              return;
-            }
-          } catch (scanErr) {
-            console.warn('Barkod algılanamadı:', scanErr);
-            setErrorMsg('Görselde barkod okunamadı. Lütfen barkodu kameraya daha net tutun veya ISBN numarasını elle girin.');
-          } finally {
-            setIsProcessingImage(false);
+      const img = new Image();
+      img.onload = async () => {
+        URL.revokeObjectURL(objUrl);
+        try {
+          // 1. Native BarcodeDetector (Chrome/Android)
+          if ('BarcodeDetector' in window) {
+            try {
+              const detector = new (window as any).BarcodeDetector({
+                formats: ['ean_13', 'ean_8', 'code_128', 'upc_a']
+              });
+              const barcodes = await detector.detect(img);
+              if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                handleDetectedCode(barcodes[0].rawValue);
+                setIsProcessingImage(false);
+                return;
+              }
+            } catch (e) {}
           }
-        };
-        img.src = dataUrl;
+
+          // 2. ZXing MultiFormat Reader
+          const hints = new Map();
+          hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+            BarcodeFormat.EAN_13,
+            BarcodeFormat.EAN_8,
+            BarcodeFormat.CODE_128,
+            BarcodeFormat.UPC_A
+          ]);
+          const zxingReader = new BrowserMultiFormatReader(hints);
+          const result = await zxingReader.decodeFromImageElement(img);
+          if (result && result.getText()) {
+            handleDetectedCode(result.getText());
+            setIsProcessingImage(false);
+            return;
+          }
+        } catch (scanErr) {
+          console.warn('Barkod algılanamadı:', scanErr);
+          setErrorMsg('Görselde barkod okunamadı. Lütfen barkodu kameraya daha net tutun veya ISBN numarasını elle girin.');
+        } finally {
+          setIsProcessingImage(false);
+          if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+          }
+        }
       };
-      reader.readAsDataURL(file);
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        setIsProcessingImage(false);
+        setErrorMsg('Görsel işlenirken bir sorun oluştu.');
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
+      };
+      img.src = objUrl;
     } catch (err) {
+      URL.revokeObjectURL(objUrl);
       setIsProcessingImage(false);
       setErrorMsg('Görsel işlenirken bir sorun oluştu.');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
@@ -157,25 +188,31 @@ export default function LiveBarcodeScannerModal({
     readerRef.current = reader;
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const mediaStream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
           width: { ideal: 1280 },
           height: { ideal: 720 }
-        }
+        },
+        audio: false
       });
 
-      if (isCancelledRef.current) {
-        stream.getTracks().forEach((track) => track.stop());
+      if (!mountedRef.current || isCancelledRef.current) {
+        mediaStream.getTracks().forEach((track) => track.stop());
         return;
       }
 
-      streamRef.current = stream;
+      streamRef.current = mediaStream;
 
       if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+        videoRef.current.srcObject = mediaStream;
         videoRef.current.setAttribute('playsinline', 'true');
         await videoRef.current.play();
+
+        if (!mountedRef.current || isCancelledRef.current) {
+          stopCamera();
+          return;
+        }
 
         // 1. Native BarcodeDetector (Chrome/Android anlık lazer tarama)
         if ('BarcodeDetector' in window) {
@@ -184,7 +221,7 @@ export default function LiveBarcodeScannerModal({
               formats: ['ean_13', 'ean_8', 'code_128', 'upc_a']
             });
             const scanFrame = async () => {
-              if (isCancelledRef.current || !videoRef.current) return;
+              if (!mountedRef.current || isCancelledRef.current || !videoRef.current) return;
               try {
                 const barcodes = await detector.detect(videoRef.current);
                 if (barcodes && barcodes.length > 0) {
@@ -195,7 +232,7 @@ export default function LiveBarcodeScannerModal({
                   }
                 }
               } catch (e) {}
-              if (!isCancelledRef.current) {
+              if (mountedRef.current && !isCancelledRef.current) {
                 animFrameRef.current = requestAnimationFrame(scanFrame);
               }
             };
@@ -207,7 +244,7 @@ export default function LiveBarcodeScannerModal({
         }
 
         // 2. ZXing Browser Stream Loop
-        reader.decodeFromStream(stream, videoRef.current, (result) => {
+        reader.decodeFromStream(mediaStream, videoRef.current, (result) => {
           if (result) {
             const text = result.getText();
             if (text && text.length >= 9) {
@@ -215,6 +252,8 @@ export default function LiveBarcodeScannerModal({
             }
           }
         });
+      } else {
+        stopCamera();
       }
     } catch (err: any) {
       console.error('Camera Access Error:', err);
@@ -269,7 +308,6 @@ export default function LiveBarcodeScannerModal({
         ref={fileInputRef}
         type="file"
         accept="image/*"
-        capture="environment"
         style={{ display: 'none' }}
         onChange={handleFileUpload}
       />
@@ -285,6 +323,7 @@ export default function LiveBarcodeScannerModal({
         </div>
         <button
           onClick={() => {
+            isCancelledRef.current = true;
             stopCamera();
             onClose();
           }}
