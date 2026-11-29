@@ -34,7 +34,7 @@ vi.mock('@/db', () => ({
 }));
 
 import { GET as getLibrary, POST as postLibrary, DELETE as deleteLibrary } from '../src/app/api/library/route';
-import { POST as postSession } from '../src/app/api/library/sessions/route';
+import { POST as postSession, DELETE as deleteSession } from '../src/app/api/library/sessions/route';
 import { GET as getQuotes, POST as postQuote, DELETE as deleteQuote } from '../src/app/api/library/quotes/route';
 import { POST as scanIsbn } from '../src/app/api/library/scan-isbn/route';
 import { POST as scanPage } from '../src/app/api/library/scan-page/route';
@@ -786,5 +786,187 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
         process.env.GEMINI_API_KEY = prevGeminiKey;
       }
     }
+  });
+
+  it('17. GET /api/library birden çok aktif okunan kitabı (activeReadingBooks) son okuma seansı sırasıyla ve ETA bilgileriyle döndürmelidir', async () => {
+    mockGetAuthUser.mockResolvedValue({ id: 'u1', family_id: 'fam-1' });
+
+    const sampleBooks = [
+      {
+        id: 'book-alfa',
+        user_id: 'u1',
+        family_id: 'fam-1',
+        is_family_shared: 1,
+        title: 'Alfa Trader',
+        author: 'Brent Donnelly',
+        total_pages: 594,
+        current_page: 135,
+        status: 'reading',
+        words_per_page: 282,
+        is_lent_out: 0,
+        created_at: '2026-11-20T10:00:00.000Z',
+      },
+      {
+        id: 'book-second',
+        user_id: 'u1',
+        family_id: 'fam-1',
+        is_family_shared: 1,
+        title: 'Borsa Sihirbazları',
+        author: 'Jack D. Schwager',
+        total_pages: 480,
+        current_page: 120,
+        status: 'reading',
+        words_per_page: 260,
+        is_lent_out: 0,
+        created_at: '2026-11-15T10:00:00.000Z',
+      },
+      {
+        id: 'book-done',
+        user_id: 'u1',
+        family_id: 'fam-1',
+        is_family_shared: 1,
+        title: 'Tamamlanan Kitap',
+        author: 'Yazar',
+        total_pages: 200,
+        current_page: 200,
+        status: 'completed',
+        words_per_page: 250,
+        is_lent_out: 0,
+        created_at: '2026-11-10T10:00:00.000Z',
+      },
+    ];
+
+    const sampleSessions = [
+      {
+        id: 'sess-1',
+        user_id: 'u1',
+        book_id: 'book-alfa',
+        pages_read: 15,
+        duration_minutes: 20,
+        session_date: '2026-11-25',
+        created_at: '2026-11-25T18:00:00.000Z',
+      },
+      {
+        id: 'sess-2',
+        user_id: 'u1',
+        book_id: 'book-second',
+        pages_read: 30,
+        duration_minutes: 35,
+        session_date: '2026-11-28',
+        created_at: '2026-11-28T21:00:00.000Z',
+      },
+    ];
+
+    mockSelect
+      .mockImplementationOnce(() => createSelectChain(sampleBooks))
+      .mockImplementationOnce(() => createSelectChain(sampleSessions))
+      .mockImplementationOnce(() => createSelectChain([{ user_id: 'u1', yearly_target_books: 24, calibrated_avg_wpm: 220, avg_seconds_per_page: 84 }]));
+
+    const res = await getLibrary();
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.data.activeReadingBooks).toHaveLength(2);
+    // En son seans 'book-second' kitabına girildiği için ilk sırada gelmelidir
+    expect(json.data.activeReadingBooks[0].id).toBe('book-second');
+    expect(json.data.activeReadingBooks[1].id).toBe('book-alfa');
+    expect(json.data.activeReadingBook.id).toBe('book-second');
+    expect(json.data.activeReadingBooks[0].eta.progressPercent).toBe(25);
+    expect(json.data.activeReadingBooks[1].eta.remainingPages).toBe(459);
+  });
+
+  it('18. ReadingSessionModal preselectedBookId kilidi olmadan kitap değişimini korumalı ve LibraryHeroCard çoklu kitap geçişini desteklemelidir', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    const modalSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/modals/ReadingSessionModal.tsx'),
+      'utf-8'
+    );
+    // preselectedBookId yalnızca modal açılışında veya prop değiştiğinde uygulanmalı
+    expect(modalSrc).toContain('const justOpened = isOpen && !wasOpenRef.current');
+    expect(modalSrc).toContain('const preselectedChanged = preselectedBookId !== prevPreselectedRef.current');
+    expect(modalSrc).toContain('Şu An Okunanlar');
+
+    const heroSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/library/LibraryHeroCard.tsx'),
+      'utf-8'
+    );
+    expect(heroSrc).toContain('role="tablist"');
+    expect(heroSrc).toContain('handleCycleBook');
+    expect(heroSrc).toContain('onOpenSession(currentBook.id)');
+  });
+
+  it('19. DELETE /api/library/sessions BOLA korumalı olmalı, son seans silindiğinde kitabın current_page değerini start_page sayfasına geri almalı ve WPM profilini güncellemelidir', async () => {
+    mockGetAuthUser.mockResolvedValue(null);
+    const unauthRes = await deleteSession(
+      new Request('http://localhost/api/library/sessions?id=sess-1', { method: 'DELETE' })
+    );
+    expect(unauthRes.status).toBe(401);
+
+    mockGetAuthUser.mockResolvedValue({ id: 'u1', family_id: 'fam-1' });
+    const missingIdRes = await deleteSession(
+      new Request('http://localhost/api/library/sessions', { method: 'DELETE' })
+    );
+    expect(missingIdRes.status).toBe(400);
+
+    // Başka kullanıcının veya olmayan seans -> 404
+    mockSelect.mockImplementationOnce(() => createSelectChain([]));
+    const notFoundRes = await deleteSession(
+      new Request('http://localhost/api/library/sessions?id=sess-other', { method: 'DELETE' })
+    );
+    expect(notFoundRes.status).toBe(404);
+    expect(mockDelete).not.toHaveBeenCalled();
+
+    // Kendi seansını silme + kitap sayfasını 135 -> 118 geri alma + profil güncelleme
+    const bookUpd = createUpdateChain();
+    const profUpd = createUpdateChain();
+    mockUpdate.mockReturnValueOnce(bookUpd).mockReturnValueOnce(profUpd);
+
+    mockSelect
+      .mockImplementationOnce(() =>
+        createSelectChain([
+          {
+            id: 'sess-alfa',
+            user_id: 'u1',
+            book_id: 'book-alfa',
+            start_page: 118,
+            end_page: 135,
+            pages_read: 17,
+            duration_minutes: 30,
+          },
+        ])
+      )
+      .mockImplementationOnce(() =>
+        createSelectChain([
+          {
+            id: 'book-alfa',
+            user_id: 'u1',
+            title: 'Alfa Trader',
+            current_page: 135,
+            total_pages: 594,
+            status: 'reading',
+            finish_date: null,
+          },
+        ])
+      )
+      .mockImplementationOnce(() =>
+        createSelectChain([{ pages_read: 20, duration_minutes: 25, words_per_page: 250 }])
+      )
+      .mockImplementationOnce(() =>
+        createSelectChain([{ id: 'urp-u1', user_id: 'u1' }])
+      );
+
+    const okRes = await deleteSession(
+      new Request('http://localhost/api/library/sessions?id=sess-alfa', { method: 'DELETE' })
+    );
+    const okJson = await okRes.json();
+
+    expect(okRes.status).toBe(200);
+    expect(okJson.success).toBe(true);
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+    expect(bookUpd.lastSet.current_page).toBe(118);
+    expect(profUpd.lastSet.calibrated_avg_wpm).toBe(200);
   });
 });

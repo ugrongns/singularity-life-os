@@ -10,6 +10,18 @@ interface Book {
   current_page: number;
   total_pages: number;
   words_per_page?: number;
+  status?: string;
+  is_lent_out?: number;
+}
+
+function getDefaultBookId(bookList: Book[], preferredId?: string): string {
+  if (preferredId && (bookList.length === 0 || bookList.some(b => b.id === preferredId))) {
+    return preferredId;
+  }
+  const activeReading =
+    bookList.find(b => b.status === 'reading' && !b.is_lent_out) ||
+    bookList.find(b => b.status === 'reading');
+  return activeReading?.id || bookList[0]?.id || '';
 }
 
 interface ReadingSessionModalProps {
@@ -27,7 +39,7 @@ export default function ReadingSessionModal({
   preselectedBookId,
   onSuccess
 }: ReadingSessionModalProps) {
-  const [selectedBookId, setSelectedBookId] = useState(preselectedBookId || books[0]?.id || '');
+  const [selectedBookId, setSelectedBookId] = useState(() => getDefaultBookId(books, preselectedBookId));
   const activeBook = books.find(b => b.id === selectedBookId) || books[0];
 
   const [inputMode, setInputMode] = useState<'count' | 'range' | 'percent'>('count');
@@ -43,13 +55,24 @@ export default function ReadingSessionModal({
   const [isCalibrationOpen, setIsCalibrationOpen] = useState(false);
   const [overrideWordsPerPage, setOverrideWordsPerPage] = useState<Record<string, number>>({});
 
+  const wasOpenRef = useRef(false);
+  const prevPreselectedRef = useRef<string | undefined>(preselectedBookId);
+
   useEffect(() => {
-    if (preselectedBookId) {
-      setSelectedBookId(preselectedBookId);
-    } else if (books.length > 0 && (!selectedBookId || !books.some(b => b.id === selectedBookId))) {
-      setSelectedBookId(books[0].id);
+    const justOpened = isOpen && !wasOpenRef.current;
+    const preselectedChanged = preselectedBookId !== prevPreselectedRef.current;
+    wasOpenRef.current = isOpen;
+    prevPreselectedRef.current = preselectedBookId;
+
+    if (justOpened || (isOpen && preselectedChanged && preselectedBookId)) {
+      setSelectedBookId(getDefaultBookId(books, preselectedBookId));
+      return;
     }
-  }, [preselectedBookId, books, selectedBookId]);
+
+    if (books.length > 0 && (!selectedBookId || !books.some(b => b.id === selectedBookId))) {
+      setSelectedBookId(getDefaultBookId(books, preselectedBookId));
+    }
+  }, [isOpen, preselectedBookId, books, selectedBookId]);
 
   useEffect(() => {
     if (isOpen) {
@@ -102,11 +125,17 @@ export default function ReadingSessionModal({
 
   const handleBookChange = (bId: string) => {
     setSelectedBookId(bId);
+    setPercentInput('');
     const b = books.find(item => item.id === bId);
     if (b) {
       setStartPage(String(b.current_page));
-      const pCount = parseInt(pagesReadInput) || 15;
-      setEndPage(String(Math.min(b.total_pages, b.current_page + pCount)));
+      if (inputMode === 'percent') {
+        setPagesReadInput('');
+        setEndPage(String(b.current_page));
+      } else {
+        const pCount = parseInt(pagesReadInput) || 15;
+        setEndPage(String(Math.min(b.total_pages, b.current_page + pCount)));
+      }
     }
   };
 
@@ -382,13 +411,35 @@ export default function ReadingSessionModal({
             >
               {books.length === 0 ? (
                 <option value="">Kütüphanenizde henüz kitap yok</option>
-              ) : (
-                books.map(b => (
+              ) : (() => {
+                const readingGroup = books.filter(b => b.status === 'reading');
+                const otherGroup = books.filter(b => b.status !== 'reading');
+                if (readingGroup.length > 0 && otherGroup.length > 0) {
+                  return (
+                    <>
+                      <optgroup label={`📖 Şu An Okunanlar (${readingGroup.length})`}>
+                        {readingGroup.map(b => (
+                          <option key={b.id} value={b.id}>
+                            {b.title} (Sayfa {b.current_page}/{b.total_pages})
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label={`📚 Diğer Kitaplar (${otherGroup.length})`}>
+                        {otherGroup.map(b => (
+                          <option key={b.id} value={b.id}>
+                            {b.title} (Sayfa {b.current_page}/{b.total_pages})
+                          </option>
+                        ))}
+                      </optgroup>
+                    </>
+                  );
+                }
+                return books.map(b => (
                   <option key={b.id} value={b.id}>
                     {b.title} (Sayfa {b.current_page}/{b.total_pages})
                   </option>
-                ))
-              )}
+                ));
+              })()}
             </select>
           </div>
 

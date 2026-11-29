@@ -73,46 +73,53 @@ export async function GET() {
         ? (hours > 0 ? `${hours} sa ${mins} dk` : `${mins} dk`)
         : '0 dk';
 
+      const lastSessionAt = bookSessions.reduce((latest: string, s: any) => {
+        const stamp = String(s.created_at || s.session_date || '');
+        return stamp > latest ? stamp : latest;
+      }, '');
+
+      const remainingPages = Math.max(0, (b.total_pages || 0) - (b.current_page || 0));
+      const totalWordsLeft = remainingPages * wordsPerPage;
+      const totalMinutesLeft = Math.ceil(totalWordsLeft / effectiveWpm);
+      const hoursLeft = Math.floor(totalMinutesLeft / 60);
+      const minutesLeft = totalMinutesLeft % 60;
+      const eta = {
+        remainingPages,
+        hoursLeft,
+        minutesLeft,
+        text: hoursLeft > 0 ? `${hoursLeft} sa ${minutesLeft} dk` : `${minutesLeft} dk`,
+        progressPercent: b.total_pages > 0
+          ? Math.min(100, Math.round((b.current_page / b.total_pages) * 100))
+          : 0
+      };
+
       return {
         ...b,
+        eta,
         stats: {
           sessionCount,
           totalDurationMinutes,
           totalDurationText,
           wpm: effectiveWpm,
           hasSessionData: bookWpm !== null,
-          avgMinutesPerPage: effectiveAvgMinutesPerPage
+          avgMinutesPerPage: effectiveAvgMinutesPerPage,
+          lastSessionAt: lastSessionAt || null
         }
       };
     });
 
-    const activeReadingBook =
-      booksWithStats.find((b: any) => b.status === 'reading' && !b.is_lent_out) ||
-      booksWithStats.find((b: any) => b.status === 'reading') ||
-      null;
+    const readingCandidates = booksWithStats.filter((b: any) => b.status === 'reading' && !b.is_lent_out);
+    const activeReadingBooks = (readingCandidates.length > 0
+      ? readingCandidates
+      : booksWithStats.filter((b: any) => b.status === 'reading')
+    ).sort((a: any, b: any) => {
+      const aLast = String(a.stats?.lastSessionAt || '');
+      const bLast = String(b.stats?.lastSessionAt || '');
+      if (aLast !== bLast) return bLast.localeCompare(aLast);
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
 
-    // Aktif okunan kitap için Kalan Süre (ETA) Hesabı (O kitabın özel hızı veya genel profil WPM'i ile)
-    let activeBookETA = null;
-    if (activeReadingBook && activeReadingBook.status === 'reading') {
-      const remainingPages = Math.max(0, (activeReadingBook.total_pages || 0) - (activeReadingBook.current_page || 0));
-      const wordsPerPage = activeReadingBook.words_per_page && activeReadingBook.words_per_page > 0 ? activeReadingBook.words_per_page : 250;
-      const wpm = Math.max(1, activeReadingBook.stats?.wpm || profile.calibrated_avg_wpm || 220);
-      
-      const totalWordsLeft = remainingPages * wordsPerPage;
-      const totalMinutesLeft = Math.ceil(totalWordsLeft / wpm);
-      const hoursLeft = Math.floor(totalMinutesLeft / 60);
-      const minutesLeft = totalMinutesLeft % 60;
-
-      activeBookETA = {
-        remainingPages,
-        hoursLeft,
-        minutesLeft,
-        text: hoursLeft > 0 ? `${hoursLeft} sa ${minutesLeft} dk` : `${minutesLeft} dk`,
-        progressPercent: activeReadingBook.total_pages > 0 
-          ? Math.min(100, Math.round((activeReadingBook.current_page / activeReadingBook.total_pages) * 100))
-          : 0
-      };
-    }
+    const activeReadingBook = activeReadingBooks[0] || null;
 
     return NextResponse.json({
       success: true,
@@ -125,10 +132,8 @@ export async function GET() {
             : 0,
           avgMinutesPerPage: ((profile.avg_seconds_per_page || 84) / 60).toFixed(1)
         },
-        activeReadingBook: activeReadingBook ? {
-          ...activeReadingBook,
-          eta: activeBookETA
-        } : null,
+        activeReadingBook,
+        activeReadingBooks,
         books: booksWithStats
       }
     });

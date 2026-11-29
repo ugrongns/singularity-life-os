@@ -183,7 +183,8 @@ export default function LibraryPage() {
         <LibraryHeroCard
           profile={data?.profile || { yearly_target_books: 24, completedBooksCount: 0, targetProgressPercent: 0, calibrated_avg_wpm: 220, avgMinutesPerPage: '1.4' }}
           activeBook={data?.activeReadingBook}
-          onOpenSession={() => handleOpenSessionForBook(data?.activeReadingBook?.id)}
+          activeBooks={data?.activeReadingBooks}
+          onOpenSession={(bId) => handleOpenSessionForBook(bId || data?.activeReadingBook?.id)}
           onOpenQuotes={() => setIsQuotesOpen(true)}
           onOpenBookDetail={(b) => setSelectedBookDetail(b)}
           onUpdate={handleUpdate}
@@ -192,6 +193,7 @@ export default function LibraryPage() {
         {/* Kitap Okuma Hızı (WPM) & Seans Zaman Serisi Kartı (Faz 2) */}
         <ReadingProgressTrendCard
           onOpenSession={() => handleOpenSessionForBook(data?.activeReadingBook?.id)}
+          onUpdate={handleUpdate}
         />
 
         <BookShelfList

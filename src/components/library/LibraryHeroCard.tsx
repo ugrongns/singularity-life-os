@@ -1,8 +1,25 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { BookOpen, Clock, Zap, Trophy, Edit3, Check, Bookmark } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { BookOpen, Clock, Zap, Trophy, Edit3, Check, Bookmark, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getTodayTurkeyDate, shiftTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
+
+interface HeroBook {
+  id: string;
+  title: string;
+  author: string;
+  total_pages: number;
+  current_page: number;
+  cover_url?: string;
+  target_finish_date?: string | null;
+  eta?: {
+    remainingPages: number;
+    hoursLeft: number;
+    minutesLeft: number;
+    text: string;
+    progressPercent: number;
+  };
+}
 
 interface LibraryHeroProps {
   profile: {
@@ -12,23 +29,9 @@ interface LibraryHeroProps {
     calibrated_avg_wpm: number;
     avgMinutesPerPage: string;
   };
-  activeBook?: {
-    id: string;
-    title: string;
-    author: string;
-    total_pages: number;
-    current_page: number;
-    cover_url?: string;
-    target_finish_date?: string | null;
-    eta?: {
-      remainingPages: number;
-      hoursLeft: number;
-      minutesLeft: number;
-      text: string;
-      progressPercent: number;
-    };
-  };
-  onOpenSession: () => void;
+  activeBook?: HeroBook;
+  activeBooks?: HeroBook[];
+  onOpenSession: (bookId?: string) => void;
   onOpenQuotes: () => void;
   onOpenBookDetail?: (book: any) => void;
   onUpdate?: (msg?: string) => void;
@@ -37,36 +40,68 @@ interface LibraryHeroProps {
 export default function LibraryHeroCard({
   profile,
   activeBook,
+  activeBooks,
   onOpenSession,
   onOpenQuotes,
   onOpenBookDetail,
   onUpdate
 }: LibraryHeroProps) {
+  const readingList: HeroBook[] = useMemo(
+    () =>
+      activeBooks && activeBooks.length > 0
+        ? activeBooks
+        : activeBook
+        ? [activeBook]
+        : [],
+    [activeBooks, activeBook]
+  );
+
+  const [selectedBookId, setSelectedBookId] = useState<string>(readingList[0]?.id || '');
+
+  useEffect(() => {
+    if (readingList.length === 0) {
+      if (selectedBookId) setSelectedBookId('');
+      return;
+    }
+    if (!selectedBookId || !readingList.some(b => b.id === selectedBookId)) {
+      setSelectedBookId(readingList[0].id);
+    }
+  }, [readingList, selectedBookId]);
+
+  const currentBook = readingList.find(b => b.id === selectedBookId) || readingList[0];
+  const currentBookIndex = currentBook ? readingList.findIndex(b => b.id === currentBook.id) : -1;
+
   const [isEditingTarget, setIsEditingTarget] = useState(false);
   const [targetInput, setTargetInput] = useState(String(profile.yearly_target_books || 24));
   const [savingTarget, setSavingTarget] = useState(false);
   const todayTr = getTodayTurkeyDate();
   const currentYear = todayTr.slice(0, 4);
   const [targetFinishDate, setTargetFinishDate] = useState<string>(
-    activeBook?.target_finish_date || shiftTurkeyDate(todayTr, 14)
+    currentBook?.target_finish_date || shiftTurkeyDate(todayTr, 14)
   );
   const [savingFinishDate, setSavingFinishDate] = useState(false);
 
   useEffect(() => {
-    setTargetFinishDate(activeBook?.target_finish_date || shiftTurkeyDate(getTodayTurkeyDate(), 14));
-  }, [activeBook?.id, activeBook?.target_finish_date]);
+    setTargetFinishDate(currentBook?.target_finish_date || shiftTurkeyDate(getTodayTurkeyDate(), 14));
+  }, [currentBook?.id, currentBook?.target_finish_date]);
 
   useEffect(() => {
     setTargetInput(String(profile.yearly_target_books || 24));
   }, [profile.yearly_target_books]);
 
-  const percent = activeBook
-    ? (activeBook.eta?.progressPercent ?? (activeBook.total_pages > 0 ? Math.min(100, Math.round((activeBook.current_page / activeBook.total_pages) * 100)) : 0))
+  const percent = currentBook
+    ? (currentBook.eta?.progressPercent ?? (currentBook.total_pages > 0 ? Math.min(100, Math.round((currentBook.current_page / currentBook.total_pages) * 100)) : 0))
     : 0;
-  const remaining = activeBook
-    ? (activeBook.eta?.remainingPages ?? Math.max(0, activeBook.total_pages - activeBook.current_page))
+  const remaining = currentBook
+    ? (currentBook.eta?.remainingPages ?? Math.max(0, currentBook.total_pages - currentBook.current_page))
     : 0;
-  const etaText = activeBook?.eta?.text || '';
+  const etaText = currentBook?.eta?.text || '';
+
+  const handleCycleBook = (dir: -1 | 1) => {
+    if (readingList.length <= 1) return;
+    const nextIdx = (currentBookIndex + dir + readingList.length) % readingList.length;
+    setSelectedBookId(readingList[nextIdx].id);
+  };
 
   const handleSaveTarget = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,7 +199,7 @@ export default function LibraryHeroCard({
       {/* 2. Hero Bento Grid: Sol: "Şu An Okunuyor" Vitrini (1.2fr) | Sağ: Hedef & WPM KPI'ları (1fr) */}
       <div className="library-hero-bento">
         {/* SOL: "ŞU AN OKUNUYOR" (NOW READING) VİTRİN KARTI */}
-        {activeBook ? (
+        {currentBook ? (
           <div
             style={{
               background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(139, 92, 246, 0.05) 100%)',
@@ -197,10 +232,119 @@ export default function LibraryHeroCard({
               }}
             />
 
+            {/* Çoklu Aktif Kitap Geçiş Şeridi (Birden fazla kitap okunuyorsa) */}
+            {readingList.length > 1 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  paddingBottom: '8px',
+                  borderBottom: '1px solid rgba(99, 102, 241, 0.18)',
+                  flexWrap: 'wrap'
+                }}
+              >
+                <div
+                  role="tablist"
+                  aria-label="Şu an okunan kitaplar"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    flexWrap: 'wrap',
+                    flex: 1,
+                    minWidth: 0
+                  }}
+                >
+                  {readingList.map((b) => {
+                    const isSelected = b.id === currentBook.id;
+                    const bPct = b.eta?.progressPercent ?? (b.total_pages > 0 ? Math.min(100, Math.round((b.current_page / b.total_pages) * 100)) : 0);
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        onClick={() => setSelectedBookId(b.id)}
+                        title={`${b.title} (Sayfa ${b.current_page}/${b.total_pages})`}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '999px',
+                          fontSize: '11px',
+                          fontWeight: isSelected ? 800 : 600,
+                          border: isSelected ? '1px solid #6366F1' : '1px solid var(--border)',
+                          background: isSelected ? 'rgba(99, 102, 241, 0.18)' : 'var(--surface)',
+                          color: isSelected ? '#6366F1' : 'var(--text-muted)',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          maxWidth: '180px',
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {b.title}
+                        </span>
+                        <span className="tabular-nums" style={{ fontSize: '10px', opacity: 0.85, flexShrink: 0 }}>
+                          %{bPct}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    aria-label="Önceki aktif kitap"
+                    onClick={() => handleCycleBook(-1)}
+                    style={{
+                      width: '26px',
+                      height: '26px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--border)',
+                      background: 'var(--surface)',
+                      color: 'var(--text-main)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#6366F1', padding: '0 2px' }}>
+                    {currentBookIndex + 1}/{readingList.length}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Sonraki aktif kitap"
+                    onClick={() => handleCycleBook(1)}
+                    style={{
+                      width: '26px',
+                      height: '26px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--border)',
+                      background: 'var(--surface)',
+                      color: 'var(--text-main)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', width: '100%', minWidth: 0 }}>
               {/* Kitap Kapağı Vitrini */}
               <div
-                onClick={() => onOpenBookDetail && onOpenBookDetail(activeBook)}
+                onClick={() => onOpenBookDetail && onOpenBookDetail(currentBook)}
                 style={{
                   width: '74px',
                   height: '108px',
@@ -216,10 +360,10 @@ export default function LibraryHeroCard({
                 onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px) scale(1.02)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
               >
-                {activeBook.cover_url ? (
+                {currentBook.cover_url ? (
                   <img
-                    src={activeBook.cover_url}
-                    alt={activeBook.title}
+                    src={currentBook.cover_url}
+                    alt={currentBook.title}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                   />
@@ -282,7 +426,7 @@ export default function LibraryHeroCard({
                 </div>
 
                 <h3
-                  onClick={() => onOpenBookDetail && onOpenBookDetail(activeBook)}
+                  onClick={() => onOpenBookDetail && onOpenBookDetail(currentBook)}
                   style={{
                     fontSize: '15px',
                     fontWeight: 800,
@@ -296,13 +440,13 @@ export default function LibraryHeroCard({
                     overflow: 'hidden',
                     wordBreak: 'break-word'
                   }}
-                  title={activeBook.title}
+                  title={currentBook.title}
                 >
-                  {activeBook.title}
+                  {currentBook.title}
                 </h3>
 
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {activeBook.author}
+                  {currentBook.author}
                 </div>
 
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -319,7 +463,7 @@ export default function LibraryHeroCard({
             <div style={{ width: '100%', minWidth: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', fontWeight: 700, marginBottom: '6px' }}>
                 <span className="tabular-nums" style={{ color: 'var(--text-main)' }}>
-                  Sayfa {activeBook.current_page} / {activeBook.total_pages}
+                  Sayfa {currentBook.current_page} / {currentBook.total_pages}
                 </span>
                 <span className="tabular-nums" style={{ color: '#6366F1', fontWeight: 800 }}>
                   %{percent}
@@ -348,7 +492,7 @@ export default function LibraryHeroCard({
 
               const handleFinishDateChange = async (nextDate: string) => {
                 setTargetFinishDate(nextDate);
-                if (!activeBook?.id || !nextDate) return;
+                if (!currentBook?.id || !nextDate) return;
                 setSavingFinishDate(true);
                 try {
                   const res = await fetch('/api/library', {
@@ -356,7 +500,7 @@ export default function LibraryHeroCard({
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                       action: 'update_target_date',
-                      book_id: activeBook.id,
+                      book_id: currentBook.id,
                       target_finish_date: nextDate
                     })
                   });
@@ -415,7 +559,7 @@ export default function LibraryHeroCard({
               <button
                 type="button"
                 className="btn-primary"
-                onClick={onOpenSession}
+                onClick={() => onOpenSession(currentBook.id)}
                 style={{
                   flex: '1 1 auto',
                   minWidth: '140px',
@@ -443,7 +587,7 @@ export default function LibraryHeroCard({
               {onOpenBookDetail && (
                 <button
                   type="button"
-                  onClick={() => onOpenBookDetail(activeBook)}
+                  onClick={() => onOpenBookDetail(currentBook)}
                   style={{
                     flex: '0 0 auto',
                     height: '36px',

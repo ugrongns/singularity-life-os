@@ -15,22 +15,48 @@ import {
   Sparkles,
   ArrowUpRight,
   ArrowDownRight,
-  Clock
+  Clock,
+  Trash2
 } from 'lucide-react';
 
 interface ReadingProgressTrendCardProps {
   bookId?: string;
   onOpenSession?: () => void;
+  onUpdate?: (msg?: string) => void;
 }
 
 export default function ReadingProgressTrendCard({
   bookId,
-  onOpenSession
+  onOpenSession,
+  onUpdate
 }: ReadingProgressTrendCardProps) {
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<ReadingAnalyticsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
+
+  const handleDeleteSession = async (session: EnrichedReadingSession) => {
+    if (deletingSessionId) return;
+    setDeletingSessionId(session.sessionId);
+    try {
+      const res = await fetch(`/api/library/sessions?id=${encodeURIComponent(session.sessionId)}`, {
+        method: 'DELETE'
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        fetchAnalytics();
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        if (onUpdate) onUpdate(json.message || '🗑️ Okuma seansı silindi.');
+      } else if (onUpdate) {
+        onUpdate(json.error || 'Seans silinemedi.');
+      }
+    } catch {
+      if (onUpdate) onUpdate('Seans silinirken bağlantı hatası oluştu.');
+    } finally {
+      setDeletingSessionId(null);
+    }
+  };
 
   const fetchAnalytics = () => {
     setLoading(true);
@@ -542,19 +568,44 @@ export default function ReadingProgressTrendCard({
                 </div>
               </div>
 
-              <div
-                style={{
-                  fontSize: '12px',
-                  fontWeight: 900,
-                  color: '#3B82F6',
-                  background: 'rgba(59, 130, 246, 0.1)',
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid rgba(59, 130, 246, 0.25)',
-                  flexShrink: 0
-                }}
-              >
-                {s.wpm} WPM
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                <div
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 900,
+                    color: '#3B82F6',
+                    background: 'rgba(59, 130, 246, 0.1)',
+                    padding: '4px 8px',
+                    borderRadius: '6px',
+                    border: '1px solid rgba(59, 130, 246, 0.25)'
+                  }}
+                >
+                  {s.wpm} WPM
+                </div>
+
+                <button
+                  type="button"
+                  aria-label={`${s.bookTitle} okuma seansını sil`}
+                  title="Okuma seansını sil ve sayfayı geri al"
+                  disabled={deletingSessionId === s.sessionId}
+                  onClick={() => void handleDeleteSession(s)}
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface)',
+                    color: 'var(--text-muted)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: deletingSessionId === s.sessionId ? 'wait' : 'pointer',
+                    opacity: deletingSessionId === s.sessionId ? 0.5 : 1,
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <Trash2 size={13} />
+                </button>
               </div>
             </div>
           ))}

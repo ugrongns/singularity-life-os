@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
 import { readingSessions, books, userReadingProfile } from '@/db/schema';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, and } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { clampWpm } from '@/lib/module4-utils';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
@@ -189,6 +189,115 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('Session API Error:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    await initDatabase();
+    const user = await getAuthUser();
+    if (!user || !user.id) {
+      return NextResponse.json({ success: false, error: 'Yetkisiz erişim. Lütfen giriş yapın.' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const sessionId = searchParams.get('id')?.trim();
+    if (!sessionId) {
+      return NextResponse.json({ success: false, error: 'Seans ID zorunludur.' }, { status: 400 });
+    }
+
+    const targetSession = (
+      await db
+        .select()
+        .from(readingSessions)
+        .where(and(eq(readingSessions.id, sessionId), eq(readingSessions.user_id, user.id)))
+    )[0];
+
+    if (!targetSession) {
+      return NextResponse.json(
+        { success: false, error: 'Okuma seansı bulunamadı veya bu işlem için yetkiniz yok.' },
+        { status: 404 }
+      );
+    }
+
+    await db
+      .delete(readingSessions)
+      .where(and(eq(readingSessions.id, sessionId), eq(readingSessions.user_id, user.id)));
+
+    const now = new Date().toISOString();
+    const book = (await db.select().from(books).where(eq(books.id, targetSession.book_id)))[0];
+
+    if (book && typeof targetSession.end_page === 'number' && book.current_page === targetSession.end_page) {
+      const revertedPage = Math.max(
+        0,
+        typeof targetSession.start_page === 'number'
+          ? targetSession.start_page
+          : (book.current_page || 0) - (targetSession.pages_read || 0)
+      );
+      const shouldReopen =
+        book.status === 'completed' && (book.total_pages || 0) > 0 && revertedPage < (book.total_pages || 0);
+
+      await db
+        .update(books)
+        .set({
+          current_page: revertedPage,
+          status: shouldReopen ? 'reading' : book.status,
+          finish_date: shouldReopen ? null : book.finish_date,
+          updated_at: now
+        })
+        .where(eq(books.id, book.id));
+    }
+
+    const recentSessionsWithBook = await db
+      .select({
+        pages_read: readingSessions.pages_read,
+        duration_minutes: readingSessions.duration_minutes,
+        words_per_page: books.words_per_page
+      })
+      .from(readingSessions)
+      .leftJoin(books, eq(readingSessions.book_id, books.id))
+      .where(eq(readingSessions.user_id, user.id))
+      .orderBy(desc(readingSessions.created_at))
+      .limit(100);
+
+    let totalWords = 0;
+    let totalMinutes = 0;
+    let totalPages = 0;
+
+    for (const s of recentSessionsWithBook) {
+      const pRead = s.pages_read || 0;
+      const dMin = s.duration_minutes || 0;
+      const wpp = s.words_per_page || 250;
+      totalWords += pRead * wpp;
+      totalMinutes += dMin;
+      totalPages += pRead;
+    }
+
+    const rawAvgWpm = totalMinutes > 0 ? Math.round(totalWords / totalMinutes) : 220;
+    const calculatedAvgWpm = clampWpm(rawAvgWpm);
+    const calculatedSecPerPage = totalPages > 0 ? Math.round((totalMinutes * 60) / totalPages) : 84;
+
+    const profile = (
+      await db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, user.id)).limit(1)
+    )[0];
+    if (profile) {
+      await db
+        .update(userReadingProfile)
+        .set({
+          calibrated_avg_wpm: calculatedAvgWpm,
+          avg_seconds_per_page: calculatedSecPerPage,
+          updated_at: now
+        })
+        .where(eq(userReadingProfile.id, profile.id));
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Okuma seansı silindi ve kitap ilerlemesi güncellendi.'
+    });
+  } catch (error: any) {
+    console.error('Session DELETE API Error:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
