@@ -22,7 +22,9 @@ import {
   Play,
   Pause,
   Timer,
-  X
+  X,
+  SkipForward,
+  RotateCcw
 } from 'lucide-react';
 import {
   TaskItem,
@@ -94,6 +96,13 @@ export default function TasksClient({
   const [loading, setLoading] = useState(!initialData);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [completedFollowUp, setCompletedFollowUp] = useState<(CrossModuleFollowUp & { taskTitle: string }) | null>(null);
+
+  // Silme Onay Modalı ve 8 Saniyelik Geri Al (Undo) Kuyruğu
+  const [deleteTargetTask, setDeleteTargetTask] = useState<TaskItem | null>(null);
+  const [deleteActionLoading, setDeleteActionLoading] = useState(false);
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
+  const [undoToast, setUndoToast] = useState<{ taskId: string; title: string; isRoutine: boolean } | null>(null);
+  const pendingDeletesRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -267,8 +276,25 @@ export default function TasksClient({
     }
   };
 
-  const handleDeleteTask = async (taskId: string) => {
-    if (!confirm('Bu görevi silmek istediğinize emin misiniz?')) return;
+  useEffect(() => {
+    const timersMap = pendingDeletesRef.current;
+    return () => {
+      timersMap.forEach((timerId, taskId) => {
+        clearTimeout(timerId);
+        fetch('/api/tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', task_id: taskId }),
+          keepalive: true
+        }).catch(() => {});
+      });
+      timersMap.clear();
+    };
+  }, []);
+
+  const commitTaskDelete = async (taskId: string) => {
+    pendingDeletesRef.current.delete(taskId);
+    setUndoToast(prev => (prev?.taskId === taskId ? null : prev));
     try {
       const res = await fetch('/api/tasks', {
         method: 'POST',
@@ -277,14 +303,71 @@ export default function TasksClient({
       });
       const json = await res.json();
       if (json.success) {
-        showToast('Görev silindi.');
+        setPendingDeleteIds(prev => prev.filter(id => id !== taskId));
         await syncTasks();
       } else {
+        setPendingDeleteIds(prev => prev.filter(id => id !== taskId));
         showToast(json.error || 'Görev silinemedi.');
       }
     } catch {
+      setPendingDeleteIds(prev => prev.filter(id => id !== taskId));
       showToast('Görev silinirken hata oluştu.');
     }
+  };
+
+  const queueTaskDeletion = (task: TaskItem) => {
+    const isRoutine = Boolean(task.recurrence && task.recurrence !== 'none');
+    const existingTimer = pendingDeletesRef.current.get(task.id);
+    if (existingTimer) clearTimeout(existingTimer);
+
+    setPendingDeleteIds(prev => (prev.includes(task.id) ? prev : [...prev, task.id]));
+    setUndoToast({ taskId: task.id, title: task.title, isRoutine });
+
+    const timerId = setTimeout(() => {
+      void commitTaskDelete(task.id);
+    }, 8000);
+    pendingDeletesRef.current.set(task.id, timerId);
+  };
+
+  const handleUndoDelete = (taskId: string) => {
+    const timerId = pendingDeletesRef.current.get(taskId);
+    if (timerId) {
+      clearTimeout(timerId);
+      pendingDeletesRef.current.delete(taskId);
+    }
+    setPendingDeleteIds(prev => prev.filter(id => id !== taskId));
+    setUndoToast(prev => (prev?.taskId === taskId ? null : prev));
+    showToast('↩️ Silme işlemi geri alındı.');
+  };
+
+  const handleSkipOccurrence = async (task: TaskItem) => {
+    if (deleteActionLoading) return;
+    setDeleteActionLoading(true);
+    try {
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'skip_occurrence', task_id: task.id })
+      });
+      const json = await res.json();
+      if (json.success) {
+        setDeleteTargetTask(null);
+        showToast(json.message || '⏭️ Bu tekrar atlandı.');
+        await syncTasks();
+      } else {
+        showToast(json.error || 'Rutin atlanamadı.');
+      }
+    } catch {
+      showToast('Rutin atlanırken hata oluştu.');
+    } finally {
+      setDeleteActionLoading(false);
+    }
+  };
+
+  const handleDeleteTask = (taskId: string) => {
+    const target = tasks.find(t => t.id === taskId);
+    if (!target) return;
+    setDeleteTargetTask(target);
   };
 
   const handleImportCrossModule = async (action: CrossModuleAction) => {
@@ -588,15 +671,20 @@ export default function TasksClient({
     };
   }, []);
 
+  // Silme kuyruğundaki görevleri anlık gizle (8 sn Geri Al penceresi)
+  const visibleTasks = pendingDeleteIds.length > 0
+    ? tasks.filter(t => !pendingDeleteIds.includes(t.id))
+    : tasks;
+
   // MIT Görevleri (Günün 3 Odağı — Tek kaynak: tasks-engine)
-  const { todayMitTasks, activeMitCount, completedMitCount } = summarizeTodayMit(tasks, todayStr);
+  const { todayMitTasks, activeMitCount, completedMitCount } = summarizeTodayMit(visibleTasks, todayStr);
   const mitTargetCount = Math.max(3, todayMitTasks.length);
   const mitSlots = Array.from({ length: mitTargetCount }, (_, i) => i);
   const mitPercent = Math.min(100, Math.round((completedMitCount / Math.max(1, activeMitCount + completedMitCount)) * 100)) || 0;
 
   // Görünüm ve Kapsam Filtreleme + Arama + Sıralama (Tek kaynak: tasks-engine)
   const effectiveSelectedMember = filterType === 'personal' ? 'all' : selectedMember;
-  const scopedTasks = filterTasksByScope(tasks, {
+  const scopedTasks = filterTasksByScope(visibleTasks, {
     filterType,
     selectedPillar,
     selectedMember: effectiveSelectedMember,
@@ -682,6 +770,49 @@ export default function TasksClient({
       {toastMsg && (
         <div className="toast-glass" role="status" aria-live="polite">
           {toastMsg}
+        </div>
+      )}
+
+      {/* 8 Saniyelik Geri Al (Undo) Kalkanı */}
+      {undoToast && (
+        <div
+          className="toast-glass"
+          role="status"
+          aria-live="polite"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            padding: '10px 14px',
+            borderColor: 'rgba(6, 182, 212, 0.45)',
+            zIndex: 90
+          }}
+        >
+          <span style={{ fontSize: '12px', fontWeight: 600 }}>
+            {undoToast.isRoutine ? '🔄 Rutin siliniyor:' : '🗑️ Görev siliniyor:'}{' '}
+            <strong style={{ color: 'var(--text-main)' }}>
+              {undoToast.title.length > 28 ? `${undoToast.title.slice(0, 28)}…` : undoToast.title}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => handleUndoDelete(undoToast.taskId)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '5px 10px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid rgba(6, 182, 212, 0.5)',
+              background: 'rgba(6, 182, 212, 0.18)',
+              color: '#22D3EE',
+              fontSize: '12px',
+              fontWeight: 800,
+              cursor: 'pointer'
+            }}
+          >
+            <RotateCcw size={13} /> Geri Al
+          </button>
         </div>
       )}
 
@@ -1895,6 +2026,7 @@ export default function TasksClient({
               const pillarCfg = PILLAR_CONFIGS[task.pillar] || PILLAR_CONFIGS.general;
               const priorityCfg = PRIORITY_CONFIGS[task.priority] || PRIORITY_CONFIGS.medium;
 
+              const isRoutine = Boolean(task.recurrence && task.recurrence !== 'none');
               const isOverdue = Boolean(task.due_date && task.due_date < todayStr && !isDone);
               const isToday = task.due_date === todayStr;
               const scheduleLabel = formatTaskScheduleLabel(task, todayStr);
@@ -1910,17 +2042,23 @@ export default function TasksClient({
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px',
-                    borderColor: isInFocus ? 'rgba(16, 185, 129, 0.55)' : undefined,
+                    borderColor: isInFocus
+                      ? 'rgba(16, 185, 129, 0.55)'
+                      : isRoutine && !isDone
+                        ? 'rgba(6, 182, 212, 0.35)'
+                        : undefined,
                     background: isInFocus
                       ? 'rgba(16, 185, 129, 0.05)'
                       : isDone
                         ? 'rgba(255, 255, 255, 0.01)'
-                        : 'var(--surface)',
+                        : isRoutine
+                          ? 'rgba(6, 182, 212, 0.03)'
+                          : 'var(--surface)',
                     opacity: isDone ? 0.75 : 1,
                     transition: 'all 0.15s ease'
                   }}
                 >
-                  {renderLeftAccent(isDone ? 'var(--border)' : isInFocus ? '#10B981' : pillarCfg.color)}
+                  {renderLeftAccent(isDone ? 'var(--border)' : isInFocus ? '#10B981' : isRoutine ? '#06B6D4' : pillarCfg.color)}
                   {/* Üst Kısım: Checkbox + Başlık + Aksiyonlar */}
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px 12px' }}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: '200px', flex: '1 1 200px' }}>
@@ -2024,8 +2162,8 @@ export default function TasksClient({
 
                           {/* Tekrarlama */}
                           {task.recurrence && task.recurrence !== 'none' && (
-                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Repeat size={10} /> {task.recurrence === 'daily' ? 'Günlük' : task.recurrence === 'weekly' ? 'Haftalık' : 'Aylık'}
+                            <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '4px', background: 'rgba(6, 182, 212, 0.14)', color: '#22D3EE', border: '1px solid rgba(6, 182, 212, 0.32)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                              <Repeat size={10} /> {task.recurrence === 'daily' ? 'Günlük Rutin' : task.recurrence === 'weekly' ? 'Haftalık Rutin' : 'Aylık Rutin'}
                             </span>
                           )}
 
@@ -2229,8 +2367,8 @@ export default function TasksClient({
                         type="button"
                         onClick={() => handleDeleteTask(task.id)}
                         style={actionIconBtnStyle(false, 'var(--rose)')}
-                        title="Görevi Sil"
-                        aria-label="Görevi Sil"
+                        title={isRoutine ? 'Rutini Sil veya Bu Seferi Atla' : 'Görevi Sil'}
+                        aria-label={isRoutine ? 'Rutini Sil veya Bu Seferi Atla' : 'Görevi Sil'}
                       >
                         <Trash2 size={15} />
                       </button>
@@ -2315,6 +2453,188 @@ export default function TasksClient({
         members={members}
         initialData={editingTask}
       />
+
+      {/* Rutine Özel Silme / Atlama Onay Modalı */}
+      {deleteTargetTask && (() => {
+        const targetIsRoutine = Boolean(deleteTargetTask.recurrence && deleteTargetTask.recurrence !== 'none');
+        const recurrenceLabel =
+          deleteTargetTask.recurrence === 'daily'
+            ? 'Günlük'
+            : deleteTargetTask.recurrence === 'weekly'
+              ? 'Haftalık'
+              : 'Aylık';
+        const canSkip = targetIsRoutine && deleteTargetTask.status !== 'completed';
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-task-dialog-title"
+            onClick={() => {
+              if (!deleteActionLoading) setDeleteTargetTask(null);
+            }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 100,
+              background: 'rgba(0, 0, 0, 0.72)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px'
+            }}
+          >
+            <div
+              className="card"
+              onClick={e => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: '440px',
+                padding: '20px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px',
+                borderColor: targetIsRoutine ? 'rgba(6, 182, 212, 0.45)' : 'var(--border)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: 'var(--radius-md)',
+                      background: targetIsRoutine ? 'rgba(6, 182, 212, 0.14)' : 'var(--rose-bg)',
+                      color: targetIsRoutine ? '#22D3EE' : 'var(--rose)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}
+                  >
+                    {targetIsRoutine ? <Repeat size={18} /> : <Trash2 size={18} />}
+                  </div>
+                  <div>
+                    <h3
+                      id="delete-task-dialog-title"
+                      style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: 'var(--text-main)' }}
+                    >
+                      {targetIsRoutine ? 'Rutini Kaldır veya Atla' : 'Görevi Sil'}
+                    </h3>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      {deleteTargetTask.title}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={deleteActionLoading}
+                  onClick={() => setDeleteTargetTask(null)}
+                  aria-label="Kapat"
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    padding: '4px'
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {targetIsRoutine ? (
+                <div
+                  style={{
+                    padding: '12px',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'rgba(6, 182, 212, 0.08)',
+                    border: '1px solid rgba(6, 182, 212, 0.3)',
+                    fontSize: '12.5px',
+                    lineHeight: 1.5,
+                    color: 'var(--text-main)'
+                  }}
+                >
+                  <strong style={{ color: '#22D3EE' }}>Dikkat:</strong> Bu bir seferlik görev değil,{' '}
+                  <strong>{recurrenceLabel}</strong> yinelenen bir rutindir. Kalıcı olarak silerseniz gelecekteki tüm tekrarları da durur.
+                </div>
+              ) : (
+                <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.5, color: 'var(--text-muted)' }}>
+                  Bu görevi silmek istediğinize emin misiniz? Sildikten sonra 8 saniye içinde geri alabilirsiniz.
+                </p>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
+                {canSkip && (
+                  <button
+                    type="button"
+                    disabled={deleteActionLoading}
+                    onClick={() => void handleSkipOccurrence(deleteTargetTask)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      width: '100%',
+                      padding: '10px 14px',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid rgba(6, 182, 212, 0.45)',
+                      background: 'rgba(6, 182, 212, 0.16)',
+                      color: '#22D3EE',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      cursor: deleteActionLoading ? 'wait' : 'pointer'
+                    }}
+                  >
+                    <SkipForward size={15} />
+                    {deleteActionLoading ? 'Atlanıyor...' : 'Sadece Bu Seferi Atla (Sonraki Periyoda Geç)'}
+                  </button>
+                )}
+
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    disabled={deleteActionLoading}
+                    onClick={() => setDeleteTargetTask(null)}
+                    className="btn-secondary"
+                    style={{ flex: 1, padding: '10px 14px', fontSize: '13px', fontWeight: 700 }}
+                  >
+                    Vazgeç
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleteActionLoading}
+                    onClick={() => {
+                      const target = deleteTargetTask;
+                      setDeleteTargetTask(null);
+                      queueTaskDeletion(target);
+                    }}
+                    style={{
+                      flex: 1,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      padding: '10px 14px',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid rgba(244, 63, 94, 0.45)',
+                      background: 'var(--rose-bg)',
+                      color: 'var(--rose)',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    {targetIsRoutine ? 'Rutini Tamamen Sil' : 'Görevi Sil'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

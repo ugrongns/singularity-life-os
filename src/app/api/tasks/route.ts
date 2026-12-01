@@ -998,6 +998,82 @@ export async function POST(req: Request) {
       });
     }
 
+    if (action === 'skip_occurrence') {
+      const taskId = String(body.task_id || '').trim();
+      if (!taskId) {
+        return NextResponse.json({ success: false, error: 'Görev ID girilmedi.' }, { status: 400 });
+      }
+
+      const existing = (await db.select().from(tasks).where(
+        and(
+          eq(tasks.id, taskId),
+          getVisibleTasksWhere(userId, familyId)
+        )
+      ).limit(1))[0];
+
+      if (!existing) {
+        return NextResponse.json({ success: false, error: 'Görev bulunamadı veya yetkisiz erişim.' }, { status: 404 });
+      }
+
+      if (existing.status === 'completed') {
+        return NextResponse.json({ success: false, error: 'Tamamlanmış görev atlanamaz.' }, { status: 400 });
+      }
+
+      if (!existing.recurrence || existing.recurrence === 'none') {
+        return NextResponse.json({ success: false, error: 'Bu görev yinelenen bir rutin değil.' }, { status: 400 });
+      }
+
+      const todayStr = getTodayTurkeyDate();
+      const baseForSkip = existing.due_date && existing.due_date >= todayStr ? existing.due_date : todayStr;
+      const nextDueDate = calculateNextRecurrenceDate(baseForSkip, existing.recurrence as TaskRecurrence);
+      if (!nextDueDate) {
+        return NextResponse.json({ success: false, error: 'Sonraki rutin tarihi hesaplanamadı.' }, { status: 400 });
+      }
+
+      let nextIsMit = Number(existing.is_mit) === 1 ? 1 : 0;
+      let mitDowngraded = false;
+
+      if (nextIsMit === 1 && nextDueDate !== existing.due_date) {
+        const visibleTasks = await db.select({
+          id: tasks.id,
+          is_mit: tasks.is_mit,
+          status: tasks.status,
+          due_date: tasks.due_date
+        }).from(tasks).where(getVisibleTasksWhere(userId, familyId));
+
+        const mitCheck = validateMitConstraint(visibleTasks, nextDueDate, taskId);
+        if (!mitCheck.allowed) {
+          nextIsMit = 0;
+          mitDowngraded = true;
+        }
+      }
+
+      const resetSubtasks = parseSubtasks(existing.subtasks_json).map(s => ({ ...s, is_completed: false }));
+
+      await db.update(tasks).set({
+        due_date: nextDueDate,
+        is_mit: nextIsMit,
+        focus_started_at: null,
+        subtasks_json: JSON.stringify(resetSubtasks),
+        updated_at: nowISO
+      }).where(and(eq(tasks.id, taskId), getVisibleTasksWhere(userId, familyId)));
+
+      const baseMsg = `⏭️ Bu tekrar atlandı, sonraki tarih: ${nextDueDate}`;
+
+      return NextResponse.json({
+        success: true,
+        message: mitDowngraded
+          ? `${baseMsg} (Hedef günde 3 MIT kotası dolu olduğu için odak işareti kaldırıldı.)`
+          : baseMsg,
+        data: {
+          task_id: taskId,
+          due_date: nextDueDate,
+          is_mit: nextIsMit,
+          mit_downgraded: mitDowngraded
+        }
+      });
+    }
+
     if (action === 'reschedule_overdue') {
       const todayStr = getTodayTurkeyDate();
       const parsedTarget = body.target_date !== undefined
