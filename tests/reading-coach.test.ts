@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { calculateReadingCoachState } from '../src/lib/reading-coach';
+import { calculateReadingCoachState, calculateReadingQueueRunway } from '../src/lib/reading-coach';
 
 const {
   mockGetAuthUser,
@@ -202,5 +202,41 @@ describe('Adaptif Okuma Koçu & Üçlü Hedefler', () => {
     expect(insertChain.lastValues).toBeTruthy();
     expect(insertChain.lastValues.pages_read).toBe(35);
     expect(insertChain.lastValues.duration_minutes).toBe(0);
+  });
+
+  it('calculateReadingQueueRunway saturated (>=180 gün) ve buy_window_open (<=45 gün) durumlarını doğru hesaplar', () => {
+    const saturated = calculateReadingQueueRunway({
+      books: [
+        { status: 'reading', total_pages: 500, current_page: 100 },
+        { status: 'wishlist', total_pages: 5000, current_page: 0 },
+        { status: 'to_buy', total_pages: 300, current_page: 0 },
+      ],
+      coach: {
+        todayDate: '2026-12-01',
+        dailyTargetPages: 30,
+        windowAvgPages: 25,
+        hasEnoughData: true,
+      },
+    });
+    expect(saturated.unreadBookCount).toBe(2);
+    expect(saturated.unreadPages).toBe(5400);
+    expect(saturated.toBuyCount).toBe(1);
+    expect(saturated.estimatedDays).toBe(216);
+    expect(saturated.status).toBe('saturated');
+
+    const buyWindow = calculateReadingQueueRunway({
+      books: [
+        { status: 'wishlist', total_pages: 600, current_page: 0 },
+        { status: 'to_buy', total_pages: 250, current_page: 0 },
+      ],
+      coach: {
+        todayDate: '2026-12-01',
+        dailyTargetPages: 30,
+        windowAvgPages: 30,
+        hasEnoughData: true,
+      },
+    });
+    expect(buyWindow.estimatedDays).toBe(20);
+    expect(buyWindow.status).toBe('buy_window_open');
   });
 });

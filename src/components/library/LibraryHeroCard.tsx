@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { BookOpen, Clock, Zap, Trophy, Edit3, Check, Bookmark, ChevronLeft, ChevronRight, Target, Sparkles, AlertTriangle } from 'lucide-react';
 import { getTodayTurkeyDate, shiftTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
-import type { ReadingCoachState } from '@/lib/reading-coach';
+import type { ReadingCoachState, ReadingQueueRunway } from '@/lib/reading-coach';
 
 interface HeroBook {
   id: string;
@@ -34,6 +34,7 @@ interface LibraryHeroProps {
     avgMinutesPerPage: string;
   };
   coach?: ReadingCoachState;
+  queueRunway?: ReadingQueueRunway;
   activeBook?: HeroBook;
   activeBooks?: HeroBook[];
   onOpenSession: (bookId?: string) => void;
@@ -45,6 +46,7 @@ interface LibraryHeroProps {
 export default function LibraryHeroCard({
   profile,
   coach,
+  queueRunway,
   activeBook,
   activeBooks,
   onOpenSession,
@@ -1023,6 +1025,99 @@ export default function LibraryHeroCard({
           </div>
         </div>
       </div>
+
+      {/* OKUMA KUYRUĞU SÜRESİ (MADDE 1 + MADDE 5) */}
+      {queueRunway && (
+        <div
+          style={{
+            marginTop: '10px',
+            padding: '10px 12px',
+            borderRadius: 'var(--radius-md)',
+            border: queueRunway.status === 'saturated'
+              ? '1px solid rgba(239, 68, 68, 0.35)'
+              : queueRunway.status === 'buy_window_open'
+              ? '1px solid rgba(14, 165, 233, 0.35)'
+              : '1px solid var(--border)',
+            backgroundColor: queueRunway.status === 'saturated'
+              ? 'rgba(239, 68, 68, 0.06)'
+              : queueRunway.status === 'buy_window_open'
+              ? 'rgba(14, 165, 233, 0.06)'
+              : 'var(--surface-subtle)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '10px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)' }}>
+              📚 Okuma Kuyruğu: {queueRunway.unreadBookCount} okunmamış kitap ({queueRunway.unreadPages.toLocaleString('tr-TR')} sayfa)
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {queueRunway.unreadPages > 0 ? (
+                <>
+                  Güncel temponla (<strong className="tabular-nums">{queueRunway.dailyPacePages}</strong> sf/gün) mevcut kitaplığın seni{' '}
+                  <strong className="tabular-nums" style={{ color: queueRunway.status === 'saturated' ? '#F87171' : '#38BDF8' }}>
+                    {queueRunway.estimatedMonths} ay ({queueRunway.estimatedDays} gün)
+                  </strong>{' '}
+                  idare eder • Tahmini bitiş: <strong>{queueRunway.estimatedClearDate}</strong>
+                </>
+              ) : (
+                'Rafında okunmayı bekleyen kitap kalmadı.'
+              )}
+            </div>
+          </div>
+
+          <div style={{ flexShrink: 0 }}>
+            {queueRunway.status === 'saturated' ? (
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 800,
+                  padding: '4px 9px',
+                  borderRadius: 'var(--radius-full)',
+                  backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                  color: '#F87171',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                🛑 6+ Aylık Stok Dolu — Yeni Alım Önerilmez
+              </span>
+            ) : queueRunway.status === 'buy_window_open' ? (
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 800,
+                  padding: '4px 9px',
+                  borderRadius: 'var(--radius-full)',
+                  backgroundColor: 'rgba(14, 165, 233, 0.14)',
+                  color: '#38BDF8',
+                  border: '1px solid rgba(14, 165, 233, 0.3)',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                🛒 Alım Penceresi Açık ({queueRunway.toBuyCount} alınacak)
+              </span>
+            ) : (
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  padding: '4px 9px',
+                  borderRadius: 'var(--radius-full)',
+                  backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                  color: '#34D399',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                ✅ Dengeli Stok
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* GENİŞLETİLEBİLİR ÜÇLÜ HEDEF & TAKİP SÜRESİ FORMU */}
       {isEditingTarget && (

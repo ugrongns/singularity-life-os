@@ -9,6 +9,22 @@ export interface ReadingCoachSessionInput {
 export interface ReadingCoachBookInput {
   status: string;
   finish_date?: string | null;
+  total_pages?: number | null;
+  current_page?: number | null;
+}
+
+export interface ReadingQueueRunway {
+  unreadBookCount: number;
+  unreadPages: number;
+  toBuyCount: number;
+  dailyPacePages: number;
+  targetPacePages: number;
+  daysAtActual: number;
+  daysAtTarget: number;
+  estimatedDays: number;
+  estimatedMonths: number;
+  estimatedClearDate: string;
+  status: 'saturated' | 'healthy' | 'buy_window_open';
 }
 
 export interface ReadingCoachProfileInput {
@@ -161,5 +177,62 @@ export function calculateReadingCoachState(params: {
     isDismissed,
     coachDismissedUntil,
     suggestions
+  };
+}
+
+export function calculateReadingQueueRunway(params: {
+  books: ReadingCoachBookInput[];
+  coach: Pick<ReadingCoachState, 'todayDate' | 'dailyTargetPages' | 'windowAvgPages' | 'hasEnoughData'>;
+}): ReadingQueueRunway {
+  const { books, coach } = params;
+
+  let unreadBookCount = 0;
+  let unreadPages = 0;
+  let toBuyCount = 0;
+
+  for (const b of books) {
+    if (b.status === 'reading') {
+      unreadBookCount++;
+      const total = Number(b.total_pages) > 0 ? Number(b.total_pages) : 200;
+      const curr = Math.max(0, Number(b.current_page) || 0);
+      unreadPages += Math.max(0, total - curr);
+    } else if (b.status === 'wishlist') {
+      unreadBookCount++;
+      unreadPages += Number(b.total_pages) > 0 ? Number(b.total_pages) : 200;
+    } else if (b.status === 'to_buy') {
+      toBuyCount++;
+    }
+  }
+
+  const targetPacePages = Math.max(1, coach.dailyTargetPages);
+  const dailyPacePages = coach.hasEnoughData && coach.windowAvgPages > 0
+    ? Math.max(1, Math.round(coach.windowAvgPages * 10) / 10)
+    : targetPacePages;
+
+  const daysAtTarget = unreadPages > 0 ? Math.ceil(unreadPages / targetPacePages) : 0;
+  const daysAtActual = unreadPages > 0 ? Math.ceil(unreadPages / dailyPacePages) : 0;
+  const estimatedDays = daysAtActual;
+  const estimatedMonths = Math.round((estimatedDays / 30) * 10) / 10;
+  const estimatedClearDate = shiftTurkeyDate(coach.todayDate, estimatedDays);
+
+  let status: 'saturated' | 'healthy' | 'buy_window_open' = 'healthy';
+  if (estimatedDays >= 180) {
+    status = 'saturated';
+  } else if (estimatedDays <= 45) {
+    status = 'buy_window_open';
+  }
+
+  return {
+    unreadBookCount,
+    unreadPages,
+    toBuyCount,
+    dailyPacePages,
+    targetPacePages,
+    daysAtActual,
+    daysAtTarget,
+    estimatedDays,
+    estimatedMonths,
+    estimatedClearDate,
+    status
   };
 }

@@ -187,6 +187,7 @@ export default function LibraryPage() {
         <LibraryHeroCard
           profile={data?.profile || { yearly_target_books: 24, monthly_target_books: 2, daily_target_pages: 30, evaluation_window_days: 7, completedBooksCount: 0, targetProgressPercent: 0, calibrated_avg_wpm: 220, avgMinutesPerPage: '1.4' }}
           coach={data?.coach}
+          queueRunway={data?.queueRunway}
           activeBook={data?.activeReadingBook}
           activeBooks={data?.activeReadingBooks}
           onOpenSession={(bId) => handleOpenSessionForBook(bId || data?.activeReadingBook?.id)}
@@ -218,6 +219,7 @@ export default function LibraryPage() {
         onClose={() => setIsAddBookOpen(false)}
         onSuccess={(msg) => handleUpdate(msg)}
         onOpenBookDetail={(b) => setSelectedBookDetail(b)}
+        queueRunway={data?.queueRunway}
       />
 
       {/* Alınacaklara Kitap Ekleme Modalı */}
@@ -234,6 +236,7 @@ export default function LibraryPage() {
         book={markPurchasedBook}
         onClose={() => setMarkPurchasedBook(null)}
         onSuccess={(msg) => handleUpdate(msg)}
+        queueRunway={data?.queueRunway}
       />
 
       {/* Okuma Seansı Modalı */}

@@ -4,7 +4,7 @@ import { books, userReadingProfile, readingSessions, bookQuotes } from '@/db/sch
 import { eq, desc, or, and, sql } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
-import { calculateReadingCoachState } from '@/lib/reading-coach';
+import { calculateReadingCoachState, calculateReadingQueueRunway } from '@/lib/reading-coach';
 
 function getVisibleBooksCondition(userId: string, familyId: string | null) {
   if (!familyId) return eq(books.user_id, userId);
@@ -68,6 +68,10 @@ export async function GET() {
       sessions: allSessions,
       books: allBooks,
       todayTr: getTodayTurkeyDate()
+    });
+    const queueRunway = calculateReadingQueueRunway({
+      books: allBooks,
+      coach
     });
 
     const completedBooks = (allBooks).filter((b: any) => b.status === 'completed');
@@ -163,7 +167,8 @@ export async function GET() {
         activeReadingBook,
         activeReadingBooks,
         books: booksWithStats,
-        coach
+        coach,
+        queueRunway
       }
     });
   } catch (error: any) {

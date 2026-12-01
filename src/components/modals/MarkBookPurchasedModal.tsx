@@ -3,19 +3,22 @@
 import { useState, useEffect, useCallback } from 'react';
 import { X, CheckCircle2, Wallet } from 'lucide-react';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
+import type { ReadingQueueRunway } from '@/lib/reading-coach';
 
 interface MarkBookPurchasedModalProps {
   isOpen: boolean;
   book: any | null;
   onClose: () => void;
   onSuccess: (msg: string) => void;
+  queueRunway?: ReadingQueueRunway;
 }
 
 export default function MarkBookPurchasedModal({
   isOpen,
   book,
   onClose,
-  onSuccess
+  onSuccess,
+  queueRunway
 }: MarkBookPurchasedModalProps) {
   const [targetStatus, setTargetStatus] = useState<'wishlist' | 'reading'>('wishlist');
   const [purchasePrice, setPurchasePrice] = useState('');
@@ -227,6 +230,12 @@ export default function MarkBookPurchasedModal({
             <X size={16} />
           </button>
         </div>
+
+        {queueRunway?.status === 'saturated' && (
+          <div style={{ fontSize: '11px', padding: '10px 12px', borderRadius: '8px', backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#F87171' }}>
+            <strong>🛑 Dur ve Düşün:</strong> Kitaplığında zaten <strong>{queueRunway.estimatedMonths} aylık</strong> ({queueRunway.unreadBookCount} kitap / {queueRunway.unreadPages.toLocaleString('tr-TR')} sayfa) okunmamış stok var. Bu kitabı bugün alırsan sırası tahmini <strong>{queueRunway.estimatedClearDate}</strong> tarihinde gelecek. Yine de almak istiyorsan aşağıdan onaylayabilirsin.
+          </div>
+        )}
 
         {errorMessage && (
           <div style={{ fontSize: '11px', padding: '8px 10px', borderRadius: '8px', backgroundColor: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#F87171' }}>

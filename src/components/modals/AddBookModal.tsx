@@ -4,15 +4,17 @@ import LiveBarcodeScannerModal from './LiveBarcodeScannerModal';
 import PageCalibrationModal from './PageCalibrationModal';
 import { BOOK_CATEGORIES, sortCategoriesInTurkish } from '@/lib/book-categories';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
+import type { ReadingQueueRunway } from '@/lib/reading-coach';
 
 interface AddBookModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (msg: string) => void;
   onOpenBookDetail?: (book: any) => void;
+  queueRunway?: ReadingQueueRunway;
 }
 
-export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDetail }: AddBookModalProps) {
+export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDetail, queueRunway }: AddBookModalProps) {
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [publisher, setPublisher] = useState('');
@@ -903,6 +905,44 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                     <option value="completed" style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>✅ Tamamlandı</option>
                   </select>
                 </div>
+
+                {queueRunway?.status === 'saturated' && (status === 'wishlist' || status === 'reading') && (
+                  <div
+                    style={{
+                      gridColumn: '1 / -1',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(239, 68, 68, 0.35)',
+                      backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
+                  >
+                    <div style={{ fontSize: '11px', fontWeight: 800, color: '#F87171' }}>
+                      🛑 Dur ve Düşün: Kitaplığında zaten {queueRunway.estimatedMonths} aylık ({queueRunway.unreadBookCount} kitap) okunmamış stok var.
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span>Bu kitabı şimdi alırsan sırası tahmini {queueRunway.estimatedClearDate} tarihinde gelecek.</span>
+                      <button
+                        type="button"
+                        onClick={() => setStatus('to_buy')}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '7px',
+                          border: '1px solid rgba(14, 165, 233, 0.4)',
+                          backgroundColor: 'rgba(14, 165, 233, 0.15)',
+                          color: '#38BDF8',
+                          fontSize: '11px',
+                          fontWeight: 800,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        🛒 Alınacaklara Park Et
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div style={{ minWidth: 0 }}>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>Kitap Formatı</label>

@@ -10,7 +10,7 @@ import { eq, or, and, inArray } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { calculateCreditCardSchedule, localYYYYMMDD } from '@/lib/bill-schedule';
 import { getTodayTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
-import { calculateReadingCoachState } from '@/lib/reading-coach';
+import { calculateReadingCoachState, calculateReadingQueueRunway } from '@/lib/reading-coach';
 
 interface Notification {
   id: string;
@@ -364,6 +364,25 @@ export async function GET() {
             icon: '📖',
             days_left: 0,
             priority: 'warning',
+            due_date: coach.todayDate
+          });
+        }
+
+        const queueRunway = calculateReadingQueueRunway({
+          books: userBooks,
+          coach
+        });
+        if (queueRunway.status === 'buy_window_open' && queueRunway.toBuyCount > 0) {
+          notifications.push({
+            id: `reading-buy-window-${coach.todayDate}`,
+            title: 'Yeni Kitap Alım Penceresi Açıldı',
+            subtitle: queueRunway.estimatedDays > 0
+              ? `Mevcut kitaplığın ~${queueRunway.estimatedDays} güne bitiyor. Alınacaklar listendeki ${queueRunway.toBuyCount} kitaba göz atabilirsin.`
+              : `Okunacak kitap stoğun tükendi. Alınacaklar listendeki ${queueRunway.toBuyCount} kitaba göz atabilirsin.`,
+            module: 'Kütüphane',
+            icon: '🛒',
+            days_left: queueRunway.estimatedDays,
+            priority: 'info',
             due_date: coach.todayDate
           });
         }
