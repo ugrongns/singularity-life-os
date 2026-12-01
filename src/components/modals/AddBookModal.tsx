@@ -21,7 +21,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
   const [category, setCategory] = useState('Kişisel Gelişim');
   const [totalPages, setTotalPages] = useState('');
   const [currentPage, setCurrentPage] = useState('0');
-  const [status, setStatus] = useState<'reading' | 'wishlist' | 'completed'>('wishlist');
+  const [status, setStatus] = useState<'reading' | 'wishlist' | 'completed' | 'to_buy'>('wishlist');
   const [format, setFormat] = useState<'physical' | 'ebook' | 'audiobook'>('physical');
   const [shelfLocation, setShelfLocation] = useState('');
   const [wordsPerPage, setWordsPerPage] = useState('250');
@@ -898,6 +898,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                     }}
                   >
                     <option value="wishlist" style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>📌 Okunacak</option>
+                    <option value="to_buy" style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>🛒 Alınacaklar</option>
                     <option value="reading" style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>📖 Okunuyor</option>
                     <option value="completed" style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>✅ Tamamlandı</option>
                   </select>

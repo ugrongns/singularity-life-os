@@ -24,6 +24,9 @@ interface Book {
   purchased_date?: string;
   purchased_from?: string;
   purchase_price?: number;
+  purchase_url?: string;
+  priority?: 'high' | 'medium' | 'low';
+  estimated_price?: number;
   notes?: string;
   is_lent_out?: number;
   lent_to_name?: string;
@@ -43,9 +46,10 @@ interface BookDetailModalProps {
   onClose: () => void;
   onSuccess: (msg?: string) => void;
   onOpenSession?: (bookId: string) => void;
+  onOpenMarkPurchased?: (book: Book) => void;
 }
 
-export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOpenSession }: BookDetailModalProps) {
+export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOpenSession, onOpenMarkPurchased }: BookDetailModalProps) {
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [publisher, setPublisher] = useState('');
@@ -75,6 +79,9 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
   const [purchasedFrom, setPurchasedFrom] = useState('');
   const [purchasePrice, setPurchasePrice] = useState<number | ''>('');
   const [purchasedDate, setPurchasedDate] = useState('');
+  const [purchaseUrl, setPurchaseUrl] = useState('');
+  const [priority, setPriority] = useState<'high' | 'medium' | 'low'>('medium');
+  const [estimatedPrice, setEstimatedPrice] = useState<number | ''>('');
   const [startDate, setStartDate] = useState('');
   const [finishDate, setFinishDate] = useState('');
   const [notes, setNotes] = useState('');
@@ -119,6 +126,9 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
       setPurchasedFrom(book.purchased_from || '');
       setPurchasePrice(book.purchase_price ?? '');
       setPurchasedDate(book.purchased_date || '');
+      setPurchaseUrl(book.purchase_url || '');
+      setPriority(book.priority || 'medium');
+      setEstimatedPrice(book.estimated_price ?? '');
       setStartDate(book.start_date || '');
       setFinishDate(book.finish_date || '');
       setNotes(book.notes || '');
@@ -178,6 +188,9 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
           purchased_from: purchasedFrom.trim(),
           purchase_price: purchasePrice !== '' ? Number(purchasePrice) : null,
           purchased_date: purchasedDate || null,
+          purchase_url: purchaseUrl.trim() || null,
+          priority,
+          estimated_price: estimatedPrice !== '' ? Number(estimatedPrice) : null,
           start_date: startDate || null,
           finish_date: finishDate || null,
           notes: notes.trim(),
@@ -535,6 +548,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
                   style={{ width: '100%', padding: '7px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px', background: 'var(--surface)', color: 'var(--text-main)' }}
                 >
                   <option value="wishlist">📌 Okunacak</option>
+                  <option value="to_buy">🛒 Alınacaklar</option>
                   <option value="reading">📖 Okunuyor</option>
                   <option value="completed">🏆 Tamamlandı</option>
                 </select>
@@ -834,6 +848,95 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
               </div>
             )}
           </div>
+
+          {/* Alınacaklar Listesi Alanları */}
+          {status === 'to_buy' && (
+            <div style={{ padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid rgba(14, 165, 233, 0.3)', backgroundColor: 'rgba(14, 165, 233, 0.06)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#38BDF8' }}>🛒 Alınacaklar Listesi Bilgileri</span>
+                {onOpenMarkPurchased && book && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenMarkPurchased(book);
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                      color: '#10B981',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    ✅ Satın Alındı
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <div>
+                  <label style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>ÖNCELİK</label>
+                  <select
+                    value={priority}
+                    onChange={e => setPriority(e.target.value as 'high' | 'medium' | 'low')}
+                    style={{ width: '100%', padding: '7px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                  >
+                    <option value="high">🔴 Yüksek</option>
+                    <option value="medium">🟡 Orta</option>
+                    <option value="low">⚪ Düşük</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>TAHMİNİ FİYAT (₺)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={estimatedPrice}
+                    onChange={e => setEstimatedPrice(e.target.value === '' ? '' : Number(e.target.value))}
+                    placeholder="Örn: 240"
+                    style={{ width: '100%', padding: '7px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>SATIŞ LİNKİ</label>
+                <div style={{ display: 'flex', gap: '6px', marginTop: '2px' }}>
+                  <input
+                    type="url"
+                    value={purchaseUrl}
+                    onChange={e => setPurchaseUrl(e.target.value)}
+                    placeholder="https://..."
+                    style={{ flex: 1, padding: '7px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', background: 'var(--surface)', color: 'var(--text-main)' }}
+                  />
+                  {purchaseUrl.trim() && (
+                    <a
+                      href={purchaseUrl.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        padding: '0 10px',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid rgba(14, 165, 233, 0.35)',
+                        backgroundColor: 'rgba(14, 165, 233, 0.12)',
+                        color: '#38BDF8',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        textDecoration: 'none'
+                      }}
+                    >
+                      Aç ↗
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Butonlar */}
           <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>

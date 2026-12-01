@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { BookOpen, Clock, Zap, Trophy, Edit3, Check, Bookmark, ChevronLeft, ChevronRight } from 'lucide-react';
+import { BookOpen, Clock, Zap, Trophy, Edit3, Check, Bookmark, ChevronLeft, ChevronRight, Target, Sparkles, AlertTriangle } from 'lucide-react';
 import { getTodayTurkeyDate, shiftTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
+import type { ReadingCoachState } from '@/lib/reading-coach';
 
 interface HeroBook {
   id: string;
@@ -24,11 +25,15 @@ interface HeroBook {
 interface LibraryHeroProps {
   profile: {
     yearly_target_books: number;
+    monthly_target_books?: number;
+    daily_target_pages?: number;
+    evaluation_window_days?: number;
     completedBooksCount: number;
     targetProgressPercent: number;
     calibrated_avg_wpm: number;
     avgMinutesPerPage: string;
   };
+  coach?: ReadingCoachState;
   activeBook?: HeroBook;
   activeBooks?: HeroBook[];
   onOpenSession: (bookId?: string) => void;
@@ -39,6 +44,7 @@ interface LibraryHeroProps {
 
 export default function LibraryHeroCard({
   profile,
+  coach,
   activeBook,
   activeBooks,
   onOpenSession,
@@ -73,6 +79,11 @@ export default function LibraryHeroCard({
 
   const [isEditingTarget, setIsEditingTarget] = useState(false);
   const [targetInput, setTargetInput] = useState(String(profile.yearly_target_books || 24));
+  const [monthlyTargetInput, setMonthlyTargetInput] = useState(String(profile.monthly_target_books || 2));
+  const [dailyTargetInput, setDailyTargetInput] = useState(String(profile.daily_target_pages || 30));
+  const [windowDaysInput, setWindowDaysInput] = useState(String(profile.evaluation_window_days || 7));
+  const [customCoachTarget, setCustomCoachTarget] = useState('');
+  const [savingCoachAction, setSavingCoachAction] = useState(false);
   const [savingTarget, setSavingTarget] = useState(false);
   const todayTr = getTodayTurkeyDate();
   const currentYear = todayTr.slice(0, 4);
@@ -87,7 +98,10 @@ export default function LibraryHeroCard({
 
   useEffect(() => {
     setTargetInput(String(profile.yearly_target_books || 24));
-  }, [profile.yearly_target_books]);
+    setMonthlyTargetInput(String(profile.monthly_target_books || 2));
+    setDailyTargetInput(String(profile.daily_target_pages || 30));
+    setWindowDaysInput(String(profile.evaluation_window_days || 7));
+  }, [profile.yearly_target_books, profile.monthly_target_books, profile.daily_target_pages, profile.evaluation_window_days]);
 
   const percent = currentBook
     ? (currentBook.eta?.progressPercent ?? (currentBook.total_pages > 0 ? Math.min(100, Math.round((currentBook.current_page / currentBook.total_pages) * 100)) : 0))
@@ -105,17 +119,40 @@ export default function LibraryHeroCard({
 
   const handleSaveTarget = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = parseInt(targetInput, 10);
-    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 500) {
+    const parsedYearly = parseInt(targetInput, 10);
+    const parsedMonthly = parseInt(monthlyTargetInput, 10);
+    const parsedDaily = parseInt(dailyTargetInput, 10);
+    const parsedWindow = parseInt(windowDaysInput, 10);
+
+    if (!Number.isFinite(parsedYearly) || parsedYearly < 1 || parsedYearly > 500) {
       if (onUpdate) onUpdate('⚠️ Yıllık hedef 1 ile 500 arasında olmalıdır.');
       return;
     }
+    if (!Number.isFinite(parsedMonthly) || parsedMonthly < 1 || parsedMonthly > 100) {
+      if (onUpdate) onUpdate('⚠️ Aylık hedef 1 ile 100 arasında olmalıdır.');
+      return;
+    }
+    if (!Number.isFinite(parsedDaily) || parsedDaily < 1 || parsedDaily > 500) {
+      if (onUpdate) onUpdate('⚠️ Günlük sayfa hedefi 1 ile 500 arasında olmalıdır.');
+      return;
+    }
+    if (!Number.isFinite(parsedWindow) || parsedWindow < 3 || parsedWindow > 90) {
+      if (onUpdate) onUpdate('⚠️ Değerlendirme süresi 3 ile 90 gün arasında olmalıdır.');
+      return;
+    }
+
     setSavingTarget(true);
     try {
       const res = await fetch('/api/library', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'update_target', yearly_target_books: parsed })
+        body: JSON.stringify({
+          action: 'update_targets',
+          yearly_target_books: parsedYearly,
+          monthly_target_books: parsedMonthly,
+          daily_target_pages: parsedDaily,
+          evaluation_window_days: parsedWindow
+        })
       });
       const json = await res.json();
       if (json.success) {
@@ -129,6 +166,56 @@ export default function LibraryHeroCard({
       if (onUpdate) onUpdate('Hedef güncellenirken bağlantı hatası oluştu.');
     } finally {
       setSavingTarget(false);
+    }
+  };
+
+  const handleApplyCoachDailyTarget = async (newDailyPages: number) => {
+    if (!Number.isFinite(newDailyPages) || newDailyPages < 1 || newDailyPages > 500) {
+      if (onUpdate) onUpdate('⚠️ Günlük sayfa hedefi 1 ile 500 arasında olmalıdır.');
+      return;
+    }
+    setSavingCoachAction(true);
+    try {
+      const res = await fetch('/api/library', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_targets',
+          daily_target_pages: Math.round(newDailyPages)
+        })
+      });
+      const json = await res.json();
+      if (json.success) {
+        setCustomCoachTarget('');
+        if (onUpdate) onUpdate(json.message);
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      } else if (onUpdate) {
+        onUpdate(json.error || 'Hedef güncellenemedi.');
+      }
+    } catch {
+      if (onUpdate) onUpdate('Bağlantı hatası oluştu.');
+    } finally {
+      setSavingCoachAction(false);
+    }
+  };
+
+  const handleDismissCoach = async () => {
+    setSavingCoachAction(true);
+    try {
+      const res = await fetch('/api/library', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'dismiss_coach' })
+      });
+      const json = await res.json();
+      if (json.success) {
+        if (onUpdate) onUpdate(json.message);
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      }
+    } catch {
+      if (onUpdate) onUpdate('Bağlantı hatası oluştu.');
+    } finally {
+      setSavingCoachAction(false);
     }
   };
 
@@ -824,6 +911,351 @@ export default function LibraryHeroCard({
           </div>
         </div>
       </div>
+
+      {/* GÜNLÜK SAYFA + AYLIK KİTAP HEDEF ŞERİDİ */}
+      <div
+        style={{
+          marginTop: '14px',
+          paddingTop: '12px',
+          borderTop: '1px solid var(--border)',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: '10px'
+        }}
+      >
+        {/* Günlük Sayfa & Süre */}
+        <div
+          style={{
+            backgroundColor: 'rgba(14, 165, 233, 0.06)',
+            border: '1px solid rgba(14, 165, 233, 0.2)',
+            borderRadius: 'var(--radius-md)',
+            padding: '10px 12px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+              <Target size={13} color="#38BDF8" />
+              Bugünkü Okuma
+            </span>
+            <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
+              ⏱ {coach?.todayMinutes ?? 0} dk
+            </span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--text-main)' }}>
+              {coach?.todayPages ?? 0} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {coach?.dailyTargetPages ?? profile.daily_target_pages ?? 30} sayfa</span>
+            </span>
+            <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#38BDF8' }}>
+              %{coach?.todayProgressPercent ?? 0}
+            </span>
+          </div>
+          <div style={{ height: '5px', backgroundColor: 'rgba(14, 165, 233, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
+            <div
+              style={{
+                width: `${coach?.todayProgressPercent ?? 0}%`,
+                height: '100%',
+                backgroundColor: '#38BDF8',
+                borderRadius: '999px',
+                transition: 'width 0.4s ease'
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Aylık Kitap Hedefi */}
+        <div
+          style={{
+            backgroundColor: 'rgba(245, 158, 11, 0.06)',
+            border: '1px solid rgba(245, 158, 11, 0.2)',
+            borderRadius: 'var(--radius-md)',
+            padding: '10px 12px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 800, color: '#F59E0B', textTransform: 'uppercase' }}>
+              <BookOpen size={13} color="#F59E0B" />
+              Bu Ayın Hedefi
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsEditingTarget(!isEditingTarget)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--text-muted)',
+                fontSize: '10px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: 0
+              }}
+            >
+              <Edit3 size={11} />
+              <span>{isEditingTarget ? 'Kapat' : 'Hedefleri Düzenle'}</span>
+            </button>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--text-main)' }}>
+              {coach?.monthlyCompletedCount ?? 0} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {coach?.monthlyTargetBooks ?? profile.monthly_target_books ?? 2} kitap</span>
+            </span>
+            <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#F59E0B' }}>
+              %{coach?.monthlyProgressPercent ?? 0}
+            </span>
+          </div>
+          <div style={{ height: '5px', backgroundColor: 'rgba(245, 158, 11, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
+            <div
+              style={{
+                width: `${coach?.monthlyProgressPercent ?? 0}%`,
+                height: '100%',
+                backgroundColor: '#F59E0B',
+                borderRadius: '999px',
+                transition: 'width 0.4s ease'
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* GENİŞLETİLEBİLİR ÜÇLÜ HEDEF & TAKİP SÜRESİ FORMU */}
+      {isEditingTarget && (
+        <form
+          onSubmit={handleSaveTarget}
+          style={{
+            marginTop: '12px',
+            padding: '12px',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px'
+          }}
+        >
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '3px' }}>
+                GÜNLÜK SAYFA HEDEFİ
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={dailyTargetInput}
+                onChange={e => setDailyTargetInput(e.target.value)}
+                style={{ width: '100%', padding: '6px 8px', fontSize: '12px', fontWeight: 700, borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-main)' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '3px' }}>
+                AYLIK KİTAP HEDEFİ
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={monthlyTargetInput}
+                onChange={e => setMonthlyTargetInput(e.target.value)}
+                style={{ width: '100%', padding: '6px 8px', fontSize: '12px', fontWeight: 700, borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-main)' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '3px' }}>
+                YILLIK KİTAP HEDEFİ
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={targetInput}
+                onChange={e => setTargetInput(e.target.value)}
+                style={{ width: '100%', padding: '6px 8px', fontSize: '12px', fontWeight: 700, borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-main)' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '3px' }}>
+                DEĞERLENDİRME SÜRESİ (GÜN)
+              </label>
+              <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                {[7, 14, 21, 30].map(d => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setWindowDaysInput(String(d))}
+                    style={{
+                      padding: '5px 7px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      borderRadius: '6px',
+                      border: Number(windowDaysInput) === d ? '1px solid #6366F1' : '1px solid var(--border)',
+                      background: Number(windowDaysInput) === d ? 'rgba(99, 102, 241, 0.15)' : 'var(--surface)',
+                      color: Number(windowDaysInput) === d ? '#818CF8' : 'var(--text-muted)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {d}
+                  </button>
+                ))}
+                <input
+                  type="number"
+                  min={3}
+                  max={90}
+                  value={windowDaysInput}
+                  onChange={e => setWindowDaysInput(e.target.value)}
+                  style={{ width: '52px', padding: '5px 6px', fontSize: '11px', fontWeight: 700, borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-main)' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              💡 Günde <strong>{Number(dailyTargetInput) || 0}</strong> sayfa ile ayda yaklaşık <strong>{Math.max(1, Math.round(((Number(dailyTargetInput) || 0) * 30) / 250))}</strong>, yılda <strong>{Math.max(1, Math.round(((Number(dailyTargetInput) || 0) * 365) / 250))}</strong> ortalama kitap bitirebilirsiniz.
+            </span>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => setIsEditingTarget(false)}
+                style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 700, borderRadius: '6px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer' }}
+              >
+                İptal
+              </button>
+              <button
+                type="submit"
+                disabled={savingTarget}
+                style={{ padding: '6px 14px', fontSize: '11px', fontWeight: 800, borderRadius: '6px', border: 'none', background: '#10B981', color: '#fff', cursor: 'pointer' }}
+              >
+                {savingTarget ? 'Kaydediliyor...' : '✓ Hedefleri Kaydet'}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* ADAPTİF OKUMA KOÇU UYARI KARTI (±%20 SAPMA) */}
+      {coach && !coach.isDismissed && coach.status !== 'on_track' && (
+        <div
+          style={{
+            marginTop: '12px',
+            padding: '12px 14px',
+            borderRadius: 'var(--radius-md)',
+            border: coach.status === 'above'
+              ? '1px solid rgba(16, 185, 129, 0.35)'
+              : '1px solid rgba(245, 158, 11, 0.35)',
+            backgroundColor: coach.status === 'above'
+              ? 'rgba(16, 185, 129, 0.07)'
+              : 'rgba(245, 158, 11, 0.07)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+              {coach.status === 'above' ? (
+                <Sparkles size={16} color="#10B981" style={{ marginTop: '2px', flexShrink: 0 }} />
+              ) : (
+                <AlertTriangle size={16} color="#F59E0B" style={{ marginTop: '2px', flexShrink: 0 }} />
+              )}
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
+                  {coach.status === 'above'
+                    ? `Son ${coach.evaluationWindowDays} gün boyunca hedefinin ortalama ${coach.deltaPages} sayfa (%${coach.deviationPercent}) üzerinde okudun! (Ort: ${coach.windowAvgPages} sf/gün)`
+                    : `Son ${coach.evaluationWindowDays} gün boyunca hedefinin ortalama ${Math.abs(coach.deltaPages)} sayfa (%${Math.abs(coach.deviationPercent)}) altında okuyorsun (Ort: ${coach.windowAvgPages} sf/gün), daha çok okumalısın.`}
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  {coach.status === 'above'
+                    ? 'Günlük sayfa hedefini aşağıdaki önerilerden biriyle veya kendi belirleyeceğin bir değerle güncelleyebilirsin:'
+                    : 'Ritmi yakalamak için hemen kısa bir okuma seansı açabilir veya bu periyotluk erteleyebilirsin.'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {coach.status === 'above' && coach.suggestions ? (
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                disabled={savingCoachAction}
+                onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.conservative)}
+                style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid rgba(16, 185, 129, 0.35)', backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                Temkinli: {coach.suggestions.conservative} sf
+              </button>
+              <button
+                type="button"
+                disabled={savingCoachAction}
+                onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.average)}
+                style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#10B981', color: '#ffffff', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                Ortalaman (Merkez): {coach.suggestions.average} sf
+              </button>
+              <button
+                type="button"
+                disabled={savingCoachAction}
+                onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.stretch)}
+                style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid rgba(99, 102, 241, 0.35)', backgroundColor: 'rgba(99, 102, 241, 0.12)', color: '#A5B4FC', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                Meydan Okuma: {coach.suggestions.stretch} sf
+              </button>
+
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={customCoachTarget}
+                  onChange={e => setCustomCoachTarget(e.target.value)}
+                  placeholder="Özel sf"
+                  style={{ width: '74px', padding: '5px 8px', fontSize: '11px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-main)' }}
+                />
+                <button
+                  type="button"
+                  disabled={savingCoachAction || !customCoachTarget}
+                  onClick={() => handleApplyCoachDailyTarget(parseInt(customCoachTarget, 10))}
+                  style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text-main)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Uygula
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={savingCoachAction}
+                onClick={handleDismissCoach}
+                style={{ marginLeft: 'auto', padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Şimdilik Kalsın
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => onOpenSession(currentBook?.id)}
+                style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#F59E0B', color: '#000000', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                📖 Okuma Seansı Başlat
+              </button>
+              <button
+                type="button"
+                disabled={savingCoachAction}
+                onClick={handleDismissCoach}
+                style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Şimdilik Kalsın
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

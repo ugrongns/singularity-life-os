@@ -7,7 +7,10 @@ import {
   Plus,
   Clock,
   Settings,
-  BookOpen
+  BookOpen,
+  ExternalLink,
+  CheckCircle2,
+  ShoppingCart
 } from 'lucide-react';
 import BookDetailModal from '@/components/modals/BookDetailModal';
 
@@ -31,6 +34,10 @@ export interface Book {
   purchased_date?: string;
   purchased_from?: string;
   purchase_price?: number;
+  purchase_url?: string;
+  priority?: 'high' | 'medium' | 'low';
+  estimated_price?: number;
+  is_family_shared?: number;
   notes?: string;
   is_lent_out?: number;
   lent_to_name?: string;
@@ -48,35 +55,47 @@ interface BookShelfProps {
   books: Book[];
   onQuickPageUpdate?: (bookId: string, newPage: number) => void;
   onOpenAddBookModal: () => void;
+  onOpenAddToBuyModal?: () => void;
+  onOpenMarkPurchasedModal?: (book: Book) => void;
   onOpenSessionForBook?: (bookId: string) => void;
   onToggleLent?: (bookId: string, isLent: boolean) => void;
   onUpdate?: (msg?: string) => void;
 }
 
+const PRIORITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
+
 export default function BookShelfList({
   books,
   onOpenAddBookModal,
+  onOpenAddToBuyModal,
+  onOpenMarkPurchasedModal,
   onOpenSessionForBook,
   onUpdate
 }: BookShelfProps) {
-  const [activeTab, setActiveTab] = useState<'reading' | 'all' | 'completed' | 'wishlist' | 'lent'>('reading');
+  const [activeTab, setActiveTab] = useState<'reading' | 'all' | 'completed' | 'wishlist' | 'to_buy' | 'lent'>('reading');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedBookDetail, setSelectedBookDetail] = useState<Book | null>(null);
   const [hoveredBookId, setHoveredBookId] = useState<string | null>(null);
 
-  const readingBooks = books.filter(b => b.status === 'reading' && !b.is_lent_out);
-  const completedBooks = books.filter(b => b.status === 'completed');
-  const wishlistBooks = books.filter(b => b.status === 'wishlist');
-  const lentBooks = books.filter(b => b.is_lent_out === 1);
+  const ownedBooks = books.filter(b => b.status !== 'to_buy');
+  const readingBooks = ownedBooks.filter(b => b.status === 'reading' && !b.is_lent_out);
+  const completedBooks = ownedBooks.filter(b => b.status === 'completed');
+  const wishlistBooks = ownedBooks.filter(b => b.status === 'wishlist');
+  const toBuyBooks = books
+    .filter(b => b.status === 'to_buy')
+    .sort((a, b) => (PRIORITY_ORDER[a.priority || 'medium'] ?? 1) - (PRIORITY_ORDER[b.priority || 'medium'] ?? 1));
+  const lentBooks = ownedBooks.filter(b => b.is_lent_out === 1);
 
   const currentList = activeTab === 'all'
-    ? books
+    ? ownedBooks
     : activeTab === 'reading'
     ? readingBooks
     : activeTab === 'completed'
     ? completedBooks
     : activeTab === 'wishlist'
     ? wishlistBooks
+    : activeTab === 'to_buy'
+    ? toBuyBooks
     : lentBooks;
 
   return (
@@ -104,7 +123,7 @@ export default function BookShelfList({
               Kitaplığım & Okuma Rafları
             </h2>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              Toplam {books.length} Eser • {completedBooks.length} Tamamlandı
+              Toplam {ownedBooks.length} Eser • {completedBooks.length} Tamamlandı • {toBuyBooks.length} Alınacak
             </div>
           </div>
         </div>
@@ -168,6 +187,34 @@ export default function BookShelfList({
             </button>
           </div>
 
+          {/* Hızlı Alınacak Ekle Butonu */}
+          {onOpenAddToBuyModal && (
+            <button
+              type="button"
+              onClick={onOpenAddToBuyModal}
+              style={{
+                height: '34px',
+                padding: '6px 12px',
+                fontSize: '12px',
+                fontWeight: 800,
+                background: activeTab === 'to_buy'
+                  ? 'linear-gradient(135deg, #0EA5E9 0%, #6366F1 100%)'
+                  : 'rgba(14, 165, 233, 0.12)',
+                border: activeTab === 'to_buy' ? 'none' : '1px solid rgba(14, 165, 233, 0.35)',
+                color: activeTab === 'to_buy' ? '#ffffff' : '#38BDF8',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              <ShoppingCart size={14} />
+              <span>Alınacak Ekle</span>
+            </button>
+          )}
+
           {/* Yeni Kitap Ekle Butonu */}
           <button
             type="button"
@@ -212,9 +259,10 @@ export default function BookShelfList({
       >
         {[
           { id: 'reading', label: '📖 Okunuyor', count: readingBooks.length, color: '#6366F1' },
-          { id: 'all', label: '📚 Tümü', count: books.length, color: 'var(--text-main)' },
+          { id: 'all', label: '📚 Tümü', count: ownedBooks.length, color: 'var(--text-main)' },
           { id: 'completed', label: '🏆 Tamamlandı', count: completedBooks.length, color: '#10B981' },
           { id: 'wishlist', label: '📌 Okunacak', count: wishlistBooks.length, color: '#F59E0B' },
+          { id: 'to_buy', label: '🛒 Alınacaklar', count: toBuyBooks.length, color: '#0EA5E9' },
           { id: 'lent', label: '🤝 Emanet', count: lentBooks.length, color: '#EC4899' }
         ].map(tab => {
           const isSelected = activeTab === tab.id;
@@ -270,22 +318,26 @@ export default function BookShelfList({
             border: '1px dashed var(--border)'
           }}
         >
-          <div style={{ fontSize: '36px', marginBottom: '8px' }}>📚</div>
+          <div style={{ fontSize: '36px', marginBottom: '8px' }}>{activeTab === 'to_buy' ? '🛒' : '📚'}</div>
           <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)' }}>
-            Bu Rafta Henüz Kitap Bulunmuyor
+            {activeTab === 'to_buy' ? 'Alınacaklar Listeniz Henüz Boş' : 'Bu Rafta Henüz Kitap Bulunmuyor'}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px', marginBottom: '16px', maxWidth: '360px', margin: '4px auto 16px' }}>
-            ISBN barkodunu okutarak veya başlık aramasıyla kütüphanenize yeni eserler ekleyebilirsiniz.
+            {activeTab === 'to_buy'
+              ? 'Satış linkini yapıştırarak veya yalnızca kitap ve yazar adını yazarak alınacak kitaplarınızı ekleyebilirsiniz.'
+              : 'ISBN barkodunu okutarak veya başlık aramasıyla kütüphanenize yeni eserler ekleyebilirsiniz.'}
           </div>
           <button
             type="button"
             className="btn-primary"
-            onClick={onOpenAddBookModal}
+            onClick={activeTab === 'to_buy' && onOpenAddToBuyModal ? onOpenAddToBuyModal : onOpenAddBookModal}
             style={{
               padding: '8px 18px',
               fontSize: '12px',
               fontWeight: 800,
-              background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+              background: activeTab === 'to_buy'
+                ? 'linear-gradient(135deg, #0EA5E9 0%, #6366F1 100%)'
+                : 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
@@ -293,7 +345,7 @@ export default function BookShelfList({
             }}
           >
             <Plus size={14} />
-            <span>Kitap Ekle / Tara</span>
+            <span>{activeTab === 'to_buy' ? 'Alınacak Kitap Ekle' : 'Kitap Ekle / Tara'}</span>
           </button>
         </div>
       ) : viewMode === 'grid' ? (
@@ -377,7 +429,7 @@ export default function BookShelfList({
                   )}
 
                   {/* İlerleme Çubuğu (Kapağın en alt kenarında) */}
-                  {book.status !== 'wishlist' && (
+                  {book.status !== 'wishlist' && book.status !== 'to_buy' && (
                     <div
                       style={{
                         position: 'absolute',
@@ -556,7 +608,72 @@ export default function BookShelfList({
                       marginTop: '4px'
                     }}
                   >
-                    {book.status === 'wishlist' ? (
+                    {book.status === 'to_buy' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', width: '100%' }} onClick={e => e.stopPropagation()}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                          <span style={{
+                            color: book.priority === 'high' ? '#EF4444' : book.priority === 'low' ? 'var(--text-muted)' : '#F59E0B',
+                            fontWeight: 800
+                          }}>
+                            {book.priority === 'high' ? '🔴 Yüksek' : book.priority === 'low' ? '⚪ Düşük' : '🟡 Orta'}
+                          </span>
+                          {typeof book.estimated_price === 'number' && book.estimated_price > 0 && (
+                            <span className="tabular-nums" style={{ fontWeight: 700, color: '#38BDF8' }}>
+                              ~{book.estimated_price.toLocaleString('tr-TR')} ₺
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                          {book.purchase_url && (
+                            <a
+                              href={book.purchase_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                padding: '3px 6px',
+                                borderRadius: '5px',
+                                border: '1px solid rgba(14, 165, 233, 0.35)',
+                                backgroundColor: 'rgba(14, 165, 233, 0.1)',
+                                color: '#38BDF8',
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                textDecoration: 'none'
+                              }}
+                            >
+                              <ExternalLink size={10} />
+                              Link
+                            </a>
+                          )}
+                          {onOpenMarkPurchasedModal && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenMarkPurchasedModal(book)}
+                              style={{
+                                flex: 1,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '3px',
+                                padding: '3px 6px',
+                                borderRadius: '5px',
+                                border: '1px solid rgba(16, 185, 129, 0.35)',
+                                backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                                color: '#10B981',
+                                fontSize: '10px',
+                                fontWeight: 800,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <CheckCircle2 size={10} />
+                              Alındı
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : book.status === 'wishlist' ? (
                       <span style={{ color: '#F59E0B', fontWeight: 700 }}>📌 İstek Listesi</span>
                     ) : (
                       <>
@@ -661,6 +778,17 @@ export default function BookShelfList({
                       <span style={{ fontSize: '10px', background: 'rgba(16, 185, 129, 0.15)', color: '#10B981', fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
                         ✓ Bitti
                       </span>
+                    ) : book.status === 'to_buy' ? (
+                      <span style={{
+                        fontSize: '10px',
+                        background: book.priority === 'high' ? 'rgba(239, 68, 68, 0.15)' : book.priority === 'low' ? 'var(--surface)' : 'rgba(245, 158, 11, 0.15)',
+                        color: book.priority === 'high' ? '#EF4444' : book.priority === 'low' ? 'var(--text-muted)' : '#F59E0B',
+                        fontWeight: 800,
+                        padding: '2px 8px',
+                        borderRadius: 'var(--radius-full)'
+                      }}>
+                        {book.priority === 'high' ? '🔴 Yüksek' : book.priority === 'low' ? '⚪ Düşük' : '🟡 Orta'}
+                      </span>
                     ) : book.status === 'wishlist' ? (
                       <span style={{ fontSize: '10px', background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B', fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
                         📌 Okunacak
@@ -674,7 +802,7 @@ export default function BookShelfList({
                 </div>
 
                 {/* İlerleme Çubuğu */}
-                {book.status !== 'wishlist' && (
+                {book.status !== 'wishlist' && book.status !== 'to_buy' && (
                   <div style={{ height: '5px', backgroundColor: 'rgba(99, 102, 241, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
                     <div
                       style={{
@@ -688,12 +816,71 @@ export default function BookShelfList({
                 )}
 
                 {/* Aksiyon Satırı */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px' }} onClick={e => e.stopPropagation()}>
-                  <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                    {book.current_page} / {book.total_pages} sayfa
-                  </span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', gap: '8px', flexWrap: 'wrap' }} onClick={e => e.stopPropagation()}>
+                  {book.status === 'to_buy' ? (
+                    <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      {typeof book.estimated_price === 'number' && book.estimated_price > 0 && (
+                        <strong className="tabular-nums" style={{ color: '#38BDF8' }}>
+                          ~{book.estimated_price.toLocaleString('tr-TR')} ₺
+                        </strong>
+                      )}
+                      {book.purchased_from && <span>🏪 {book.purchased_from}</span>}
+                      {book.notes && <span style={{ opacity: 0.85 }}>• {book.notes}</span>}
+                    </span>
+                  ) : (
+                    <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                      {book.current_page} / {book.total_pages} sayfa
+                    </span>
+                  )}
 
                   <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    {book.status === 'to_buy' && book.purchase_url && (
+                      <a
+                        href={book.purchase_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          height: '28px',
+                          padding: '4px 10px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          backgroundColor: 'rgba(14, 165, 233, 0.1)',
+                          color: '#38BDF8',
+                          border: '1px solid rgba(14, 165, 233, 0.35)',
+                          borderRadius: '6px',
+                          textDecoration: 'none',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
+                      >
+                        <ExternalLink size={12} />
+                        Satış Linki
+                      </a>
+                    )}
+                    {book.status === 'to_buy' && onOpenMarkPurchasedModal && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenMarkPurchasedModal(book)}
+                        style={{
+                          height: '28px',
+                          padding: '4px 10px',
+                          fontSize: '11px',
+                          fontWeight: 800,
+                          backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                          color: '#10B981',
+                          border: '1px solid rgba(16, 185, 129, 0.35)',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
+                      >
+                        <CheckCircle2 size={12} />
+                        Satın Alındı
+                      </button>
+                    )}
                     {book.status === 'reading' && !book.is_lent_out && (
                       <button
                         type="button"
@@ -754,6 +941,7 @@ export default function BookShelfList({
           book={books.find(b => b.id === selectedBookDetail.id) || selectedBookDetail}
           onClose={() => setSelectedBookDetail(null)}
           onOpenSession={(bId) => onOpenSessionForBook && onOpenSessionForBook(bId)}
+          onOpenMarkPurchased={onOpenMarkPurchasedModal}
           onSuccess={(msg) => {
             window.dispatchEvent(new CustomEvent('singularity-refresh'));
             if (onUpdate) onUpdate(msg);

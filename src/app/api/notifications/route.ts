@@ -3,12 +3,14 @@ import { db, initDatabase } from '@/db';
 import {
   digitalVaultItems, importantDates, petRecords,
   vehicleLegalReminders, homeMaintenanceRecords,
-  walletsAccounts, recurringBills, vehicles, transactions, categories
+  walletsAccounts, recurringBills, vehicles, transactions, categories,
+  userReadingProfile, readingSessions, books
 } from '@/db/schema';
 import { eq, or, and, inArray } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { calculateCreditCardSchedule, localYYYYMMDD } from '@/lib/bill-schedule';
 import { getTodayTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
+import { calculateReadingCoachState } from '@/lib/reading-coach';
 
 interface Notification {
   id: string;
@@ -325,6 +327,49 @@ export async function GET() {
           due_date: localYYYYMMDD(billDue)
         });
       }
+    }
+
+    // 7. Kütüphane — Adaptif Okuma Koçu (±%20 Hedef Sapması)
+    try {
+      const [readingProfiles, userSessions, userBooks] = await Promise.all([
+        db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, userId)).limit(1),
+        db.select().from(readingSessions).where(eq(readingSessions.user_id, userId)),
+        db.select().from(books).where(eq(books.user_id, userId))
+      ]);
+      const readingProfile = readingProfiles[0];
+      if (readingProfile && Array.isArray(userSessions) && Array.isArray(userBooks)) {
+        const coach = calculateReadingCoachState({
+          profile: readingProfile,
+          sessions: userSessions,
+          books: userBooks,
+          todayTr: getTodayTurkeyDate()
+        });
+        if (!coach.isDismissed && coach.status === 'above') {
+          notifications.push({
+            id: `reading-coach-above-${coach.todayDate}`,
+            title: `Okuma Hedefinin %${coach.deviationPercent} Üzerindesin!`,
+            subtitle: `Son ${coach.evaluationWindowDays} günde ort. ${coach.windowAvgPages} sf/gün okudun (Hedef: ${coach.dailyTargetPages} sf). Hedefini yükseltebilirsin.`,
+            module: 'Kütüphane',
+            icon: '🚀',
+            days_left: 0,
+            priority: 'info',
+            due_date: coach.todayDate
+          });
+        } else if (!coach.isDismissed && coach.status === 'below') {
+          notifications.push({
+            id: `reading-coach-below-${coach.todayDate}`,
+            title: `Okuma Hedefinin %${Math.abs(coach.deviationPercent)} Altındasın`,
+            subtitle: `Son ${coach.evaluationWindowDays} günde ort. ${coach.windowAvgPages} sf/gün okudun (Hedef: ${coach.dailyTargetPages} sf).`,
+            module: 'Kütüphane',
+            icon: '📖',
+            days_left: 0,
+            priority: 'warning',
+            due_date: coach.todayDate
+          });
+        }
+      }
+    } catch {
+      // Mevcut mock veya eksik tablo durumlarında diğer bildirimleri etkileme
     }
 
     // Tarihe göre sırala

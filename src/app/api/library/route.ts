@@ -3,7 +3,8 @@ import { db, initDatabase } from '@/db';
 import { books, userReadingProfile, readingSessions, bookQuotes } from '@/db/schema';
 import { eq, desc, or, and, sql } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
-import { getTodayTurkeyDate } from '@/lib/date-utils';
+import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
+import { calculateReadingCoachState } from '@/lib/reading-coach';
 
 function getVisibleBooksCondition(userId: string, familyId: string | null) {
   if (!familyId) return eq(books.user_id, userId);
@@ -22,6 +23,22 @@ function isSafeCoverUrl(url: string): boolean {
   return /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(trimmed);
 }
 
+function isSafePurchaseUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function normalizePriority(value: unknown): 'high' | 'medium' | 'low' {
+  if (value === 'high' || value === 'low' || value === 'medium') return value;
+  return 'medium';
+}
+
 export async function GET() {
   try {
     await initDatabase();
@@ -38,9 +55,20 @@ export async function GET() {
     const allSessions = await db.select().from(readingSessions).where(eq(readingSessions.user_id, userId));
     const profile = (await db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, userId)).limit(1))[0] || {
       yearly_target_books: 24,
+      monthly_target_books: 2,
+      daily_target_pages: 30,
+      evaluation_window_days: 7,
+      coach_dismissed_until: null,
       calibrated_avg_wpm: 220,
       avg_seconds_per_page: 84
     };
+
+    const coach = calculateReadingCoachState({
+      profile,
+      sessions: allSessions,
+      books: allBooks,
+      todayTr: getTodayTurkeyDate()
+    });
 
     const completedBooks = (allBooks).filter((b: any) => b.status === 'completed');
 
@@ -134,7 +162,8 @@ export async function GET() {
         },
         activeReadingBook,
         activeReadingBooks,
-        books: booksWithStats
+        books: booksWithStats,
+        coach
       }
     });
   } catch (error: any) {
@@ -176,21 +205,57 @@ export async function POST(req: Request) {
     const currentYear = todayTr.slice(0, 4);
     const familyId = user.family_id || `fam-${user.id}`;
 
-    // 0. Yıllık Okuma Hedefi Güncelleme
-    if (action === 'update_target') {
-      const parsedTarget = parseInt(body.yearly_target_books, 10);
-      if (!Number.isFinite(parsedTarget) || parsedTarget < 1 || parsedTarget > 500) {
+    // 0. Günlük / Aylık / Yıllık Okuma Hedefleri Güncelleme
+    if (action === 'update_target' || action === 'update_targets') {
+      const existing = (await db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, user.id)).limit(1))[0];
+
+      const nextYearly = body.yearly_target_books !== undefined
+        ? parseInt(body.yearly_target_books, 10)
+        : (existing?.yearly_target_books ?? 24);
+      const nextMonthly = body.monthly_target_books !== undefined
+        ? parseInt(body.monthly_target_books, 10)
+        : (existing?.monthly_target_books ?? 2);
+      const nextDaily = body.daily_target_pages !== undefined
+        ? parseInt(body.daily_target_pages, 10)
+        : (existing?.daily_target_pages ?? 30);
+      const nextWindow = body.evaluation_window_days !== undefined
+        ? parseInt(body.evaluation_window_days, 10)
+        : (existing?.evaluation_window_days ?? 7);
+
+      if (!Number.isFinite(nextYearly) || nextYearly < 1 || nextYearly > 500) {
         return NextResponse.json({ success: false, error: 'Yıllık okuma hedefi 1 ile 500 arasında olmalıdır.' }, { status: 400 });
       }
-      const existing = (await db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, user.id)).limit(1))[0];
+      if (!Number.isFinite(nextMonthly) || nextMonthly < 1 || nextMonthly > 100) {
+        return NextResponse.json({ success: false, error: 'Aylık okuma hedefi 1 ile 100 arasında olmalıdır.' }, { status: 400 });
+      }
+      if (!Number.isFinite(nextDaily) || nextDaily < 1 || nextDaily > 500) {
+        return NextResponse.json({ success: false, error: 'Günlük sayfa hedefi 1 ile 500 arasında olmalıdır.' }, { status: 400 });
+      }
+      if (!Number.isFinite(nextWindow) || nextWindow < 3 || nextWindow > 90) {
+        return NextResponse.json({ success: false, error: 'Değerlendirme süresi 3 ile 90 gün arasında olmalıdır.' }, { status: 400 });
+      }
+
+      const dismissedUntil = shiftTurkeyDate(todayTr, nextWindow);
+
       if (existing) {
         await db.update(userReadingProfile)
-          .set({ yearly_target_books: parsedTarget, updated_at: now })
+          .set({
+            yearly_target_books: nextYearly,
+            monthly_target_books: nextMonthly,
+            daily_target_pages: nextDaily,
+            evaluation_window_days: nextWindow,
+            coach_dismissed_until: dismissedUntil,
+            updated_at: now
+          })
           .where(eq(userReadingProfile.id, existing.id));
       } else {
         await db.insert(userReadingProfile).values({
           id: `urp-${user.id}`,
-          yearly_target_books: parsedTarget,
+          yearly_target_books: nextYearly,
+          monthly_target_books: nextMonthly,
+          daily_target_pages: nextDaily,
+          evaluation_window_days: nextWindow,
+          coach_dismissed_until: dismissedUntil,
           calibrated_avg_wpm: 220,
           avg_seconds_per_page: 84,
           user_id: user.id,
@@ -199,7 +264,42 @@ export async function POST(req: Request) {
           updated_at: now
         });
       }
-      return NextResponse.json({ success: true, message: `🎯 ${currentYear} yılı okuma hedefiniz ${parsedTarget} kitap olarak güncellendi!` });
+      return NextResponse.json({
+        success: true,
+        message: `🎯 Okuma hedefleriniz güncellendi! (Günlük: ${nextDaily} sf • Aylık: ${nextMonthly} kitap • ${currentYear}: ${nextYearly} kitap)`
+      });
+    }
+
+    // 0b. Adaptif Okuma Koçu Uyarısını Erteleme (Cooldown)
+    if (action === 'dismiss_coach') {
+      const existing = (await db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, user.id)).limit(1))[0];
+      const windowDays = Math.max(3, Math.min(90, existing?.evaluation_window_days ?? 7));
+      const dismissedUntil = shiftTurkeyDate(todayTr, windowDays);
+
+      if (existing) {
+        await db.update(userReadingProfile)
+          .set({ coach_dismissed_until: dismissedUntil, updated_at: now })
+          .where(eq(userReadingProfile.id, existing.id));
+      } else {
+        await db.insert(userReadingProfile).values({
+          id: `urp-${user.id}`,
+          yearly_target_books: 24,
+          monthly_target_books: 2,
+          daily_target_pages: 30,
+          evaluation_window_days: windowDays,
+          coach_dismissed_until: dismissedUntil,
+          calibrated_avg_wpm: 220,
+          avg_seconds_per_page: 84,
+          user_id: user.id,
+          family_id: familyId,
+          created_at: now,
+          updated_at: now
+        });
+      }
+      return NextResponse.json({
+        success: true,
+        message: `👍 Okuma koçu hatırlatması ${windowDays} gün boyunca ertelendi.`
+      });
     }
 
     // 1. Yeni Kitap Ekleme (Manuel veya Kamera / ISBN)
@@ -213,6 +313,9 @@ export async function POST(req: Request) {
       if (body.cover_url && typeof body.cover_url === 'string' && !isSafeCoverUrl(body.cover_url)) {
         return NextResponse.json({ success: false, error: 'Geçersiz kapak görseli bağlantısı.' }, { status: 400 });
       }
+      if (body.purchase_url && typeof body.purchase_url === 'string' && !isSafePurchaseUrl(body.purchase_url)) {
+        return NextResponse.json({ success: false, error: 'Geçersiz satın alma bağlantısı. Yalnızca http/https linkleri desteklenir.' }, { status: 400 });
+      }
 
       let parsedPurchasePrice: number | null = null;
       if (body.purchase_price !== undefined && body.purchase_price !== null && body.purchase_price !== '') {
@@ -222,6 +325,19 @@ export async function POST(req: Request) {
         }
         parsedPurchasePrice = numPrice;
       }
+
+      let parsedEstimatedPrice: number | null = null;
+      if (body.estimated_price !== undefined && body.estimated_price !== null && body.estimated_price !== '') {
+        const numEst = Number(body.estimated_price);
+        if (!Number.isFinite(numEst) || numEst < 0) {
+          return NextResponse.json({ success: false, error: 'Tahmini fiyat geçersiz.' }, { status: 400 });
+        }
+        parsedEstimatedPrice = numEst;
+      }
+
+      const safePriority = normalizePriority(body.priority);
+      const safeFamilyShared = body.is_family_shared === 0 || body.is_family_shared === false ? 0 : 1;
+      const cleanPurchaseUrl = typeof body.purchase_url === 'string' && body.purchase_url.trim() ? body.purchase_url.trim() : null;
 
       const { allow_duplicate } = body;
 
@@ -267,21 +383,26 @@ export async function POST(req: Request) {
             ? 'Okundu'
             : existingBook.status === 'reading'
             ? `Okunuyor (Sayfa ${existingBook.current_page} / ${existingBook.total_pages})`
-            : 'İstek Listesi';
+            : existingBook.status === 'to_buy'
+            ? 'Alınacaklar Listesi'
+            : 'Okunacak Rafı';
 
           return NextResponse.json({
             success: false,
             is_duplicate: true,
             existing_book: existingBook,
-            error: `"${existingBook.title}" adlı kitap zaten kütüphanenizde mevcut (${statusText} • Raf: ${existingBook.shelf_location || 'Belirtilmemiş'}). İkinci kopya olarak eklemek isterseniz lütfen onaylayın.`
+            error: `"${existingBook.title}" adlı kitap zaten kütüphanenizde mevcut (${statusText}${existingBook.shelf_location ? ` • Raf: ${existingBook.shelf_location}` : ''}). İkinci kopya olarak eklemek isterseniz lütfen onaylayın.`
           }, { status: 409 });
         }
       }
 
       const rawTotal = parseInt(total_pages, 10);
-      const total = Number.isFinite(rawTotal) && rawTotal >= 1 ? rawTotal : 200;
+      const isToBuy = status === 'to_buy';
+      const total = isToBuy
+        ? (Number.isFinite(rawTotal) && rawTotal >= 0 ? rawTotal : 0)
+        : (Number.isFinite(rawTotal) && rawTotal >= 1 ? rawTotal : 200);
       const rawCurr = parseInt(current_page, 10);
-      let curr = Number.isFinite(rawCurr) ? Math.min(total, Math.max(0, rawCurr)) : 0;
+      let curr = isToBuy ? 0 : (Number.isFinite(rawCurr) ? Math.min(total, Math.max(0, rawCurr)) : 0);
       const bookStatus = status || (curr >= total ? 'completed' : curr > 0 ? 'reading' : 'wishlist');
       if (bookStatus === 'completed' && curr < total) {
         curr = total;
@@ -296,12 +417,12 @@ export async function POST(req: Request) {
         id: bookId,
         title: cleanTitle,
         author: cleanAuthor,
-        publisher: (typeof publisher === 'string' && publisher.trim()) ? publisher.trim() : 'Genel Yayıncı',
+        publisher: (typeof publisher === 'string' && publisher.trim()) ? publisher.trim() : (isToBuy ? '' : 'Genel Yayıncı'),
         total_pages: total,
         current_page: curr,
         status: bookStatus,
         format: format || 'physical',
-        shelf_location: shelf_location || '',
+        shelf_location: isToBuy ? '' : (shelf_location || ''),
         words_per_page: safeWpp,
         isbn: isbn || null,
         summary: summary || null,
@@ -311,13 +432,16 @@ export async function POST(req: Request) {
         purchased_date: body.purchased_date || null,
         purchased_from: body.purchased_from || null,
         purchase_price: parsedPurchasePrice,
+        purchase_url: cleanPurchaseUrl,
+        priority: safePriority,
+        estimated_price: parsedEstimatedPrice,
         start_date: body.start_date || (curr > 0 ? todayTr : null),
         finish_date: body.finish_date || (bookStatus === 'completed' ? todayTr : null),
         notes: body.notes || null,
-        is_lent_out: is_lent_out ? 1 : 0,
-        lent_to_name: is_lent_out ? (lent_to_name || null) : null,
-        lent_date: is_lent_out ? (lent_date || todayTr) : null,
-        is_family_shared: 1,
+        is_lent_out: isToBuy ? 0 : (is_lent_out ? 1 : 0),
+        lent_to_name: isToBuy ? null : (is_lent_out ? (lent_to_name || null) : null),
+        lent_date: isToBuy ? null : (is_lent_out ? (lent_date || todayTr) : null),
+        is_family_shared: safeFamilyShared,
         user_id: user.id,
         family_id: familyId,
         created_at: now,
@@ -328,7 +452,10 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `📚 "${cleanTitle}" (${format === 'physical' ? `Fiziki • ${shelf_location || 'Genel Raf'}` : format === 'ebook' ? 'E-Kitap (Kindle)' : 'Sesli Kitap'}) kütüphanenize eklendi!`
+        book_id: bookId,
+        message: bookStatus === 'to_buy'
+          ? `🛒 "${cleanTitle}" alınacaklar listenize eklendi!`
+          : `📚 "${cleanTitle}" (${format === 'physical' ? `Fiziki • ${shelf_location || 'Genel Raf'}` : format === 'ebook' ? 'E-Kitap (Kindle)' : 'Sesli Kitap'}) kütüphanenize eklendi!`
       });
     }
 
@@ -385,6 +512,9 @@ export async function POST(req: Request) {
       if (body.cover_url && typeof body.cover_url === 'string' && !isSafeCoverUrl(body.cover_url)) {
         return NextResponse.json({ success: false, error: 'Geçersiz kapak görseli bağlantısı.' }, { status: 400 });
       }
+      if (body.purchase_url && typeof body.purchase_url === 'string' && !isSafePurchaseUrl(body.purchase_url)) {
+        return NextResponse.json({ success: false, error: 'Geçersiz satın alma bağlantısı.' }, { status: 400 });
+      }
 
       let parsedPurchasePrice: number | null = targetBook.purchase_price ?? null;
       if (body.purchase_price !== undefined) {
@@ -399,12 +529,28 @@ export async function POST(req: Request) {
         }
       }
 
-      const rawTotal = total_pages !== undefined && total_pages !== '' ? parseInt(total_pages, 10) : targetBook.total_pages;
-      const total = Number.isFinite(rawTotal) && rawTotal >= 1 ? rawTotal : (targetBook.total_pages > 0 ? targetBook.total_pages : 200);
-      const rawCurr = current_page !== undefined && current_page !== '' ? parseInt(current_page, 10) : targetBook.current_page;
-      let curr = Number.isFinite(rawCurr) ? Math.min(total, Math.max(0, rawCurr)) : 0;
+      let parsedEstimatedPrice: number | null = targetBook.estimated_price ?? null;
+      if (body.estimated_price !== undefined) {
+        if (body.estimated_price === null || body.estimated_price === '') {
+          parsedEstimatedPrice = null;
+        } else {
+          const numEst = Number(body.estimated_price);
+          if (!Number.isFinite(numEst) || numEst < 0) {
+            return NextResponse.json({ success: false, error: 'Tahmini fiyat geçersiz.' }, { status: 400 });
+          }
+          parsedEstimatedPrice = numEst;
+        }
+      }
 
-      const bookStatus = status || (curr >= total ? 'completed' : curr > 0 ? 'reading' : 'wishlist');
+      const nextStatus = status || (targetBook.status === 'to_buy' ? 'to_buy' : undefined);
+      const rawTotal = total_pages !== undefined && total_pages !== '' ? parseInt(total_pages, 10) : targetBook.total_pages;
+      const total = nextStatus === 'to_buy'
+        ? (Number.isFinite(rawTotal) && rawTotal >= 0 ? rawTotal : 0)
+        : (Number.isFinite(rawTotal) && rawTotal >= 1 ? rawTotal : (targetBook.total_pages > 0 ? targetBook.total_pages : 200));
+      const rawCurr = current_page !== undefined && current_page !== '' ? parseInt(current_page, 10) : targetBook.current_page;
+      let curr = nextStatus === 'to_buy' ? 0 : (Number.isFinite(rawCurr) ? Math.min(total, Math.max(0, rawCurr)) : 0);
+
+      const bookStatus = nextStatus || (curr >= total ? 'completed' : curr > 0 ? 'reading' : 'wishlist');
       if (bookStatus === 'completed' && curr < total) {
         curr = total;
       }
@@ -437,6 +583,10 @@ export async function POST(req: Request) {
           purchased_date: body.purchased_date || null,
           purchased_from: body.purchased_from || null,
           purchase_price: parsedPurchasePrice,
+          purchase_url: body.purchase_url !== undefined ? (body.purchase_url?.trim() || null) : undefined,
+          priority: body.priority !== undefined ? normalizePriority(body.priority) : undefined,
+          estimated_price: parsedEstimatedPrice,
+          is_family_shared: body.is_family_shared !== undefined ? (body.is_family_shared ? 1 : 0) : undefined,
           start_date: body.start_date || null,
           finish_date: body.finish_date || (bookStatus === 'completed' ? (targetBook.finish_date || todayTr) : null),
           notes: body.notes || null,
@@ -450,6 +600,55 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: true,
         message: `✅ "${title ? title.trim() : targetBook.title}" detayları ve notları başarıyla güncellendi!`
+      });
+    }
+
+    // 3b. Alınacaklar Listesinden Satın Alındı Olarak İşaretleme
+    if (action === 'mark_purchased') {
+      if (!book_id) {
+        return NextResponse.json({ success: false, error: 'Kitap ID gereklidir.' }, { status: 400 });
+      }
+      const targetBook = await checkBookAuth(book_id);
+      if (!targetBook) {
+        return NextResponse.json({ success: false, error: 'Kitap bulunamadı veya bu işlem için yetkiniz yok.' }, { status: 403 });
+      }
+
+      const targetStatus = body.target_status === 'reading' ? 'reading' : 'wishlist';
+      let parsedPurchasePrice: number | null = targetBook.purchase_price ?? targetBook.estimated_price ?? null;
+      if (body.purchase_price !== undefined) {
+        if (body.purchase_price === null || body.purchase_price === '') {
+          parsedPurchasePrice = null;
+        } else {
+          const numPrice = Number(body.purchase_price);
+          if (!Number.isFinite(numPrice) || numPrice < 0) {
+            return NextResponse.json({ success: false, error: 'Alım fiyatı geçersiz.' }, { status: 400 });
+          }
+          parsedPurchasePrice = numPrice;
+        }
+      }
+
+      const rawPages = body.total_pages !== undefined && body.total_pages !== '' ? parseInt(body.total_pages, 10) : targetBook.total_pages;
+      const nextTotalPages = Number.isFinite(rawPages) && rawPages > 0 ? rawPages : (targetBook.total_pages > 0 ? targetBook.total_pages : 200);
+      const nextPurchasedDate = typeof body.purchased_date === 'string' && body.purchased_date.trim() ? body.purchased_date.trim() : todayTr;
+      const nextPurchasedFrom = typeof body.purchased_from === 'string' ? (body.purchased_from.trim() || null) : targetBook.purchased_from;
+
+      await db.update(books)
+        .set({
+          status: targetStatus,
+          total_pages: nextTotalPages,
+          purchased_date: nextPurchasedDate,
+          purchased_from: nextPurchasedFrom,
+          purchase_price: parsedPurchasePrice,
+          start_date: targetStatus === 'reading' ? (targetBook.start_date || todayTr) : targetBook.start_date,
+          updated_at: now
+        })
+        .where(eq(books.id, book_id));
+
+      return NextResponse.json({
+        success: true,
+        message: targetStatus === 'reading'
+          ? `📖 "${targetBook.title}" satın alındı ve Okunuyor rafına taşındı!`
+          : `📌 "${targetBook.title}" satın alındı ve Okunacak rafına eklendi!`
       });
     }
 
@@ -620,6 +819,23 @@ export async function POST(req: Request) {
         updated_at: now 
       })
       .where(eq(books.id, book_id));
+
+    if (newPage > (targetBook.current_page || 0)) {
+      const deltaPages = newPage - (targetBook.current_page || 0);
+      await db.insert(readingSessions).values({
+        id: `rs-quick-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        book_id,
+        start_page: targetBook.current_page || 0,
+        end_page: newPage,
+        pages_read: deltaPages,
+        duration_minutes: 0,
+        session_date: todayTr,
+        user_id: user.id,
+        family_id: familyId,
+        created_at: now,
+        updated_at: now
+      });
+    }
 
     return NextResponse.json({
       success: true,

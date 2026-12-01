@@ -8,6 +8,8 @@ import BookShelfList from '@/components/library/BookShelfList';
 import QuotesDrawer from '@/components/library/QuotesDrawer';
 import ReadingSessionModal from '@/components/modals/ReadingSessionModal';
 import AddBookModal from '@/components/modals/AddBookModal';
+import AddToBuyModal from '@/components/modals/AddToBuyModal';
+import MarkBookPurchasedModal from '@/components/modals/MarkBookPurchasedModal';
 import BookDetailModal from '@/components/modals/BookDetailModal';
 import GoodreadsImportModal from '@/components/modals/GoodreadsImportModal';
 import PageLoadingState from '@/components/ui/PageLoadingState';
@@ -21,6 +23,8 @@ export default function LibraryPage() {
   const [sessionBookId, setSessionBookId] = useState<string | undefined>(undefined);
   const [isQuotesOpen, setIsQuotesOpen] = useState(false);
   const [isAddBookOpen, setIsAddBookOpen] = useState(false);
+  const [isAddToBuyOpen, setIsAddToBuyOpen] = useState(false);
+  const [markPurchasedBook, setMarkPurchasedBook] = useState<any>(null);
   const [isGoodreadsOpen, setIsGoodreadsOpen] = useState(false);
   const [selectedBookDetail, setSelectedBookDetail] = useState<any>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -181,7 +185,8 @@ export default function LibraryPage() {
       {/* Ana Gövde: Üstte Geniş Hero/KPI Bento, Altta 4-6 Sütunlu Kitaplık Vitrini */}
       <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <LibraryHeroCard
-          profile={data?.profile || { yearly_target_books: 24, completedBooksCount: 0, targetProgressPercent: 0, calibrated_avg_wpm: 220, avgMinutesPerPage: '1.4' }}
+          profile={data?.profile || { yearly_target_books: 24, monthly_target_books: 2, daily_target_pages: 30, evaluation_window_days: 7, completedBooksCount: 0, targetProgressPercent: 0, calibrated_avg_wpm: 220, avgMinutesPerPage: '1.4' }}
+          coach={data?.coach}
           activeBook={data?.activeReadingBook}
           activeBooks={data?.activeReadingBooks}
           onOpenSession={(bId) => handleOpenSessionForBook(bId || data?.activeReadingBook?.id)}
@@ -200,6 +205,8 @@ export default function LibraryPage() {
           books={data?.books || []}
           onQuickPageUpdate={handleQuickPageUpdate}
           onOpenAddBookModal={() => setIsAddBookOpen(true)}
+          onOpenAddToBuyModal={() => setIsAddToBuyOpen(true)}
+          onOpenMarkPurchasedModal={(b) => setMarkPurchasedBook(b)}
           onOpenSessionForBook={(bId) => handleOpenSessionForBook(bId)}
           onUpdate={handleUpdate}
         />
@@ -211,6 +218,22 @@ export default function LibraryPage() {
         onClose={() => setIsAddBookOpen(false)}
         onSuccess={(msg) => handleUpdate(msg)}
         onOpenBookDetail={(b) => setSelectedBookDetail(b)}
+      />
+
+      {/* Alınacaklara Kitap Ekleme Modalı */}
+      <AddToBuyModal
+        isOpen={isAddToBuyOpen}
+        onClose={() => setIsAddToBuyOpen(false)}
+        onSuccess={(msg) => handleUpdate(msg)}
+        onOpenBookDetail={(b) => setSelectedBookDetail(b)}
+      />
+
+      {/* Satın Alındı Onay Modalı */}
+      <MarkBookPurchasedModal
+        isOpen={Boolean(markPurchasedBook)}
+        book={markPurchasedBook}
+        onClose={() => setMarkPurchasedBook(null)}
+        onSuccess={(msg) => handleUpdate(msg)}
       />
 
       {/* Okuma Seansı Modalı */}
@@ -249,6 +272,7 @@ export default function LibraryPage() {
           book={activeDetailBook}
           onClose={() => setSelectedBookDetail(null)}
           onOpenSession={(bId) => handleOpenSessionForBook(bId)}
+          onOpenMarkPurchased={(b) => setMarkPurchasedBook(b)}
           onSuccess={(msg) => {
             handleUpdate(msg);
           }}

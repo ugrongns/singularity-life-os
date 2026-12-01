@@ -1049,6 +1049,9 @@ async function _runInit(): Promise<void> {
       ALTER TABLE books ADD COLUMN IF NOT EXISTS purchased_date TEXT;
       ALTER TABLE books ADD COLUMN IF NOT EXISTS purchased_from TEXT;
       ALTER TABLE books ADD COLUMN IF NOT EXISTS purchase_price DOUBLE PRECISION;
+      ALTER TABLE books ADD COLUMN IF NOT EXISTS purchase_url TEXT;
+      ALTER TABLE books ADD COLUMN IF NOT EXISTS priority TEXT DEFAULT 'medium';
+      ALTER TABLE books ADD COLUMN IF NOT EXISTS estimated_price DOUBLE PRECISION;
       ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS user_id TEXT;
       ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS family_id TEXT;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS family_id TEXT;
@@ -1082,6 +1085,10 @@ async function _runInit(): Promise<void> {
       ALTER TABLE reading_sessions ADD COLUMN IF NOT EXISTS family_id TEXT;
       ALTER TABLE book_quotes ADD COLUMN IF NOT EXISTS family_id TEXT;
       ALTER TABLE user_reading_profile ADD COLUMN IF NOT EXISTS family_id TEXT;
+      ALTER TABLE user_reading_profile ADD COLUMN IF NOT EXISTS monthly_target_books INTEGER NOT NULL DEFAULT 2;
+      ALTER TABLE user_reading_profile ADD COLUMN IF NOT EXISTS daily_target_pages INTEGER NOT NULL DEFAULT 30;
+      ALTER TABLE user_reading_profile ADD COLUMN IF NOT EXISTS evaluation_window_days INTEGER NOT NULL DEFAULT 7;
+      ALTER TABLE user_reading_profile ADD COLUMN IF NOT EXISTS coach_dismissed_until TEXT;
       ALTER TABLE nutrition_meals ADD COLUMN IF NOT EXISTS family_id TEXT;
       ALTER TABLE nutrition_meals ADD COLUMN IF NOT EXISTS micronutrient_data TEXT;
       ALTER TABLE nutrition_meals ALTER COLUMN calories TYPE DOUBLE PRECISION USING calories::double precision;
