@@ -123,7 +123,7 @@ export default function BookShelfList({
               Kitaplığım & Okuma Rafları
             </h2>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              Toplam {ownedBooks.length} Eser • {completedBooks.length} Tamamlandı • {toBuyBooks.length} Alınacak
+              Toplam {ownedBooks.length} Eser • {completedBooks.length} Tamamlandı
             </div>
           </div>
         </div>
@@ -133,6 +133,9 @@ export default function BookShelfList({
           <div
             style={{
               display: 'inline-flex',
+              alignItems: 'center',
+              height: '34px',
+              boxSizing: 'border-box',
               backgroundColor: 'var(--surface-subtle)',
               border: '1px solid var(--border)',
               borderRadius: '8px',
@@ -194,14 +197,15 @@ export default function BookShelfList({
               onClick={onOpenAddToBuyModal}
               style={{
                 height: '34px',
-                padding: '6px 12px',
+                padding: '0 12px',
                 fontSize: '12px',
-                fontWeight: 800,
+                fontWeight: activeTab === 'to_buy' ? 800 : 700,
                 background: activeTab === 'to_buy'
                   ? 'linear-gradient(135deg, #0EA5E9 0%, #6366F1 100%)'
-                  : 'rgba(14, 165, 233, 0.12)',
-                border: activeTab === 'to_buy' ? 'none' : '1px solid rgba(14, 165, 233, 0.35)',
-                color: activeTab === 'to_buy' ? '#ffffff' : '#38BDF8',
+                  : 'var(--surface-subtle)',
+                border: activeTab === 'to_buy' ? 'none' : '1px solid var(--border)',
+                color: activeTab === 'to_buy' ? '#ffffff' : 'var(--text-main)',
+                boxShadow: activeTab === 'to_buy' ? '0 4px 12px rgba(14, 165, 233, 0.25)' : 'none',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
@@ -218,21 +222,23 @@ export default function BookShelfList({
           {/* Yeni Kitap Ekle Butonu */}
           <button
             type="button"
-            className="btn-primary"
+            className={activeTab === 'to_buy' ? undefined : 'btn-primary'}
             onClick={onOpenAddBookModal}
             style={{
               height: '34px',
-              padding: '6px 14px',
+              padding: '0 14px',
               fontSize: '12px',
-              fontWeight: 800,
-              background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
-              boxShadow: '0 4px 12px rgba(99, 102, 241, 0.25)',
+              fontWeight: activeTab === 'to_buy' ? 700 : 800,
+              background: activeTab === 'to_buy'
+                ? 'var(--surface-subtle)'
+                : 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+              boxShadow: activeTab === 'to_buy' ? 'none' : '0 4px 12px rgba(99, 102, 241, 0.25)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
               borderRadius: '8px',
-              border: 'none',
-              color: '#ffffff',
+              border: activeTab === 'to_buy' ? '1px solid var(--border)' : 'none',
+              color: activeTab === 'to_buy' ? 'var(--text-main)' : '#ffffff',
               cursor: 'pointer',
               whiteSpace: 'nowrap'
             }}
