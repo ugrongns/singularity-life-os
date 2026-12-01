@@ -1052,6 +1052,24 @@ export const bookBookmarks = pgTable('book_bookmarks', {
   index('idx_book_bookmarks_user_id').on(table.user_id)
 ]);
 
+export const bookCovers = pgTable('book_covers', {
+  id: text('id').primaryKey(),
+  book_id: text('book_id').references(() => books.id, { onDelete: 'cascade' }),
+  mime_type: text('mime_type').notNull().default('image/jpeg'),
+  image_base64: text('image_base64').notNull(),
+  byte_size: integer('byte_size').notNull().default(0),
+  source_url: text('source_url'),
+  is_family_shared: integer('is_family_shared').notNull().default(1),
+  user_id: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  family_id: text('family_id').references(() => families.id, { onDelete: 'cascade' }),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull()
+}, (table) => [
+  index('idx_book_covers_book_id').on(table.book_id),
+  index('idx_book_covers_user_id').on(table.user_id),
+  index('idx_book_covers_family_id').on(table.family_id)
+]);
+
 // ==========================================
 // 📅 FAZ 19: ZAMAN BLOKLAMA & AJANDA (TIME-BLOCKING)
 // ==========================================

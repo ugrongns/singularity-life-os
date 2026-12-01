@@ -28,7 +28,9 @@ vi.mock('@/db', () => ({
 import { POST as postLibrary } from '../src/app/api/library/route';
 import { POST as fetchLink } from '../src/app/api/library/fetch-link/route';
 import { POST as scanPage } from '../src/app/api/library/scan-page/route';
+import { GET as getCoverById } from '../src/app/api/library/cover/[id]/route';
 import { isPublicHttpUrl, detectStoreName } from '../src/lib/library-link';
+import { extractInternalCoverId } from '../src/lib/book-cover-store';
 
 function createSelectChain(data: any[]) {
   const chain: any = {
@@ -233,5 +235,55 @@ describe('Kütüphane Alınacaklar Listesi (to_buy) & Link Ayrıştırma', () =>
       if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
       else process.env.GEMINI_API_KEY = prevKey;
     }
+  });
+
+  it('book_covers sunum endpointi BOLA/oturum kontrolü yapar, binary görsel ve ETag 304 döndürür', async () => {
+    expect(extractInternalCoverId('/api/library/cover/bc-book-1?v=abc')).toBe('bc-book-1');
+    expect(extractInternalCoverId('https://img.kitapyurdu.com/test.jpg')).toBeNull();
+
+    // 1. Oturumsuz erişim -> 401
+    mockGetAuthUser.mockResolvedValueOnce(null);
+    const unauthRes = await getCoverById(
+      new Request('http://localhost/api/library/cover/bc-book-1'),
+      { params: Promise.resolve({ id: 'bc-book-1' }) }
+    );
+    expect(unauthRes.status).toBe(401);
+
+    // 2. Yetkisiz / bulunamayan kapak -> 404
+    mockSelect.mockReturnValueOnce(createSelectChain([]));
+    const notFoundRes = await getCoverById(
+      new Request('http://localhost/api/library/cover/bc-other'),
+      { params: Promise.resolve({ id: 'bc-other' }) }
+    );
+    expect(notFoundRes.status).toBe(404);
+
+    // 3. Yetkili kapak -> 200 binary + immutable önbellek + ETag 304
+    const sampleBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const row = {
+      id: 'bc-book-1',
+      mime_type: 'image/jpeg',
+      image_base64: sampleBytes.toString('base64'),
+      updated_at: '2026-12-01T12:00:00.000Z',
+    };
+    mockSelect.mockReturnValueOnce(createSelectChain([row]));
+    const okRes = await getCoverById(
+      new Request('http://localhost/api/library/cover/bc-book-1'),
+      { params: Promise.resolve({ id: 'bc-book-1' }) }
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get('Content-Type')).toBe('image/jpeg');
+    expect(okRes.headers.get('Cache-Control')).toContain('immutable');
+    const etag = okRes.headers.get('ETag')!;
+    const returnedBuf = Buffer.from(await okRes.arrayBuffer());
+    expect(returnedBuf.equals(sampleBytes)).toBe(true);
+
+    mockSelect.mockReturnValueOnce(createSelectChain([row]));
+    const cachedRes = await getCoverById(
+      new Request('http://localhost/api/library/cover/bc-book-1', {
+        headers: { 'If-None-Match': etag },
+      }),
+      { params: Promise.resolve({ id: 'bc-book-1' }) }
+    );
+    expect(cachedRes.status).toBe(304);
   });
 });

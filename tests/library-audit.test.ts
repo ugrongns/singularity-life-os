@@ -340,8 +340,11 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
     expect(updateChain.lastSet.finish_date).toBe('2026-11-19');
   });
 
-  it('6. POST /api/library/upload-cover public diske yazmadan Data URI döndürmeli ve PDF gibi görsel dışı dosyaları reddetmelidir', async () => {
+  it('6. POST /api/library/upload-cover public diske yazmadan veritabanı iç kapak URL döndürmeli ve PDF gibi görsel dışı dosyaları reddetmelidir', async () => {
     mockGetAuthUser.mockResolvedValue({ id: 'usr-1', family_id: 'fam-1' });
+    const insertChain = createInsertChain();
+    mockInsert.mockReturnValue(insertChain);
+    mockSelect.mockReturnValue(createSelectChain([]));
 
     const pdfForm = new FormData();
     pdfForm.append('file', new File(['%PDF-1.4'], 'cover.pdf', { type: 'application/pdf' }));
@@ -357,8 +360,9 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
     );
     const imgJson = await imgRes.json();
     expect(imgRes.status).toBe(200);
-    expect(imgJson.url).toMatch(/^data:image\/jpeg;base64,/);
+    expect(imgJson.url).toMatch(/^\/api\/library\/cover\/bc-upl-/);
     expect(imgJson.url).not.toContain('/uploads/covers/');
+    expect(insertChain.allValues[0].mime_type).toBe('image/jpeg');
   });
 
   it('7. POST /api/voice-command reading aksiyonu kullanıcının kitabı yoksa başka kullanıcının kitabını güncellememelidir', async () => {

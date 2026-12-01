@@ -49,6 +49,7 @@ import {
   notes,
   workoutRoutines,
   bookBookmarks,
+  bookCovers,
   timeBlocks,
   okrObjectives,
   okrKeyResults,
@@ -81,7 +82,9 @@ export async function POST(req: Request) {
       for (const b of userBooks) {
         await tx.delete(readingSessions).where(eq(readingSessions.book_id, b.id));
         await tx.delete(bookQuotes).where(eq(bookQuotes.book_id, b.id));
+        await tx.delete(bookCovers).where(eq(bookCovers.book_id, b.id));
       }
+      await tx.delete(bookCovers).where(eq(bookCovers.user_id, userId));
       await tx.delete(readingSessions).where(eq(readingSessions.user_id, userId));
       await tx.delete(bookQuotes).where(eq(bookQuotes.user_id, userId));
       await tx.delete(books).where(eq(books.user_id, userId));
@@ -178,6 +181,7 @@ export async function POST(req: Request) {
         // Market listesi, Kumbaralar, Kütüphane & Görevler
         await tx.delete(readingSessions).where(eq(readingSessions.family_id, familyId));
         await tx.delete(bookQuotes).where(eq(bookQuotes.family_id, familyId));
+        await tx.delete(bookCovers).where(eq(bookCovers.family_id, familyId));
         await tx.delete(books).where(eq(books.family_id, familyId));
         await tx.delete(shoppingListItems).where(eq(shoppingListItems.family_id, familyId));
         await tx.delete(sinkingFunds).where(eq(sinkingFunds.family_id, familyId));

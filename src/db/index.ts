@@ -861,6 +861,20 @@ async function _runInit(): Promise<void> {
         updated_at TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS book_covers (
+        id TEXT PRIMARY KEY,
+        book_id TEXT REFERENCES books(id) ON DELETE CASCADE,
+        mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+        image_base64 TEXT NOT NULL,
+        byte_size INTEGER NOT NULL DEFAULT 0,
+        source_url TEXT,
+        is_family_shared INTEGER NOT NULL DEFAULT 1,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        family_id TEXT REFERENCES families(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS time_blocks (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1211,6 +1225,9 @@ async function _runInit(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_workout_routines_user_id ON workout_routines (user_id);
       CREATE INDEX IF NOT EXISTS idx_book_bookmarks_book_id ON book_bookmarks (book_id);
       CREATE INDEX IF NOT EXISTS idx_book_bookmarks_user_id ON book_bookmarks (user_id);
+      CREATE INDEX IF NOT EXISTS idx_book_covers_book_id ON book_covers (book_id);
+      CREATE INDEX IF NOT EXISTS idx_book_covers_user_id ON book_covers (user_id);
+      CREATE INDEX IF NOT EXISTS idx_book_covers_family_id ON book_covers (family_id);
       CREATE INDEX IF NOT EXISTS idx_time_blocks_user_date ON time_blocks (user_id, date);
       CREATE INDEX IF NOT EXISTS idx_time_blocks_family_date ON time_blocks (family_id, date);
       CREATE INDEX IF NOT EXISTS idx_okr_objectives_user_id ON okr_objectives (user_id);

@@ -1,5 +1,5 @@
-// Singularity Life OS — Progressive Web App Service Worker (v4.2)
-const CACHE_NAME = 'singularity-cache-v8';
+// Singularity Life OS — Progressive Web App Service Worker (v4.3)
+const CACHE_NAME = 'singularity-cache-v9';
 const PRECACHE_ASSETS = [
   '/',
   '/budget',
@@ -60,6 +60,12 @@ self.addEventListener('fetch', (event) => {
   // Dış kaynak (kitap kapağı CDN'leri vb.) isteklerine müdahale etme;
   // opaque/CORS başlık farklılıklarının görsel yüklemeyi düşürmesini engelle
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Kendi veritabanımızdan sunulan immutable kitap kapaklarında Service Worker katmanını atla;
+  // tarayıcının doğrudan yerel HTTP disk önbelleğini (max-age=31536000, immutable) kullanmasını sağla
+  if (url.pathname.startsWith('/api/library/cover/')) {
     return;
   }
 

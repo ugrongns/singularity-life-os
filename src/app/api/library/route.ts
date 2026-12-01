@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
-import { books, userReadingProfile, readingSessions, bookQuotes } from '@/db/schema';
+import { books, userReadingProfile, readingSessions, bookQuotes, bookCovers } from '@/db/schema';
 import { eq, desc, or, and, sql } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
 import { calculateReadingCoachState, calculateReadingQueueRunway } from '@/lib/reading-coach';
+import { persistBookCoverToDb } from '@/lib/book-cover-store';
 
 function getVisibleBooksCondition(userId: string, familyId: string | null) {
   if (!familyId) return eq(books.user_id, userId);
@@ -455,6 +456,19 @@ export async function POST(req: Request) {
         device_id: 'mac-local'
       });
 
+      if (body.cover_url && typeof body.cover_url === 'string' && body.cover_url.trim()) {
+        const persistedCoverUrl = await persistBookCoverToDb({
+          rawCoverUrl: body.cover_url,
+          bookId,
+          userId: user.id,
+          familyId,
+          isFamilyShared: safeFamilyShared
+        });
+        if (persistedCoverUrl && persistedCoverUrl !== body.cover_url) {
+          await db.update(books).set({ cover_url: persistedCoverUrl }).where(eq(books.id, bookId));
+        }
+      }
+
       return NextResponse.json({
         success: true,
         book_id: bookId,
@@ -571,6 +585,19 @@ export async function POST(req: Request) {
         }
       }
 
+      const nextFamilyShared =
+        body.is_family_shared !== undefined ? (body.is_family_shared ? 1 : 0) : targetBook.is_family_shared;
+      let resolvedCoverUpdate: string | null | undefined = undefined;
+      if (body.cover_url !== undefined) {
+        resolvedCoverUpdate = await persistBookCoverToDb({
+          rawCoverUrl: body.cover_url,
+          bookId: book_id,
+          userId: targetBook.user_id || user.id,
+          familyId: targetBook.family_id || familyId,
+          isFamilyShared: nextFamilyShared
+        });
+      }
+
       await db.update(books)
         .set({
           title: title ? title.trim() : undefined,
@@ -584,7 +611,7 @@ export async function POST(req: Request) {
           shelf_location: shelf_location || '',
           rating: safeRating,
           words_per_page: safeWpp,
-          cover_url: body.cover_url !== undefined ? (body.cover_url || null) : undefined,
+          cover_url: resolvedCoverUpdate,
           purchased_date: body.purchased_date || null,
           purchased_from: body.purchased_from || null,
           purchase_price: parsedPurchasePrice,
@@ -884,6 +911,7 @@ export async function DELETE(req: Request) {
     // 1. Kitaba ait alt ilişkili verileri cascade temizle (Foreign Key Constraint Violation önleme)
     await db.delete(readingSessions).where(eq(readingSessions.book_id, id));
     await db.delete(bookQuotes).where(eq(bookQuotes.book_id, id));
+    await db.delete(bookCovers).where(eq(bookCovers.book_id, id));
 
     // 2. Kitabı sil
     await db.delete(books).where(eq(books.id, id));

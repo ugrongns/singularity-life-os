@@ -49,6 +49,7 @@ import {
   notes,
   workoutRoutines,
   bookBookmarks,
+  bookCovers,
   timeBlocks,
   okrObjectives,
   okrKeyResults,
@@ -93,7 +94,9 @@ export async function POST(req: Request) {
         await tx.delete(readingSessions).where(eq(readingSessions.book_id, b.id));
         await tx.delete(bookQuotes).where(eq(bookQuotes.book_id, b.id));
         await tx.delete(bookBookmarks).where(eq(bookBookmarks.book_id, b.id));
+        await tx.delete(bookCovers).where(eq(bookCovers.book_id, b.id));
       }
+      await tx.delete(bookCovers).where(eq(bookCovers.user_id, userId));
       await tx.delete(bookBookmarks).where(eq(bookBookmarks.user_id, userId));
       await tx.delete(readingSessions).where(eq(readingSessions.user_id, userId));
       await tx.delete(bookQuotes).where(eq(bookQuotes.user_id, userId));
