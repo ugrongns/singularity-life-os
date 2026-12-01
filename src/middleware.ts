@@ -94,6 +94,7 @@ const PUBLIC_API_ROUTES = [
   '/api/dashboard/composite', // Landing sayfasının oturum durumunu öğrenmesi için
   '/api/market-rates',        // Canlı kur/fiyat verisi
   '/api/telegram',            // Webhook kendi secret token & chat_id doğrulamasını yapar
+  '/api/cron/telegram-notifications', // Vercel Cron kendi CRON_SECRET Bearer doğrulamasını yapar
   '/api/health/workouts/strava/callback', // OAuth dönüşü (kendi içinde getAuthUser ve state kontrolü yapar)
 ];
 

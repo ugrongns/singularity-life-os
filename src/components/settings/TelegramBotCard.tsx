@@ -10,6 +10,11 @@ export default function TelegramBotCard() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [sendingDigest, setSendingDigest] = useState(false);
+  const [savingDigestPrefs, setSavingDigestPrefs] = useState(false);
+  const [autoDigestEnabled, setAutoDigestEnabled] = useState(true);
+  const [digestMode, setDigestMode] = useState<'full_digest' | 'alerts_only'>('full_digest');
+  const [lastDigestSentDate, setLastDigestSentDate] = useState<string | null>(null);
   const [detecting, setDetecting] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -36,6 +41,13 @@ export default function TelegramBotCard() {
         setChatId(json.data.chat_id || '');
         setIsConfigured(json.data.is_configured);
         setIsEnabled(json.data.is_enabled);
+        if (typeof json.data.auto_digest_enabled === 'boolean') {
+          setAutoDigestEnabled(json.data.auto_digest_enabled);
+        }
+        if (json.data.digest_mode === 'full_digest' || json.data.digest_mode === 'alerts_only') {
+          setDigestMode(json.data.digest_mode);
+        }
+        setLastDigestSentDate(json.data.last_digest_sent_date || null);
       }
     } catch (err) {
       console.warn('Telegram fetch error:', err);
@@ -181,6 +193,83 @@ export default function TelegramBotCard() {
       setStatusMsg({ text: `❌ Hata: ${err.message}`, type: 'error' });
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleDigestPrefsChange = async (
+    nextEnabled: boolean,
+    nextMode: 'full_digest' | 'alerts_only'
+  ) => {
+    setAutoDigestEnabled(nextEnabled);
+    setDigestMode(nextMode);
+    setSavingDigestPrefs(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch('/api/telegram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save_digest_prefs',
+          auto_digest_enabled: nextEnabled,
+          digest_mode: nextMode
+        })
+      });
+      const json = await res.json();
+      if (json.success) {
+        setStatusMsg({
+          text: nextEnabled
+            ? `✅ Otomatik sabah özeti (08:00 TR) aktif: ${nextMode === 'full_digest' ? 'Her Sabah Tam Özet' : 'Sadece Uyarı Varsa'}`
+            : '⏸️ Otomatik sabah özeti duraklatıldı.',
+          type: 'success'
+        });
+      } else {
+        setStatusMsg({ text: `❌ Tercih kaydedilemedi: ${json.error}`, type: 'error' });
+      }
+    } catch (err: any) {
+      setStatusMsg({ text: `❌ Hata: ${err.message}`, type: 'error' });
+    } finally {
+      setSavingDigestPrefs(false);
+    }
+  };
+
+  const handleSendMorningDigestNow = async () => {
+    setStatusMsg(null);
+    setBotHint(null);
+    if (isChatIdInvalid) {
+      setStatusMsg({
+        text: '❌ Chat ID sadece rakamlardan oluşmalıdır (Örn: 123456789).',
+        type: 'error'
+      });
+      return;
+    }
+
+    setSendingDigest(true);
+    try {
+      const payload: Record<string, any> = {
+        action: 'send_morning_digest',
+        chat_id: chatId.trim(),
+        digest_mode: digestMode
+      };
+      if (botToken.trim()) payload.bot_token = botToken.trim();
+
+      const res = await fetch('/api/telegram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (json.success) {
+        setStatusMsg({
+          text: json.sent === false ? `ℹ️ ${json.message}` : `🌅 ${json.message}`,
+          type: 'success'
+        });
+      } else {
+        setStatusMsg({ text: `❌ Telegram Hatası: ${json.error}`, type: 'error' });
+      }
+    } catch (err: any) {
+      setStatusMsg({ text: `❌ Hata: ${err.message}`, type: 'error' });
+    } finally {
+      setSendingDigest(false);
     }
   };
 
@@ -365,6 +454,109 @@ export default function TelegramBotCard() {
             )}
           </div>
         )}
+      </div>
+
+      {/* Otomatik Sabah Özeti & Bildirim Tercihleri */}
+      <div style={{
+        background: 'var(--surface-subtle)',
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--radius-lg)',
+        padding: '14px',
+        marginBottom: '16px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '12px'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)' }}>
+              🌅 Otomatik Sabah Özeti &amp; Bildirimler
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+              Her gün Türkiye saatiyle <strong>08:00</strong>&apos;da Telegram&apos;a gönderilir
+              {lastDigestSentDate ? ` • Son gönderim: ${lastDigestSentDate}` : ''}
+            </div>
+          </div>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12px', fontWeight: 700 }}>
+            <input
+              type="checkbox"
+              checked={autoDigestEnabled}
+              disabled={savingDigestPrefs || loading}
+              onChange={(e) => handleDigestPrefsChange(e.target.checked, digestMode)}
+              style={{ width: '16px', height: '16px', accentColor: 'var(--emerald)', cursor: 'pointer' }}
+            />
+            <span style={{ color: autoDigestEnabled ? 'var(--emerald)' : 'var(--text-muted)' }}>
+              {autoDigestEnabled ? 'Aktif' : 'Kapalı'}
+            </span>
+          </label>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
+          <button
+            type="button"
+            disabled={savingDigestPrefs || loading || !autoDigestEnabled}
+            onClick={() => handleDigestPrefsChange(autoDigestEnabled, 'full_digest')}
+            style={{
+              textAlign: 'left',
+              padding: '10px 12px',
+              borderRadius: 'var(--radius-md)',
+              border: `1px solid ${digestMode === 'full_digest' ? 'var(--emerald)' : 'var(--border)'}`,
+              background: digestMode === 'full_digest' ? 'var(--emerald-bg)' : 'var(--surface)',
+              color: 'var(--text-main)',
+              cursor: autoDigestEnabled ? 'pointer' : 'not-allowed',
+              opacity: autoDigestEnabled ? 1 : 0.6
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 800 }}>🌅 Her Sabah Tam Özet</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+              Uyarılar + Günün Odağı (MIT) + Okuma &amp; Su hedefi
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={savingDigestPrefs || loading || !autoDigestEnabled}
+            onClick={() => handleDigestPrefsChange(autoDigestEnabled, 'alerts_only')}
+            style={{
+              textAlign: 'left',
+              padding: '10px 12px',
+              borderRadius: 'var(--radius-md)',
+              border: `1px solid ${digestMode === 'alerts_only' ? 'var(--emerald)' : 'var(--border)'}`,
+              background: digestMode === 'alerts_only' ? 'var(--emerald-bg)' : 'var(--surface)',
+              color: 'var(--text-main)',
+              cursor: autoDigestEnabled ? 'pointer' : 'not-allowed',
+              opacity: autoDigestEnabled ? 1 : 0.6
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 800 }}>🚨 Sadece Uyarı Varsa</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+              Kritik/yaklaşan ödeme, evrak veya bakım yoksa sessiz kalır
+            </div>
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+            İstediğiniz an Telegram&apos;dan <code>/bildirimler</code> yazarak anlık uyarı listesini alabilirsiniz.
+          </span>
+          <button
+            type="button"
+            onClick={handleSendMorningDigestNow}
+            disabled={sendingDigest || saving || testing || detecting || loading}
+            className="btn-subtle"
+            style={{
+              padding: '8px 12px',
+              fontSize: '12px',
+              fontWeight: 700,
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--surface)',
+              color: 'var(--text-main)'
+            }}
+          >
+            {sendingDigest ? 'Gönderiliyor...' : '🌅 Şimdi Sabah Özeti Gönder'}
+          </button>
+        </div>
       </div>
 
       {/* Telegram Canlı Bot Simülatörü */}

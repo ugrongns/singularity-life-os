@@ -8,6 +8,15 @@ import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { summarizeTodayMit } from '@/lib/tasks-engine';
 import { ensureFamilyCategories, resolveCategoryIdForFamily } from '@/lib/budget-categories';
 import { syncDailyWaterIntake } from '@/lib/health-water';
+import { computeUserNotifications } from '@/lib/notifications-engine';
+import {
+  buildAlertsListMessage,
+  generateUserMorningDigest,
+  getTelegramDigestPreferences,
+  saveTelegramDigestPreferences,
+  sendTelegramHtmlMessage,
+  type TelegramDigestMode
+} from '@/lib/telegram-digest';
 
 const isNumericChatId = (val: unknown): boolean =>
   typeof val === 'string' && /^-?\d+$/.test(val.trim());
@@ -98,6 +107,7 @@ export async function GET() {
     const chatId = user.telegram_chat_id || '';
     const secret = user.telegram_secret_token || process.env.TELEGRAM_SECRET_TOKEN || '';
     const isEnabled = Boolean(user.telegram_enabled && token && chatId);
+    const digestPrefs = await getTelegramDigestPreferences(user.id);
 
     return NextResponse.json({
       success: true,
@@ -108,8 +118,13 @@ export async function GET() {
         secret_token_masked: secret ? `${secret.slice(0, 4)}...${secret.slice(-2)}` : '',
         has_secret_token: !!secret,
         chat_id: chatId,
+        auto_digest_enabled: digestPrefs.auto_digest_enabled,
+        digest_mode: digestPrefs.digest_mode,
+        last_digest_sent_date: digestPrefs.last_sent_date,
+        digest_schedule_tr: '08:00',
         commands: [
           { command: '/ozet', desc: 'Günlük Finans, Sağlık & Yaşam Özeti' },
+          { command: '/bildirimler', desc: 'Yaklaşan/gecikmiş ödeme, evrak ve bakım uyarıları' },
           { command: '/harcama [tutar] [isletme]', desc: 'Hızlı harcama kaydı (Örn: /harcama 450 Migros)' },
           { command: '/su [ml]', desc: 'Su kaydı (Örn: /su 500)' },
           { command: '/kitap [sayfa]', desc: 'Kitap okuma ilerlemesi (Örn: /kitap 30)' },
@@ -330,6 +345,92 @@ export async function POST(req: Request) {
       });
     }
 
+    // B2. OTOMATİK SABAH ÖZETİ TERCİHLERİNİ KAYDET (Oturum zorunlu)
+    if (body.action === 'save_digest_prefs') {
+      const user = await getAuthUser();
+      if (!user) {
+        return NextResponse.json({ success: false, error: 'Yetkisiz erişim' }, { status: 401 });
+      }
+
+      const nextPrefs = await saveTelegramDigestPreferences(user.id, {
+        auto_digest_enabled: typeof body.auto_digest_enabled === 'boolean' ? body.auto_digest_enabled : undefined,
+        digest_mode:
+          body.digest_mode === 'full_digest' || body.digest_mode === 'alerts_only'
+            ? (body.digest_mode as TelegramDigestMode)
+            : undefined
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: 'Otomatik sabah özeti tercihleri kaydedildi!',
+        data: nextPrefs
+      });
+    }
+
+    // B3. ANLIK SABAH ÖZETİ GÖNDER (Oturum zorunlu)
+    if (body.action === 'send_morning_digest') {
+      const user = await getAuthUser();
+      if (!user) {
+        return NextResponse.json({ success: false, error: 'Yetkisiz erişim' }, { status: 401 });
+      }
+
+      const token = (typeof body.bot_token === 'string' && body.bot_token.trim()) || user.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN;
+      const rawChatId = body.chat_id !== undefined && String(body.chat_id).trim() !== ''
+        ? String(body.chat_id).trim()
+        : (user.telegram_chat_id || '').trim();
+
+      if (!token || !rawChatId) {
+        return NextResponse.json({ success: false, error: 'Telegram Bot Token veya Chat ID tanımlı değil.' }, { status: 400 });
+      }
+
+      if (!isNumericChatId(rawChatId)) {
+        return NextResponse.json({
+          success: false,
+          error: 'Chat ID sadece rakamlardan oluşmalıdır (Örn: 123456789).'
+        }, { status: 400 });
+      }
+
+      const prefs = await getTelegramDigestPreferences(user.id);
+      const requestedMode: TelegramDigestMode =
+        body.digest_mode === 'alerts_only' || body.digest_mode === 'full_digest'
+          ? body.digest_mode
+          : prefs.digest_mode;
+
+      const digest = await generateUserMorningDigest({
+        userId: user.id,
+        familyId: user.family_id,
+        mode: requestedMode
+      });
+
+      if (!digest.shouldSend || !digest.text) {
+        return NextResponse.json({
+          success: true,
+          sent: false,
+          message: 'Sadece Uyarı Varsa modu aktif ve şu an kritik/yaklaşan uyarınız bulunmuyor.',
+          data: {
+            critical: digest.criticalCount,
+            warning: digest.warningCount
+          }
+        });
+      }
+
+      const sendResult = await sendTelegramHtmlMessage(token, rawChatId, digest.text);
+      if (!sendResult.ok) {
+        return NextResponse.json({ success: false, error: `Telegram API Hatası: ${sendResult.error}` }, { status: 400 });
+      }
+
+      return NextResponse.json({
+        success: true,
+        sent: true,
+        message: 'Sabah özeti Telegram hesabınıza gönderildi!',
+        preview_text: digest.text,
+        data: {
+          critical: digest.criticalCount,
+          warning: digest.warningCount
+        }
+      });
+    }
+
     // C. GÜNLÜK ÖZET BÜLTENİ OLUŞTUR & GÖNDER (/ozet - Oturum zorunlu)
     if (body.action === 'get_daily_briefing' || body.action === 'send_daily_briefing') {
       const user = await getAuthUser();
@@ -423,6 +524,7 @@ export async function POST(req: Request) {
       const userBotToken = targetUser.telegram_bot_token || fallbackToken;
 
       let replyText = 'Anlaşılamadı. /ozet yazarak yardım alabilirsiniz.';
+      let replyParseMode: 'Markdown' | 'HTML' = 'Markdown';
 
       // Bulgu 8: Fotoğraf (msg.photo) İşleme
       if (msg.photo && Array.isArray(msg.photo) && msg.photo.length > 0 && userBotToken) {
@@ -502,11 +604,21 @@ export async function POST(req: Request) {
         replyText = `🌌 *Singularity Life OS Botuna Hoş Geldiniz, ${targetUser.full_name || targetUser.username}!*\n\n` +
           `Dışarıdayken ev bütçesi, sağlık, görevler ve kitap verilerinizi saniyeler içinde buradan güncelleyebilirsiniz.\n\n` +
           `🔹 \`/ozet\` — Günlük durum özeti\n` +
+          `🔹 \`/bildirimler\` — Yaklaşan/gecikmiş uyarıları listeler\n` +
           `🔹 \`/gorev [başlık]\` — Hızlı görev ekler\n` +
           `🔹 Fiş Fotoğrafı gönderin ➔ Otomatik harcama taslağı oluşturur\n` +
           `🔹 Ses Kaydı atın ➔ Çoklu işlem olarak modüllere dağıtsın\n` +
           `🔹 \`/su 500\` ➔ 500 ml su ekler\n` +
           `🔹 \`/kitap 20\` ➔ Kitap ilerlemesi kaydeder`;
+      } else if (text.startsWith('/bildirimler') || text.startsWith('/uyarilar')) {
+        const targetFamilyId = targetUser.family_id || `fam-${targetUser.id}`;
+        const today = getTodayTurkeyDate();
+        const summary = await computeUserNotifications({
+          userId: targetUser.id,
+          familyId: targetFamilyId
+        });
+        replyText = buildAlertsListMessage(today, summary);
+        replyParseMode = 'HTML';
       } else if (text.startsWith('/ozet')) {
         const health = (await db.select().from(userHealthProfile).where(eq(userHealthProfile.user_id, targetUser.id)).limit(1))[0]
           || { consumed_water_ml: 1250, daily_water_target_ml: 2500 };
@@ -622,7 +734,7 @@ export async function POST(req: Request) {
         await fetch(`https://api.telegram.org/bot${userBotToken}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: chatId, text: replyText, parse_mode: 'Markdown' })
+          body: JSON.stringify({ chat_id: chatId, text: replyText, parse_mode: replyParseMode })
         }).catch(() => {});
       }
 

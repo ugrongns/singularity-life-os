@@ -1,7 +1,7 @@
 # Singularity Life OS — Canlı Proje Durumu (`PROJECT_STATE.md`)
 
 > **Son Güncelleme:** 2026-12-01  
-> **Aktif Dal:** `main` (Kütüphane Alınacaklar `to_buy` rafı, Adaptif Okuma Koçu, Okuma Kuyruğu Runway & Soğuma Kalkanı, OCR/Barkod & PWA Kapak Görseli İyileştirmeleri)  
+> **Aktif Dal:** `main` (Telegram Otomatik Sabah Özeti 08:00 TR & `/bildirimler`, Kütüphane `to_buy` & Adaptif Okuma Koçu)  
 > **Canlı Ortam:** Vercel (`https://singularity-life-os.vercel.app`) + Supabase PostgreSQL (`eu-central-1`)
 
 ---
@@ -14,12 +14,16 @@
 - **Doğrulama Durumu (`2026-12-01` itibarıyla):**
   - `npm run typecheck` (`tsc --noEmit`): Geçiyor (`exit 0`).
   - `npm run lint` (`eslint .` — `eslint.config.mjs`): Sıfır hata (`exit 0`, düzenlenen dosyalarda 0 yeni uyarı).
-  - `npm run test` (`vitest run`): Çalışma ağacında `32` dosya / `458` test geçiyor (`exit 0`).
+  - `npm run test` (`vitest run`): Çalışma ağacında `34` dosya / `469` test geçiyor (`exit 0`).
   - `npm run verify` / `npm run verify:full` (`next build` dahil): Geçiyor (`exit 0`).
 
 ---
 
 ## 2. Son Tamamlanan İşler
+- **[2026-12-01]** **Telegram Otomatik Sabah Özeti (08:00 TR) & Bildirim Cron Motoru (`src/lib/notifications-engine.ts`, `src/lib/telegram-digest.ts`, `/api/cron/telegram-notifications`, `vercel.json`, `TelegramBotCard.tsx`, `tests/telegram-notifications.test.ts`):**
+  - *Ortak Bildirim Motoru:* `/api/notifications` mantığı `Europe/Istanbul` takvim günü standardıyla `src/lib/notifications-engine.ts` servisine taşındı; hem uygulama içi çan hem Telegram bildirimleri aynı kaynağı kullanıyor.
+  - *Zamanlanmış Sabah Özeti & Güvenlik:* `vercel.json` içine `0 5 * * *` (08:00 TR) Vercel Cron eklendi; `/api/cron/telegram-notifications` `CRON_SECRET` (`timingSafeEqual`) doğrulaması ve `app_settings` günlük idempotensi kilidiyle mükerrer gönderimi engelliyor.
+  - *Telegram Komutu & Ayarlar:* Bota `/bildirimler` (ve `/uyarilar`) komutu, Ayarlar > Telegram kartına ise Aç/Kapat, *Her Sabah Tam Özet* (varsayılan) vs *Sadece Uyarı Varsa* mod seçimi ve anlık **"Şimdi Sabah Özeti Gönder"** butonu eklendi (`34` test dosyası / `469` test, `npm run verify:full` sıfır hata).
 - **[2026-12-01]** **Kütüphane (`library`) Alınacaklar Rafı (`to_buy`), Adaptif Okuma Koçu, Okuma Kuyruğu (Runway) & Görsel/OCR Dayanıklılığı:**
   - *Alınacaklar (`to_buy`) & Satın Alma Akışı:* `books` tablosuna `purchase_url`, `priority`, `estimated_price` eklendi; SSRF korumalı link künye çekici (`src/lib/library-link.ts`, `/api/library/fetch-link`), `AddToBuyModal.tsx`, `MarkBookPurchasedModal.tsx` (`mark_purchased` aksiyonu ile bütçe gider entegrasyonu) devreye alındı.
   - *Adaptif Okuma Koçu & Kuyruk Runway:* `user_reading_profile` üçlü hedef (`daily_target_pages`, `monthly_target_books`, `evaluation_window_days`, `coach_dismissed_until`) ve `src/lib/reading-coach.ts` (`calculateReadingCoachState`, `calculateReadingQueueRunway`) ile kuyruk tükenme süresi, `>=180` gün soğuma uyarısı ve `<=45` gün alım penceresi bildirimi eklendi.
