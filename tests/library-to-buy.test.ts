@@ -27,6 +27,7 @@ vi.mock('@/db', () => ({
 
 import { POST as postLibrary } from '../src/app/api/library/route';
 import { POST as fetchLink } from '../src/app/api/library/fetch-link/route';
+import { POST as scanPage } from '../src/app/api/library/scan-page/route';
 import { isPublicHttpUrl, detectStoreName } from '../src/lib/library-link';
 
 function createSelectChain(data: any[]) {
@@ -174,5 +175,63 @@ describe('Kütüphane Alınacaklar Listesi (to_buy) & Link Ayrıştırma', () =>
 
     const res = await fetchLink(req);
     expect(res.status).toBe(400);
+  });
+
+  it('scan-page telif koruması (RECITATION) ile boş içerik döndüğünde satır bazlı kelime sayımı fallbackini çalıştırır', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'test-key';
+    let callCount = 0;
+    const origFetch = global.fetch;
+
+    global.fetch = vi.fn(async () => {
+      callCount++;
+      if (callCount === 1) {
+        return new Response(
+          JSON.stringify({
+            candidates: [{ finishReason: 'RECITATION', content: { parts: [] } }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{
+            finishReason: 'STOP',
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  line_word_counts: [11, 12, 10, 13, 12, 11, 9, 14, 12, 10],
+                  first_five_words: 'Kararlarımızı biçimlendiren gizli kuvvetler üzerine',
+                  unreadable_count: 0,
+                }),
+              }],
+            },
+          }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as any;
+
+    try {
+      const req = new Request('http://localhost/api/library/scan-page', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          image_base64: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+          mime_type: 'image/jpeg',
+        }),
+      });
+      const res = await scanPage(req);
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(callCount).toBe(2);
+      expect(json.data.word_count).toBe(114);
+    } finally {
+      global.fetch = origFetch;
+      if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevKey;
+    }
   });
 });

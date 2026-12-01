@@ -27,14 +27,25 @@ export async function POST(req: Request) {
       }, { status: 503 });
     }
 
+    const cleanBase64 = String(image_base64).replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+
     const promptText = `Sen uzman bir OCR ve doküman transkripsiyon uzmanısın. Fotoğraftaki kitap sayfasında yer alan TÜM METNİ eksiksiz olarak Türkçe transkribe et. 
 Eğer görüntü net değilse, sayfa eğikse veya bazı kelimeleri kesin olarak okuyamıyorsan, o kısmı UYDURMA — emin olmadığın kelimeleri [OKUNAMADI] olarak işaretle.
 Başka hiçbir açıklama veya giriş cümlesi yazma, SADECE sayfadan okuduğun ham metni döndür.`;
 
+    // Telifli kitap sayfalarında Gemini RECITATION filtresine takıldığında metni kopyalamadan satır bazlı kelime sayan yedek prompt
+    const nonVerbatimCountPrompt = `Fotoğraftaki kitap sayfasının metnini yeniden YAZMA (telif ihlali yapma).
+Bunun yerine sayfadaki ana gövde metnini yukarıdan aşağıya satır satır incele ve HER SATIRDA kaç adet kelime (en az 2 karakterli sözcük) bulunduğunu tek tek say.
+Ayrıca doğrulama için yalnızca sayfadaki ilk 5 kelimeyi ve okunamayan/bulanık kelime adedini belirt.
+Görüntüde okunabilir kitap sayfası yoksa line_word_counts dizisini boş [] döndür, kesinlikle sayı uydurma.
+SADECE şu geçerli JSON formatında yanıt ver:
+{"line_word_counts":[10,12,11],"first_five_words":"örnek ilk beş kelime","unreadable_count":0}`;
+
     const MODELS = [
       { name: 'gemini-flash-lite-latest', supportsThinkingConfig: false },
       { name: 'gemini-3.5-flash-lite', supportsThinkingConfig: false },
-      { name: 'gemini-3-flash-preview', supportsThinkingConfig: true }
+      { name: 'gemini-3-flash-preview', supportsThinkingConfig: true },
+      { name: 'gemini-flash-latest', supportsThinkingConfig: false }
     ];
     let lastError = 'Yapay Zekâ Görsel OCR servisine erişilemedi.';
 
@@ -48,30 +59,29 @@ Başka hiçbir açıklama veya giriş cümlesi yazma, SADECE sayfadan okuduğun 
           generationConfig.thinkingConfig = { thinkingBudget: 0 };
         }
 
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(15000),
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: promptText },
-                    {
-                      inlineData: {
-                        mimeType: mime_type,
-                        data: image_base64.replace(/^data:image\/\w+;base64,/, '')
-                      }
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(15000),
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: promptText },
+                  {
+                    inlineData: {
+                      mimeType: mime_type,
+                      data: cleanBase64
                     }
-                  ]
-                }
-              ],
-              generationConfig
-            })
-          }
-        );
+                  }
+                ]
+              }
+            ],
+            generationConfig
+          })
+        });
 
         if (!response.ok) {
           const errJson = await response.json().catch(() => ({}));
@@ -95,7 +105,9 @@ Başka hiçbir açıklama veya giriş cümlesi yazma, SADECE sayfadan okuduğun 
           continue;
         }
 
-        const rawText = (jsonResult.candidates?.[0]?.content?.parts || [])
+        const candidate = jsonResult.candidates?.[0];
+        const finishReason = candidate?.finishReason || jsonResult.promptFeedback?.blockReason || '';
+        const rawText = (candidate?.content?.parts || [])
           .map((p: any) => p.text || '')
           .join('');
         const trimmedText = rawText.trim();
@@ -120,19 +132,6 @@ Başka hiçbir açıklama veya giriş cümlesi yazma, SADECE sayfadan okuduğun 
           }
           const sampleText = words.slice(0, 10).join(' ');
 
-          console.log('\n===========================================');
-          console.log('📖 SAYFA KELİME ANALİZİ & OCR LOGLARI');
-          console.log('===========================================');
-          console.log('⏰ Zaman:', new Date().toLocaleString('tr-TR'));
-          console.log('📸 Görsel Veri Boyutu:', `${Math.round(image_base64.length / 1024)} KB`);
-          console.log('🤖 Yapay Zekâ Modeli:', modelName);
-          console.log('📊 Kaynak Türü (Source):', 'ai');
-          console.log('⚠️ Okunamayan Kelime Sayısı:', unreadableCount);
-          console.log('🎯 Güvenilirlik (Confidence):', isLowConfidence ? 'DÜŞÜK ⚠️' : 'YÜKSEK ✅');
-          console.log('🔍 Hesaplanan Net Kelime Sayısı:', `${wordCount} Kelime`);
-          console.log('💬 Okunan İlk 10 Kelime:', `"${sampleText}..."`);
-          console.log('===========================================\n');
-
           return NextResponse.json({
             success: true,
             source: 'ai',
@@ -146,6 +145,81 @@ Başka hiçbir açıklama veya giriş cümlesi yazma, SADECE sayfadan okuduğun 
             }
           });
         }
+
+        // RECITATION (Telif Koruması) veya boş içerik döndüğünde telif dostu satır bazlı kelime sayımı fallback'i çalıştır
+        console.warn(`[AI Vision Page Scan ${modelName}] Verbatim empty (finishReason: ${finishReason || 'NONE'}), trying non-verbatim line counter...`);
+        const countConfig: Record<string, any> = {
+          temperature: 0.0,
+          responseMimeType: 'application/json'
+        };
+        if (model.supportsThinkingConfig) {
+          countConfig.thinkingConfig = { thinkingBudget: 0 };
+        }
+
+        const countRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(15000),
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: nonVerbatimCountPrompt },
+                  {
+                    inlineData: {
+                      mimeType: mime_type,
+                      data: cleanBase64
+                    }
+                  }
+                ]
+              }
+            ],
+            generationConfig: countConfig
+          })
+        });
+
+        if (countRes.ok) {
+          const countJson = await countRes.json();
+          const countRaw = (countJson.candidates?.[0]?.content?.parts || [])
+            .map((p: any) => p.text || '')
+            .join('')
+            .trim();
+          if (countRaw) {
+            try {
+              const cleanedJson = countRaw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+              const parsed = JSON.parse(cleanedJson);
+              const lineCounts = Array.isArray(parsed?.line_word_counts)
+                ? parsed.line_word_counts.map((n: any) => Number(n)).filter((n: number) => Number.isFinite(n) && n > 0 && n <= 40)
+                : [];
+              const totalWords = Math.round(lineCounts.reduce((acc: number, n: number) => acc + n, 0));
+
+              if (totalWords >= 10) {
+                const unreadableCount = Math.max(0, Number(parsed?.unreadable_count) || 0);
+                const sampleFirst = typeof parsed?.first_five_words === 'string' ? parsed.first_five_words.trim() : '';
+                return NextResponse.json({
+                  success: true,
+                  source: 'ai',
+                  model_name: modelName,
+                  is_low_confidence: unreadableCount >= 3,
+                  unreadable_count: unreadableCount,
+                  data: {
+                    word_count: totalWords,
+                    sample_text: sampleFirst || `${lineCounts.length} satır analiz edildi`,
+                    full_text: sampleFirst
+                      ? `${sampleFirst}... (Telif koruması nedeniyle tam metin kopyalanmadan ${lineCounts.length} satır tek tek sayılarak hesaplandı)`
+                      : `Toplam ${lineCounts.length} satır tek tek sayılarak ${totalWords} kelime tespit edildi.`
+                  }
+                });
+              }
+            } catch (parseErr) {
+              console.warn(`[AI Vision Page Scan ${modelName}] Non-verbatim JSON parse error:`, parseErr);
+            }
+          }
+        }
+
+        lastError = finishReason === 'RECITATION'
+          ? 'Sayfa telif filtresine takıldı ve satır sayımı tamamlanamadı. Lütfen sayfayı biraz daha dik ve net çekerek tekrar deneyin.'
+          : 'Sayfadaki metin net okunamadı. Lütfen ışığın iyi olduğu bir ortamda sayfayı düz tutarak tekrar deneyin.';
       } catch (mErr: any) {
         console.warn(`[AI Vision Page Scan Model ${modelName} Error]`, mErr);
         if (

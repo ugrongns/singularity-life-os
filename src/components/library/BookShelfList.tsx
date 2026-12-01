@@ -128,7 +128,7 @@ export default function BookShelfList({
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', maxWidth: '100%' }}>
           {/* Görünüm Değiştirici: Izgara (⊞) vs Liste (☰) */}
           <div
             style={{
@@ -139,12 +139,14 @@ export default function BookShelfList({
               backgroundColor: 'var(--surface-subtle)',
               border: '1px solid var(--border)',
               borderRadius: '8px',
-              padding: '2px'
+              padding: '2px',
+              flexShrink: 0
             }}
           >
             <button
               type="button"
               onClick={() => setViewMode('grid')}
+              aria-label="Izgara görünümü"
               style={{
                 background: viewMode === 'grid' ? 'var(--surface)' : 'transparent',
                 border: 'none',
@@ -163,11 +165,11 @@ export default function BookShelfList({
               title="Kapak Izgarası (Vitrin)"
             >
               <LayoutGrid size={14} />
-              <span className="hidden sm:inline">Izgara</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('list')}
+              aria-label="Liste görünümü"
               style={{
                 background: viewMode === 'list' ? 'var(--surface)' : 'transparent',
                 border: 'none',
@@ -186,7 +188,6 @@ export default function BookShelfList({
               title="Detaylı Liste"
             >
               <List size={14} />
-              <span className="hidden sm:inline">Liste</span>
             </button>
           </div>
 
@@ -197,7 +198,7 @@ export default function BookShelfList({
               onClick={onOpenAddToBuyModal}
               style={{
                 height: '34px',
-                padding: '0 12px',
+                padding: '0 11px',
                 fontSize: '12px',
                 fontWeight: activeTab === 'to_buy' ? 800 : 700,
                 background: activeTab === 'to_buy'
@@ -211,7 +212,8 @@ export default function BookShelfList({
                 gap: '5px',
                 borderRadius: '8px',
                 cursor: 'pointer',
-                whiteSpace: 'nowrap'
+                whiteSpace: 'nowrap',
+                maxWidth: '100%'
               }}
             >
               <ShoppingCart size={14} />
@@ -226,7 +228,7 @@ export default function BookShelfList({
             onClick={onOpenAddBookModal}
             style={{
               height: '34px',
-              padding: '0 14px',
+              padding: '0 12px',
               fontSize: '12px',
               fontWeight: activeTab === 'to_buy' ? 700 : 800,
               background: activeTab === 'to_buy'
@@ -235,12 +237,13 @@ export default function BookShelfList({
               boxShadow: activeTab === 'to_buy' ? 'none' : '0 4px 12px rgba(99, 102, 241, 0.25)',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '5px',
               borderRadius: '8px',
               border: activeTab === 'to_buy' ? '1px solid var(--border)' : 'none',
               color: activeTab === 'to_buy' ? 'var(--text-main)' : '#ffffff',
               cursor: 'pointer',
-              whiteSpace: 'nowrap'
+              whiteSpace: 'nowrap',
+              maxWidth: '100%'
             }}
           >
             <Plus size={14} />

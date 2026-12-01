@@ -26,6 +26,14 @@ export default function LiveBarcodeScannerModal({
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [manualIsbn, setManualIsbn] = useState('');
   const [showManualInput, setShowManualInput] = useState(false);
+  const [nonIsbnCandidate, setNonIsbnCandidate] = useState<string | null>(null);
+
+  const isBookIsbnCode = (raw: string): boolean => {
+    const clean = (raw || '').replace(/[^0-9X]/gi, '').trim();
+    if (clean.length === 10) return true;
+    if (clean.length === 13 && (clean.startsWith('978') || clean.startsWith('979'))) return true;
+    return false;
+  };
 
   useEffect(() => {
     mountedRef.current = true;
@@ -114,10 +122,13 @@ export default function LiveBarcodeScannerModal({
                 formats: ['ean_13', 'ean_8', 'code_128', 'upc_a']
               });
               const barcodes = await detector.detect(img);
-              if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-                handleDetectedCode(barcodes[0].rawValue);
-                setIsProcessingImage(false);
-                return;
+              if (barcodes && barcodes.length > 0) {
+                const preferred = barcodes.find((b: any) => b?.rawValue && isBookIsbnCode(b.rawValue)) || barcodes[0];
+                if (preferred?.rawValue) {
+                  handleDetectedCode(preferred.rawValue);
+                  setIsProcessingImage(false);
+                  return;
+                }
               }
             } catch (e) {}
           }
@@ -225,10 +236,15 @@ export default function LiveBarcodeScannerModal({
               try {
                 const barcodes = await detector.detect(videoRef.current);
                 if (barcodes && barcodes.length > 0) {
-                  const rawVal = barcodes[0].rawValue;
-                  if (rawVal && rawVal.length >= 9) {
-                    handleDetectedCode(rawVal);
+                  const bookBarcode = barcodes.find((b: any) => b?.rawValue && isBookIsbnCode(b.rawValue));
+                  if (bookBarcode?.rawValue) {
+                    setNonIsbnCandidate(null);
+                    handleDetectedCode(bookBarcode.rawValue);
                     return;
+                  }
+                  const fallbackVal = barcodes[0]?.rawValue;
+                  if (fallbackVal && fallbackVal.length >= 9) {
+                    setNonIsbnCandidate(fallbackVal.trim());
                   }
                 }
               } catch (e) {}
@@ -248,7 +264,12 @@ export default function LiveBarcodeScannerModal({
           if (result) {
             const text = result.getText();
             if (text && text.length >= 9) {
-              handleDetectedCode(text);
+              if (isBookIsbnCode(text)) {
+                setNonIsbnCandidate(null);
+                handleDetectedCode(text);
+              } else {
+                setNonIsbnCandidate(text.trim());
+              }
             }
           }
         });
@@ -426,6 +447,42 @@ export default function LiveBarcodeScannerModal({
         width: '100%', maxWidth: '460px', display: 'flex', flexDirection: 'column',
         alignItems: 'center', gap: '10px', zIndex: 10, paddingBottom: '12px'
       }}>
+        {nonIsbnCandidate && isScanning && !errorMsg && (
+          <div style={{
+            width: '100%',
+            background: 'rgba(245, 158, 11, 0.16)',
+            border: '1px solid rgba(245, 158, 11, 0.45)',
+            borderRadius: '12px',
+            padding: '8px 12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            flexWrap: 'wrap'
+          }}>
+            <span style={{ color: '#FDE68A', fontSize: '12px', lineHeight: 1.35, flex: 1 }}>
+              ⚠️ Dizi/Süreli yayın barkodu (<strong>{nonIsbnCandidate}</strong>) algılandı. Lütfen <strong>978 / 979</strong> ile başlayan ISBN barkoduna odaklayın.
+            </span>
+            <button
+              type="button"
+              onClick={() => handleDetectedCode(nonIsbnCandidate)}
+              style={{
+                background: '#F59E0B',
+                color: '#0F172A',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '5px 10px',
+                fontSize: '11px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              Yine de Kullan
+            </button>
+          </div>
+        )}
+
         {isScanning && !errorMsg ? (
           <p style={{ margin: 0, color: '#10B981', fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>
             ✨ Kitap arkasındaki barkodu yeşil lazer çizgisine hizalayın

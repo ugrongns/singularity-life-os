@@ -113,40 +113,57 @@ async function findExistingBookInLibrary(
   return null;
 }
 
-// 1. KAYNAK: Google Books API
+// 1. KAYNAK: Google Books API (Önce isbn: öneki, bulamazsa doğrulanmış tam metin ISBN sorgusu)
 async function fetchFromGoogleBooks(cleanIsbn: string): Promise<BookSearchResult | null> {
-  try {
-    const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
-    const url = apiKey
-      ? `https://www.googleapis.com/books/v1/volumes?q=isbn:${cleanIsbn}&key=${apiKey}`
-      : `https://www.googleapis.com/books/v1/volumes?q=isbn:${cleanIsbn}`;
+  const apiKey = process.env.GOOGLE_BOOKS_API_KEY;
+  const queries = [
+    { q: `isbn:${cleanIsbn}`, requireMatch: false },
+    { q: `"${cleanIsbn}"`, requireMatch: true }
+  ];
 
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0' },
-      signal: AbortSignal.timeout(5000)
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    if (json.items && json.items.length > 0) {
-      const info = json.items[0].volumeInfo || {};
-      if (info.title) {
-        const rawCat = info.categories ? info.categories.join(' / ') : '';
-        const resolvedCategory = normalizeBookCategory(rawCat, info.title, info.description);
+  for (const { q, requireMatch } of queries) {
+    try {
+      const encoded = encodeURIComponent(q);
+      const url = apiKey
+        ? `https://www.googleapis.com/books/v1/volumes?q=${encoded}&key=${apiKey}`
+        : `https://www.googleapis.com/books/v1/volumes?q=${encoded}`;
 
-        return {
-          title: info.title,
-          author: info.authors ? info.authors.join(', ') : '',
-          publisher: info.publisher || '',
-          total_pages: Number(info.pageCount) > 0 ? Math.round(Number(info.pageCount)) : 0,
-          category: resolvedCategory,
-          summary: info.description || '',
-          cover_url: info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null,
-          source: 'Google Books API'
-        };
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(5000)
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      if (json.items && json.items.length > 0) {
+        for (const item of json.items) {
+          const info = item.volumeInfo || {};
+          if (!info.title) continue;
+
+          if (requireMatch) {
+            const rawItemStr = JSON.stringify(info).replace(/[^0-9X]/gi, '');
+            if (!rawItemStr.includes(cleanIsbn)) continue;
+          }
+
+          const rawCat = info.categories ? info.categories.join(' / ') : '';
+          const resolvedCategory = normalizeBookCategory(rawCat, info.title, info.description);
+          const rawCover = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null;
+          const safeCover = rawCover ? rawCover.replace(/^http:\/\//i, 'https://') : null;
+
+          return {
+            title: info.title,
+            author: info.authors ? info.authors.join(', ') : '',
+            publisher: info.publisher || '',
+            total_pages: Number(info.pageCount) > 0 ? Math.round(Number(info.pageCount)) : 0,
+            category: resolvedCategory,
+            summary: info.description || '',
+            cover_url: safeCover,
+            source: 'Google Books API'
+          };
+        }
       }
+    } catch (err) {
+      console.warn('Google Books API fetch hatası:', err);
     }
-  } catch (err) {
-    console.warn('Google Books API fetch hatası:', err);
   }
   return null;
 }
@@ -327,7 +344,8 @@ async function fetchFromKitapsepeti(queryOrIsbn: string): Promise<BookSearchResu
 const GEMINI_CATALOG_MODELS = [
   { name: 'gemini-flash-lite-latest', supportsThinkingConfig: false },
   { name: 'gemini-3.5-flash-lite', supportsThinkingConfig: false },
-  { name: 'gemini-3-flash-preview', supportsThinkingConfig: true }
+  { name: 'gemini-3-flash-preview', supportsThinkingConfig: true },
+  { name: 'gemini-flash-latest', supportsThinkingConfig: false }
 ];
 
 function cleanMetadataField(raw: unknown, placeholderPattern?: RegExp): string {
@@ -382,7 +400,7 @@ async function queryGeminiBookMetadata(
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(10000)
+          signal: AbortSignal.timeout(14000)
         }
       );
 
@@ -770,9 +788,12 @@ export async function POST(req: Request) {
       });
     }
 
+    const isIssnPrefix = cleanIsbn.length === 13 && cleanIsbn.startsWith('977');
     return NextResponse.json({
       success: false,
-      error: `ISBN (${cleanIsbn}) uluslararası kataloglarda bulunamadı. Kitap adını yazıp "🔍 İsimle Künye Ara" butonunu kullanarak künyeyi otomatik bulabilir veya bilgileri manuel tamamlayabilirsiniz.`
+      error: isIssnPrefix
+        ? `Okutulan barkod (${cleanIsbn}) tekil bir kitap ISBN'i değil, süreli yayın / dizi barkodudur (ISSN - 977). Kitabın arka kapağında 978 ile başlayan ikinci bir barkod varsa onu okutun veya kitap adını yazıp "🔍 İsimle Künye Ara" butonunu kullanın.`
+        : `ISBN (${cleanIsbn}) uluslararası kataloglarda bulunamadı. Kitap adını yazıp "🔍 İsimle Künye Ara" butonunu kullanarak künyeyi otomatik bulabilir veya bilgileri manuel tamamlayabilirsiniz.`
     }, { status: 444 });
 
   } catch (error: any) {
