@@ -234,10 +234,10 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
         const b = json.data;
         if (b.title) setTitle(b.title);
         if (b.author) setAuthor(b.author);
-        if (b.publisher) setPublisher(b.publisher);
-        if (b.total_pages) setTotalPages(String(b.total_pages));
+        setPublisher(b.publisher || '');
+        setTotalPages(b.total_pages && Number(b.total_pages) > 0 ? String(b.total_pages) : '');
         if (b.category) applyIncomingCategory(b.category);
-        if (b.summary) setSummary(b.summary);
+        setSummary(b.summary || '');
         if (b.cover_url) setCoverUrl(b.cover_url);
 
         if (json.already_in_library && json.existing_book) {
@@ -247,7 +247,14 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
           setExistingBook(null);
         }
 
-        setSuccessNotice(json.message || `🔍 "${b.title}" (ISBN: ${clean}) veritabanında bulundu!`);
+        const missingFields: string[] = [];
+        if (!b.publisher) missingFields.push('yayınevi');
+        if (!b.total_pages || Number(b.total_pages) <= 0) missingFields.push('sayfa sayısı');
+        const missingNote = missingFields.length > 0 && !json.already_in_library
+          ? ` (Doğrulanamayan ${missingFields.join(' ve ')} alanlarını lütfen manuel tamamlayın.)`
+          : '';
+
+        setSuccessNotice((json.message || `🔍 "${b.title}" (ISBN: ${clean}) veritabanında bulundu!`) + missingNote);
       } else {
         setErrorMessage(json.error || `ISBN (${clean}) veritabanında bulunamadı. Lütfen detayları manuel doldurun.`);
       }
@@ -286,11 +293,11 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
         const b = json.data;
         if (b.title) setTitle(b.title);
         if (b.author) setAuthor(b.author);
-        if (b.publisher) setPublisher(b.publisher);
+        setPublisher(b.publisher || '');
         if (b.isbn) setIsbn(b.isbn);
-        if (b.total_pages) setTotalPages(String(b.total_pages));
+        setTotalPages(b.total_pages && Number(b.total_pages) > 0 ? String(b.total_pages) : '');
         if (b.category) applyIncomingCategory(b.category);
-        if (b.summary) setSummary(b.summary);
+        setSummary(b.summary || '');
         if (b.cover_url) setCoverUrl(b.cover_url);
 
         if (json.already_in_library && json.existing_book) {
@@ -300,7 +307,14 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
           setExistingBook(null);
         }
 
-        setSuccessNotice(json.message || `✨ "${b.title}" künyesi başarıyla bulundu ve forma aktarıldı!`);
+        const missingFields: string[] = [];
+        if (!b.publisher) missingFields.push('yayınevi');
+        if (!b.total_pages || Number(b.total_pages) <= 0) missingFields.push('sayfa sayısı');
+        const missingNote = missingFields.length > 0 && !json.already_in_library
+          ? ` (Doğrulanamayan ${missingFields.join(' ve ')} alanlarını lütfen manuel tamamlayın.)`
+          : '';
+
+        setSuccessNotice((json.message || `✨ "${b.title}" künyesi başarıyla bulundu ve forma aktarıldı!`) + missingNote);
       } else {
         setErrorMessage(json.error || `"${queryTitle}" kataloglarda bulunamadı. Lütfen bilgileri manuel tamamlayın.`);
       }

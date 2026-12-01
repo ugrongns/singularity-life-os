@@ -25,6 +25,40 @@ function cleanIsbnString(raw: string): string {
   return (raw || '').replace(/[^0-9X]/gi, '').trim();
 }
 
+function mergeCatalogResults(candidates: Array<BookSearchResult | null>): BookSearchResult | null {
+  const valid = candidates.filter((item): item is BookSearchResult => Boolean(item));
+  if (valid.length === 0) return null;
+
+  const primary = valid[0];
+  return {
+    ...primary,
+    author: primary.author || valid.find(c => c.author)?.author || '',
+    publisher: primary.publisher || valid.find(c => c.publisher)?.publisher || '',
+    total_pages: primary.total_pages > 0 ? primary.total_pages : (valid.find(c => c.total_pages > 0)?.total_pages || 0),
+    summary: primary.summary || valid.find(c => c.summary)?.summary || '',
+    cover_url: primary.cover_url || valid.find(c => c.cover_url)?.cover_url || null,
+    isbn: primary.isbn || valid.find(c => c.isbn)?.isbn || ''
+  };
+}
+
+function fuseCatalogAndGemini(catalogBook: BookSearchResult | null, geminiBook: BookSearchResult | null): BookSearchResult | null {
+  if (geminiBook && catalogBook) {
+    // Katalogdan gelen kesin künye (yayınevi, sayfa sayısı, kapak) önceliklidir; Gemini yalnızca eksik alanları, özeti ve kategoriyi tamamlar.
+    return {
+      title: geminiBook.title || catalogBook.title,
+      author: geminiBook.author || catalogBook.author,
+      publisher: catalogBook.publisher || geminiBook.publisher,
+      total_pages: catalogBook.total_pages > 0 ? catalogBook.total_pages : (geminiBook.total_pages > 0 ? geminiBook.total_pages : 0),
+      category: geminiBook.category || catalogBook.category,
+      summary: geminiBook.summary || catalogBook.summary || '',
+      cover_url: catalogBook.cover_url || geminiBook.cover_url || null,
+      isbn: catalogBook.isbn || geminiBook.isbn || '',
+      source: `${catalogBook.source} + Gemini AI Fusion`
+    };
+  }
+  return geminiBook || catalogBook || null;
+}
+
 // 📚 KULLANICININ MEVCUT KÜTÜPHANESİNDE MÜKERRER KİTAP ARAMA
 async function findExistingBookInLibrary(
   userId: string,
@@ -103,7 +137,7 @@ async function fetchFromGoogleBooks(cleanIsbn: string): Promise<BookSearchResult
           title: info.title,
           author: info.authors ? info.authors.join(', ') : '',
           publisher: info.publisher || '',
-          total_pages: info.pageCount || 200,
+          total_pages: Number(info.pageCount) > 0 ? Math.round(Number(info.pageCount)) : 0,
           category: resolvedCategory,
           summary: info.description || '',
           cover_url: info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null,
@@ -154,7 +188,7 @@ async function fetchFromGoogleBooksByQuery(title: string, author?: string): Prom
           title: info.title,
           author: info.authors ? info.authors.join(', ') : '',
           publisher: info.publisher || '',
-          total_pages: info.pageCount || 200,
+          total_pages: Number(info.pageCount) > 0 ? Math.round(Number(info.pageCount)) : 0,
           category: resolvedCategory,
           summary: info.description || '',
           cover_url: info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null,
@@ -190,7 +224,7 @@ async function fetchFromOpenLibrary(cleanIsbn: string): Promise<BookSearchResult
           title: item.title,
           author: item.authors ? item.authors.map((a: any) => a.name).join(', ') : '',
           publisher: item.publishers ? item.publishers.map((p: any) => p.name).join(', ') : '',
-          total_pages: item.number_of_pages || 200,
+          total_pages: Number(item.number_of_pages) > 0 ? Math.round(Number(item.number_of_pages)) : 0,
           category: resolvedCategory,
           summary: '',
           cover_url: item.cover?.medium || item.cover?.large || null,
@@ -258,9 +292,16 @@ async function fetchFromKitapsepeti(queryOrIsbn: string): Promise<BookSearchResu
                      html.match(/<img[^>]+data-src="([^"]+)"[^>]+class="[^"]*product-image[^"]*"/i);
 
     if (titleMatch && titleMatch[1]) {
-      const title = decodeHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, '').trim());
-      const author = authorMatch ? decodeHtmlEntities(authorMatch[1].replace(/<[^>]+>/g, '').trim()) : '';
-      const publisher = publisherMatch ? decodeHtmlEntities(publisherMatch[1].replace(/<[^>]+>/g, '').trim()) : '';
+      const sanitizeScraped = (val: string) => {
+        const cleaned = decodeHtmlEntities(val.replace(/<[^>]+>/g, '').trim());
+        if (!cleaned || cleaned.includes('>') || cleaned.includes('<') || /sepete ekle/i.test(cleaned)) {
+          return '';
+        }
+        return cleaned;
+      };
+      const title = sanitizeScraped(titleMatch[1]);
+      const author = authorMatch ? sanitizeScraped(authorMatch[1]) : '';
+      const publisher = publisherMatch ? sanitizeScraped(publisherMatch[1]) : '';
       const coverUrl = imgMatch ? imgMatch[1].trim() : null;
 
       if (title && title.length >= 2) {
@@ -270,7 +311,7 @@ async function fetchFromKitapsepeti(queryOrIsbn: string): Promise<BookSearchResu
           author,
           publisher,
           cover_url: coverUrl,
-          total_pages: 200,
+          total_pages: 0,
           category: resolvedCategory,
           summary: '',
           source: 'Kitapsepeti Türkiye'
@@ -289,74 +330,92 @@ const GEMINI_CATALOG_MODELS = [
   { name: 'gemini-3-flash-preview', supportsThinkingConfig: true }
 ];
 
+function cleanMetadataField(raw: unknown, placeholderPattern?: RegExp): string {
+  if (typeof raw !== 'string') return '';
+  let val = decodeHtmlEntities(raw.trim());
+  if (placeholderPattern) {
+    val = val.replace(placeholderPattern, '').trim();
+  }
+  if (/^(bilinmiyor|belirtilmemiş|yok|null|undefined|n\/a|-)$/i.test(val)) {
+    return '';
+  }
+  return val;
+}
+
 // Paylaşılan Gemini AI Künye Sorgulayıcı (Google Search Grounding destekli)
 async function queryGeminiBookMetadata(
   promptText: string,
-  defaults: { author?: string; publisher?: string; includeIsbn?: boolean }
+  defaults: { author?: string; publisher?: string; includeIsbn?: boolean; allowUnsearchedFallback?: boolean }
 ): Promise<BookSearchResult | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
 
   let searchAvailable = true;
+  const attempts: Array<{ model: (typeof GEMINI_CATALOG_MODELS)[number]; withSearch: boolean }> = [
+    ...GEMINI_CATALOG_MODELS.map(model => ({ model, withSearch: true })),
+    ...(defaults.allowUnsearchedFallback !== false
+      ? GEMINI_CATALOG_MODELS.map(model => ({ model, withSearch: false }))
+      : [])
+  ];
 
-  for (const model of GEMINI_CATALOG_MODELS) {
+  for (const { model, withSearch } of attempts) {
+    if (withSearch && !searchAvailable) continue;
     const modelName = model.name;
-    const searchOptions = searchAvailable ? [true, false] : [false];
-    for (const withSearch of searchOptions) {
-      try {
-        const generationConfig: Record<string, any> = {
-          temperature: 0.0
-        };
-        if (model.supportsThinkingConfig) {
-          generationConfig.thinkingConfig = { thinkingBudget: 0 };
-        }
-        const body: any = {
-          contents: [{ parts: [{ text: promptText }] }],
-          generationConfig
-        };
-        if (withSearch) {
-          body.tools = [{ googleSearch: {} }];
-        }
-
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(10000)
-          }
-        );
-
-        if (response.status === 429 && withSearch) {
-          searchAvailable = false;
-        }
-
-        if (response.ok) {
-          const json = await response.json();
-          const parts = json.candidates?.[0]?.content?.parts || [];
-          const text = parts.map((p: any) => p.text || '').join('');
-          if (text) {
-            const parsed = extractJsonFromText(text);
-            if (parsed && parsed.title && parsed.title !== 'Kitap Tam Adı' && parsed.title.length >= 2) {
-              const resolvedCategory = normalizeBookCategory(parsed.category, parsed.title, parsed.summary);
-              return {
-                title: decodeHtmlEntities(parsed.title),
-                author: decodeHtmlEntities((parsed.author || defaults.author || '').replace(/Yazar Adı/i, '').trim()),
-                publisher: decodeHtmlEntities((parsed.publisher || defaults.publisher || '').replace(/Yayınevi Adı/i, '').trim()),
-                ...(defaults.includeIsbn ? { isbn: cleanIsbnString(parsed.isbn || '') } : {}),
-                total_pages: Number(parsed.total_pages) || 200,
-                category: resolvedCategory,
-                summary: decodeHtmlEntities(parsed.summary || ''),
-                cover_url: null,
-                source: withSearch ? 'Gemini AI (Google Search Grounding)' : 'Gemini AI'
-              };
-            }
-          }
-        }
-      } catch {
-        // Continue to next attempt/model
+    try {
+      const generationConfig: Record<string, any> = {
+        temperature: 0.0
+      };
+      if (model.supportsThinkingConfig) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
+      const body: any = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig
+      };
+      if (withSearch) {
+        body.tools = [{ googleSearch: {} }];
+      }
+
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(10000)
+        }
+      );
+
+      if (response.status === 429 && withSearch) {
+        searchAvailable = false;
+      }
+
+      if (response.ok) {
+        const json = await response.json();
+        const parts = json.candidates?.[0]?.content?.parts || [];
+        const text = parts.map((p: any) => p.text || '').join('');
+        if (text) {
+          const parsed = extractJsonFromText(text);
+          const cleanTitle = cleanMetadataField(parsed?.title, /Kitap Tam Adı/i);
+          if (parsed && cleanTitle && cleanTitle.length >= 2) {
+            const resolvedCategory = normalizeBookCategory(parsed.category, cleanTitle, parsed.summary);
+            const parsedPages = Number(parsed.total_pages);
+            return {
+              title: cleanTitle,
+              author: cleanMetadataField(parsed.author, /Yazar Adı/i) || cleanMetadataField(defaults.author),
+              publisher: cleanMetadataField(parsed.publisher, /Yayınevi Adı/i) || cleanMetadataField(defaults.publisher),
+              ...(defaults.includeIsbn ? { isbn: cleanIsbnString(parsed.isbn || '') } : {}),
+              total_pages: Number.isFinite(parsedPages) && parsedPages > 0 ? Math.round(parsedPages) : 0,
+              category: resolvedCategory,
+              summary: decodeHtmlEntities(parsed.summary || ''),
+              cover_url: null,
+              source: withSearch ? 'Gemini AI (Google Search Grounding)' : 'Gemini AI'
+            };
+          }
+        }
+      }
+    } catch {
+      // Continue to next attempt/model
     }
   }
   return null;
@@ -370,13 +429,18 @@ async function fetchFromGeminiAI(
   seedPublisher?: string
 ): Promise<BookSearchResult | null> {
   const contextHint = seedTitle ? ` (Kitap İpucu: "${seedTitle}" - ${seedAuthor || ''}, ${seedPublisher || ''})` : '';
-  const promptText = `Sen uzman bir kütüphanecisin. ISBN numarası "${cleanIsbn}"${contextHint} olan kitabın Türkiye ve dünya kataloglarındaki (Kronik Kitap, Destek Yayınları, Can Yayınları, Yapı Kredi Kültür, İş Bankası, Kitapyurdu, D&R vb.) gerçek ve tam adını, yazarını, yayınevini, sayfa sayısını, açıklayıcı Türkçe arka kapak özetini (2-3 cümle) ve kitabın gerçek konusuna/türüne göre en doğru Türkçe kategorisini (Örn: Tarih, Felsefe, Psikoloji, Bilim, Kişisel Gelişim, Kurgu (Fiction), Beden, Zihin & Ruh, İş & Ekonomi, Din, Sosyal Bilimler, Tıp, Sanat, Teknoloji & Mühendislik vb.) araştır ve SADECE JSON formatında çıktı ver:
+  const promptText = `Sen uzman bir kütüphanecisin. ISBN numarası "${cleanIsbn}"${contextHint} olan kitabın Türkiye ve dünya kataloglarındaki (Kronik Kitap, Destek Yayınları, Can Yayınları, Yapı Kredi Kültür, İş Bankası, Pegasus, Domingo, Kitapyurdu, D&R vb.) gerçek ve tam adını, yazarını, yayınevini, sayfa sayısını, açıklayıcı Türkçe arka kapak özetini (2-3 cümle) ve kitabın gerçek konusuna/türüne göre en doğru Türkçe kategorisini (Örn: Tarih, Felsefe, Psikoloji, Bilim, Kişisel Gelişim, Kurgu (Fiction), Beden, Zihin & Ruh, İş & Ekonomi, Din, Sosyal Bilimler, Tıp, Sanat, Teknoloji & Mühendislik vb.) araştır ve SADECE JSON formatında çıktı ver.
+
+KESİN DOĞRULUK KURALI:
+- Sadece bu tam ISBN numarasına (${cleanIsbn}) ait baskının doğrulanmış bilgilerini ver. Aynı kitabın farklı bir baskısının veya farklı bir yayınevinin bilgisini KARIŞTIRMA.
+- Yayınevi veya sayfa sayısı arama sonuçlarında kesin olarak doğrulanamıyorsa ASLA tahmin etme veya uydurma; emin değilsen "publisher" için "", "total_pages" için 0 döndür.
+
 \`\`\`json
 {
   "title": "Kitap Tam Adı",
   "author": "Yazar Adı",
-  "publisher": "Yayınevi Adı",
-  "total_pages": 250,
+  "publisher": "",
+  "total_pages": 0,
   "category": "Kitabın Gerçek Türkçe Kategorisi",
   "summary": "Kitabın konusu, anlattıkları ve arka kapak metni hakkında 2-3 cümlelik açıklayıcı Türkçe özet."
 }
@@ -384,7 +448,9 @@ async function fetchFromGeminiAI(
 
   return queryGeminiBookMetadata(promptText, {
     author: seedAuthor,
-    publisher: seedPublisher
+    publisher: seedPublisher,
+    // Katalogdan kitap adı doğrulanmadıysa sadece ISBN'den aramasız tahmin yapma (halüsinasyonu önle)
+    allowUnsearchedFallback: Boolean(seedTitle)
   });
 }
 
@@ -396,14 +462,15 @@ async function fetchFromGeminiAIByTitle(
 ): Promise<BookSearchResult | null> {
   const authorHint = author ? ` (Yazar: ${author})` : '';
   const pubHint = publisher ? ` (Yayınevi: ${publisher})` : '';
-  const promptText = `Sen uzman bir kütüphanecisin. Adı "${title}"${authorHint}${pubHint} olan kitabın Türkiye ve dünya kataloglarındaki gerçek ve tam adını, yazarını, yayınevini, yaklaşık sayfa sayısını, ISBN numarasını (varsa), açıklayıcı Türkçe arka kapak özetini (2-3 cümle) ve kitabın gerçek konusuna/türüne göre en doğru Türkçe kategorisini (Örn: Tarih, Felsefe, Psikoloji, Bilim, Kişisel Gelişim, Kurgu (Fiction), Beden, Zihin & Ruh, İş & Ekonomi, Din, Sosyal Bilimler, Tıp, Sanat, Teknoloji & Mühendislik vb.) araştır ve SADECE JSON formatında çıktı ver:
+  const promptText = `Sen uzman bir kütüphanecisin. Adı "${title}"${authorHint}${pubHint} olan kitabın Türkiye ve dünya kataloglarındaki gerçek ve tam adını, yazarını, yayınevini, sayfa sayısını, ISBN numarasını (varsa), açıklayıcı Türkçe arka kapak özetini (2-3 cümle) ve kitabın gerçek konusuna/türüne göre en doğru Türkçe kategorisini (Örn: Tarih, Felsefe, Psikoloji, Bilim, Kişisel Gelişim, Kurgu (Fiction), Beden, Zihin & Ruh, İş & Ekonomi, Din, Sosyal Bilimler, Tıp, Sanat, Teknoloji & Mühendislik vb.) araştır ve SADECE JSON formatında çıktı ver.
+Eğer yayınevi veya sayfa sayısı kesin olarak doğrulanamıyorsa ASLA tahmin etme; "publisher" için "", "total_pages" için 0 döndür.
 \`\`\`json
 {
   "title": "Kitap Tam Adı",
   "author": "Yazar Adı",
-  "publisher": "Yayınevi Adı",
-  "isbn": "978...",
-  "total_pages": 250,
+  "publisher": "",
+  "isbn": "",
+  "total_pages": 0,
   "category": "Kitabın Gerçek Türkçe Kategorisi",
   "summary": "Kitabın konusu, anlattıkları ve arka kapak metni hakkında 2-3 cümlelik açıklayıcı Türkçe özet."
 }
@@ -412,7 +479,8 @@ async function fetchFromGeminiAIByTitle(
   return queryGeminiBookMetadata(promptText, {
     author,
     publisher,
-    includeIsbn: true
+    includeIsbn: true,
+    allowUnsearchedFallback: true
   });
 }
 
@@ -485,7 +553,7 @@ async function fetchFromTurkishBookstores(cleanIsbn: string): Promise<BookSearch
             title: title.trim(),
             author: author.trim(),
             publisher: publisher.trim(),
-            total_pages: 248,
+            total_pages: 0,
             category: resolvedCategory,
             summary: `${title}${author ? ' - ' + author : ''} hakkında Türkçe katalog kaydı.`,
             cover_url: null,
@@ -564,10 +632,7 @@ export async function POST(req: Request) {
       ]);
       const googleTitleBook = googleTitleRes.status === 'fulfilled' ? googleTitleRes.value : null;
       const kitapsepetiTitleBook = kitapsepetiTitleRes.status === 'fulfilled' ? kitapsepetiTitleRes.value : null;
-      let catalogBook = googleTitleBook || kitapsepetiTitleBook;
-      if (catalogBook && !catalogBook.cover_url && kitapsepetiTitleBook?.cover_url) {
-        catalogBook = { ...catalogBook, cover_url: kitapsepetiTitleBook.cover_url };
-      }
+      const catalogBook = mergeCatalogResults([googleTitleBook, kitapsepetiTitleBook]);
 
       // 2. Aşama: Gemini AI Künye Analizi
       const geminiBook = await fetchFromGeminiAIByTitle(
@@ -576,24 +641,7 @@ export async function POST(req: Request) {
         catalogBook?.publisher
       );
 
-      let book: BookSearchResult | null = null;
-      if (geminiBook && catalogBook) {
-        book = {
-          title: geminiBook.title || catalogBook.title,
-          author: geminiBook.author || catalogBook.author,
-          publisher: geminiBook.publisher || catalogBook.publisher,
-          total_pages: catalogBook.total_pages > 0 ? catalogBook.total_pages : geminiBook.total_pages,
-          category: geminiBook.category || catalogBook.category,
-          summary: geminiBook.summary || catalogBook.summary || '',
-          cover_url: catalogBook.cover_url || null,
-          isbn: catalogBook.isbn || geminiBook.isbn || '',
-          source: `${catalogBook.source} + Gemini AI Fusion`
-        };
-      } else if (geminiBook) {
-        book = geminiBook;
-      } else if (catalogBook) {
-        book = catalogBook;
-      }
+      const book = fuseCatalogAndGemini(catalogBook, geminiBook);
 
       if (book) {
         const cleanFoundIsbn = cleanIsbnString(book.isbn || '');
@@ -669,13 +717,7 @@ export async function POST(req: Request) {
     const openLibBook = openLibRes.status === 'fulfilled' ? openLibRes.value : null;
     const kitapsepetiBook = kitapsepetiRes.status === 'fulfilled' ? kitapsepetiRes.value : null;
 
-    let catalogBook: BookSearchResult | null = googleBook || openLibBook || kitapsepetiBook;
-    if (catalogBook && !catalogBook.cover_url) {
-      catalogBook = {
-        ...catalogBook,
-        cover_url: openLibBook?.cover_url || kitapsepetiBook?.cover_url || null
-      };
-    }
+    const catalogBook = mergeCatalogResults([googleBook, openLibBook, kitapsepetiBook]);
 
     // 2. Aşama: Gemini AI ile Canlı Künye, Zengin Türkçe Özet ve Derinlemesine Kategori Analizi Yap
     const geminiBook = await fetchFromGeminiAI(
@@ -685,28 +727,7 @@ export async function POST(req: Request) {
       catalogBook?.publisher
     );
 
-    let book: BookSearchResult | null = null;
-
-    if (geminiBook && catalogBook) {
-      // Hibrit Birleştirme (Smart Fusion): Kapak görseli ve kesin sayfa sayısı katalogdan, zengin Türkçe özet ve doğru edebi kategori Gemini'dan
-      book = {
-        title: geminiBook.title || catalogBook.title,
-        author: geminiBook.author || catalogBook.author,
-        publisher: geminiBook.publisher || catalogBook.publisher,
-        total_pages: catalogBook.total_pages > 0 ? catalogBook.total_pages : geminiBook.total_pages,
-        category: geminiBook.category || catalogBook.category,
-        summary: geminiBook.summary || catalogBook.summary || '',
-        cover_url: catalogBook.cover_url || geminiBook.cover_url || null,
-        source: `${catalogBook.source} + Gemini AI Fusion`
-      };
-    } else if (geminiBook) {
-      book = geminiBook;
-    } else if (catalogBook) {
-      book = catalogBook;
-    } else {
-      // 3. Aşama: Yedek Türkçe Kitabevleri / Web Arama
-      book = await fetchFromTurkishBookstores(cleanIsbn);
-    }
+    const book = fuseCatalogAndGemini(catalogBook, geminiBook) || await fetchFromTurkishBookstores(cleanIsbn);
 
     if (book) {
       return NextResponse.json({

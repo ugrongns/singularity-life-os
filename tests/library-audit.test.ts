@@ -969,4 +969,193 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
     expect(bookUpd.lastSet.current_page).toBe(118);
     expect(profUpd.lastSet.calibrated_avg_wpm).toBe(200);
   });
+
+  it('21. POST /api/library/scan-isbn katalog yayınevini Gemini tahminine ezdirmemeli ve eksik sayfa sayısında 200 uydurmamalıdır', async () => {
+    const prevGeminiKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+
+    mockGetAuthUser.mockResolvedValue({ id: 'usr-1', family_id: 'fam-1' });
+    mockSelect.mockImplementation(() => createSelectChain([]));
+
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+
+      if (url.includes('googleapis.com/books/v1/volumes')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                volumeInfo: {
+                  title: 'Dürtme',
+                  authors: ['Richard H. Thaler', 'Cass R. Sunstein'],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url.includes('openlibrary.org/api/books')) {
+        return new Response(
+          JSON.stringify({
+            'ISBN:9786051980331': {
+              title: 'Dürtme',
+              publishers: [{ name: 'Pegasus Yayınları' }],
+              number_of_pages: 344,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url.includes('kitapsepeti.com/arama')) {
+        return new Response('<html></html>', { status: 200 });
+      }
+
+      if (url.includes('generativelanguage.googleapis.com')) {
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        title: 'Dürtme',
+                        author: 'Richard H. Thaler, Cass R. Sunstein',
+                        publisher: 'Yanlış Tahmin Yayınevi',
+                        total_pages: 999,
+                        category: 'Psikoloji',
+                        summary: 'Davranışsal ekonomi klasiği.',
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      return new Response(null, { status: 404 });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const res = await scanIsbn(
+        new Request('http://localhost/api/library/scan-isbn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isbn: '9786051980331' }),
+        })
+      );
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.data.publisher).toBe('Pegasus Yayınları');
+      expect(json.data.total_pages).toBe(344);
+    } finally {
+      if (prevGeminiKey === undefined) {
+        delete process.env.GEMINI_API_KEY;
+      } else {
+        process.env.GEMINI_API_KEY = prevGeminiKey;
+      }
+    }
+  });
+
+  it('22. POST /api/library/scan-isbn sayfa sayısı ve yayınevi doğrulanamadığında 200/248 uydurmamalı ve aramasız ISBN tahminine düşmemelidir', async () => {
+    const prevGeminiKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+
+    mockGetAuthUser.mockResolvedValue({ id: 'usr-1', family_id: 'fam-1' });
+    mockSelect.mockImplementation(() => createSelectChain([]));
+
+    const geminiSearchFlags: boolean[] = [];
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+
+      if (url.includes('googleapis.com/books/v1/volumes')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                volumeInfo: {
+                  title: 'Beyin',
+                  authors: ['David Eagleman'],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url.includes('openlibrary.org/api/books')) {
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+
+      if (url.includes('kitapsepeti.com/arama')) {
+        return new Response('<html></html>', { status: 200 });
+      }
+
+      if (url.includes('generativelanguage.googleapis.com')) {
+        const body = init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : {};
+        geminiSearchFlags.push(Boolean(body.tools));
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        title: 'Beyin',
+                        author: 'David Eagleman',
+                        publisher: 'Bilinmiyor',
+                        total_pages: 0,
+                        category: 'Bilim',
+                        summary: 'Beynin işleyişini anlatan kitap.',
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      return new Response(null, { status: 404 });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const res = await scanIsbn(
+        new Request('http://localhost/api/library/scan-isbn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isbn: '9786050000000' }),
+        })
+      );
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(geminiSearchFlags[0]).toBe(true);
+      expect(json.data.publisher).toBe('');
+      expect(json.data.total_pages).toBe(0);
+    } finally {
+      if (prevGeminiKey === undefined) {
+        delete process.env.GEMINI_API_KEY;
+      } else {
+        process.env.GEMINI_API_KEY = prevGeminiKey;
+      }
+    }
+  });
 });
