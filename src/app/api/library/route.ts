@@ -6,6 +6,7 @@ import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
 import { calculateReadingCoachState, calculateReadingQueueRunway } from '@/lib/reading-coach';
 import { persistBookCoverToDb } from '@/lib/book-cover-store';
+import { normalizeBookLanguage } from '@/lib/book-languages';
 
 function getVisibleBooksCondition(userId: string, familyId: string | null) {
   if (!familyId) return eq(books.user_id, userId);
@@ -194,6 +195,7 @@ export async function POST(req: Request) {
       publisher, 
       total_pages, 
       category, 
+      language,
       status, 
       format = 'physical',
       shelf_location = 'Salon Kitaplığı',
@@ -435,6 +437,7 @@ export async function POST(req: Request) {
         cover_url: body.cover_url || null,
         rating: safeRating,
         category: category || 'Kişisel Gelişim',
+        language: normalizeBookLanguage(language),
         purchased_date: body.purchased_date || null,
         purchased_from: body.purchased_from || null,
         purchase_price: parsedPurchasePrice,
@@ -604,6 +607,7 @@ export async function POST(req: Request) {
           author: author !== undefined ? (author.trim() || 'Bilinmeyen Yazar') : undefined,
           publisher: publisher !== undefined ? publisher.trim() : undefined,
           category: category || undefined,
+          language: language !== undefined ? normalizeBookLanguage(language) : undefined,
           status: bookStatus,
           total_pages: total,
           current_page: curr,
@@ -792,6 +796,7 @@ export async function POST(req: Request) {
           isbn: rawIsbn || null,
           rating: ratingVal,
           category: 'Kişisel Gelişim',
+          language: normalizeBookLanguage(item.language),
           start_date: curr > 0 ? todayTr : null,
           finish_date: st === 'completed' ? todayTr : null,
           is_lent_out: 0,

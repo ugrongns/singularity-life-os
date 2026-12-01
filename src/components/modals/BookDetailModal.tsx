@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { BOOK_CATEGORIES, sortCategoriesInTurkish } from '@/lib/book-categories';
+import { BOOK_LANGUAGES, normalizeBookLanguage } from '@/lib/book-languages';
 import PageCalibrationModal from '@/components/modals/PageCalibrationModal';
 import BookCoverImage from '@/components/library/BookCoverImage';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
@@ -20,6 +21,7 @@ interface Book {
   cover_url?: string;
   rating?: number;
   category?: string;
+  language?: string;
   start_date?: string;
   finish_date?: string;
   purchased_date?: string;
@@ -55,6 +57,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
   const [author, setAuthor] = useState('');
   const [publisher, setPublisher] = useState('');
   const [category, setCategory] = useState('Kişisel Gelişim');
+  const [language, setLanguage] = useState('Türkçe');
   const [status, setStatus] = useState('reading');
   const [format, setFormat] = useState('physical');
   const [shelfLocation, setShelfLocation] = useState('');
@@ -116,6 +119,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
       setAuthor(book.author || '');
       setPublisher(book.publisher || '');
       setCategory(book.category || 'Kişisel Gelişim');
+      setLanguage(normalizeBookLanguage(book.language));
       setStatus(book.status || 'reading');
       setFormat(book.format || 'physical');
       setShelfLocation(book.shelf_location || '');
@@ -178,6 +182,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
           author: author.trim(),
           publisher: publisher.trim(),
           category,
+          language,
           status,
           format,
           shelf_location: shelfLocation.trim() || '',
@@ -508,6 +513,21 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
               >
                 {categoriesList.map(cat => (
                   <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>KİTAP DİLİ</label>
+              <select
+                value={language}
+                onChange={e => setLanguage(e.target.value)}
+                style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px' }}
+              >
+                {(BOOK_LANGUAGES.includes(language as (typeof BOOK_LANGUAGES)[number])
+                  ? BOOK_LANGUAGES
+                  : [language, ...BOOK_LANGUAGES]
+                ).map(lang => (
+                  <option key={lang} value={lang}>{lang}</option>
                 ))}
               </select>
             </div>

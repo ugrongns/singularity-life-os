@@ -363,6 +363,7 @@ export const books = pgTable('books', {
   summary: text('summary'),
   rating: integer('rating').default(5),
   category: text('category').default('Kişisel Gelişim'),
+  language: text('language').default('Türkçe'),
   start_date: text('start_date'),
   finish_date: text('finish_date'),
   target_finish_date: text('target_finish_date'),

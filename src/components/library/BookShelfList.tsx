@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import BookDetailModal from '@/components/modals/BookDetailModal';
 import BookCoverImage from '@/components/library/BookCoverImage';
+import { getBookLanguageShortCode, normalizeBookLanguage } from '@/lib/book-languages';
 
 export interface Book {
   id: string;
@@ -30,6 +31,7 @@ export interface Book {
   cover_url?: string;
   rating?: number;
   category?: string;
+  language?: string;
   start_date?: string;
   finish_date?: string;
   purchased_date?: string;
@@ -75,6 +77,7 @@ export default function BookShelfList({
 }: BookShelfProps) {
   const [activeTab, setActiveTab] = useState<'reading' | 'all' | 'completed' | 'wishlist' | 'to_buy' | 'lent'>('reading');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [languageFilter, setLanguageFilter] = useState<string>('all');
   const [selectedBookDetail, setSelectedBookDetail] = useState<Book | null>(null);
   const [hoveredBookId, setHoveredBookId] = useState<string | null>(null);
 
@@ -87,7 +90,7 @@ export default function BookShelfList({
     .sort((a, b) => (PRIORITY_ORDER[a.priority || 'medium'] ?? 1) - (PRIORITY_ORDER[b.priority || 'medium'] ?? 1));
   const lentBooks = ownedBooks.filter(b => b.is_lent_out === 1);
 
-  const currentList = activeTab === 'all'
+  const rawCurrentList = activeTab === 'all'
     ? ownedBooks
     : activeTab === 'reading'
     ? readingBooks
@@ -98,6 +101,18 @@ export default function BookShelfList({
     : activeTab === 'to_buy'
     ? toBuyBooks
     : lentBooks;
+
+  const availableLanguages = Array.from(
+    new Set(books.map(b => normalizeBookLanguage(b.language)))
+  ).sort((a, b) => {
+    if (a === 'Türkçe') return -1;
+    if (b === 'Türkçe') return 1;
+    return a.localeCompare(b, 'tr');
+  });
+
+  const currentList = languageFilter === 'all'
+    ? rawCurrentList
+    : rawCurrentList.filter(b => normalizeBookLanguage(b.language) === languageFilter);
 
   return (
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -130,6 +145,33 @@ export default function BookShelfList({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', maxWidth: '100%' }}>
+          {/* Dil Filtresi */}
+          <select
+            value={languageFilter}
+            onChange={e => setLanguageFilter(e.target.value)}
+            aria-label="Dile göre filtrele"
+            style={{
+              height: '34px',
+              boxSizing: 'border-box',
+              backgroundColor: languageFilter === 'all' ? 'var(--surface-subtle)' : 'rgba(99, 102, 241, 0.12)',
+              border: languageFilter === 'all' ? '1px solid var(--border)' : '1px solid rgba(99, 102, 241, 0.4)',
+              color: languageFilter === 'all' ? 'var(--text-main)' : '#6366F1',
+              borderRadius: '8px',
+              padding: '0 8px',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              outline: 'none'
+            }}
+          >
+            <option value="all" style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>🌐 Tüm Diller</option>
+            {availableLanguages.map(lang => (
+              <option key={lang} value={lang} style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>
+                {lang}
+              </option>
+            ))}
+          </select>
+
           {/* Görünüm Değiştirici: Izgara (⊞) vs Liste (☰) */}
           <div
             style={{
@@ -458,6 +500,30 @@ export default function BookShelfList({
                     </div>
                   )}
 
+                  {/* Dil Rozeti (Yabancı Dil Kitapları İçin Sağ Üst Köşe) */}
+                  {normalizeBookLanguage(book.language) !== 'Türkçe' && (
+                    <span
+                      title={`Kitap Dili: ${normalizeBookLanguage(book.language)}`}
+                      style={{
+                        position: 'absolute',
+                        top: '6px',
+                        right: '6px',
+                        zIndex: 3,
+                        fontSize: '9px',
+                        fontWeight: 800,
+                        backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                        color: '#E0E7FF',
+                        border: '1px solid rgba(99, 102, 241, 0.45)',
+                        padding: '2px 5px',
+                        borderRadius: '4px',
+                        backdropFilter: 'blur(4px)',
+                        letterSpacing: '0.4px'
+                      }}
+                    >
+                      {getBookLanguageShortCode(book.language)}
+                    </span>
+                  )}
+
                   {/* Rozetler (Emanet / Tamamlandı / Format) */}
                   <div
                     style={{
@@ -759,6 +825,20 @@ export default function BookShelfList({
                         <span style={{ backgroundColor: 'var(--surface)', padding: '1px 5px', borderRadius: '4px', border: '1px solid var(--border)' }}>
                           {formatLabel}
                         </span>
+                        {normalizeBookLanguage(book.language) !== 'Türkçe' && (
+                          <span
+                            style={{
+                              backgroundColor: 'rgba(99, 102, 241, 0.12)',
+                              color: '#6366F1',
+                              fontWeight: 700,
+                              padding: '1px 6px',
+                              borderRadius: '4px',
+                              border: '1px solid rgba(99, 102, 241, 0.25)'
+                            }}
+                          >
+                            🌐 {normalizeBookLanguage(book.language)}
+                          </span>
+                        )}
                         {book.shelf_location && (
                           <span style={{ color: 'var(--text-muted)' }}>📍 {book.shelf_location}</span>
                         )}

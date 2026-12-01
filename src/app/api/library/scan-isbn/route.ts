@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { parseBookCoverOrISBNImage } from '@/lib/ai-vision';
 import { getAuthUser } from '@/lib/auth';
 import { normalizeBookCategory } from '@/lib/book-categories';
+import { normalizeBookLanguage } from '@/lib/book-languages';
 import { db, initDatabase } from '@/db';
 import { books } from '@/db/schema';
 import { eq, or, and, sql } from 'drizzle-orm';
@@ -14,6 +15,7 @@ interface BookSearchResult {
   publisher: string;
   total_pages: number;
   category: string;
+  language?: string;
   summary: string;
   cover_url: string | null;
   isbn?: string;
@@ -35,6 +37,7 @@ function mergeCatalogResults(candidates: Array<BookSearchResult | null>): BookSe
     author: primary.author || valid.find(c => c.author)?.author || '',
     publisher: primary.publisher || valid.find(c => c.publisher)?.publisher || '',
     total_pages: primary.total_pages > 0 ? primary.total_pages : (valid.find(c => c.total_pages > 0)?.total_pages || 0),
+    language: primary.language || valid.find(c => c.language)?.language,
     summary: primary.summary || valid.find(c => c.summary)?.summary || '',
     cover_url: primary.cover_url || valid.find(c => c.cover_url)?.cover_url || null,
     isbn: primary.isbn || valid.find(c => c.isbn)?.isbn || ''
@@ -50,6 +53,7 @@ function fuseCatalogAndGemini(catalogBook: BookSearchResult | null, geminiBook: 
       publisher: catalogBook.publisher || geminiBook.publisher,
       total_pages: catalogBook.total_pages > 0 ? catalogBook.total_pages : (geminiBook.total_pages > 0 ? geminiBook.total_pages : 0),
       category: geminiBook.category || catalogBook.category,
+      language: catalogBook.language || geminiBook.language,
       summary: geminiBook.summary || catalogBook.summary || '',
       cover_url: catalogBook.cover_url || geminiBook.cover_url || null,
       isbn: catalogBook.isbn || geminiBook.isbn || '',
@@ -155,6 +159,7 @@ async function fetchFromGoogleBooks(cleanIsbn: string): Promise<BookSearchResult
             publisher: info.publisher || '',
             total_pages: Number(info.pageCount) > 0 ? Math.round(Number(info.pageCount)) : 0,
             category: resolvedCategory,
+            language: info.language ? normalizeBookLanguage(info.language) : undefined,
             summary: info.description || '',
             cover_url: safeCover,
             source: 'Google Books API'
@@ -207,6 +212,7 @@ async function fetchFromGoogleBooksByQuery(title: string, author?: string): Prom
           publisher: info.publisher || '',
           total_pages: Number(info.pageCount) > 0 ? Math.round(Number(info.pageCount)) : 0,
           category: resolvedCategory,
+          language: info.language ? normalizeBookLanguage(info.language) : undefined,
           summary: info.description || '',
           cover_url: info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null,
           isbn: foundIsbn,
@@ -243,6 +249,7 @@ async function fetchFromOpenLibrary(cleanIsbn: string): Promise<BookSearchResult
           publisher: item.publishers ? item.publishers.map((p: any) => p.name).join(', ') : '',
           total_pages: Number(item.number_of_pages) > 0 ? Math.round(Number(item.number_of_pages)) : 0,
           category: resolvedCategory,
+          language: item.languages?.[0]?.key ? normalizeBookLanguage(item.languages[0].key) : undefined,
           summary: '',
           cover_url: item.cover?.medium || item.cover?.large || null,
           source: 'Open Library'
@@ -678,6 +685,7 @@ export async function POST(req: Request) {
             isbn: book.isbn || '',
             total_pages: book.total_pages,
             category: book.category,
+            language: book.language || 'Türkçe',
             summary: book.summary,
             cover_url: book.cover_url || null
           },
@@ -699,6 +707,7 @@ export async function POST(req: Request) {
             isbn: existingInLibrary.isbn || '',
             total_pages: existingInLibrary.total_pages,
             category: existingInLibrary.category || 'Kişisel Gelişim',
+            language: existingInLibrary.language || 'Türkçe',
             summary: existingInLibrary.summary || '',
             cover_url: existingInLibrary.cover_url || null
           },
@@ -759,6 +768,7 @@ export async function POST(req: Request) {
           isbn: cleanIsbn,
           total_pages: book.total_pages,
           category: book.category,
+          language: book.language || 'Türkçe',
           summary: book.summary,
           cover_url: book.cover_url || null
         },
@@ -781,6 +791,7 @@ export async function POST(req: Request) {
           isbn: cleanIsbn,
           total_pages: existingInLibrary.total_pages,
           category: existingInLibrary.category || 'Kişisel Gelişim',
+          language: existingInLibrary.language || 'Türkçe',
           summary: existingInLibrary.summary || '',
           cover_url: existingInLibrary.cover_url || null
         },

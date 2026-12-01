@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import LiveBarcodeScannerModal from './LiveBarcodeScannerModal';
 import PageCalibrationModal from './PageCalibrationModal';
 import { BOOK_CATEGORIES, sortCategoriesInTurkish } from '@/lib/book-categories';
+import { BOOK_LANGUAGES, normalizeBookLanguage } from '@/lib/book-languages';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import type { ReadingQueueRunway } from '@/lib/reading-coach';
 
@@ -21,6 +22,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
   const [isbn, setIsbn] = useState('');
   const [categoriesList, setCategoriesList] = useState<string[]>(() => sortCategoriesInTurkish(BOOK_CATEGORIES));
   const [category, setCategory] = useState('Kişisel Gelişim');
+  const [language, setLanguage] = useState('Türkçe');
   const [totalPages, setTotalPages] = useState('');
   const [currentPage, setCurrentPage] = useState('0');
   const [status, setStatus] = useState<'reading' | 'wishlist' | 'completed' | 'to_buy'>('wishlist');
@@ -93,6 +95,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
     setIsbn('');
     setCategoriesList(sortCategoriesInTurkish(BOOK_CATEGORIES));
     setCategory('Kişisel Gelişim');
+    setLanguage('Türkçe');
     setTotalPages('');
     setCurrentPage('0');
     setStatus('wishlist');
@@ -193,6 +196,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
         if (b.isbn) setIsbn(b.isbn);
         if (b.total_pages) setTotalPages(String(b.total_pages));
         if (b.category) applyIncomingCategory(b.category);
+        if (b.language) setLanguage(normalizeBookLanguage(b.language));
         if (b.summary) setSummary(b.summary);
 
         if (json.already_in_library && json.existing_book) {
@@ -239,6 +243,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
         setPublisher(b.publisher || '');
         setTotalPages(b.total_pages && Number(b.total_pages) > 0 ? String(b.total_pages) : '');
         if (b.category) applyIncomingCategory(b.category);
+        if (b.language) setLanguage(normalizeBookLanguage(b.language));
         setSummary(b.summary || '');
         if (b.cover_url) setCoverUrl(b.cover_url);
 
@@ -299,6 +304,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
         if (b.isbn) setIsbn(b.isbn);
         setTotalPages(b.total_pages && Number(b.total_pages) > 0 ? String(b.total_pages) : '');
         if (b.category) applyIncomingCategory(b.category);
+        if (b.language) setLanguage(normalizeBookLanguage(b.language));
         setSummary(b.summary || '');
         if (b.cover_url) setCoverUrl(b.cover_url);
 
@@ -354,6 +360,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
           publisher: publisher.trim(),
           isbn: isbn.trim(),
           category,
+          language,
           total_pages: parseInt(totalPages) || 200,
           current_page: parseInt(currentPage) || 0,
           status,
@@ -832,6 +839,25 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                   >
                     {categoriesList.map(cat => (
                       <option key={cat} value={cat} style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ minWidth: 0 }}>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>Kitap Dili</label>
+                  <select
+                    value={language}
+                    onChange={e => setLanguage(e.target.value)}
+                    style={{
+                      width: '100%', boxSizing: 'border-box', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: '12px',
+                      padding: '11px 14px', color: 'var(--text-main)', fontSize: '14px', outline: 'none'
+                    }}
+                  >
+                    {(BOOK_LANGUAGES.includes(language as (typeof BOOK_LANGUAGES)[number])
+                      ? BOOK_LANGUAGES
+                      : [language, ...BOOK_LANGUAGES]
+                    ).map(lang => (
+                      <option key={lang} value={lang} style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>{lang}</option>
                     ))}
                   </select>
                 </div>
