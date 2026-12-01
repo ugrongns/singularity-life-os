@@ -24,6 +24,7 @@ import {
   parseSubtasks,
   calculateSubtaskProgress,
   calculateNextRecurrenceDate,
+  canSpawnNextRecurrence,
   resolveSubtaskDrivenStatus,
   summarizeTodayMit,
   validateMitConstraint,
@@ -126,8 +127,11 @@ function normalizeValidatedTaskFields(body: any): {
   priority?: string;
   pillar?: string;
   recurrence?: string;
+  startDate?: string | null;
   dueDate?: string | null;
   dueTime?: string | null;
+  recurrenceEndDate?: string | null;
+  recurrenceLimit?: number | null;
 } {
   let priority: string | undefined;
   if (body.priority !== undefined) {
@@ -156,6 +160,15 @@ function normalizeValidatedTaskFields(body: any): {
     recurrence = r;
   }
 
+  let startDate: string | null | undefined;
+  if (body.start_date !== undefined) {
+    const sd = body.start_date ? String(body.start_date).trim() : '';
+    if (sd && !/^\d{4}-\d{2}-\d{2}$/.test(sd)) {
+      return { error: 'Geçersiz başlangıç tarihi formatı (YYYY-AA-GG bekleniyor).' };
+    }
+    startDate = sd || null;
+  }
+
   let dueDate: string | null | undefined;
   if (body.due_date !== undefined) {
     const d = body.due_date ? String(body.due_date).trim() : '';
@@ -163,6 +176,28 @@ function normalizeValidatedTaskFields(body: any): {
       return { error: 'Geçersiz tarih formatı (YYYY-AA-GG bekleniyor).' };
     }
     dueDate = d || null;
+  }
+
+  let recurrenceEndDate: string | null | undefined;
+  if (body.recurrence_end_date !== undefined) {
+    const red = body.recurrence_end_date ? String(body.recurrence_end_date).trim() : '';
+    if (red && !/^\d{4}-\d{2}-\d{2}$/.test(red)) {
+      return { error: 'Geçersiz rutin bitiş tarihi formatı (YYYY-AA-GG bekleniyor).' };
+    }
+    recurrenceEndDate = red || null;
+  }
+
+  let recurrenceLimit: number | null | undefined;
+  if (body.recurrence_limit !== undefined) {
+    if (body.recurrence_limit === null || body.recurrence_limit === '') {
+      recurrenceLimit = null;
+    } else {
+      const lim = Number(body.recurrence_limit);
+      if (!Number.isInteger(lim) || lim < 1 || lim > 3650) {
+        return { error: 'Tekrar sayısı 1 ile 3650 arasında tam sayı olmalıdır.' };
+      }
+      recurrenceLimit = lim;
+    }
   }
 
   let dueTime: string | null | undefined;
@@ -174,7 +209,7 @@ function normalizeValidatedTaskFields(body: any): {
     dueTime = tm || null;
   }
 
-  return { priority, pillar, recurrence, dueDate, dueTime };
+  return { priority, pillar, recurrence, startDate, dueDate, dueTime, recurrenceEndDate, recurrenceLimit };
 }
 
 function resolveRescheduleTargetDate(rawDueDate: unknown, todayStr: string): { valid: boolean; dueDate: string | null } {
@@ -203,7 +238,13 @@ async function spawnNextRecurringTask(
 ): Promise<{ id: string; due_date: string } | null> {
   if (!existing.recurrence || existing.recurrence === 'none') return null;
   const nextDueDate = calculateNextRecurrenceDate(existing.due_date, existing.recurrence as TaskRecurrence);
-  if (!nextDueDate) return null;
+  const spawnCheck = canSpawnNextRecurrence({
+    nextDueDate,
+    recurrenceEndDate: existing.recurrence_end_date,
+    recurrenceLimit: existing.recurrence_limit,
+    currentCount: existing.recurrence_count
+  });
+  if (!spawnCheck.allowed || !nextDueDate) return null;
 
   const ownerId = existing.user_id || userId;
   const visibilityScope = existing.is_family_shared === 1
@@ -251,6 +292,9 @@ async function spawnNextRecurringTask(
     due_date: nextDueDate,
     due_time: existing.due_time,
     recurrence: existing.recurrence,
+    recurrence_end_date: existing.recurrence_end_date,
+    recurrence_limit: existing.recurrence_limit,
+    recurrence_count: spawnCheck.nextCount,
     subtasks_json: JSON.stringify(freshSubtasks),
     is_family_shared: existing.is_family_shared,
     assigned_member_id: existing.assigned_member_id,
@@ -652,9 +696,13 @@ export async function POST(req: Request) {
         priority: validated.priority || 'medium',
         pillar: validated.pillar || 'general',
         is_mit: isMit,
+        start_date: validated.startDate ?? null,
         due_date: dueDate,
         due_time: validated.dueTime ?? null,
         recurrence: validated.recurrence || 'none',
+        recurrence_end_date: validated.recurrence && validated.recurrence !== 'none' ? (validated.recurrenceEndDate ?? null) : null,
+        recurrence_limit: validated.recurrence && validated.recurrence !== 'none' ? (validated.recurrenceLimit ?? null) : null,
+        recurrence_count: 1,
         subtasks_json: subtasksJson,
         is_family_shared: body.is_family_shared ? 1 : 0,
         assigned_member_id: assignedMemberId,
@@ -1381,9 +1429,12 @@ export async function POST(req: Request) {
       if (body.description !== undefined) updateData.description = body.description ? String(body.description).trim() : null;
       if (validated.priority !== undefined) updateData.priority = validated.priority;
       if (validated.pillar !== undefined) updateData.pillar = validated.pillar;
+      if (validated.startDate !== undefined) updateData.start_date = validated.startDate;
       if (validated.dueDate !== undefined) updateData.due_date = validated.dueDate;
       if (validated.dueTime !== undefined) updateData.due_time = validated.dueTime;
       if (validated.recurrence !== undefined) updateData.recurrence = validated.recurrence;
+      if (validated.recurrenceEndDate !== undefined) updateData.recurrence_end_date = validated.recurrenceEndDate;
+      if (validated.recurrenceLimit !== undefined) updateData.recurrence_limit = validated.recurrenceLimit;
       if (body.is_family_shared !== undefined) {
         const nextShared = body.is_family_shared ? 1 : 0;
         if (nextShared === 0 && existing.user_id && existing.user_id !== userId) {

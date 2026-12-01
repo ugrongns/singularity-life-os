@@ -39,9 +39,13 @@ export default function AddTaskModal({
   const [pillar, setPillar] = useState<TaskPillar>('general');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [isMit, setIsMit] = useState(false);
+  const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [dueTime, setDueTime] = useState('');
   const [recurrence, setRecurrence] = useState<TaskRecurrence>('none');
+  const [recurrenceEndMode, setRecurrenceEndMode] = useState<'forever' | 'count' | 'date'>('forever');
+  const [recurrenceLimit, setRecurrenceLimit] = useState('');
+  const [recurrenceEndDate, setRecurrenceEndDate] = useState('');
   const [isFamilyShared, setIsFamilyShared] = useState(false);
   const [assignedMemberId, setAssignedMemberId] = useState('');
   
@@ -62,9 +66,23 @@ export default function AddTaskModal({
         setPillar((initialData.pillar as TaskPillar) || 'general');
         setPriority((initialData.priority as TaskPriority) || 'medium');
         setIsMit(Boolean(initialData.is_mit));
+        setStartDate(initialData.start_date || '');
         setDueDate(initialData.due_date || '');
         setDueTime(initialData.due_time || '');
         setRecurrence((initialData.recurrence as TaskRecurrence) || 'none');
+        if (initialData.recurrence_limit) {
+          setRecurrenceEndMode('count');
+          setRecurrenceLimit(String(initialData.recurrence_limit));
+          setRecurrenceEndDate('');
+        } else if (initialData.recurrence_end_date) {
+          setRecurrenceEndMode('date');
+          setRecurrenceEndDate(initialData.recurrence_end_date);
+          setRecurrenceLimit('');
+        } else {
+          setRecurrenceEndMode('forever');
+          setRecurrenceLimit('');
+          setRecurrenceEndDate('');
+        }
         setIsFamilyShared(Boolean(initialData.is_family_shared));
         const rawMemberId = initialData.assigned_member_id || '';
         const isActiveMember = !rawMemberId || membersRef.current.some(m => m.id === rawMemberId);
@@ -143,9 +161,12 @@ export default function AddTaskModal({
         pillar,
         priority,
         is_mit: isMit ? 1 : 0,
+        start_date: recurrence === 'none' ? (startDate || null) : null,
         due_date: dueDate || null,
         due_time: dueTime || null,
         recurrence,
+        recurrence_end_date: recurrence !== 'none' && recurrenceEndMode === 'date' ? (recurrenceEndDate || null) : null,
+        recurrence_limit: recurrence !== 'none' && recurrenceEndMode === 'count' && recurrenceLimit ? Number(recurrenceLimit) : null,
         is_family_shared: isFamilyShared ? 1 : 0,
         assigned_member_id: isFamilyShared && assignedMemberId ? assignedMemberId : null,
         subtasks: finalSubtasks
@@ -386,9 +407,31 @@ export default function AddTaskModal({
 
           {/* Tarih, Saat ve Tekrarlama */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '8px' }}>
+            {recurrence === 'none' && (
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  BAŞLANGIÇ (OPSİYONEL)
+                </label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={e => setStartDate(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)',
+                    color: 'var(--text-main)',
+                    fontSize: '12px'
+                  }}
+                />
+              </div>
+            )}
+
             <div>
               <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '4px' }}>
-                VADE TARİHİ
+                {recurrence === 'none' ? 'VADE / BİTİŞ TARİHİ' : 'BAŞLANGIÇ / İLK GÜN'}
               </label>
               <input
                 type="date"
@@ -450,6 +493,75 @@ export default function AddTaskModal({
               </select>
             </div>
           </div>
+
+          {/* Süreli Rutin Bitiş Koşulu */}
+          {recurrence !== 'none' && (
+            <div style={{ background: 'rgba(6, 182, 212, 0.06)', border: '1px solid rgba(6, 182, 212, 0.25)', borderRadius: 'var(--radius-md)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 800, color: '#22D3EE' }}>
+                RUTİN BİTİŞ KOŞULU
+              </label>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {[
+                  { id: 'forever', label: 'Süresiz' },
+                  { id: 'count', label: 'Tekrar Sayısı (Örn: 30 gün)' },
+                  { id: 'date', label: 'Bitiş Tarihi' }
+                ].map(opt => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setRecurrenceEndMode(opt.id as 'forever' | 'count' | 'date')}
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: `1px solid ${recurrenceEndMode === opt.id ? '#22D3EE' : 'var(--border)'}`,
+                      background: recurrenceEndMode === opt.id ? 'rgba(6, 182, 212, 0.16)' : 'var(--surface-subtle)',
+                      color: recurrenceEndMode === opt.id ? '#22D3EE' : 'var(--text-muted)',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {recurrenceEndMode === 'count' && (
+                <input
+                  type="number"
+                  min={1}
+                  max={3650}
+                  value={recurrenceLimit}
+                  onChange={e => setRecurrenceLimit(e.target.value)}
+                  placeholder="Toplam tekrar sayısı (ör. 30)"
+                  style={{
+                    width: '100%',
+                    padding: '8px',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)',
+                    color: 'var(--text-main)',
+                    fontSize: '12px'
+                  }}
+                />
+              )}
+              {recurrenceEndMode === 'date' && (
+                <input
+                  type="date"
+                  value={recurrenceEndDate}
+                  onChange={e => setRecurrenceEndDate(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)',
+                    color: 'var(--text-main)',
+                    fontSize: '12px'
+                  }}
+                />
+              )}
+            </div>
+          )}
 
           {/* Alt Görevler (Checklist Builder) */}
           <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px' }}>

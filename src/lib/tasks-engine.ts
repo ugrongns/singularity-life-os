@@ -22,9 +22,13 @@ export interface TaskItem {
   priority: TaskPriority;
   pillar: TaskPillar;
   is_mit: number; // 0 or 1
+  start_date?: string | null; // YYYY-MM-DD
   due_date?: string | null; // YYYY-MM-DD
   due_time?: string | null; // HH:mm
   recurrence: TaskRecurrence;
+  recurrence_end_date?: string | null; // YYYY-MM-DD
+  recurrence_limit?: number | null;
+  recurrence_count?: number;
   subtasks_json?: string | null;
   subtasks?: Subtask[];
   subtasks_progress?: { total: number; completed: number; percent: number };
@@ -177,6 +181,30 @@ export function calculateNextRecurrenceDate(
 }
 
 /**
+ * Süreli rutinlerde bir sonraki tekrarın üretilip üretilmeyeceğini kontrol eder.
+ */
+export function canSpawnNextRecurrence(params: {
+  nextDueDate: string | null;
+  recurrenceEndDate?: string | null;
+  recurrenceLimit?: number | null;
+  currentCount?: number | null;
+}): { allowed: boolean; nextCount: number; reason?: 'limit_reached' | 'end_date_passed' } {
+  const currentCount = Math.max(1, Number(params.currentCount ?? 1));
+  if (!params.nextDueDate) {
+    return { allowed: false, nextCount: currentCount };
+  }
+  if (params.recurrenceLimit != null && params.recurrenceLimit > 0 && currentCount >= params.recurrenceLimit) {
+    return { allowed: false, nextCount: currentCount, reason: 'limit_reached' };
+  }
+  if (params.recurrenceEndDate && /^\d{4}-\d{2}-\d{2}$/.test(params.recurrenceEndDate)) {
+    if (params.nextDueDate > params.recurrenceEndDate) {
+      return { allowed: false, nextCount: currentCount, reason: 'end_date_passed' };
+    }
+  }
+  return { allowed: true, nextCount: currentCount + 1 };
+}
+
+/**
  * Görevin bugünkü MIT (Günün 3 Odağı) vitrininde yer alıp almadığını belirler.
  * Tamamlanan MIT'lerde (tarihsiz olanlar dahil) yalnızca Türkiye takvim gününe göre bugün tamamlananlar sayılır.
  */
@@ -260,8 +288,11 @@ export function filterTasksByView(tasks: TaskItem[], view: string, todayStr: str
         if (t.status === 'completed') {
           return t.due_date === todayStr || toTurkeyDay(t.completed_at) === todayStr;
         }
-        // Tamamlanmamış: Vadesi bugün olanlar, vadesi geçmişler VEYA tarihsiz MIT'ler.
-        // Gelecek tarihli MIT'ler bugüne sızmaz; 'upcoming' sekmesinde kalır.
+        // Tamamlanmamış: Vadesi bugün olanlar, vadesi geçmişler, başlangıç-bitiş aralığında aktif olanlar VEYA tarihsiz MIT'ler.
+        // Gelecek tarihli (ve henüz başlamamış) MIT'ler bugüne sızmaz; 'upcoming' sekmesinde kalır.
+        if (t.start_date && t.start_date <= todayStr && (!t.due_date || t.due_date >= todayStr)) {
+          return true;
+        }
         if (t.due_date) return t.due_date <= todayStr;
         return t.is_mit === 1;
       });

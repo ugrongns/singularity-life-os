@@ -2164,6 +2164,15 @@ export default function TasksClient({
                           {task.recurrence && task.recurrence !== 'none' && (
                             <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '4px', background: 'rgba(6, 182, 212, 0.14)', color: '#22D3EE', border: '1px solid rgba(6, 182, 212, 0.32)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                               <Repeat size={10} /> {task.recurrence === 'daily' ? 'Günlük Rutin' : task.recurrence === 'weekly' ? 'Haftalık Rutin' : 'Aylık Rutin'}
+                              {task.recurrence_limit ? ` (${task.recurrence_count ?? 1}/${task.recurrence_limit})` : ''}
+                              {!task.recurrence_limit && task.recurrence_end_date ? ` · Bitiş: ${formatTurkishDisplayDate(task.recurrence_end_date)}` : ''}
+                            </span>
+                          )}
+
+                          {/* Başlangıç Tarihi (Uzun süren tek seferlik işler) */}
+                          {task.recurrence === 'none' && task.start_date && (
+                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                              <Calendar size={10} /> Başlangıç: {formatTurkishDisplayDate(task.start_date)}
                             </span>
                           )}
 
