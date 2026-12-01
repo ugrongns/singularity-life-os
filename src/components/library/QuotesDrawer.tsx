@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Bookmark, Plus, X, Search, Sparkles, Trash2 } from 'lucide-react';
 
 interface Quote {
@@ -16,18 +16,25 @@ interface Quote {
 interface QuotesDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  books: Array<{ id: string; title: string }>;
+  books: Array<{ id: string; title: string; status?: string }>;
   onQuoteAdded: () => void;
   onQuoteDeleted?: () => void;
 }
 
 export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQuoteDeleted }: QuotesDrawerProps) {
+  const ownedBooks = useMemo(
+    () =>
+      books
+        .filter((b) => b.status !== 'to_buy')
+        .sort((a, b) => a.title.localeCompare(b.title, 'tr')),
+    [books]
+  );
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [selectedBookId, setSelectedBookId] = useState(books[0]?.id || '');
+  const [selectedBookId, setSelectedBookId] = useState(ownedBooks[0]?.id || '');
   const [pageNumber, setPageNumber] = useState('');
   const [quoteText, setQuoteText] = useState('');
   const [reflectionNote, setReflectionNote] = useState('');
@@ -37,10 +44,10 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (books.length > 0 && (!selectedBookId || !books.some(b => b.id === selectedBookId))) {
-      setSelectedBookId(books[0].id);
+    if (ownedBooks.length > 0 && (!selectedBookId || !ownedBooks.some(b => b.id === selectedBookId))) {
+      setSelectedBookId(ownedBooks[0].id);
     }
-  }, [books, selectedBookId]);
+  }, [ownedBooks, selectedBookId]);
 
   const fetchQuotes = async () => {
     try {
@@ -77,7 +84,7 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
 
   const handleAddQuote = async (e: React.FormEvent) => {
     e.preventDefault();
-    const targetBookId = selectedBookId || books[0]?.id;
+    const targetBookId = selectedBookId || ownedBooks[0]?.id;
     if (!targetBookId) {
       setErrorMsg('Alıntı eklemek için önce kütüphanenize bir kitap eklemelisiniz.');
       return;
@@ -297,7 +304,7 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                 <select
                   value={selectedBookId}
                   onChange={e => setSelectedBookId(e.target.value)}
-                  disabled={books.length === 0}
+                  disabled={ownedBooks.length === 0}
                   style={{
                     width: '100%',
                     boxSizing: 'border-box',
@@ -311,10 +318,10 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                     fontWeight: 600
                   }}
                 >
-                  {books.length === 0 ? (
+                  {ownedBooks.length === 0 ? (
                     <option value="">Kütüphanede kitap yok</option>
                   ) : (
-                    books.map(b => (
+                    ownedBooks.map(b => (
                       <option key={b.id} value={b.id}>{b.title}</option>
                     ))
                   )}

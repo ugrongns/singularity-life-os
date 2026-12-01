@@ -40,6 +40,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Yetkisiz erişim: Bu kitap hesabınıza ait değil.' }, { status: 403 });
     }
 
+    if (book.status === 'to_buy') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Bu kitap henüz Alınacaklar listesinde yer alıyor. Okuma seansı kaydetmek için önce kitabı kütüphanenize taşıyın.'
+        },
+        { status: 400 }
+      );
+    }
+
     const currentBookPage = book.current_page || 0;
     const rawStart = start_page !== undefined && start_page !== null && start_page !== ''
       ? parseInt(start_page, 10)

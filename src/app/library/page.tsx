@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, startTransition } from 'react';
 import SharedLayout from '@/components/layout/SharedLayout';
 import LibraryHeroCard from '@/components/library/LibraryHeroCard';
 import ReadingProgressTrendCard from '@/components/library/ReadingProgressTrendCard';
@@ -90,9 +90,24 @@ export default function LibraryPage() {
   };
 
   const handleOpenSessionForBook = (bId?: string) => {
-    setSessionBookId(bId);
-    setIsSessionOpen(true);
+    startTransition(() => {
+      setSessionBookId(bId);
+      setIsSessionOpen(true);
+    });
   };
+
+  const sessionBooks = useMemo(
+    () =>
+      (data?.books || []).filter(
+        (b: any) => b.status !== 'to_buy' && b.status !== 'completed'
+      ),
+    [data?.books]
+  );
+
+  const ownedBooks = useMemo(
+    () => (data?.books || []).filter((b: any) => b.status !== 'to_buy'),
+    [data?.books]
+  );
 
   const activeDetailBook = selectedBookDetail
     ? (data?.books?.find((b: any) => b.id === selectedBookDetail.id) || selectedBookDetail)
@@ -246,7 +261,7 @@ export default function LibraryPage() {
           setIsSessionOpen(false);
           setSessionBookId(undefined);
         }}
-        books={data?.books || []}
+        books={sessionBooks}
         preselectedBookId={sessionBookId}
         onSuccess={(msg) => handleUpdate(msg)}
       />
@@ -255,7 +270,7 @@ export default function LibraryPage() {
       <QuotesDrawer
         isOpen={isQuotesOpen}
         onClose={() => setIsQuotesOpen(false)}
-        books={data?.books || []}
+        books={ownedBooks}
         onQuoteAdded={() => handleUpdate('📖 Alıntı deftere eklendi!')}
         onQuoteDeleted={() => handleUpdate('🗑️ Alıntı defterden silindi.')}
       />

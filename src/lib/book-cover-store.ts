@@ -151,11 +151,17 @@ export async function persistBookCoverToDb(params: {
         const isAllowedImage = ALLOWED_IMAGE_PREFIXES.some((p) => rawCt === p);
         if (isAllowedImage) {
           const arrBuf = await res.arrayBuffer();
-          if (arrBuf.byteLength >= 500 && arrBuf.byteLength <= MAX_COVER_BYTES) {
+          const buf = Buffer.from(arrBuf);
+          const isWitCdnPlaceholder =
+            buf.byteLength === 5429 ||
+            buf.byteLength === 17210 ||
+            buf.includes(Buffer.from('WITCDN')) ||
+            buf.includes(Buffer.from('HOTLINK'));
+          if (buf.byteLength >= 500 && buf.byteLength <= MAX_COVER_BYTES && !isWitCdnPlaceholder) {
             return await saveBinaryCoverToDb({
               bookId: params.bookId,
               mimeType: rawCt,
-              buffer: Buffer.from(arrBuf),
+              buffer: buf,
               sourceUrl: trimmed,
               userId: params.userId,
               familyId: params.familyId,

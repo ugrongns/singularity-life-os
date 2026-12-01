@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { validateReadingSessionPages } from '@/lib/module3-utils';
 import PageCalibrationModal from '@/components/modals/PageCalibrationModal';
 import { Clock, Camera, X } from 'lucide-react';
@@ -14,14 +14,20 @@ interface Book {
   is_lent_out?: number;
 }
 
-function getDefaultBookId(bookList: Book[], preferredId?: string): string {
-  if (preferredId && (bookList.length === 0 || bookList.some(b => b.id === preferredId))) {
+function filterSessionBooks(bookList: Book[]): Book[] {
+  return bookList.filter(
+    (b) => b.status !== 'to_buy' && b.status !== 'completed'
+  );
+}
+
+function getDefaultBookId(eligibleList: Book[], preferredId?: string): string {
+  if (preferredId && eligibleList.some((b) => b.id === preferredId)) {
     return preferredId;
   }
   const activeReading =
-    bookList.find(b => b.status === 'reading' && !b.is_lent_out) ||
-    bookList.find(b => b.status === 'reading');
-  return activeReading?.id || bookList[0]?.id || '';
+    eligibleList.find((b) => b.status === 'reading' && !b.is_lent_out) ||
+    eligibleList.find((b) => b.status === 'reading');
+  return activeReading?.id || eligibleList[0]?.id || '';
 }
 
 interface ReadingSessionModalProps {
@@ -39,14 +45,35 @@ export default function ReadingSessionModal({
   preselectedBookId,
   onSuccess
 }: ReadingSessionModalProps) {
-  const [selectedBookId, setSelectedBookId] = useState(() => getDefaultBookId(books, preselectedBookId));
-  const activeBook = books.find(b => b.id === selectedBookId) || books[0];
+  const eligibleBooks = useMemo(() => filterSessionBooks(books), [books]);
+
+  const { readingGroup, wishlistGroup } = useMemo(() => {
+    const reading = eligibleBooks
+      .filter((b) => b.status === 'reading')
+      .sort((a, b) => a.title.localeCompare(b.title, 'tr'));
+    const wishlist = eligibleBooks
+      .filter((b) => b.status !== 'reading')
+      .sort((a, b) => a.title.localeCompare(b.title, 'tr'));
+    return { readingGroup: reading, wishlistGroup: wishlist };
+  }, [eligibleBooks]);
+
+  const [selectedBookId, setSelectedBookId] = useState(() =>
+    getDefaultBookId(eligibleBooks, preselectedBookId)
+  );
+  const activeBook =
+    eligibleBooks.find((b) => b.id === selectedBookId) || eligibleBooks[0];
 
   const [inputMode, setInputMode] = useState<'count' | 'range' | 'percent'>('count');
   const [pagesReadInput, setPagesReadInput] = useState('');
   const [percentInput, setPercentInput] = useState('');
   const [startPage, setStartPage] = useState(String(activeBook?.current_page || 0));
-  const [endPage, setEndPage] = useState(String((activeBook?.current_page || 0) + 15));
+  const [endPage, setEndPage] = useState(
+    String(
+      activeBook?.total_pages && activeBook.total_pages > 0
+        ? Math.min(activeBook.total_pages, (activeBook?.current_page || 0) + 15)
+        : (activeBook?.current_page || 0) + 15
+    )
+  );
   const [durationMinutes, setDurationMinutes] = useState('');
   const [timerRunning, setTimerRunning] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -64,28 +91,49 @@ export default function ReadingSessionModal({
     wasOpenRef.current = isOpen;
     prevPreselectedRef.current = preselectedBookId;
 
-    if (justOpened || (isOpen && preselectedChanged && preselectedBookId)) {
-      setSelectedBookId(getDefaultBookId(books, preselectedBookId));
+    if (!isOpen) {
+      setTimerRunning(false);
       return;
     }
 
-    if (books.length > 0 && (!selectedBookId || !books.some(b => b.id === selectedBookId))) {
-      setSelectedBookId(getDefaultBookId(books, preselectedBookId));
-    }
-  }, [isOpen, preselectedBookId, books, selectedBookId]);
-
-  useEffect(() => {
-    if (isOpen) {
-      setErrorMsg(null);
-    } else {
+    if (justOpened) {
+      const nextBookId = getDefaultBookId(eligibleBooks, preselectedBookId);
+      const nextBook =
+        eligibleBooks.find((b) => b.id === nextBookId) || eligibleBooks[0];
+      setSelectedBookId(nextBookId);
+      setInputMode('count');
+      setPagesReadInput('');
+      setPercentInput('');
+      setDurationMinutes('');
+      setElapsedSeconds(0);
       setTimerRunning(false);
+      setErrorMsg(null);
+      if (nextBook) {
+        const curr = nextBook.current_page || 0;
+        const tot = nextBook.total_pages > 0 ? nextBook.total_pages : 9999;
+        setStartPage(String(curr));
+        setEndPage(String(Math.min(tot, curr + 15)));
+      }
+      return;
     }
-  }, [isOpen]);
+
+    if (preselectedChanged && preselectedBookId) {
+      setSelectedBookId(getDefaultBookId(eligibleBooks, preselectedBookId));
+      return;
+    }
+
+    if (
+      eligibleBooks.length > 0 &&
+      (!selectedBookId || !eligibleBooks.some((b) => b.id === selectedBookId))
+    ) {
+      setSelectedBookId(getDefaultBookId(eligibleBooks, preselectedBookId));
+    }
+  }, [isOpen, preselectedBookId, eligibleBooks, selectedBookId]);
 
   useEffect(() => {
     if (!timerRunning) return;
     const id = window.setInterval(() => {
-      setElapsedSeconds(prev => prev + 1);
+      setElapsedSeconds((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(id);
   }, [timerRunning]);
@@ -94,7 +142,7 @@ export default function ReadingSessionModal({
     const hrs = Math.floor(totalSec / 3600);
     const mins = Math.floor((totalSec % 3600) / 60);
     const secs = totalSec % 60;
-    return [hrs, mins, secs].map(v => String(v).padStart(2, '0')).join(':');
+    return [hrs, mins, secs].map((v) => String(v).padStart(2, '0')).join(':');
   };
 
   useEffect(() => {
@@ -109,7 +157,10 @@ export default function ReadingSessionModal({
 
   const activeBookId = activeBook?.id;
   const activeBookCurrentPage = activeBook?.current_page ?? 0;
-  const activeBookTotalPages = activeBook?.total_pages ?? 9999;
+  const activeBookTotalPages =
+    activeBook?.total_pages && activeBook.total_pages > 0
+      ? activeBook.total_pages
+      : 9999;
   const pagesReadInputRef = useRef(pagesReadInput);
   pagesReadInputRef.current = pagesReadInput;
 
@@ -117,7 +168,9 @@ export default function ReadingSessionModal({
     if (activeBookId) {
       setStartPage(String(activeBookCurrentPage));
       const pCount = parseInt(pagesReadInputRef.current, 10) || 15;
-      setEndPage(String(Math.min(activeBookTotalPages, activeBookCurrentPage + pCount)));
+      setEndPage(
+        String(Math.min(activeBookTotalPages, activeBookCurrentPage + pCount))
+      );
     }
   }, [selectedBookId, activeBookId, activeBookCurrentPage, activeBookTotalPages]);
 
@@ -126,41 +179,49 @@ export default function ReadingSessionModal({
   const handleBookChange = (bId: string) => {
     setSelectedBookId(bId);
     setPercentInput('');
-    const b = books.find(item => item.id === bId);
+    setErrorMsg(null);
+    const b = eligibleBooks.find((item) => item.id === bId);
     if (b) {
+      const maxP = b.total_pages > 0 ? b.total_pages : 9999;
       setStartPage(String(b.current_page));
       if (inputMode === 'percent') {
         setPagesReadInput('');
         setEndPage(String(b.current_page));
       } else {
-        const pCount = parseInt(pagesReadInput) || 15;
-        setEndPage(String(Math.min(b.total_pages, b.current_page + pCount)));
+        const pCount = parseInt(pagesReadInput, 10) || 15;
+        setEndPage(String(Math.min(maxP, b.current_page + pCount)));
       }
     }
   };
 
   const handlePagesReadInput = (val: string) => {
     setPagesReadInput(val);
-    const count = parseInt(val) || 0;
-    const sPage = parseInt(startPage) || 0;
-    const maxP = activeBook?.total_pages || 9999;
+    const count = parseInt(val, 10) || 0;
+    const sPage = parseInt(startPage, 10) || 0;
+    const maxP =
+      activeBook?.total_pages && activeBook.total_pages > 0
+        ? activeBook.total_pages
+        : 9999;
     setEndPage(String(Math.min(maxP, sPage + count)));
   };
 
   const handleStartPageInput = (val: string) => {
     setStartPage(val);
-    const sPage = parseInt(val) || 0;
+    const sPage = parseInt(val, 10) || 0;
     if (inputMode === 'count') {
-      const count = parseInt(pagesReadInput) || 0;
-      const maxP = activeBook?.total_pages || 9999;
+      const count = parseInt(pagesReadInput, 10) || 0;
+      const maxP =
+        activeBook?.total_pages && activeBook.total_pages > 0
+          ? activeBook.total_pages
+          : 9999;
       setEndPage(String(Math.min(maxP, sPage + count)));
     }
   };
 
   const handleEndPageInput = (val: string) => {
     setEndPage(val);
-    const ePage = parseInt(val) || 0;
-    const sPage = parseInt(startPage) || 0;
+    const ePage = parseInt(val, 10) || 0;
+    const sPage = parseInt(startPage, 10) || 0;
     if (ePage >= sPage) {
       setPagesReadInput(String(ePage - sPage));
     }
@@ -171,31 +232,51 @@ export default function ReadingSessionModal({
     const pct = Math.min(100, Math.max(0, parseFloat(val) || 0));
     const total = activeBook?.total_pages || 0;
     const curr = activeBook?.current_page || 0;
-    const targetEnd = total > 0 ? Math.min(total, Math.round((total * pct) / 100)) : curr;
+    const targetEnd =
+      total > 0 ? Math.min(total, Math.round((total * pct) / 100)) : curr;
     setStartPage(String(curr));
     setEndPage(String(targetEnd));
     setPagesReadInput(String(Math.max(0, targetEnd - curr)));
   };
 
-  const pagesRead = inputMode === 'count'
-    ? Math.max(1, parseInt(pagesReadInput) || 1)
-    : Math.max(1, (parseInt(endPage) || 0) - (parseInt(startPage) || 0));
+  const parsedStartNum = Math.max(0, parseInt(startPage, 10) || 0);
+  const enteredCountNum = Math.max(0, parseInt(pagesReadInput, 10) || 0);
+  const clampedCountTargetEnd =
+    activeBook?.total_pages && activeBook.total_pages > 0
+      ? Math.min(activeBook.total_pages, parsedStartNum + enteredCountNum)
+      : parsedStartNum + enteredCountNum;
+  const effectivePagesRead =
+    inputMode === 'count'
+      ? Math.max(0, clampedCountTargetEnd - parsedStartNum)
+      : Math.max(0, (parseInt(endPage, 10) || 0) - parsedStartNum);
 
-  const durMin = Math.max(0.1, parseFloat(durationMinutes) || 1);
-  const wordsPerPage = overrideWordsPerPage[selectedBookId || activeBook?.id || ''] || activeBook?.words_per_page || 250;
-  const estimatedWpm = Math.round((pagesRead * wordsPerPage) / durMin);
-  const minutesPerPage = (durMin / pagesRead).toFixed(1);
+  const parsedDurationNum = parseFloat(durationMinutes);
+  const hasValidDuration =
+    Number.isFinite(parsedDurationNum) && parsedDurationNum > 0;
+  const hasPerformancePreview = effectivePagesRead > 0 && hasValidDuration;
+
+  const wordsPerPage =
+    overrideWordsPerPage[selectedBookId || activeBook?.id || ''] ||
+    activeBook?.words_per_page ||
+    250;
+  const estimatedWpm = hasPerformancePreview
+    ? Math.round((effectivePagesRead * wordsPerPage) / parsedDurationNum)
+    : null;
+  const minutesPerPage = hasPerformancePreview
+    ? (parsedDurationNum / effectivePagesRead).toFixed(1)
+    : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     const targetBookId = selectedBookId || activeBook?.id;
     if (!targetBookId) {
-      setErrorMsg('Okuma seansı kaydetmek için önce kütüphanenize bir kitap ekleyin.');
+      setErrorMsg('Okuma seansı kaydetmek için önce okunacak bir kitap seçin.');
       return;
     }
 
-    const validationMode: 'count' | 'range' = inputMode === 'percent' ? 'range' : inputMode;
+    const validationMode: 'count' | 'range' =
+      inputMode === 'percent' ? 'range' : inputMode;
     const validation = validateReadingSessionPages(
       validationMode,
       startPage,
@@ -215,9 +296,14 @@ export default function ReadingSessionModal({
     setIsSubmitting(true);
     try {
       const computedStart = parseInt(startPage, 10) || 0;
-      const computedEnd = inputMode === 'count'
-        ? computedStart + validation.pagesRead
-        : parseInt(endPage, 10);
+      const rawEnd =
+        inputMode === 'count'
+          ? computedStart + validation.pagesRead
+          : parseInt(endPage, 10);
+      const computedEnd =
+        activeBook?.total_pages && activeBook.total_pages > 0
+          ? Math.min(activeBook.total_pages, rawEnd)
+          : rawEnd;
 
       const res = await fetch('/api/library/sessions', {
         method: 'POST',
@@ -232,7 +318,9 @@ export default function ReadingSessionModal({
       const json = await res.json();
       if (json.success) {
         setPagesReadInput('');
+        setPercentInput('');
         setDurationMinutes('');
+        setElapsedSeconds(0);
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         onSuccess(json.message);
         onClose();
@@ -248,14 +336,21 @@ export default function ReadingSessionModal({
 
   return (
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1000 }}>
-      <div 
-        className="bottom-sheet" 
-        onClick={e => e.stopPropagation()} 
+      <div
+        className="bottom-sheet"
+        onClick={(e) => e.stopPropagation()}
         style={{ maxWidth: '540px', maxHeight: '92vh', overflowY: 'auto' }}
       >
         <div className="sheet-handle" />
-        
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '14px'
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <div
               style={{
@@ -272,7 +367,14 @@ export default function ReadingSessionModal({
               <Clock size={16} color="#6366F1" />
             </div>
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
+              <h3
+                style={{
+                  fontSize: '16px',
+                  fontWeight: 800,
+                  margin: 0,
+                  color: 'var(--text-main)'
+                }}
+              >
                 Okuma Seansı Kaydet
               </h3>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -301,13 +403,18 @@ export default function ReadingSessionModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form
+          onSubmit={handleSubmit}
+          style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+        >
           {/* Canlı Okuma Kronometresi */}
           <div
             style={{
               padding: '10px 12px',
               borderRadius: 'var(--radius-md)',
-              background: timerRunning ? 'rgba(16, 185, 129, 0.1)' : 'var(--surface-subtle)',
+              background: timerRunning
+                ? 'rgba(16, 185, 129, 0.1)'
+                : 'var(--surface-subtle)',
               border: `1px solid ${timerRunning ? 'rgba(16, 185, 129, 0.4)' : 'var(--border)'}`,
               display: 'flex',
               alignItems: 'center',
@@ -317,20 +424,37 @@ export default function ReadingSessionModal({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)' }}>⏱️ CANLI KRONOMETRE</span>
-              <span className="tabular-nums" style={{ fontSize: '18px', fontWeight: 900, color: timerRunning ? '#10B981' : 'var(--text-main)' }}>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  color: 'var(--text-muted)'
+                }}
+              >
+                ⏱️ CANLI KRONOMETRE
+              </span>
+              <span
+                className="tabular-nums"
+                style={{
+                  fontSize: '18px',
+                  fontWeight: 900,
+                  color: timerRunning ? '#10B981' : 'var(--text-main)'
+                }}
+              >
                 {formatTimer(elapsedSeconds)}
               </span>
             </div>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <button
                 type="button"
-                onClick={() => setTimerRunning(prev => !prev)}
+                onClick={() => setTimerRunning((prev) => !prev)}
                 style={{
                   padding: '5px 10px',
                   borderRadius: '7px',
                   border: '1px solid var(--border)',
-                  background: timerRunning ? 'rgba(245, 158, 11, 0.14)' : 'var(--surface)',
+                  background: timerRunning
+                    ? 'rgba(245, 158, 11, 0.14)'
+                    : 'var(--surface)',
                   color: timerRunning ? '#F59E0B' : '#10B981',
                   fontSize: '11px',
                   fontWeight: 800,
@@ -345,7 +469,11 @@ export default function ReadingSessionModal({
                     type="button"
                     onClick={() => {
                       setTimerRunning(false);
-                      setDurationMinutes(String(Math.max(1, Math.round(elapsedSeconds / 60))));
+                      setDurationMinutes(
+                        String(
+                          Math.max(0.5, Math.round((elapsedSeconds / 60) * 2) / 2)
+                        )
+                      );
                     }}
                     style={{
                       padding: '5px 10px',
@@ -385,17 +513,36 @@ export default function ReadingSessionModal({
           </div>
 
           {errorMsg && (
-            <div style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', color: 'var(--rose)', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 600 }}>
+            <div
+              style={{
+                background: 'var(--rose-bg)',
+                border: '1px solid var(--rose)',
+                color: 'var(--rose)',
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-md)',
+                fontSize: '12px',
+                fontWeight: 600
+              }}
+            >
               ⚠️ {errorMsg}
             </div>
           )}
-          {/* Kitap Seçici */}
+
+          {/* Kitap Seçici (Yalnızca Okunuyor + Okunacak Rafı) */}
           <div>
-            <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>KİTAP SEÇİN *</label>
-            <select 
+            <label
+              style={{
+                fontSize: '11px',
+                color: 'var(--text-muted)',
+                fontWeight: 700
+              }}
+            >
+              KİTAP SEÇİN *
+            </label>
+            <select
               value={selectedBookId}
-              onChange={e => handleBookChange(e.target.value)}
-              disabled={books.length === 0}
+              onChange={(e) => handleBookChange(e.target.value)}
+              disabled={eligibleBooks.length === 0}
               style={{
                 width: '100%',
                 boxSizing: 'border-box',
@@ -409,42 +556,52 @@ export default function ReadingSessionModal({
                 color: 'var(--text-main)'
               }}
             >
-              {books.length === 0 ? (
-                <option value="">Kütüphanenizde henüz kitap yok</option>
-              ) : (() => {
-                const readingGroup = books.filter(b => b.status === 'reading');
-                const otherGroup = books.filter(b => b.status !== 'reading');
-                if (readingGroup.length > 0 && otherGroup.length > 0) {
-                  return (
-                    <>
-                      <optgroup label={`📖 Şu An Okunanlar (${readingGroup.length})`}>
-                        {readingGroup.map(b => (
-                          <option key={b.id} value={b.id}>
-                            {b.title} (Sayfa {b.current_page}/{b.total_pages})
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label={`📚 Diğer Kitaplar (${otherGroup.length})`}>
-                        {otherGroup.map(b => (
-                          <option key={b.id} value={b.id}>
-                            {b.title} (Sayfa {b.current_page}/{b.total_pages})
-                          </option>
-                        ))}
-                      </optgroup>
-                    </>
-                  );
-                }
-                return books.map(b => (
-                  <option key={b.id} value={b.id}>
-                    {b.title} (Sayfa {b.current_page}/{b.total_pages})
-                  </option>
-                ));
-              })()}
+              {eligibleBooks.length === 0 ? (
+                <option value="">
+                  Okunacak aktif veya bekleyen kitap bulunmuyor
+                </option>
+              ) : (
+                <>
+                  {readingGroup.length > 0 && (
+                    <optgroup
+                      label={`📖 Şu An Okunanlar (${readingGroup.length})`}
+                    >
+                      {readingGroup.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.title} (Sayfa {b.current_page}/{b.total_pages}
+                          {b.is_lent_out ? ' • Emanette' : ''})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {wishlistGroup.length > 0 && (
+                    <optgroup
+                      label={`📌 Okunacak Rafı — Yeni Başla (${wishlistGroup.length})`}
+                    >
+                      {wishlistGroup.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.title} ({b.total_pages} sayfa
+                          {b.is_lent_out ? ' • Emanette' : ''})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </>
+              )}
             </select>
           </div>
 
           {/* Giriş Modu Seçimi: Okunan Sayfa Sayısı vs Sayfa Aralığı vs % Yüzde */}
-          <div style={{ background: 'var(--surface-subtle)', padding: '4px', borderRadius: 'var(--radius-md)', display: 'flex', gap: '4px', border: '1px solid var(--border)' }}>
+          <div
+            style={{
+              background: 'var(--surface-subtle)',
+              padding: '4px',
+              borderRadius: 'var(--radius-md)',
+              display: 'flex',
+              gap: '4px',
+              border: '1px solid var(--border)'
+            }}
+          >
             <button
               type="button"
               className={`choice-pill ${inputMode === 'count' ? 'selected' : ''}`}
@@ -457,9 +614,11 @@ export default function ReadingSessionModal({
                 borderRadius: '6px',
                 border: 'none',
                 cursor: 'pointer',
-                background: inputMode === 'count' ? 'var(--surface)' : 'transparent',
+                background:
+                  inputMode === 'count' ? 'var(--surface)' : 'transparent',
                 color: inputMode === 'count' ? '#6366F1' : 'var(--text-muted)',
-                boxShadow: inputMode === 'count' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none'
+                boxShadow:
+                  inputMode === 'count' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none'
               }}
             >
               📄 Kaç Sayfa?
@@ -476,9 +635,11 @@ export default function ReadingSessionModal({
                 borderRadius: '6px',
                 border: 'none',
                 cursor: 'pointer',
-                background: inputMode === 'range' ? 'var(--surface)' : 'transparent',
+                background:
+                  inputMode === 'range' ? 'var(--surface)' : 'transparent',
                 color: inputMode === 'range' ? '#6366F1' : 'var(--text-muted)',
-                boxShadow: inputMode === 'range' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none'
+                boxShadow:
+                  inputMode === 'range' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none'
               }}
             >
               📑 Aralık
@@ -495,9 +656,12 @@ export default function ReadingSessionModal({
                 borderRadius: '6px',
                 border: 'none',
                 cursor: 'pointer',
-                background: inputMode === 'percent' ? 'var(--surface)' : 'transparent',
-                color: inputMode === 'percent' ? '#6366F1' : 'var(--text-muted)',
-                boxShadow: inputMode === 'percent' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none'
+                background:
+                  inputMode === 'percent' ? 'var(--surface)' : 'transparent',
+                color:
+                  inputMode === 'percent' ? '#6366F1' : 'var(--text-muted)',
+                boxShadow:
+                  inputMode === 'percent' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none'
               }}
             >
               % Yüzde (E-Kitap)
@@ -506,7 +670,13 @@ export default function ReadingSessionModal({
 
           {inputMode === 'percent' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>
+              <label
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--text-muted)',
+                  fontWeight: 700
+                }}
+              >
                 KİTAPTAKİ GÜNCEL YÜZDE (% İLERLEME) *
               </label>
               <input
@@ -516,7 +686,7 @@ export default function ReadingSessionModal({
                 max="100"
                 placeholder="Örn. 42"
                 value={percentInput}
-                onChange={e => handlePercentInput(e.target.value)}
+                onChange={(e) => handlePercentInput(e.target.value)}
                 required
                 style={{
                   width: '100%',
@@ -530,21 +700,40 @@ export default function ReadingSessionModal({
                   color: '#6366F1'
                 }}
               />
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>
-                Sayfa {startPage} → Sayfa {endPage} ({Math.max(0, (parseInt(endPage, 10) || 0) - (parseInt(startPage, 10) || 0))} yeni sayfa)
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--text-muted)',
+                  fontWeight: 700
+                }}
+              >
+                Sayfa {startPage} → Sayfa {endPage} (
+                {Math.max(
+                  0,
+                  (parseInt(endPage, 10) || 0) - (parseInt(startPage, 10) || 0)
+                )}{' '}
+                yeni sayfa)
               </div>
             </div>
           ) : inputMode === 'count' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div>
-                <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>OKUNAN SAYFA SAYISI *</label>
-                <input 
+                <label
+                  style={{
+                    fontSize: '11px',
+                    color: 'var(--text-muted)',
+                    fontWeight: 700
+                  }}
+                >
+                  OKUNAN SAYFA SAYISI *
+                </label>
+                <input
                   type="number"
                   inputMode="numeric"
                   min="1"
                   placeholder="Ör. 18"
                   value={pagesReadInput}
-                  onChange={e => handlePagesReadInput(e.target.value)}
+                  onChange={(e) => handlePagesReadInput(e.target.value)}
                   required
                   style={{
                     width: '100%',
@@ -563,7 +752,7 @@ export default function ReadingSessionModal({
 
               {/* Hızlı Sayfa Paketleri */}
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                {[5, 10, 15, 20, 30, 45, 60].map(p => (
+                {[5, 10, 15, 20, 30, 45, 60].map((p) => (
                   <button
                     key={p}
                     type="button"
@@ -573,9 +762,18 @@ export default function ReadingSessionModal({
                       fontSize: '11px',
                       fontWeight: 800,
                       borderRadius: '6px',
-                      border: pagesReadInput === String(p) ? '1px solid #6366F1' : '1px solid var(--border)',
-                      background: pagesReadInput === String(p) ? 'rgba(99, 102, 241, 0.12)' : 'var(--surface-subtle)',
-                      color: pagesReadInput === String(p) ? '#6366F1' : 'var(--text-main)',
+                      border:
+                        pagesReadInput === String(p)
+                          ? '1px solid #6366F1'
+                          : '1px solid var(--border)',
+                      background:
+                        pagesReadInput === String(p)
+                          ? 'rgba(99, 102, 241, 0.12)'
+                          : 'var(--surface-subtle)',
+                      color:
+                        pagesReadInput === String(p)
+                          ? '#6366F1'
+                          : 'var(--text-main)',
                       cursor: 'pointer'
                     }}
                   >
@@ -584,20 +782,59 @@ export default function ReadingSessionModal({
                 ))}
               </div>
 
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                📍 Kaldığınız sayfa ({startPage}) üzerine <strong>+{pagesRead} sayfa</strong> eklenerek sayfanız <strong>{parseInt(startPage) + pagesRead}</strong> yapılacaktır.
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--text-muted)',
+                  marginTop: '2px'
+                }}
+              >
+                {effectivePagesRead > 0 ? (
+                  <>
+                    📍 Kaldığınız sayfa ({parsedStartNum}) üzerine{' '}
+                    <strong>+{effectivePagesRead} sayfa</strong> eklenerek
+                    sayfanız <strong>{clampedCountTargetEnd}</strong>
+                    {activeBook?.total_pages &&
+                    clampedCountTargetEnd >= activeBook.total_pages
+                      ? ' (Kitap tamamlanacak 🏆)'
+                      : ''}{' '}
+                    yapılacaktır.
+                  </>
+                ) : (
+                  <>
+                    📍 Şu an <strong>{parsedStartNum}.</strong> sayfadasınız
+                    {activeBook?.total_pages
+                      ? ` (Toplam ${activeBook.total_pages} sayfa)`
+                      : ''}
+                    . Okuduğunuz sayfa adedini girin.
+                  </>
+                )}
               </div>
             </div>
           ) : (
             /* Mod B: Sayfa Aralığı Girişi (Başlangıç -> Bitiş) */
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '10px'
+              }}
+            >
               <div>
-                <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>BAŞLANGIÇ SAYFASI *</label>
-                <input 
+                <label
+                  style={{
+                    fontSize: '11px',
+                    color: 'var(--text-muted)',
+                    fontWeight: 700
+                  }}
+                >
+                  BAŞLANGIÇ SAYFASI *
+                </label>
+                <input
                   type="number"
                   inputMode="numeric"
                   value={startPage}
-                  onChange={e => handleStartPageInput(e.target.value)}
+                  onChange={(e) => handleStartPageInput(e.target.value)}
                   style={{
                     width: '100%',
                     boxSizing: 'border-box',
@@ -613,12 +850,20 @@ export default function ReadingSessionModal({
                 />
               </div>
               <div>
-                <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>BİTİŞ SAYFASI *</label>
-                <input 
+                <label
+                  style={{
+                    fontSize: '11px',
+                    color: 'var(--text-muted)',
+                    fontWeight: 700
+                  }}
+                >
+                  BİTİŞ SAYFASI *
+                </label>
+                <input
                   type="number"
                   inputMode="numeric"
                   value={endPage}
-                  onChange={e => handleEndPageInput(e.target.value)}
+                  onChange={(e) => handleEndPageInput(e.target.value)}
                   style={{
                     width: '100%',
                     boxSizing: 'border-box',
@@ -637,17 +882,32 @@ export default function ReadingSessionModal({
           )}
 
           {/* Harcanan Süre (Dakika) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              marginTop: '4px'
+            }}
+          >
             <div>
-              <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>HARCANAN SÜRE (DAKİKA) *</label>
-              <input 
+              <label
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--text-muted)',
+                  fontWeight: 700
+                }}
+              >
+                HARCANAN SÜRE (DAKİKA) *
+              </label>
+              <input
                 type="number"
                 inputMode="decimal"
                 step="0.5"
                 min="0.5"
                 placeholder="Ör. 25"
                 value={durationMinutes}
-                onChange={e => setDurationMinutes(e.target.value)}
+                onChange={(e) => setDurationMinutes(e.target.value)}
                 required
                 style={{
                   width: '100%',
@@ -666,7 +926,7 @@ export default function ReadingSessionModal({
 
             {/* Hızlı Dakika Paketleri */}
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              {[10, 15, 20, 25, 30, 45, 60].map(m => (
+              {[10, 15, 20, 25, 30, 45, 60].map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -676,9 +936,18 @@ export default function ReadingSessionModal({
                     fontSize: '11px',
                     fontWeight: 800,
                     borderRadius: '6px',
-                    border: durationMinutes === String(m) ? '1px solid #6366F1' : '1px solid var(--border)',
-                    background: durationMinutes === String(m) ? 'rgba(99, 102, 241, 0.12)' : 'var(--surface-subtle)',
-                    color: durationMinutes === String(m) ? '#6366F1' : 'var(--text-main)',
+                    border:
+                      durationMinutes === String(m)
+                        ? '1px solid #6366F1'
+                        : '1px solid var(--border)',
+                    background:
+                      durationMinutes === String(m)
+                        ? 'rgba(99, 102, 241, 0.12)'
+                        : 'var(--surface-subtle)',
+                    color:
+                      durationMinutes === String(m)
+                        ? '#6366F1'
+                        : 'var(--text-main)',
                     cursor: 'pointer'
                   }}
                 >
@@ -691,7 +960,8 @@ export default function ReadingSessionModal({
           {/* Anlık Seans Hızı & Süre İstatistiği Önizlemesi */}
           <div
             style={{
-              background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.08) 100%)',
+              background:
+                'linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.08) 100%)',
               border: '1px solid rgba(99, 102, 241, 0.3)',
               padding: '12px 14px',
               borderRadius: 'var(--radius-md)',
@@ -701,19 +971,46 @@ export default function ReadingSessionModal({
             }}
           >
             <div>
-              <div style={{ fontSize: '10px', color: '#6366F1', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <div
+                style={{
+                  fontSize: '10px',
+                  color: '#6366F1',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em'
+                }}
+              >
                 BU SEANS HESAPLANAN PERFORMANS
               </div>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>
-                📖 {pagesRead} Sayfa • ⏱️ {durMin} Dk
+              <div
+                style={{
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  color: 'var(--text-main)',
+                  marginTop: '2px'
+                }}
+              >
+                📖 {effectivePagesRead > 0 ? effectivePagesRead : '—'} Sayfa • ⏱️{' '}
+                {hasValidDuration ? parsedDurationNum : '—'} Dk
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: '#6366F1' }}>
-                ⚡ ~{estimatedWpm} WPM
+              <div
+                className="tabular-nums"
+                style={{ fontSize: '16px', fontWeight: 900, color: '#6366F1' }}
+              >
+                ⚡ {estimatedWpm !== null ? `~${estimatedWpm} WPM` : '— WPM'}
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                ({minutesPerPage} dk / sayfa)
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--text-muted)',
+                  fontWeight: 600
+                }}
+              >
+                {minutesPerPage !== null
+                  ? `(${minutesPerPage} dk / sayfa)`
+                  : 'Sayfa ve süre girin'}
               </div>
             </div>
           </div>
@@ -733,18 +1030,22 @@ export default function ReadingSessionModal({
             }}
           >
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              Sayfa Yoğunluğu: <strong style={{ color: 'var(--text-main)' }}>{wordsPerPage} kelime/sayfa</strong>
+              Sayfa Yoğunluğu:{' '}
+              <strong style={{ color: 'var(--text-main)' }}>
+                {wordsPerPage} kelime/sayfa
+              </strong>
             </div>
             <button
               type="button"
               onClick={() => setIsCalibrationOpen(true)}
+              disabled={!activeBook}
               style={{
                 background: 'none',
                 border: 'none',
                 color: '#6366F1',
                 fontSize: '11px',
                 fontWeight: 800,
-                cursor: 'pointer',
+                cursor: activeBook ? 'pointer' : 'not-allowed',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '4px',
@@ -759,7 +1060,7 @@ export default function ReadingSessionModal({
           <button
             type="submit"
             className="btn-primary"
-            disabled={isSubmitting || books.length === 0}
+            disabled={isSubmitting || eligibleBooks.length === 0}
             style={{
               height: '42px',
               padding: '10px',
@@ -770,10 +1071,15 @@ export default function ReadingSessionModal({
               borderRadius: '8px',
               border: 'none',
               color: '#fff',
-              cursor: 'pointer'
+              cursor:
+                isSubmitting || eligibleBooks.length === 0
+                  ? 'not-allowed'
+                  : 'pointer'
             }}
           >
-            {isSubmitting ? 'Seans Kaydediliyor...' : '✓ Seansı Kaydet & Sayfayı İlerlet'}
+            {isSubmitting
+              ? 'Seans Kaydediliyor...'
+              : '✓ Seansı Kaydet & Sayfayı İlerlet'}
           </button>
         </form>
       </div>
@@ -787,7 +1093,7 @@ export default function ReadingSessionModal({
           currentWordsPerPage={wordsPerPage}
           onCalibrated={(newCount) => {
             const bId = selectedBookId || activeBook.id;
-            setOverrideWordsPerPage(prev => ({ ...prev, [bId]: newCount }));
+            setOverrideWordsPerPage((prev) => ({ ...prev, [bId]: newCount }));
           }}
           onSuccess={(msg) => {
             onSuccess(msg);

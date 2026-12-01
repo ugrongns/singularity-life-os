@@ -28,6 +28,7 @@ vi.mock('@/db', () => ({
 import { POST as postLibrary } from '../src/app/api/library/route';
 import { POST as fetchLink } from '../src/app/api/library/fetch-link/route';
 import { POST as scanPage } from '../src/app/api/library/scan-page/route';
+import { POST as postSession } from '../src/app/api/library/sessions/route';
 import { GET as getCoverById } from '../src/app/api/library/cover/[id]/route';
 import { isPublicHttpUrl, detectStoreName } from '../src/lib/library-link';
 import { extractInternalCoverId } from '../src/lib/book-cover-store';
@@ -285,5 +286,38 @@ describe('Kütüphane Alınacaklar Listesi (to_buy) & Link Ayrıştırma', () =>
       { params: Promise.resolve({ id: 'bc-book-1' }) }
     );
     expect(cachedRes.status).toBe(304);
+  });
+
+  it('POST /api/library/sessions henüz satın alınmamış (to_buy) kitaplara okuma seansı kaydını 400 ile engeller', async () => {
+    mockSelect.mockReturnValueOnce(
+      createSelectChain([
+        {
+          id: 'book-tb-1',
+          title: 'Şimdinin Gücü',
+          status: 'to_buy',
+          total_pages: 248,
+          current_page: 0,
+          user_id: 'user-1',
+          family_id: 'fam-1',
+          is_family_shared: 1,
+        },
+      ])
+    );
+
+    const res = await postSession(
+      new Request('http://localhost/api/library/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          book_id: 'book-tb-1',
+          start_page: 0,
+          end_page: 20,
+          duration_minutes: 25,
+        }),
+      })
+    );
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json.success).toBe(false);
   });
 });
