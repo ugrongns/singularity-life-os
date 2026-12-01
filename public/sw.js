@@ -1,5 +1,5 @@
-// Singularity Life OS — Progressive Web App Service Worker (v4.1)
-const CACHE_NAME = 'singularity-cache-v7';
+// Singularity Life OS — Progressive Web App Service Worker (v4.2)
+const CACHE_NAME = 'singularity-cache-v8';
 const PRECACHE_ASSETS = [
   '/',
   '/budget',
@@ -57,6 +57,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Dış kaynak (kitap kapağı CDN'leri vb.) isteklerine müdahale etme;
+  // opaque/CORS başlık farklılıklarının görsel yüklemeyi düşürmesini engelle
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
   // API istekleri doğrudan ağa gitsin (offline ise cache kontrolü yapılabilir)
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
@@ -105,7 +111,7 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => cachedResponse);
+        .catch(() => cachedResponse || Response.error());
 
       return cachedResponse || fetchPromise;
     })

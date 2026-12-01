@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { BookOpen, Clock, Zap, Trophy, Edit3, Check, Bookmark, ChevronLeft, ChevronRight, Target, Sparkles, AlertTriangle } from 'lucide-react';
 import { getTodayTurkeyDate, shiftTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
 import type { ReadingCoachState, ReadingQueueRunway } from '@/lib/reading-coach';
+import BookCoverImage from '@/components/library/BookCoverImage';
 
 interface HeroBook {
   id: string;
@@ -449,29 +450,28 @@ export default function LibraryHeroCard({
                 onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px) scale(1.02)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
               >
-                {currentBook.cover_url ? (
-                  <img
-                    src={currentBook.cover_url}
-                    alt={currentBook.title}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
-                      color: '#ffffff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '32px'
-                    }}
-                  >
-                    📖
-                  </div>
-                )}
+                <BookCoverImage
+                  src={currentBook.cover_url}
+                  alt={currentBook.title}
+                  eager
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  fallback={
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
+                        color: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '32px'
+                      }}
+                    >
+                      📖
+                    </div>
+                  }
+                />
               </div>
 
               {/* Kitap Bilgileri & Rozet */}

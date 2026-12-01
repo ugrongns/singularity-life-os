@@ -1,7 +1,7 @@
 # Singularity Life OS — Canlı Proje Durumu (`PROJECT_STATE.md`)
 
-> **Son Güncelleme:** 2026-11-19  
-> **Aktif Dal:** `main` (LifeOS Faz 1–3 entegrasyonları `/calendar`, `/okr`, `/habits`, `/notes`, 16 modül & 66 modal `PROMPT_GUIDE.md` senkronizasyonu ve denetim kuralları)  
+> **Son Güncelleme:** 2026-12-01  
+> **Aktif Dal:** `main` (Kütüphane Alınacaklar `to_buy` rafı, Adaptif Okuma Koçu, Okuma Kuyruğu Runway & Soğuma Kalkanı, OCR/Barkod & PWA Kapak Görseli İyileştirmeleri)  
 > **Canlı Ortam:** Vercel (`https://singularity-life-os.vercel.app`) + Supabase PostgreSQL (`eu-central-1`)
 
 ---
@@ -11,15 +11,19 @@
 - **Veritabanı Şeması:** `src/db/schema.ts` içinde **54 tablo** tanımlı (`sinking_funds`, `habits`, `habit_logs`, `notes`, `note_folders`, `book_bookmarks`, `workout_routines`, `time_blocks`, `okr_objectives`, `okr_key_results`, `okr_check_ins` ile `packaged_food_scans` ve `workout_sessions` `member_id` kolonlarıyla genişletildi).
 - **Aktif Sayfa Modülleri (`src/app/` — 16 Modül):**
   - `/` (Ana Akış & Özet), `/tasks` (Görevler, MIT, Alt Görevler, Yinelenme, Pomodoro/Odak, Kanban, Aylık Takvim), `/calendar` (Zaman Bloklama & Ajanda), `/okr` (OKR & Yaşam Vizyonu), `/budget` (Bütçe, Birikim Hedefleri, Banka CSV, Kredi İtfa & Borç Simülatörü), `/analytics` (5x20 Holistik Skor, FIRE & Yaşam Takvimi Isı Haritası), `/vehicles` (Araç & Ev), `/library` (Kütüphane, Canlı Kronometre, Yer İmleri, Goodreads CSV & Alıntılar), `/notes` (Notlar & İkinci Beyin), `/health` (Beslenme, Oruç, Antrenman & Hazır Rutinler), `/wellness` & `/boost` (Wellness, Takviye, Uyku, Tartı), `/habits` (Alışkanlıklar & Rutinler), `/vault` (Dijital Kasa), `/shopping` (Alışveriş Listesi), `/settings`, `/welcome`, `/auth`.
-- **Doğrulama Durumu (`2026-11-19` itibarıyla):**
+- **Doğrulama Durumu (`2026-12-01` itibarıyla):**
   - `npm run typecheck` (`tsc --noEmit`): Geçiyor (`exit 0`).
   - `npm run lint` (`eslint .` — `eslint.config.mjs`): Sıfır hata (`exit 0`, düzenlenen dosyalarda 0 yeni uyarı).
-  - `npm run test` (`vitest run`): Çalışma ağacında `29` dosya / `427` test geçiyor (`exit 0`).
+  - `npm run test` (`vitest run`): Çalışma ağacında `32` dosya / `456` test geçiyor (`exit 0`).
   - `npm run verify` / `npm run verify:full` (`next build` dahil): Geçiyor (`exit 0`).
 
 ---
 
 ## 2. Son Tamamlanan İşler
+- **[2026-12-01]** **Kütüphane (`library`) Alınacaklar Rafı (`to_buy`), Adaptif Okuma Koçu, Okuma Kuyruğu (Runway) & Görsel/OCR Dayanıklılığı:**
+  - *Alınacaklar (`to_buy`) & Satın Alma Akışı:* `books` tablosuna `purchase_url`, `priority`, `estimated_price` eklendi; SSRF korumalı link künye çekici (`src/lib/library-link.ts`, `/api/library/fetch-link`), `AddToBuyModal.tsx`, `MarkBookPurchasedModal.tsx` (`mark_purchased` aksiyonu ile bütçe gider entegrasyonu) devreye alındı.
+  - *Adaptif Okuma Koçu & Kuyruk Runway:* `user_reading_profile` üçlü hedef (`daily_target_pages`, `monthly_target_books`, `evaluation_window_days`, `coach_dismissed_until`) ve `src/lib/reading-coach.ts` (`calculateReadingCoachState`, `calculateReadingQueueRunway`) ile kuyruk tükenme süresi, `>=180` gün soğuma uyarısı ve `<=45` gün alım penceresi bildirimi eklendi.
+  - *OCR, Barkod & PWA Kapak Görselleri:* `scan-page` uç noktasına Gemini `RECITATION` telif filtresine karşı satır-kelime sayımı fallback'i, `LiveBarcodeScannerModal` ve `scan-isbn` içine `978/979` ISBN önceliklendirmesi (`977` dizi barkodu uyarısı) eklendi. `public/sw.js` (`v8`) üzerinde dış domain (`cross-origin`) kapak görsellerine Service Worker müdahalesi kapatıldı; `BookCoverImage.tsx` ve allowlist korumalı `/api/library/cover` vekili ile tembel yükleme (`lazy`) ve kesintisiz kapak gösterimi sağlandı (`32` test dosyası / `456` test).
 - **[2026-11-19]** **LifeOS Faz 1–3 Entegrasyonları (`/calendar`, `/okr`, `/habits`, `/notes`, `Ctrl+K`) & `PROMPT_GUIDE.md` / Denetim Kuralları Senkronizasyonu:**
   - *LifeOS Faz 1–3:* Küresel Komut & Arama Paleti (`CommandPaletteModal` `Ctrl+K`, `/api/search`), Görev Kanban panosu (`TaskKanbanBoard.tsx`), Birikim Hedefleri (`SavingsGoalsCard.tsx`, `/api/budget/sinking-funds`), Kredi İtfa & Erken Kapama Simülatörü (`LoanAmortizationModal.tsx`, `debt-simulators.ts`), Banka CSV İçe Aktarım (`BankCsvImportModal.tsx`), Kütüphane Canlı Kronometre / Okuma Analitiği / Yer İmleri (`/api/library/bookmarks`) / Goodreads CSV İçe Aktarım (`GoodreadsImportModal.tsx`) / `QuotesDrawer.tsx`, Antrenman Rutin Şablonları (`/api/health/workout-routines`) & PR, Alışkanlıklar (`/habits`, `habits-engine.ts` + EventBus otomatik tamamlama), Notlar & İkinci Beyin (`/notes`, `notes-utils.ts`), Zaman Bloklama (`/calendar`, `time-blocks-engine.ts`) ve OKR Vizyon (`/okr`, `okr-engine.ts`) modülleri devreye alındı.
   - *Prompt Rehberi & Denetim Kuralı:* `PROMPT_GUIDE.md` tüm yeni modülleri (**16 modül**) ve hem ayrılmış hem sayfa içi tüm açılır pencereleri (**66 modal, çekmece ve pop-up**) kapsayacak şekilde güncellendi; `AGENTS.md`, `.agents/skills/singularity-audit/SKILL.md`, `.agents/skills/singularity-lifeos-dev/SKILL.md` ve `PROMPT_GUIDE.md` içindeki opsiyonel not sınırı **"en fazla 10 salt-okunur opsiyonel not (sayıyı doldurmak için zorlama madde uydurma; 1 tane bile gerekli görmezsen hiç yazma)"** olarak hizalandı.

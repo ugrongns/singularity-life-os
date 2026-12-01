@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { BOOK_CATEGORIES, sortCategoriesInTurkish } from '@/lib/book-categories';
 import PageCalibrationModal from '@/components/modals/PageCalibrationModal';
+import BookCoverImage from '@/components/library/BookCoverImage';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
 interface Book {
@@ -339,14 +340,24 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
             />
             {coverUrl ? (
               <div style={{ position: 'relative' }}>
-                <img
+                <BookCoverImage
                   src={coverUrl}
                   alt={title}
+                  eager
                   style={{
                     width: '76px', height: '106px', objectFit: 'cover',
                     borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', display: 'block'
                   }}
-                  onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                  fallback={
+                    <div style={{
+                      width: '76px', height: '106px', borderRadius: '8px',
+                      background: 'linear-gradient(135deg, #6366F1, #8B5CF6)', color: 'white',
+                      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.15)', gap: '4px'
+                    }}>
+                      <span style={{ fontSize: '28px' }}>📖</span>
+                    </div>
+                  }
                 />
                 <div style={{
                   position: 'absolute', bottom: '4px', right: '4px', background: 'rgba(0,0,0,0.6)',

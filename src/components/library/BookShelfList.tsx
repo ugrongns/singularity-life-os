@@ -13,6 +13,7 @@ import {
   ShoppingCart
 } from 'lucide-react';
 import BookDetailModal from '@/components/modals/BookDetailModal';
+import BookCoverImage from '@/components/library/BookCoverImage';
 
 export interface Book {
   id: string;
@@ -398,44 +399,41 @@ export default function BookShelfList({
                     transition: 'all 0.2s ease'
                   }}
                 >
-                  {book.cover_url ? (
-                    <img
-                      src={book.cover_url}
-                      alt={book.title}
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        transition: 'transform 0.3s ease',
-                        transform: isHovered ? 'scale(1.04)' : 'none'
-                      }}
-                      onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                    />
-                  ) : (
-                    /* Kapaksız Kitaplar için Zarif Tipografik Gradyan */
-                    <div
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        background: 'linear-gradient(135deg, #4338CA 0%, #6366F1 50%, #8B5CF6 100%)',
-                        color: '#ffffff',
-                        padding: '14px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between'
-                      }}
-                    >
-                      <div style={{ fontSize: '20px' }}>📖</div>
-                      <div>
-                        <div style={{ fontSize: '12px', fontWeight: 800, lineHeight: '1.25' }}>
-                          {book.title}
-                        </div>
-                        <div style={{ fontSize: '10px', color: 'rgba(255, 255, 255, 0.8)', marginTop: '4px' }}>
-                          {book.author}
+                  <BookCoverImage
+                    src={book.cover_url}
+                    alt={book.title}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      transition: 'transform 0.3s ease',
+                      transform: isHovered ? 'scale(1.04)' : 'none'
+                    }}
+                    fallback={
+                      <div
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          background: 'linear-gradient(135deg, #4338CA 0%, #6366F1 50%, #8B5CF6 100%)',
+                          color: '#ffffff',
+                          padding: '14px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between'
+                        }}
+                      >
+                        <div style={{ fontSize: '20px' }}>📖</div>
+                        <div>
+                          <div style={{ fontSize: '12px', fontWeight: 800, lineHeight: '1.25' }}>
+                            {book.title}
+                          </div>
+                          <div style={{ fontSize: '10px', color: 'rgba(255, 255, 255, 0.8)', marginTop: '4px' }}>
+                            {book.author}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
+                    }
+                  />
 
                   {/* İlerleme Çubuğu (Kapağın en alt kenarında) */}
                   {book.status !== 'wishlist' && book.status !== 'to_buy' && (
@@ -727,31 +725,29 @@ export default function BookShelfList({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center', minWidth: 0, flex: 1 }}>
-                    {book.cover_url ? (
-                      <img
-                        src={book.cover_url}
-                        alt={book.title}
-                        style={{ width: '36px', height: '52px', objectFit: 'cover', borderRadius: '4px', flexShrink: 0, boxShadow: '0 2px 6px rgba(0,0,0,0.1)' }}
-                        onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: '36px',
-                          height: '52px',
-                          borderRadius: '4px',
-                          background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
-                          color: '#fff',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '18px',
-                          flexShrink: 0
-                        }}
-                      >
-                        📖
-                      </div>
-                    )}
+                    <BookCoverImage
+                      src={book.cover_url}
+                      alt={book.title}
+                      style={{ width: '36px', height: '52px', objectFit: 'cover', borderRadius: '4px', flexShrink: 0, boxShadow: '0 2px 6px rgba(0,0,0,0.1)' }}
+                      fallback={
+                        <div
+                          style={{
+                            width: '36px',
+                            height: '52px',
+                            borderRadius: '4px',
+                            background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
+                            color: '#fff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '18px',
+                            flexShrink: 0
+                          }}
+                        >
+                          📖
+                        </div>
+                      }
+                    />
 
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--text-main)', lineHeight: '1.25' }}>
