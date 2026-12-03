@@ -78,7 +78,13 @@ export async function computeUserNotifications({
     homeMaint,
     accounts
   ] = await Promise.all([
-    db.select().from(digitalVaultItems).where(
+    db.select({
+      id: digitalVaultItems.id,
+      title: digitalVaultItems.title,
+      type: digitalVaultItems.type,
+      expiry_date: digitalVaultItems.expiry_date,
+      remind_days_before: digitalVaultItems.remind_days_before
+    }).from(digitalVaultItems).where(
       effectiveFamilyId
         ? and(
             eq(digitalVaultItems.family_id, effectiveFamilyId),

@@ -70,7 +70,27 @@ export async function GET(req: Request) {
         ? db.select().from(categories).where(eq(categories.family_id, familyId))
         : Promise.resolve([]),
       userId
-        ? db.select()
+        ? db.select({
+            id: transactions.id,
+            wallet_id: transactions.wallet_id,
+            category_id: transactions.category_id,
+            member_id: transactions.member_id,
+            merchant: transactions.merchant,
+            amount: transactions.amount,
+            currency: transactions.currency,
+            transaction_date: transactions.transaction_date,
+            notes: transactions.notes,
+            is_installment: transactions.is_installment,
+            installment_number: transactions.installment_number,
+            total_installments: transactions.total_installments,
+            parent_transaction_id: transactions.parent_transaction_id,
+            is_verified: transactions.is_verified,
+            is_family_shared: transactions.is_family_shared,
+            created_at: transactions.created_at,
+            updated_at: transactions.updated_at,
+            user_id: transactions.user_id,
+            family_id: transactions.family_id
+          })
             .from(transactions)
             .where(
               familyId

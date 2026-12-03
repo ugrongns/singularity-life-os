@@ -1,5 +1,6 @@
 'use client';
 import { ReactNode, useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -34,18 +35,20 @@ import {
   PanelLeftOpen
 } from 'lucide-react';
 import NotificationHub from './NotificationHub';
-import ReceiptScanModal from '@/components/modals/ReceiptScanModal';
-import BarcodeScanModal from '@/components/modals/BarcodeScanModal';
-import PlateScanModal from '@/components/modals/PlateScanModal';
-import ManualExpenseModal from '@/components/modals/ManualExpenseModal';
-import VoiceCommandModal from '@/components/modals/VoiceCommandModal';
-import FeatureShowcaseModal from '@/components/modals/FeatureShowcaseModal';
-import AddTaskModal from '@/components/modals/AddTaskModal';
-import CommandPaletteModal from '@/components/modals/CommandPaletteModal';
 import PwaManager from './PwaManager';
-import OnboardingModal from '@/components/auth/OnboardingModal';
-import LockScreenModal from '@/components/auth/LockScreenModal';
 import LandingPage from '@/components/landing/LandingPage';
+
+// Ağır global modaller yalnızca açıldıklarında yüklenir (ilk sayfa JS paketini küçültür)
+const ReceiptScanModal = dynamic(() => import('@/components/modals/ReceiptScanModal'), { ssr: false });
+const BarcodeScanModal = dynamic(() => import('@/components/modals/BarcodeScanModal'), { ssr: false });
+const PlateScanModal = dynamic(() => import('@/components/modals/PlateScanModal'), { ssr: false });
+const ManualExpenseModal = dynamic(() => import('@/components/modals/ManualExpenseModal'), { ssr: false });
+const VoiceCommandModal = dynamic(() => import('@/components/modals/VoiceCommandModal'), { ssr: false });
+const FeatureShowcaseModal = dynamic(() => import('@/components/modals/FeatureShowcaseModal'), { ssr: false });
+const AddTaskModal = dynamic(() => import('@/components/modals/AddTaskModal'), { ssr: false });
+const CommandPaletteModal = dynamic(() => import('@/components/modals/CommandPaletteModal'), { ssr: false });
+const OnboardingModal = dynamic(() => import('@/components/auth/OnboardingModal'), { ssr: false });
+const LockScreenModal = dynamic(() => import('@/components/auth/LockScreenModal'), { ssr: false });
 
 interface SharedLayoutProps {
   children: ReactNode;
@@ -1107,98 +1110,118 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
         </div>
       )}
 
-      {/* Global Modals */}
-      <VoiceCommandModal
-        isOpen={activeModal === 'voice'}
-        onClose={() => setActiveModal(null)}
-        onSuccess={(msg) => {
-          showToast(msg || '✅ Sesli işlem kaydedildi!');
-          window.dispatchEvent(new CustomEvent('singularity-refresh'));
-        }}
-      />
-      <FeatureShowcaseModal
-        isOpen={activeModal === 'showcase'}
-        onClose={() => setActiveModal(null)}
-      />
-      <ReceiptScanModal
-        isOpen={activeModal === 'receipt'}
-        onClose={() => setActiveModal(null)}
-        accounts={quickData.accounts}
-        onSuccess={(msg) => {
-          showToast(msg || '✅ Fiş kaydedildi!');
-          window.dispatchEvent(new CustomEvent('singularity-refresh'));
-        }}
-      />
-      <ManualExpenseModal
-        isOpen={activeModal === 'manual'}
-        onClose={() => setActiveModal(null)}
-        accounts={quickData.accounts}
-        categories={quickData.categories}
-        onSuccess={(msg) => {
-          showToast(msg || '✅ Harcama kaydedildi!');
-          window.dispatchEvent(new CustomEvent('singularity-refresh'));
-        }}
-      />
-      <PlateScanModal
-        isOpen={activeModal === 'plate'}
-        onClose={() => setActiveModal(null)}
-        onSuccess={(msg) => {
-          showToast(msg || '✅ Plaka kaydedildi!');
-          window.dispatchEvent(new CustomEvent('singularity-refresh'));
-        }}
-      />
-      <BarcodeScanModal
-        isOpen={activeModal === 'barcode'}
-        onClose={() => setActiveModal(null)}
-        onSuccess={(msg) => {
-          showToast(msg || '✅ Barkod kaydedildi!');
-          window.dispatchEvent(new CustomEvent('singularity-refresh'));
-        }}
-      />
-      <AddTaskModal
-        isOpen={activeModal === 'task'}
-        onClose={() => setActiveModal(null)}
-        members={quickData.members}
-        onSuccess={(msg) => {
-          showToast(msg || '🎯 Görev kaydedildi!');
-          window.dispatchEvent(new CustomEvent('singularity-refresh'));
-        }}
-      />
-      <CommandPaletteModal
-        isOpen={isCommandPaletteOpen}
-        onClose={() => setIsCommandPaletteOpen(false)}
-        pathname={pathname}
-        onTriggerAction={(actionKey) => {
-          loadQuickData();
-          setActiveModal(actionKey);
-        }}
-        onQuickWater={handleQuickWater}
-        onToggleTheme={toggleTheme}
-      />
+      {/* Global Modals (Yalnızca açıkken mount edilir ve chunk indirilir) */}
+      {activeModal === 'voice' && (
+        <VoiceCommandModal
+          isOpen={true}
+          onClose={() => setActiveModal(null)}
+          onSuccess={(msg) => {
+            showToast(msg || '✅ Sesli işlem kaydedildi!');
+            window.dispatchEvent(new CustomEvent('singularity-refresh'));
+          }}
+        />
+      )}
+      {activeModal === 'showcase' && (
+        <FeatureShowcaseModal
+          isOpen={true}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+      {activeModal === 'receipt' && (
+        <ReceiptScanModal
+          isOpen={true}
+          onClose={() => setActiveModal(null)}
+          accounts={quickData.accounts}
+          onSuccess={(msg) => {
+            showToast(msg || '✅ Fiş kaydedildi!');
+            window.dispatchEvent(new CustomEvent('singularity-refresh'));
+          }}
+        />
+      )}
+      {activeModal === 'manual' && (
+        <ManualExpenseModal
+          isOpen={true}
+          onClose={() => setActiveModal(null)}
+          accounts={quickData.accounts}
+          categories={quickData.categories}
+          onSuccess={(msg) => {
+            showToast(msg || '✅ Harcama kaydedildi!');
+            window.dispatchEvent(new CustomEvent('singularity-refresh'));
+          }}
+        />
+      )}
+      {activeModal === 'plate' && (
+        <PlateScanModal
+          isOpen={true}
+          onClose={() => setActiveModal(null)}
+          onSuccess={(msg) => {
+            showToast(msg || '✅ Plaka kaydedildi!');
+            window.dispatchEvent(new CustomEvent('singularity-refresh'));
+          }}
+        />
+      )}
+      {activeModal === 'barcode' && (
+        <BarcodeScanModal
+          isOpen={true}
+          onClose={() => setActiveModal(null)}
+          onSuccess={(msg) => {
+            showToast(msg || '✅ Barkod kaydedildi!');
+            window.dispatchEvent(new CustomEvent('singularity-refresh'));
+          }}
+        />
+      )}
+      {activeModal === 'task' && (
+        <AddTaskModal
+          isOpen={true}
+          onClose={() => setActiveModal(null)}
+          members={quickData.members}
+          onSuccess={(msg) => {
+            showToast(msg || '🎯 Görev kaydedildi!');
+            window.dispatchEvent(new CustomEvent('singularity-refresh'));
+          }}
+        />
+      )}
+      {isCommandPaletteOpen && (
+        <CommandPaletteModal
+          isOpen={true}
+          onClose={() => setIsCommandPaletteOpen(false)}
+          pathname={pathname}
+          onTriggerAction={(actionKey) => {
+            loadQuickData();
+            setActiveModal(actionKey);
+          }}
+          onQuickWater={handleQuickWater}
+          onToggleTheme={toggleTheme}
+        />
+      )}
       <PwaManager />
 
       {/* Kimlik Doğrulama & Onboarding Modalleri */}
-      <OnboardingModal
-        isOpen={!authSession.loading && !authSession.isInitialized}
-        onSuccess={(newUser) => {
-          setAuthSession({ isInitialized: true, isAuthenticated: true, user: newUser, loading: false });
-          showToast(`🎉 Hoş geldiniz, ${newUser.full_name}!`);
-        }}
-      />
-      <LockScreenModal
-        isOpen={isScreenLocked && authSession.isAuthenticated}
-        user={authSession.user}
-        onSuccess={(user) => {
-          setIsScreenLocked(false);
-          if (typeof window !== 'undefined') {
-            sessionStorage.removeItem('singularity_locked');
-          }
-          if (user) {
-            setAuthSession(prev => ({ ...prev, isAuthenticated: true, user }));
-          }
-          showToast(`✅ Kilit açıldı! Hoş geldin, ${user?.full_name || 'Kullanıcı'}.`);
-        }}
-      />
+      {!authSession.loading && !authSession.isInitialized && (
+        <OnboardingModal
+          isOpen={true}
+          onSuccess={(newUser) => {
+            setAuthSession({ isInitialized: true, isAuthenticated: true, user: newUser, loading: false });
+            showToast(`🎉 Hoş geldiniz, ${newUser.full_name}!`);
+          }}
+        />
+      )}
+      {isScreenLocked && authSession.isAuthenticated && (
+        <LockScreenModal
+          isOpen={true}
+          user={authSession.user}
+          onSuccess={(user) => {
+            setIsScreenLocked(false);
+            if (typeof window !== 'undefined') {
+              sessionStorage.removeItem('singularity_locked');
+            }
+            if (user) {
+              setAuthSession(prev => ({ ...prev, isAuthenticated: true, user }));
+            }
+            showToast(`✅ Kilit açıldı! Hoş geldin, ${user?.full_name || 'Kullanıcı'}.`);
+          }}
+        />
+      )}
     </>
   );
 }

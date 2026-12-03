@@ -439,7 +439,13 @@ export async function GET(req: Request) {
             ? or(eq(homeMaintenanceRecords.user_id, userId), eq(homeMaintenanceRecords.family_id, familyId))
             : eq(homeMaintenanceRecords.user_id, userId)
         ),
-        db.select().from(digitalVaultItems).where(
+        db.select({
+          id: digitalVaultItems.id,
+          title: digitalVaultItems.title,
+          type: digitalVaultItems.type,
+          expiry_date: digitalVaultItems.expiry_date,
+          is_family_shared: digitalVaultItems.is_family_shared
+        }).from(digitalVaultItems).where(
           familyId
             ? or(
                 eq(digitalVaultItems.user_id, userId),

@@ -31,9 +31,10 @@ export interface MarketRates {
   lastUpdated: string;
 }
 
-// Sunucu içi 10 dakikalık in-memory önbellek
+// Sunucu içi 10 dakikalık in-memory önbellek + eşzamanlı çağrı tekilleştirme (in-flight dedup)
 let cachedRates: MarketRates | null = null;
 let cachedTime = 0;
+let inFlightRatesPromise: Promise<MarketRates> | null = null;
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 dakika
 
 function parseTRNumber(str: string | undefined | null): number {
@@ -51,6 +52,11 @@ export async function fetchLiveExchangeRates(forceRefresh = false): Promise<Mark
     return cachedRates;
   }
 
+  if (!forceRefresh && inFlightRatesPromise) {
+    return inFlightRatesPromise;
+  }
+
+  const run = async (): Promise<MarketRates> => {
   const nowIso = new Date().toISOString();
   let usd = 0;
   let usdBuy = 0;
@@ -68,6 +74,18 @@ export async function fetchLiveExchangeRates(forceRefresh = false): Promise<Mark
   let gbpChange = '';
   let goldChange = '';
   let source: MarketRates['source'] = 'unavailable';
+
+  // Kripto BTC/TRY isteğini döviz/altın zinciriyle paralel başlat (seri 4sn+4sn beklemeyi önle)
+  const btcPromise: Promise<number> = fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=try', {
+    next: { revalidate: 600 },
+    signal: AbortSignal.timeout(4000)
+  })
+    .then(async (cryptoRes) => {
+      if (!cryptoRes.ok) return 0;
+      const cData = await cryptoRes.json();
+      return cData?.bitcoin?.try ? Math.round(cData.bitcoin.try) : 0;
+    })
+    .catch(() => 0);
 
   // 1. Kademe: Truncgil (Serbest Piyasa Döviz & Kapalıçarşı Altın)
   try {
@@ -167,21 +185,8 @@ export async function fetchLiveExchangeRates(forceRefresh = false): Promise<Mark
     return cachedRates;
   }
 
-  // Kripto BTC/TRY Fiyatı (CoinGecko)
-  try {
-    const cryptoRes = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=try', {
-      next: { revalidate: 600 },
-      signal: AbortSignal.timeout(4000)
-    });
-    if (cryptoRes.ok) {
-      const cData = await cryptoRes.json();
-      if (cData?.bitcoin?.try) {
-        btcTry = Math.round(cData.bitcoin.try);
-      }
-    }
-  } catch {
-    btcTry = 0;
-  }
+  // Paralel başlatılan Kripto BTC/TRY sonucunu al
+  btcTry = await btcPromise;
 
   const result: MarketRates = {
     USD_TRY: Math.round(usd * 100) / 100,
@@ -210,10 +215,16 @@ export async function fetchLiveExchangeRates(forceRefresh = false): Promise<Mark
 
   if (source !== 'unavailable') {
     cachedRates = result;
-    cachedTime = now;
+    cachedTime = Date.now();
   }
 
   return result;
+  };
+
+  inFlightRatesPromise = run().finally(() => {
+    inFlightRatesPromise = null;
+  });
+  return inFlightRatesPromise;
 }
 
 /**

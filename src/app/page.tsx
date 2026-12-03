@@ -94,15 +94,59 @@ export default function HomePage() {
     fetchData();
   };
 
+  // Küçük hızlı işlemlerde tüm 12 modüllük composite yerine yalnızca ilgili modülü tazele
+  const refreshWellness = async (includeHabits = false) => {
+    try {
+      const calls: Promise<any>[] = [fetch('/api/wellness').then((r) => r.json())];
+      if (includeHabits) calls.push(fetch('/api/habits').then((r) => r.json()));
+      const [wJson, hJson] = await Promise.all(calls);
+      if (wJson?.success) setWellnessData(wJson.data);
+      if (hJson?.success) setHabitsData(hJson.data);
+    } catch {
+      // sessizce geç
+    }
+  };
+
+  const refreshTasks = async () => {
+    try {
+      const json = await fetch('/api/tasks?view=today&include_bridge=false').then((r) => r.json());
+      if (json?.success) setTasksData(json.data);
+    } catch {
+      // sessizce geç
+    }
+  };
+
+  const refreshTimeBlocks = async () => {
+    try {
+      const json = await fetch('/api/time-blocks').then((r) => r.json());
+      if (json?.success) setTimeBlocksData(json.data);
+    } catch {
+      // sessizce geç
+    }
+  };
+
+  const refreshHabits = async () => {
+    try {
+      const json = await fetch('/api/habits').then((r) => r.json());
+      if (json?.success) setHabitsData(json.data);
+    } catch {
+      // sessizce geç
+    }
+  };
+
   const handleQuickAddWater = async () => {
     try {
-      await fetch('/api/health/water', {
+      const res = await fetch('/api/health/water', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount_ml: 500 })
       });
-      showToast('💧 +500ml Su tüketimi kaydedildi!');
-      handleUpdate();
+      if (res.ok) {
+        showToast('💧 +500ml Su tüketimi kaydedildi!');
+        void refreshWellness(true);
+      } else {
+        showToast('Su eklenemedi.');
+      }
     } catch (e) {
       console.error('Water add error:', e);
       showToast('Su eklenirken hata oluştu.');
@@ -119,7 +163,7 @@ export default function HomePage() {
       const json = await res.json();
       if (res.ok && json.success) {
         showToast(json.message || '💊 Tüm günlük takviyeler alındı işaretlendi!');
-        handleUpdate();
+        void refreshWellness(false);
       } else {
         showToast(json.error || 'Takviye durumu güncellenemedi.');
       }
@@ -130,6 +174,17 @@ export default function HomePage() {
   };
 
   const handleQuickCompleteTask = async (taskId: string) => {
+    // İyimser güncelleme
+    setTasksData((prev: any) =>
+      prev && Array.isArray(prev.tasks)
+        ? {
+            ...prev,
+            tasks: prev.tasks.map((t: any) =>
+              t.id === taskId ? { ...t, status: t.status === 'completed' ? 'pending' : 'completed' } : t
+            )
+          }
+        : prev
+    );
     try {
       const res = await fetch('/api/tasks', {
         method: 'POST',
@@ -148,17 +203,30 @@ export default function HomePage() {
             ...json.data.follow_up_action
           });
         }
-        handleUpdate();
+        void refreshTasks();
       } else {
         showToast(json.error || 'Görev güncellenemedi.');
+        void refreshTasks();
       }
     } catch (e) {
       console.error('Task complete error:', e);
       showToast('Görev güncellenirken hata oluştu.');
+      void refreshTasks();
     }
   };
 
   const handleQuickToggleBlock = async (blockId: string) => {
+    // İyimser güncelleme
+    setTimeBlocksData((prev: any) =>
+      prev && Array.isArray(prev.blocks)
+        ? {
+            ...prev,
+            blocks: prev.blocks.map((b: any) =>
+              b.id === blockId ? { ...b, is_completed: b.is_completed === 1 ? 0 : 1 } : b
+            )
+          }
+        : prev
+    );
     try {
       const res = await fetch('/api/time-blocks', {
         method: 'POST',
@@ -168,22 +236,47 @@ export default function HomePage() {
       const json = await res.json();
       if (json.success) {
         showToast('📅 Zaman bloğu güncellendi!');
-        handleUpdate();
+        void refreshTimeBlocks();
       } else {
         showToast(json.error || 'Zaman bloğu güncellenemedi.');
+        void refreshTimeBlocks();
       }
     } catch (e) {
       console.error('Time block toggle error:', e);
       showToast('Zaman bloğu güncellenirken hata oluştu.');
+      void refreshTimeBlocks();
     }
   };
 
   const handleQuickToggleHabit = async (habit: { id: string; target_type?: string; target_value?: number }) => {
-    try {
-      const isQuant = habit.target_type === 'numeric' || habit.target_type === 'timer';
-      const targetVal = Number(habit.target_value || 1);
-      const delta = targetVal >= 1000 ? 250 : targetVal >= 20 ? 5 : 1;
+    const isQuant = habit.target_type === 'numeric' || habit.target_type === 'timer';
+    const targetVal = Number(habit.target_value || 1);
+    const delta = targetVal >= 1000 ? 250 : targetVal >= 20 ? 5 : 1;
 
+    // İyimser güncelleme
+    setHabitsData((prev: any) => {
+      if (!prev) return prev;
+      const logsMap = { ...(prev.selectedDateLogs || {}) };
+      const existing = logsMap[habit.id];
+      if (isQuant) {
+        const nextVal = Math.max(0, Math.round((Number(existing?.value || 0) + delta) * 100) / 100);
+        logsMap[habit.id] = {
+          ...(existing || { habit_id: habit.id }),
+          value: nextVal,
+          is_completed: nextVal >= targetVal ? 1 : 0
+        };
+      } else {
+        const nextCompleted = existing?.is_completed === 1 ? 0 : 1;
+        logsMap[habit.id] = {
+          ...(existing || { habit_id: habit.id }),
+          value: nextCompleted === 1 ? targetVal : 0,
+          is_completed: nextCompleted
+        };
+      }
+      return { ...prev, selectedDateLogs: logsMap };
+    });
+
+    try {
       const res = await fetch('/api/habits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -205,13 +298,15 @@ export default function HomePage() {
       const json = await res.json();
       if (json.success) {
         showToast(json.message || '🔁 Alışkanlık güncellendi!');
-        handleUpdate();
+        void refreshHabits();
       } else {
         showToast(json.error || 'Alışkanlık güncellenemedi.');
+        void refreshHabits();
       }
     } catch (e) {
       console.error('Habit toggle error:', e);
       showToast('Alışkanlık güncellenirken hata oluştu.');
+      void refreshHabits();
     }
   };
 
