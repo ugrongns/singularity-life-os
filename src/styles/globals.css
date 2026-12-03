@@ -1261,14 +1261,86 @@ body {
   box-shadow: 2px 0 24px rgba(0, 0, 0, 0.4), inset -1px 0 0 rgba(255, 255, 255, 0.06);
 }
 
+.sidebar-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
 .sidebar-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px 18px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 14px;
+  padding: 4px 6px;
+  min-width: 0;
+  flex: 1;
   cursor: pointer;
+  border-radius: var(--radius-md);
+  transition: background 0.15s ease;
+}
+
+.sidebar-brand:hover {
+  background: var(--surface-subtle);
+}
+
+.sidebar-toggle-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-toggle-btn:hover {
+  background: var(--surface-hover, var(--surface));
+  color: var(--text-main);
+  border-color: var(--emerald);
+}
+
+.sidebar-toggle-btn:focus-visible {
+  outline: 2px solid var(--emerald);
+  outline-offset: 2px;
+}
+
+.sidebar-search-btn {
+  width: 100%;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-search-btn:hover {
+  color: var(--text-main);
+  border-color: var(--emerald);
+}
+
+.sidebar-search-btn:focus-visible {
+  outline: 2px solid var(--emerald);
+  outline-offset: 2px;
 }
 
 .sidebar-quick-btn {
@@ -1343,7 +1415,59 @@ body {
   gap: 8px;
 }
 
-/* ===== Layout Content Wrapper for Fixed 260px Sidebar ===== */
+/* ===== Collapsed Sidebar (72px İkon Şeridi) ===== */
+.sidebar-nav.collapsed {
+  width: 72px;
+  padding: 16px 10px;
+  overflow-x: hidden;
+}
+
+.sidebar-nav.collapsed .sidebar-header-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 2px 0 14px;
+}
+
+.sidebar-nav.collapsed .sidebar-brand {
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 2px;
+}
+
+.sidebar-nav.collapsed .sidebar-toggle-btn {
+  width: 40px;
+  height: 32px;
+}
+
+.sidebar-nav.collapsed .sidebar-search-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0 auto 8px;
+  justify-content: center;
+}
+
+.sidebar-nav.collapsed .sidebar-quick-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0 auto 14px;
+  justify-content: center;
+}
+
+.sidebar-nav.collapsed .sidebar-item {
+  justify-content: center;
+  padding: 8px;
+  gap: 0;
+}
+
+.sidebar-nav.collapsed .sidebar-item:hover {
+  transform: none;
+}
+
+/* ===== Layout Content Wrapper for Collapsible Sidebar (260px ↔ 72px) ===== */
 .layout-content-wrapper {
   width: 100%;
   min-height: 100vh;
@@ -1356,6 +1480,11 @@ body {
   .layout-content-wrapper {
     padding-left: 260px;
     box-sizing: border-box;
+    transition: padding-left 0.2s ease;
+  }
+
+  .layout-content-wrapper.sidebar-collapsed {
+    padding-left: 72px;
   }
 }
 

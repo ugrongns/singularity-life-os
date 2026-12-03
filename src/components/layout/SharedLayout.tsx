@@ -29,7 +29,9 @@ import {
   Repeat,
   FileText,
   Calendar,
-  Target
+  Target,
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react';
 import NotificationHub from './NotificationHub';
 import ReceiptScanModal from '@/components/modals/ReceiptScanModal';
@@ -56,6 +58,7 @@ let _clientSessionCache: { isInitialized: boolean; isAuthenticated: boolean; use
 export default function SharedLayout({ children, notifications }: SharedLayoutProps) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -139,10 +142,12 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
   useEffect(() => {
     setMounted(true);
     checkSession();
-    // Tema tercihini yükle
+    // Tema ve sol menü tercihini yükle
     const savedTheme = (localStorage.getItem('singularity_theme') as 'dark' | 'light') || 'dark';
     setTheme(savedTheme);
     document.documentElement.setAttribute('data-theme', savedTheme);
+    const savedSidebarCollapsed = localStorage.getItem('singularity_sidebar_collapsed') === 'true';
+    setIsSidebarCollapsed(savedSidebarCollapsed);
 
     const onLockScreenEvent = () => {
       setIsScreenLocked(true);
@@ -180,7 +185,15 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
     };
   }, [activeModal, isQuickMenuOpen, isMobileDrawerOpen, isScreenLocked, isCommandPaletteOpen]);
 
-  // Klavye Ergonomisi: Ctrl+K / Cmd+K Komut Paleti & ESC kapatma
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed(prev => {
+      const next = !prev;
+      localStorage.setItem('singularity_sidebar_collapsed', String(next));
+      return next;
+    });
+  };
+
+  // Klavye Ergonomisi: Ctrl+K / Cmd+K Komut Paleti, Ctrl+B / Cmd+B Sol Menü & ESC kapatma
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -188,6 +201,11 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
         setIsQuickMenuOpen(false);
         setIsMobileDrawerOpen(false);
         setIsCommandPaletteOpen(prev => !prev);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebar();
         return;
       }
       if (e.key === 'Escape') {
@@ -291,62 +309,68 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
 
   return (
     <>
-      {/* Desktop Sidebar Navigation (260px Sabit Sol Menü) */}
-      <aside className="sidebar-nav" aria-label="Masaüstü Navigasyon">
-        <div className="sidebar-brand" onClick={() => setActiveModal('showcase')} title="Singularity Özellik Vitrini">
-          <div className="icon-badge" style={{ width: '36px', height: '36px', borderRadius: '10px' }}>
-            <img src="/icon.svg" alt="Singularity" style={{ width: '22px', height: '22px' }} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="brand-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>Singularity OS</span>
-              <span style={{ fontSize: '10px', background: 'var(--emerald-bg)', color: 'var(--emerald)', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
-                v2.1
-              </span>
+      {/* Desktop Sidebar Navigation (260px ↔ 72px Açılır Kapanır Sol Menü) */}
+      <aside className={`sidebar-nav ${isSidebarCollapsed ? 'collapsed' : ''}`} aria-label="Masaüstü Navigasyon">
+        <div className="sidebar-header-row">
+          <div
+            className="sidebar-brand"
+            onClick={() => setActiveModal('showcase')}
+            title="Singularity Özellik Vitrini"
+          >
+            <div className="icon-badge" style={{ width: '36px', height: '36px', borderRadius: '10px' }}>
+              <img src="/icon.svg" alt="Singularity" style={{ width: '22px', height: '22px' }} />
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Life Management</div>
+            {!isSidebarCollapsed && (
+              <div className="sidebar-brand-text" style={{ minWidth: 0 }}>
+                <div className="brand-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>Singularity OS</span>
+                  <span style={{ fontSize: '10px', background: 'var(--emerald-bg)', color: 'var(--emerald)', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
+                    v2.1
+                  </span>
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Life Management</div>
+              </div>
+            )}
           </div>
+          <button
+            type="button"
+            className="sidebar-toggle-btn"
+            onClick={toggleSidebar}
+            title={isSidebarCollapsed ? 'Menüyü Genişlet (Ctrl+B)' : 'Menüyü Daralt (Ctrl+B)'}
+            aria-label={isSidebarCollapsed ? 'Sol Menüyü Genişlet' : 'Sol Menüyü Daralt'}
+            aria-expanded={!isSidebarCollapsed}
+          >
+            {isSidebarCollapsed ? <PanelLeftOpen size={17} strokeWidth={1.75} /> : <PanelLeftClose size={17} strokeWidth={1.75} />}
+          </button>
         </div>
 
         {/* Global Arama & Komut Paleti Tetikleyici */}
         <button
           type="button"
+          className="sidebar-search-btn"
           onClick={() => setIsCommandPaletteOpen(true)}
+          title="Ara veya Komut Çalıştır (Ctrl+K)"
           aria-label="Global Arama ve Komut Paleti (Ctrl+K)"
-          style={{
-            width: '100%',
-            padding: '8px 10px',
-            marginBottom: '8px',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border)',
-            background: 'var(--surface-subtle)',
-            color: 'var(--text-muted)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            fontWeight: 600
-          }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-            <Search size={14} />
-            <span>Ara veya komut...</span>
+            <Search size={15} />
+            {!isSidebarCollapsed && <span>Ara veya komut...</span>}
           </span>
-          <kbd
-            style={{
-              fontSize: '10px',
-              fontWeight: 800,
-              padding: '2px 5px',
-              borderRadius: '5px',
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              color: 'var(--text-main)'
-            }}
-          >
-            Ctrl+K
-          </kbd>
+          {!isSidebarCollapsed && (
+            <kbd
+              style={{
+                fontSize: '10px',
+                fontWeight: 800,
+                padding: '2px 5px',
+                borderRadius: '5px',
+                background: 'var(--surface)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-main)'
+              }}
+            >
+              Ctrl+K
+            </kbd>
+          )}
         </button>
 
         {/* Hızlı Ekle / Tara Butonu */}
@@ -356,10 +380,11 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
             loadQuickData();
             setIsQuickMenuOpen(!isQuickMenuOpen);
           }}
+          title={isSidebarCollapsed ? 'Hızlı İşlem / Tara' : undefined}
           aria-label="Hızlı İşlem / Tara Menüsü"
         >
           <Plus size={16} strokeWidth={2.4} />
-          <span>Hızlı İşlem / Tara</span>
+          {!isSidebarCollapsed && <span>Hızlı İşlem / Tara</span>}
         </button>
 
         {/* Modül Linkleri */}
@@ -372,12 +397,14 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
                 key={page.href}
                 href={page.href}
                 className={`sidebar-item ${isActive ? 'active' : ''}`}
+                title={isSidebarCollapsed ? page.label : undefined}
+                aria-label={isSidebarCollapsed ? page.label : undefined}
                 aria-current={isActive ? 'page' : undefined}
               >
                 <div className={`icon-badge icon-badge-${page.color}`}>
                   <IconComponent size={18} strokeWidth={1.75} />
                 </div>
-                <span>{page.label}</span>
+                {!isSidebarCollapsed && <span>{page.label}</span>}
               </Link>
             );
           })}
@@ -388,29 +415,32 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
           <Link
             href="/settings"
             className={`sidebar-item ${pathname === '/settings' ? 'active' : ''}`}
+            title={isSidebarCollapsed ? 'Ayarlar & Yedekleme' : undefined}
+            aria-label={isSidebarCollapsed ? 'Ayarlar & Yedekleme' : undefined}
             aria-current={pathname === '/settings' ? 'page' : undefined}
           >
             <div className="icon-badge icon-badge-slate">
               <Settings size={18} strokeWidth={1.75} />
             </div>
-            <span>Ayarlar & Yedekleme</span>
+            {!isSidebarCollapsed && <span>Ayarlar & Yedekleme</span>}
           </Link>
           <button
             className="sidebar-item"
             onClick={handleLock}
             style={{ width: '100%', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
+            title={isSidebarCollapsed ? 'Ekranı Kilitle' : undefined}
             aria-label="Ekranı Kilitle"
           >
             <div className="icon-badge icon-badge-rose">
               <Lock size={18} strokeWidth={1.75} />
             </div>
-            <span>Ekranı Kilitle</span>
+            {!isSidebarCollapsed && <span>Ekranı Kilitle</span>}
           </button>
         </div>
       </aside>
 
       {/* Main Layout Content Canvas */}
-      <div className="layout-content-wrapper">
+      <div className={`layout-content-wrapper ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
         <div className="app-container">
           {/* Toast Notification */}
           {toastMsg && (
