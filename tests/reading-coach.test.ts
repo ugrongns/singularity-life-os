@@ -239,4 +239,41 @@ describe('Adaptif Okuma Koçu & Üçlü Hedefler', () => {
     expect(buyWindow.estimatedDays).toBe(20);
     expect(buyWindow.status).toBe('buy_window_open');
   });
+
+  it('calculateReadingQueueRunway hibrit WPM (aktif kitap hızı + genel WPM) ve günlük dakika ile süreyi doğru hesaplar', () => {
+    // Kitap 1 (reading): 100 sayfa kaldı, 300 kelime/sf = 30.000 kelime.
+    // Kendi seansından hızı: (20 sf * 300 kelime) / 40 dk = 150 WPM -> kalan süre = 30.000 / 150 = 200 dk
+    // Kitap 2 (wishlist): 200 sayfa, 250 kelime/sf = 50.000 kelime.
+    // Genel calibratedAvgWpm = 250 WPM -> kalan süre = 50.000 / 250 = 200 dk
+    // Toplam kalan süre = 400 dk (~6.7 saat). Günlük ortalama = 40 dk/gün -> 10 gün.
+    const runway = calculateReadingQueueRunway({
+      books: [
+        { id: 'book-dense', status: 'reading', total_pages: 200, current_page: 100, words_per_page: 300 },
+        { id: 'book-novel', status: 'wishlist', total_pages: 200, current_page: 0, words_per_page: 250 },
+      ],
+      sessions: [
+        { book_id: 'book-dense', session_date: '2026-12-01', pages_read: 20, duration_minutes: 40 },
+      ],
+      calibratedAvgWpm: 250,
+      coach: {
+        todayDate: '2026-12-03',
+        dailyTargetPages: 30,
+        windowAvgPages: 20,
+        windowAvgMinutes: 40,
+        hasEnoughData: true,
+      },
+    });
+
+    expect(runway.calculationMode).toBe('wpm_minutes');
+    expect(runway.unreadBookCount).toBe(2);
+    expect(runway.unreadPages).toBe(300);
+    expect(runway.unreadWords).toBe(80000);
+    expect(runway.totalRemainingMinutes).toBe(400);
+    expect(runway.totalRemainingHours).toBe(6.7);
+    expect(runway.effectiveWpm).toBe(200); // 80.000 kelime / 400 dk = 200 WPM
+    expect(runway.dailyPaceMinutes).toBe(40);
+    expect(runway.estimatedDays).toBe(10);
+    expect(runway.estimatedClearDate).toBe('2026-12-13');
+    expect(runway.status).toBe('buy_window_open');
+  });
 });

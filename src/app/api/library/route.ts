@@ -73,7 +73,9 @@ export async function GET() {
     });
     const queueRunway = calculateReadingQueueRunway({
       books: allBooks,
-      coach
+      coach,
+      sessions: allSessions,
+      calibratedAvgWpm: profile.calibrated_avg_wpm
     });
 
     const completedBooks = (allBooks).filter((b: any) => b.status === 'completed');

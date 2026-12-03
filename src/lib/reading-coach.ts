@@ -1,22 +1,30 @@
 import { getTodayTurkeyDate, shiftTurkeyDate } from './date-utils';
 
 export interface ReadingCoachSessionInput {
+  book_id?: string | null;
   session_date: string;
   pages_read: number;
   duration_minutes: number;
 }
 
 export interface ReadingCoachBookInput {
+  id?: string;
   status: string;
   finish_date?: string | null;
   total_pages?: number | null;
   current_page?: number | null;
+  words_per_page?: number | null;
 }
 
 export interface ReadingQueueRunway {
   unreadBookCount: number;
   unreadPages: number;
+  unreadWords: number;
   toBuyCount: number;
+  effectiveWpm: number;
+  totalRemainingMinutes: number;
+  totalRemainingHours: number;
+  dailyPaceMinutes: number;
   dailyPacePages: number;
   targetPacePages: number;
   daysAtActual: number;
@@ -24,6 +32,7 @@ export interface ReadingQueueRunway {
   estimatedDays: number;
   estimatedMonths: number;
   estimatedClearDate: string;
+  calculationMode: 'wpm_minutes' | 'pages_fallback';
   status: 'saturated' | 'healthy' | 'buy_window_open';
 }
 
@@ -182,35 +191,99 @@ export function calculateReadingCoachState(params: {
 
 export function calculateReadingQueueRunway(params: {
   books: ReadingCoachBookInput[];
-  coach: Pick<ReadingCoachState, 'todayDate' | 'dailyTargetPages' | 'windowAvgPages' | 'hasEnoughData'>;
+  coach: Pick<ReadingCoachState, 'todayDate' | 'dailyTargetPages' | 'windowAvgPages' | 'hasEnoughData'> & {
+    windowAvgMinutes?: number;
+  };
+  sessions?: ReadingCoachSessionInput[];
+  calibratedAvgWpm?: number | null;
 }): ReadingQueueRunway {
-  const { books, coach } = params;
+  const { books, coach, sessions = [] } = params;
+
+  const baseWpm = Math.max(50, Math.round(Number(params.calibratedAvgWpm) || 220));
+
+  // Hibrit WPM (3-A): Kendi süreli seansları olan aktif kitaplar için kitap-bazlı WPM hesapla
+  const bookSessionTotals = new Map<string, { pages: number; minutes: number }>();
+  for (const s of sessions) {
+    if (!s.book_id) continue;
+    const pages = Math.max(0, Number(s.pages_read) || 0);
+    const minutes = Math.max(0, Number(s.duration_minutes) || 0);
+    if (pages <= 0 || minutes <= 0) continue;
+    const prev = bookSessionTotals.get(s.book_id) || { pages: 0, minutes: 0 };
+    bookSessionTotals.set(s.book_id, {
+      pages: prev.pages + pages,
+      minutes: prev.minutes + minutes
+    });
+  }
 
   let unreadBookCount = 0;
   let unreadPages = 0;
+  let unreadWords = 0;
+  let totalRemainingMinutesRaw = 0;
   let toBuyCount = 0;
 
   for (const b of books) {
+    const wpp = Number(b.words_per_page) > 0 ? Number(b.words_per_page) : 250;
     if (b.status === 'reading') {
       unreadBookCount++;
       const total = Number(b.total_pages) > 0 ? Number(b.total_pages) : 200;
       const curr = Math.max(0, Number(b.current_page) || 0);
-      unreadPages += Math.max(0, total - curr);
+      const remPages = Math.max(0, total - curr);
+      const remWords = remPages * wpp;
+
+      const stats = b.id ? bookSessionTotals.get(b.id) : undefined;
+      const bookWpm = stats && stats.minutes > 0 && stats.pages > 0
+        ? Math.max(50, Math.round((stats.pages * wpp) / stats.minutes))
+        : baseWpm;
+
+      unreadPages += remPages;
+      unreadWords += remWords;
+      totalRemainingMinutesRaw += remWords / bookWpm;
     } else if (b.status === 'wishlist') {
       unreadBookCount++;
-      unreadPages += Number(b.total_pages) > 0 ? Number(b.total_pages) : 200;
+      const remPages = Number(b.total_pages) > 0 ? Number(b.total_pages) : 200;
+      const remWords = remPages * wpp;
+      unreadPages += remPages;
+      unreadWords += remWords;
+      totalRemainingMinutesRaw += remWords / baseWpm;
     } else if (b.status === 'to_buy') {
       toBuyCount++;
     }
   }
+
+  const totalRemainingMinutes = Math.round(totalRemainingMinutesRaw);
+  const totalRemainingHours = Math.round((totalRemainingMinutesRaw / 60) * 10) / 10;
+  const effectiveWpm = totalRemainingMinutesRaw > 0
+    ? Math.max(50, Math.round(unreadWords / totalRemainingMinutesRaw))
+    : baseWpm;
 
   const targetPacePages = Math.max(1, coach.dailyTargetPages);
   const dailyPacePages = coach.hasEnoughData && coach.windowAvgPages > 0
     ? Math.max(1, Math.round(coach.windowAvgPages * 10) / 10)
     : targetPacePages;
 
-  const daysAtTarget = unreadPages > 0 ? Math.ceil(unreadPages / targetPacePages) : 0;
-  const daysAtActual = unreadPages > 0 ? Math.ceil(unreadPages / dailyPacePages) : 0;
+  const windowAvgMinutes = Number(coach.windowAvgMinutes) || 0;
+  const targetDailyMinutes = Math.max(1, (targetPacePages * 250) / baseWpm);
+  const hasDurationPace = coach.hasEnoughData && windowAvgMinutes > 0;
+
+  let calculationMode: 'wpm_minutes' | 'pages_fallback';
+  let dailyPaceMinutes: number;
+  let daysAtActual: number;
+  let daysAtTarget: number;
+
+  if (hasDurationPace) {
+    // 1-A + 2-B: Koç penceresindeki gerçekleşen ortalama dakika üzerinden WPM tabanlı süre hesabı
+    calculationMode = 'wpm_minutes';
+    dailyPaceMinutes = Math.max(1, Math.round(windowAvgMinutes * 10) / 10);
+    daysAtActual = unreadPages > 0 ? Math.ceil(totalRemainingMinutesRaw / dailyPaceMinutes) : 0;
+    daysAtTarget = unreadPages > 0 ? Math.ceil(totalRemainingMinutesRaw / targetDailyMinutes) : 0;
+  } else {
+    // Süresiz seans / ilk kullanım durumunda sayfa temposu yedek hesabı
+    calculationMode = 'pages_fallback';
+    dailyPaceMinutes = Math.max(1, Math.round(((dailyPacePages * 250) / baseWpm) * 10) / 10);
+    daysAtActual = unreadPages > 0 ? Math.ceil(unreadPages / dailyPacePages) : 0;
+    daysAtTarget = unreadPages > 0 ? Math.ceil(unreadPages / targetPacePages) : 0;
+  }
+
   const estimatedDays = daysAtActual;
   const estimatedMonths = Math.round((estimatedDays / 30) * 10) / 10;
   const estimatedClearDate = shiftTurkeyDate(coach.todayDate, estimatedDays);
@@ -225,7 +298,12 @@ export function calculateReadingQueueRunway(params: {
   return {
     unreadBookCount,
     unreadPages,
+    unreadWords,
     toBuyCount,
+    effectiveWpm,
+    totalRemainingMinutes,
+    totalRemainingHours,
+    dailyPaceMinutes,
     dailyPacePages,
     targetPacePages,
     daysAtActual,
@@ -233,6 +311,7 @@ export function calculateReadingQueueRunway(params: {
     estimatedDays,
     estimatedMonths,
     estimatedClearDate,
+    calculationMode,
     status
   };
 }

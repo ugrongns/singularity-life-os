@@ -1052,12 +1052,23 @@ export default function LibraryHeroCard({
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)' }}>
-              📚 Okuma Kuyruğu: {queueRunway.unreadBookCount} okunmamış kitap ({queueRunway.unreadPages.toLocaleString('tr-TR')} sayfa)
+              📚 Okuma Kuyruğu: {queueRunway.unreadBookCount} okunmamış kitap ({queueRunway.unreadPages.toLocaleString('tr-TR')} sayfa
+              {queueRunway.totalRemainingHours > 0 ? ` • ~${queueRunway.totalRemainingHours.toLocaleString('tr-TR')} sa okuma` : ''})
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
               {queueRunway.unreadPages > 0 ? (
                 <>
-                  Güncel temponla (<strong className="tabular-nums">{queueRunway.dailyPacePages}</strong> sf/gün) mevcut kitaplığın seni{' '}
+                  {queueRunway.calculationMode === 'wpm_minutes' ? (
+                    <>
+                      <strong className="tabular-nums">{queueRunway.effectiveWpm}</strong> WPM hızın ve günde ort.{' '}
+                      <strong className="tabular-nums">{queueRunway.dailyPaceMinutes}</strong> dk temponla mevcut kitaplığın seni{' '}
+                    </>
+                  ) : (
+                    <>
+                      <strong className="tabular-nums">{queueRunway.effectiveWpm}</strong> WPM hızın ve güncel temponla (
+                      <strong className="tabular-nums">{queueRunway.dailyPacePages}</strong> sf/gün) mevcut kitaplığın seni{' '}
+                    </>
+                  )}
                   <strong className="tabular-nums" style={{ color: queueRunway.status === 'saturated' ? '#F87171' : '#38BDF8' }}>
                     {queueRunway.estimatedMonths} ay ({queueRunway.estimatedDays} gün)
                   </strong>{' '}

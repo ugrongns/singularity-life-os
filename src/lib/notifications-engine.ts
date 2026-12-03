@@ -404,7 +404,9 @@ export async function computeUserNotifications({
 
       const queueRunway = calculateReadingQueueRunway({
         books: userBooks,
-        coach
+        coach,
+        sessions: userSessions,
+        calibratedAvgWpm: readingProfile.calibrated_avg_wpm
       });
       if (queueRunway.status === 'buy_window_open' && queueRunway.toBuyCount > 0) {
         notifications.push({
