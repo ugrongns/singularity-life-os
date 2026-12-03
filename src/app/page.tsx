@@ -3,19 +3,19 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowRight, X } from 'lucide-react';
 import type { CrossModuleFollowUp } from '@/lib/tasks-engine';
+import { getTodayTurkeyDate } from '@/lib/date-utils';
 import SharedLayout from '@/components/layout/SharedLayout';
 import LandingPage from '@/components/landing/LandingPage';
 
 // Executive Bento Bileşenleri
+import TodayScheduleBentoCard from '@/components/home/TodayScheduleBentoCard';
 import HeroNetWorthBentoCard from '@/components/home/HeroNetWorthBentoCard';
 import QuickIngestHub from '@/components/home/QuickIngestHub';
 import TimeContextualFeed from '@/components/home/TimeContextualFeed';
-import HomeOperationsCard from '@/components/home/HomeOperationsCard';
 import HomeBentoSkeleton from '@/components/home/HomeBentoSkeleton';
 
 // Modaller
 import ReadingSessionModal from '@/components/modals/ReadingSessionModal';
-import AddHomeItemModal from '@/components/modals/AddHomeItemModal';
 
 export default function HomePage() {
   const [session, setSession] = useState<any>(null);
@@ -26,6 +26,8 @@ export default function HomePage() {
   const [shoppingData, setShoppingData] = useState<any>(null);
   const [homeData, setHomeData] = useState<any>(null);
   const [tasksData, setTasksData] = useState<any>(null);
+  const [timeBlocksData, setTimeBlocksData] = useState<any>(null);
+  const [habitsData, setHabitsData] = useState<any>(null);
   const [marketRates, setMarketRates] = useState<any>(null);
   const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
@@ -35,7 +37,6 @@ export default function HomePage() {
 
   // Modaller
   const [isSessionOpen, setIsSessionOpen] = useState(false);
-  const [isHomeModalOpen, setIsHomeModalOpen] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -66,6 +67,8 @@ export default function HomePage() {
       setShoppingData(json.data.shopping);
       setHomeData(json.data.home);
       setTasksData(json.data.tasks);
+      setTimeBlocksData(json.data.timeBlocks);
+      setHabitsData(json.data.habits);
       setMarketRates(json.data.market_rates || json.data.budget?.marketRates);
       setNotifData(json.data.notifications || { notifications: [], critical: 0, warning: 0 });
     } catch (err) {
@@ -152,6 +155,50 @@ export default function HomePage() {
     } catch (e) {
       console.error('Task complete error:', e);
       showToast('Görev güncellenirken hata oluştu.');
+    }
+  };
+
+  const handleQuickToggleBlock = async (blockId: string) => {
+    try {
+      const res = await fetch('/api/time-blocks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle_complete', id: blockId })
+      });
+      const json = await res.json();
+      if (json.success) {
+        showToast('📅 Zaman bloğu güncellendi!');
+        handleUpdate();
+      } else {
+        showToast(json.error || 'Zaman bloğu güncellenemedi.');
+      }
+    } catch (e) {
+      console.error('Time block toggle error:', e);
+      showToast('Zaman bloğu güncellenirken hata oluştu.');
+    }
+  };
+
+  const handleQuickToggleHabit = async (habitId: string) => {
+    try {
+      const res = await fetch('/api/habits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'toggle_log',
+          habit_id: habitId,
+          date: getTodayTurkeyDate()
+        })
+      });
+      const json = await res.json();
+      if (json.success) {
+        showToast('🔁 Alışkanlık güncellendi!');
+        handleUpdate();
+      } else {
+        showToast(json.error || 'Alışkanlık güncellenemedi.');
+      }
+    } catch (e) {
+      console.error('Habit toggle error:', e);
+      showToast('Alışkanlık güncellenirken hata oluştu.');
     }
   };
 
@@ -271,12 +318,13 @@ export default function HomePage() {
 
       {/* 🏛️ Executive Bento Command Center */}
       <div className="bento-grid" style={{ width: '100%', alignItems: 'stretch' }}>
-        {/* Üst Satır Sol (8 Sütun): FinTech Hero Net Worth & Hızlı KPI'lar */}
+        {/* Üst Satır Sol (8 Sütun): Bugünün Programı (Zaman Bloklama + Görevler) */}
         <div className="col-span-8">
-          <HeroNetWorthBentoCard
-            netWorthData={budgetData?.netWorth}
-            monthlySummary={budgetData?.monthlySummary}
-            marketRates={marketRates}
+          <TodayScheduleBentoCard
+            timeBlocksData={timeBlocksData}
+            tasksData={tasksData}
+            onQuickToggleBlock={handleQuickToggleBlock}
+            onQuickCompleteTask={handleQuickCompleteTask}
           />
         </div>
 
@@ -293,7 +341,7 @@ export default function HomePage() {
           />
         </div>
 
-        {/* Alt Satır Sol (6 Sütun): Bağlamsal Günlük Akış & Kritik Aksiyonlar */}
+        {/* Alt Satır Sol (6 Sütun): Alışkanlıklar & Bağlamsal Günlük Akış */}
         <div className="col-span-6">
           <TimeContextualFeed
             userName={session?.user?.full_name?.split(' ')[0] || session?.user?.username}
@@ -304,21 +352,22 @@ export default function HomePage() {
             homeData={homeData}
             shoppingData={shoppingData}
             tasksData={tasksData}
+            habitsData={habitsData}
             onOpenReadingSession={() => setIsSessionOpen(true)}
             onQuickTakeSupplements={handleQuickTakeSupplements}
             onQuickAddWater={handleQuickAddWater}
             onQuickCompleteTask={handleQuickCompleteTask}
+            onQuickToggleHabit={handleQuickToggleHabit}
           />
         </div>
 
-        {/* Alt Satır Sağ (6 Sütun): Ev Operasyonları & Garanti Takibi */}
+        {/* Alt Satır Sağ (6 Sütun): Kompakt Konsolide Net Servet */}
         <div className="col-span-6">
-          <HomeOperationsCard
-            maintenanceRecords={homeData?.maintenanceRecords || []}
-            appliances={homeData?.appliances || []}
-            onOpenAddModal={() => setIsHomeModalOpen(true)}
-            onRefresh={fetchData}
-            onToast={showToast}
+          <HeroNetWorthBentoCard
+            netWorthData={budgetData?.netWorth}
+            monthlySummary={budgetData?.monthlySummary}
+            marketRates={marketRates}
+            compact
           />
         </div>
       </div>
@@ -329,11 +378,6 @@ export default function HomePage() {
         onClose={() => setIsSessionOpen(false)}
         books={libraryData?.books || []}
         onSuccess={() => handleUpdate()}
-      />
-      <AddHomeItemModal
-        isOpen={isHomeModalOpen}
-        onClose={() => setIsHomeModalOpen(false)}
-        onSuccess={(msg) => { setIsHomeModalOpen(false); showToast(msg || 'Ev kaydı eklendi'); handleUpdate(); }}
       />
     </SharedLayout>
   );

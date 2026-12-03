@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
 import { initDatabase } from '@/db';
 import { GET as getBudget } from '@/app/api/budget/route';
@@ -10,6 +10,8 @@ import { GET as getShopping } from '@/app/api/shopping-list/route';
 import { GET as getHome } from '@/app/api/home-operations/route';
 import { GET as getNotifications } from '@/app/api/notifications/route';
 import { GET as getTasks } from '@/app/api/tasks/route';
+import { GET as getTimeBlocks } from '@/app/api/time-blocks/route';
+import { GET as getHabits } from '@/app/api/habits/route';
 import { fetchLiveExchangeRates } from '@/lib/market-data';
 
 /**
@@ -41,7 +43,9 @@ export async function GET(req: Request) {
       homeRes,
       notifRes,
       ratesRes,
-      tasksRes
+      tasksRes,
+      timeBlocksRes,
+      habitsRes
     ] = await Promise.allSettled([
       getBudget(req).then(r => r.json()),
       getVehicles(req).then(r => r.json()),
@@ -52,7 +56,9 @@ export async function GET(req: Request) {
       getHome().then(r => r.json()),
       getNotifications().then(r => r.json()),
       fetchLiveExchangeRates(),
-      getTasks(new Request('http://localhost/api/tasks?view=today')).then(r => r.json())
+      getTasks(new Request('http://localhost/api/tasks?view=today')).then(r => r.json()),
+      getTimeBlocks(new NextRequest('http://localhost/api/time-blocks')).then(r => r.json()),
+      getHabits(new Request('http://localhost/api/habits')).then(r => r.json())
     ]);
 
     const getVal = (res: PromiseSettledResult<any>) => (res.status === 'fulfilled' && res.value?.success) ? res.value.data : null;
@@ -83,6 +89,8 @@ export async function GET(req: Request) {
         shopping: getVal(shoppingRes),
         home: getVal(homeRes),
         tasks: getVal(tasksRes),
+        timeBlocks: getVal(timeBlocksRes),
+        habits: getVal(habitsRes),
         notifications: getVal(notifRes) || { notifications: [], critical: 0, warning: 0 },
         market_rates: ratesRes.status === 'fulfilled' ? ratesRes.value : null,
         timestamp: new Date().toISOString()

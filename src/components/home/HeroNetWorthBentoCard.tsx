@@ -31,6 +31,7 @@ interface HeroNetWorthBentoCardProps {
     GOLD_GRAM_TRY: number;
     BTC_TRY?: number;
   } | null;
+  compact?: boolean;
 }
 
 type CurrencyType = 'TRY' | 'USD' | 'EUR' | 'GOLD';
@@ -38,7 +39,8 @@ type CurrencyType = 'TRY' | 'USD' | 'EUR' | 'GOLD';
 export default function HeroNetWorthBentoCard({
   netWorthData,
   monthlySummary,
-  marketRates
+  marketRates,
+  compact = false
 }: HeroNetWorthBentoCardProps) {
   const [currency, setCurrency] = useState<CurrencyType>('TRY');
 
@@ -107,9 +109,10 @@ export default function HeroNetWorthBentoCard({
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        gap: '20px',
+        gap: compact ? '14px' : '20px',
+        padding: compact ? '18px 20px' : undefined,
         height: '100%',
-        minHeight: '260px',
+        minHeight: compact ? 'auto' : '260px',
         position: 'relative',
         overflow: 'hidden'
       }}
@@ -196,7 +199,7 @@ export default function HeroNetWorthBentoCard({
           <span
             className="tabular-nums currency-nowrap"
             style={{
-              fontSize: 'clamp(28px, 4vw, 40px)',
+              fontSize: compact ? 'clamp(22px, 2.8vw, 28px)' : 'clamp(28px, 4vw, 40px)',
               fontWeight: 900,
               letterSpacing: '-1px',
               color: rawTRY >= 0 ? 'var(--text-main)' : 'var(--rose)'

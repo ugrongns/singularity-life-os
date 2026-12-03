@@ -40,10 +40,12 @@ interface TimeContextualFeedProps {
   homeData?: any;
   shoppingData?: any;
   tasksData?: any;
+  habitsData?: any;
   onOpenReadingSession?: () => void;
   onQuickTakeSupplements?: () => void;
   onQuickAddWater?: () => void;
   onQuickCompleteTask?: (taskId: string) => void;
+  onQuickToggleHabit?: (habitId: string) => void;
 }
 
 export default function TimeContextualFeed({
@@ -55,10 +57,12 @@ export default function TimeContextualFeed({
   homeData,
   shoppingData,
   tasksData,
+  habitsData,
   onOpenReadingSession,
   onQuickTakeSupplements,
   onQuickAddWater,
-  onQuickCompleteTask
+  onQuickCompleteTask,
+  onQuickToggleHabit
 }: TimeContextualFeedProps) {
   const [period, setPeriod] = useState<'morning' | 'day' | 'evening'>('morning');
   const [currentTimeStr, setCurrentTimeStr] = useState<string>('');
@@ -344,6 +348,74 @@ export default function TimeContextualFeed({
           </span>
         </div>
       </div>
+
+      {/* Bugünün Alışkanlıkları Hızlı Şeridi */}
+      {Array.isArray(habitsData?.habits) && habitsData.habits.filter((h: any) => !h.is_archived).length > 0 && (() => {
+        const activeHabits = habitsData.habits.filter((h: any) => !h.is_archived);
+        const logsMap = habitsData.selectedDateLogs || {};
+        const doneCount = activeHabits.filter((h: any) => {
+          const log = logsMap[h.id];
+          return log && (log.status === 'completed' || (log.value ?? 0) >= (h.target_value ?? 1));
+        }).length;
+
+        return (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              padding: '12px 14px',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--border)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--text-muted)' }}>
+                🔁 Bugünün Alışkanlıkları ({doneCount}/{activeHabits.length})
+              </span>
+              <Link
+                href="/habits"
+                style={{ fontSize: '11px', fontWeight: 700, color: 'var(--indigo)', textDecoration: 'none' }}
+              >
+                Tümü →
+              </Link>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {activeHabits.slice(0, 8).map((habit: any) => {
+                const log = logsMap[habit.id];
+                const isDone = Boolean(log && (log.status === 'completed' || (log.value ?? 0) >= (habit.target_value ?? 1)));
+                return (
+                  <button
+                    key={habit.id}
+                    type="button"
+                    onClick={() => handleActionClick(`habit-${habit.id}`, () => onQuickToggleHabit?.(habit.id))}
+                    disabled={executingId === `habit-${habit.id}`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 10px',
+                      borderRadius: 'var(--radius-full)',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: `1px solid ${isDone ? 'rgba(16, 185, 129, 0.45)' : 'var(--border)'}`,
+                      background: isDone ? 'rgba(16, 185, 129, 0.14)' : 'var(--surface)',
+                      color: isDone ? 'var(--emerald)' : 'var(--text-main)',
+                      textDecoration: isDone ? 'line-through' : 'none',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <span>{isDone ? '✓' : '○'}</span>
+                    <span>{habit.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Aksiyon Şeridi (Mobilde Snap-Scroll, Masaüstünde Dikey Akış) */}
       <div
