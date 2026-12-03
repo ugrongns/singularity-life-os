@@ -123,6 +123,7 @@ export default function OkrClient() {
     id: string;
     title: string;
   } | null>(null);
+  const [submittingModal, setSubmittingModal] = useState<'obj' | 'kr' | 'ci' | null>(null);
 
   const notify = useCallback((text: string, type: 'ok' | 'err' = 'ok') => {
     setToast({ text, type });
@@ -212,7 +213,8 @@ export default function OkrClient() {
 
   const handleSaveObjective = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!objTitle.trim()) return;
+    if (!objTitle.trim() || submittingModal === 'obj') return;
+    setSubmittingModal('obj');
     try {
       const res = await fetch('/api/okr', {
         method: 'POST',
@@ -239,6 +241,8 @@ export default function OkrClient() {
       }
     } catch {
       notify('Kayıt hatası.', 'err');
+    } finally {
+      setSubmittingModal(null);
     }
   };
 
@@ -292,7 +296,8 @@ export default function OkrClient() {
 
   const handleSaveKr = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!krTitle.trim()) return;
+    if (!krTitle.trim() || submittingModal === 'kr') return;
+    setSubmittingModal('kr');
     try {
       const res = await fetch('/api/okr', {
         method: 'POST',
@@ -320,6 +325,8 @@ export default function OkrClient() {
       }
     } catch {
       notify('Kayıt hatası.', 'err');
+    } finally {
+      setSubmittingModal(null);
     }
   };
 
@@ -351,7 +358,8 @@ export default function OkrClient() {
 
   const handleSaveCheckIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ciModalKr) return;
+    if (!ciModalKr || submittingModal === 'ci') return;
+    setSubmittingModal('ci');
     try {
       const res = await fetch('/api/okr', {
         method: 'POST',
@@ -374,6 +382,8 @@ export default function OkrClient() {
       }
     } catch {
       notify('Check-in hatası.', 'err');
+    } finally {
+      setSubmittingModal(null);
     }
   };
 
@@ -900,7 +910,7 @@ export default function OkrClient() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
-                {editingObj ? 'Hedefi Düzenle' : 'Yeni Stratejik Hedef (Objective)'}
+                {editingObj ? 'Hedefi Düzenle' : 'Yeni Stratejik Hedef'}
               </h2>
               <button
                 type="button"
@@ -914,10 +924,11 @@ export default function OkrClient() {
 
             <form onSubmit={handleSaveObjective} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                <label htmlFor="okr-obj-title" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Hedef Başlığı
                 </label>
                 <input
+                  id="okr-obj-title"
                   type="text"
                   value={objTitle}
                   onChange={(e) => setObjTitle(e.target.value)}
@@ -929,24 +940,27 @@ export default function OkrClient() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                <label htmlFor="okr-obj-desc" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Açıklama
                 </label>
                 <textarea
+                  id="okr-obj-desc"
                   rows={2}
                   value={objDesc}
                   onChange={(e) => setObjDesc(e.target.value)}
+                  placeholder="Örn: Bu çeyrekte odaklanılacak ana tema ve başarı kriteri..."
                   className="input"
                   style={{ width: '100%', resize: 'vertical' }}
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  <label htmlFor="okr-obj-pillar" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Yaşam Sütunu
                   </label>
                   <select
+                    id="okr-obj-pillar"
                     value={objPillar}
                     onChange={(e) => setObjPillar(e.target.value)}
                     className="input"
@@ -960,10 +974,11 @@ export default function OkrClient() {
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  <label htmlFor="okr-obj-period" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Dönem
                   </label>
                   <select
+                    id="okr-obj-period"
                     value={objPeriod}
                     onChange={(e) => setObjPeriod(e.target.value)}
                     className="input"
@@ -979,12 +994,13 @@ export default function OkrClient() {
               </div>
 
               {editingObj && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                    <label htmlFor="okr-obj-status" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                       Durum
                     </label>
                     <select
+                      id="okr-obj-status"
                       value={objStatus}
                       onChange={(e) => setObjStatus(e.target.value)}
                       className="input"
@@ -998,10 +1014,11 @@ export default function OkrClient() {
                     </select>
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                    <label htmlFor="okr-obj-confidence" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                       Güven
                     </label>
                     <select
+                      id="okr-obj-confidence"
                       value={objConfidence}
                       onChange={(e) => setObjConfidence(e.target.value)}
                       className="input"
@@ -1026,21 +1043,33 @@ export default function OkrClient() {
                 <span>Aileyle Paylaş (ortak aile hedefi olarak görünsün)</span>
               </label>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', paddingTop: '6px' }}>
                 <button
                   type="button"
                   onClick={() => setObjModalOpen(false)}
                   className="btn-subtle"
-                  style={{ padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '10px' }}
+                  disabled={submittingModal === 'obj'}
+                  style={{ padding: '9px 16px', fontSize: '12px', fontWeight: 700, borderRadius: '10px' }}
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
                   className="btn-primary"
-                  style={{ padding: '8px 16px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', background: '#10B981', borderColor: '#059669' }}
+                  disabled={submittingModal === 'obj'}
+                  style={{
+                    width: 'auto',
+                    marginTop: 0,
+                    padding: '9px 18px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    borderRadius: '10px',
+                    background: '#10B981',
+                    borderColor: '#059669',
+                    opacity: submittingModal === 'obj' ? 0.65 : 1,
+                  }}
                 >
-                  Kaydet
+                  {submittingModal === 'obj' ? 'Kaydediliyor...' : 'Kaydet'}
                 </button>
               </div>
             </form>
@@ -1058,7 +1087,7 @@ export default function OkrClient() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
-                Yeni Anahtar Sonuç (Key Result)
+                Yeni Anahtar Sonuç
               </h2>
               <button
                 type="button"
@@ -1172,10 +1201,11 @@ export default function OkrClient() {
 
             <form onSubmit={handleSaveKr} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                <label htmlFor="okr-kr-title" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   KR Başlığı
                 </label>
                 <input
+                  id="okr-kr-title"
                   type="text"
                   value={krTitle}
                   onChange={(e) => setKrTitle(e.target.value)}
@@ -1186,12 +1216,13 @@ export default function OkrClient() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  <label htmlFor="okr-kr-type" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Ölçüm Tipi
                   </label>
                   <select
+                    id="okr-kr-type"
                     value={krType}
                     onChange={(e) => setKrType(e.target.value)}
                     className="input"
@@ -1204,10 +1235,11 @@ export default function OkrClient() {
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  <label htmlFor="okr-kr-unit" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Birim
                   </label>
                   <input
+                    id="okr-kr-unit"
                     type="text"
                     value={krUnit}
                     onChange={(e) => setKrUnit(e.target.value)}
@@ -1219,10 +1251,11 @@ export default function OkrClient() {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: '8px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  <label htmlFor="okr-kr-start" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Başlangıç
                   </label>
                   <input
+                    id="okr-kr-start"
                     type="number"
                     step="any"
                     value={krStart}
@@ -1232,10 +1265,11 @@ export default function OkrClient() {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  <label htmlFor="okr-kr-current" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Mevcut
                   </label>
                   <input
+                    id="okr-kr-current"
                     type="number"
                     step="any"
                     value={krCurrent}
@@ -1245,10 +1279,11 @@ export default function OkrClient() {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  <label htmlFor="okr-kr-target" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Hedef
                   </label>
                   <input
+                    id="okr-kr-target"
                     type="number"
                     step="any"
                     value={krTarget}
@@ -1258,10 +1293,11 @@ export default function OkrClient() {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                  <label htmlFor="okr-kr-weight" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Ağırlık
                   </label>
                   <input
+                    id="okr-kr-weight"
                     type="number"
                     step="0.5"
                     min="0.5"
@@ -1273,21 +1309,33 @@ export default function OkrClient() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', paddingTop: '6px' }}>
                 <button
                   type="button"
                   onClick={() => setKrModalOpen(false)}
                   className="btn-subtle"
-                  style={{ padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '10px' }}
+                  disabled={submittingModal === 'kr'}
+                  style={{ padding: '9px 16px', fontSize: '12px', fontWeight: 700, borderRadius: '10px' }}
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
                   className="btn-primary"
-                  style={{ padding: '8px 16px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', background: '#10B981', borderColor: '#059669' }}
+                  disabled={submittingModal === 'kr'}
+                  style={{
+                    width: 'auto',
+                    marginTop: 0,
+                    padding: '9px 18px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    borderRadius: '10px',
+                    background: '#10B981',
+                    borderColor: '#059669',
+                    opacity: submittingModal === 'kr' ? 0.65 : 1,
+                  }}
                 >
-                  KR Ekle
+                  {submittingModal === 'kr' ? 'Ekleniyor...' : 'KR Ekle'}
                 </button>
               </div>
             </form>
@@ -1335,10 +1383,11 @@ export default function OkrClient() {
 
             <form onSubmit={handleSaveCheckIn} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                <label htmlFor="okr-ci-value" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Yeni Değer ({ciModalKr.unit})
                 </label>
                 <input
+                  id="okr-ci-value"
                   type="number"
                   step="any"
                   value={ciNewValue}
@@ -1350,10 +1399,11 @@ export default function OkrClient() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                <label htmlFor="okr-ci-confidence" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Güven Durumu
                 </label>
                 <select
+                  id="okr-ci-confidence"
                   value={ciConfidence}
                   onChange={(e) => setCiConfidence(e.target.value)}
                   className="input"
@@ -1368,10 +1418,11 @@ export default function OkrClient() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                <label htmlFor="okr-ci-note" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Check-in Notu
                 </label>
                 <textarea
+                  id="okr-ci-note"
                   rows={2}
                   value={ciNote}
                   onChange={(e) => setCiNote(e.target.value)}
@@ -1381,21 +1432,33 @@ export default function OkrClient() {
                 />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', paddingTop: '6px' }}>
                 <button
                   type="button"
                   onClick={() => setCiModalKr(null)}
                   className="btn-subtle"
-                  style={{ padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '10px' }}
+                  disabled={submittingModal === 'ci'}
+                  style={{ padding: '9px 16px', fontSize: '12px', fontWeight: 700, borderRadius: '10px' }}
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
                   className="btn-primary"
-                  style={{ padding: '8px 16px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', background: '#6366F1', borderColor: '#4F46E5' }}
+                  disabled={submittingModal === 'ci'}
+                  style={{
+                    width: 'auto',
+                    marginTop: 0,
+                    padding: '9px 18px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    borderRadius: '10px',
+                    background: '#6366F1',
+                    borderColor: '#4F46E5',
+                    opacity: submittingModal === 'ci' ? 0.65 : 1,
+                  }}
                 >
-                  Check-in Kaydet
+                  {submittingModal === 'ci' ? 'Kaydediliyor...' : 'Check-in Kaydet'}
                 </button>
               </div>
             </form>

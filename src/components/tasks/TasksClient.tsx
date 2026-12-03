@@ -783,14 +783,25 @@ export default function TasksClient({
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
-            padding: '10px 14px',
+            padding: '8px 10px 8px 16px',
+            maxWidth: 'calc(100vw - 24px)',
             borderColor: 'rgba(6, 182, 212, 0.45)',
-            zIndex: 90
+            zIndex: 1100
           }}
         >
-          <span style={{ fontSize: '12px', fontWeight: 600 }}>
+          <span
+            style={{
+              fontSize: '12px',
+              fontWeight: 600,
+              color: 'rgba(255, 255, 255, 0.85)',
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}
+          >
             {undoToast.isRoutine ? '🔄 Rutin siliniyor:' : '🗑️ Görev siliniyor:'}{' '}
-            <strong style={{ color: 'var(--text-main)' }}>
+            <strong style={{ color: '#FFFFFF', fontWeight: 700 }}>
               {undoToast.title.length > 28 ? `${undoToast.title.slice(0, 28)}…` : undoToast.title}
             </strong>
           </span>
@@ -801,14 +812,16 @@ export default function TasksClient({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              padding: '5px 10px',
-              borderRadius: 'var(--radius-sm)',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-full)',
               border: '1px solid rgba(6, 182, 212, 0.5)',
               background: 'rgba(6, 182, 212, 0.18)',
               color: '#22D3EE',
               fontSize: '12px',
               fontWeight: 800,
-              cursor: 'pointer'
+              cursor: 'pointer',
+              flexShrink: 0,
+              whiteSpace: 'nowrap'
             }}
           >
             <RotateCcw size={13} /> Geri Al
