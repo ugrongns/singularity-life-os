@@ -8,7 +8,6 @@ import PageLoadingState from '@/components/ui/PageLoadingState';
 
 export default function TasksPage() {
   const [data, setData] = useState<any>(null);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -16,22 +15,14 @@ export default function TasksPage() {
   const fetchData = async () => {
     try {
       setFetchError(null);
-      const [tasksRes, notifRes] = await Promise.all([
-        fetch('/api/tasks'),
-        fetch('/api/notifications')
-      ]);
-
-      const [tasksJ, notifJ] = await Promise.all([
-        tasksRes.json(),
-        notifRes.json()
-      ]);
+      const tasksRes = await fetch('/api/tasks');
+      const tasksJ = await tasksRes.json();
 
       if (tasksJ.success) {
         setData(tasksJ.data);
       } else {
         setFetchError(tasksJ.error || 'Görevler yüklenirken bir hata oluştu.');
       }
-      if (notifJ.success) setNotifData(notifJ.data);
     } catch (err) {
       console.error('Tasks page fetch error:', err);
       setFetchError('Görev verilerine ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.');
@@ -50,7 +41,7 @@ export default function TasksPage() {
 
   if (loading) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <PageLoadingState
           icon="🎯"
           title="Görevler & Odak Merkezi Yükleniyor..."
@@ -62,7 +53,7 @@ export default function TasksPage() {
   }
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout>
       {/* Sayfa Başlık Alanı */}
       <div style={{ padding: '0 4px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <div>

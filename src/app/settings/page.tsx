@@ -30,23 +30,14 @@ const SETTINGS_TABS: TabConfig[] = [
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('all');
   const [data, setData] = useState<any>(null);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
     try {
-      const [backupRes, notifRes] = await Promise.all([
-        fetch('/api/backup'),
-        fetch('/api/notifications')
-      ]);
-
-      const [backupJ, notifJ] = await Promise.all([
-        backupRes.json(),
-        notifRes.json()
-      ]);
+      const backupRes = await fetch('/api/backup');
+      const backupJ = await backupRes.json();
 
       if (backupJ.success) setData(backupJ.data);
-      if (notifJ.success) setNotifData(notifJ.data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -66,7 +57,7 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <PageLoadingState
           icon="⚙️"
           title="Ayarlar & Sistem Durumu Yükleniyor..."
@@ -117,7 +108,7 @@ export default function SettingsPage() {
   );
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout>
       {/* Başlık Alanı */}
       <div style={{ padding: '0 4px 14px' }}>
         <h1 style={{ fontSize: '20px', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>

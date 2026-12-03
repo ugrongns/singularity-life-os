@@ -330,6 +330,7 @@ export async function GET(req: Request) {
     const filter = searchParams.get('filter') || 'all'; // 'all', 'personal', 'family'
     const pillarParam = searchParams.get('pillar');
     const memberParam = searchParams.get('member_id');
+    const includeBridge = searchParams.get('include_bridge') !== 'false';
 
     // 1. Aile Üyelerini Haritala (Avatar ve İsim Eşleştirmesi için; tarihsel görevlerde pasif üyelerin adı korunur)
     const membersList = await db.select().from(familyMembers).where(eq(familyMembers.family_id, familyId));
@@ -400,7 +401,7 @@ export async function GET(req: Request) {
 
     // 6. Modüller Arası Aksiyon Köprüsü (Cross-Module Action Bridge)
     let crossModuleActions: any[] = [];
-    try {
+    if (includeBridge) try {
       const [billsData, accountsData, vehiclesData, homeMaintData, vaultData] = await Promise.all([
         db.select().from(recurringBills).where(
           and(

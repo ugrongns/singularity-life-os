@@ -22,7 +22,6 @@ import { parseQuickFinanceInput } from '@/lib/finance-quick-parser';
 
 export default function BudgetPage() {
   const [data, setData] = useState<any>(null);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   // ✅ Timezone-safe başlangıç ayı: toISOString() UTC'ye kaydıracağından getFullYear/getMonth kullanılır
   const todayLocal = new Date();
   const initMonth = `${todayLocal.getFullYear()}-${String(todayLocal.getMonth() + 1).padStart(2, '0')}`;
@@ -65,17 +64,13 @@ export default function BudgetPage() {
     const monthToFetch = targetMonth || selectedMonth;
     setFetchError(null);
     try {
-      const [budRes, notifRes] = await Promise.all([
-        fetch(`/api/budget?month=${monthToFetch}`),
-        fetch('/api/notifications')
-      ]);
-      const [budJ, notifJ] = await Promise.all([budRes.json(), notifRes.json()]);
+      const budRes = await fetch(`/api/budget?month=${monthToFetch}`);
+      const budJ = await budRes.json();
       if (!budRes.ok || !budJ.success) {
         setFetchError(budJ.error || 'Bütçe verileri yüklenemedi.');
       } else {
         setData(budJ.data);
       }
-      if (notifRes.ok && notifJ.success) setNotifData(notifJ.data);
     } catch {
       setFetchError('Bütçe servisine bağlanılamadı. Lütfen tekrar deneyin.');
     } finally {
@@ -103,7 +98,7 @@ export default function BudgetPage() {
 
   if (loading) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <PageLoadingState
           icon="💰"
           title="Bütçe & Nakit Akışı Yükleniyor..."
@@ -131,7 +126,7 @@ export default function BudgetPage() {
   };
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout>
       {toastMsg && (
         <div style={{ position: 'fixed', top: '20px', left: '50%', transform: 'translateX(-50%)', background: 'var(--text-main)', color: 'white', padding: '10px 20px', borderRadius: 'var(--radius-full)', fontSize: '13px', fontWeight: 500, boxShadow: 'var(--shadow-lg)', zIndex: 9999 }}>
           {toastMsg}

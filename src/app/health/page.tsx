@@ -20,7 +20,6 @@ export default function HealthPage() {
   const [waterData, setWaterData] = useState<any>(null);
   const [fastingData, setFastingData] = useState<any>(null);
   const [foodScanData, setFoodScanData] = useState<any[]>([]);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [members, setMembers] = useState<FamilyMemberItem[]>([]);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,21 +44,19 @@ export default function HealthPage() {
     try {
       setFetchError(null);
       const memberQuery = memberId ? `?member_id=${encodeURIComponent(memberId)}` : '';
-      const [nutRes, waterRes, fastRes, scanRes, notifRes, membersRes] = await Promise.all([
+      const [nutRes, waterRes, fastRes, scanRes, membersRes] = await Promise.all([
         fetch(`/api/health/nutrition${memberQuery}`),
         fetch(`/api/health/water${memberQuery}`),
         fetch(`/api/health/fasting${memberQuery}`),
         fetch(`/api/health/scan-food${memberQuery}`),
-        fetch('/api/notifications'),
         fetch('/api/family-members')
       ]);
 
-      const [nutJ, waterJ, fastJ, scanJ, notifJ, membersJ] = await Promise.all([
+      const [nutJ, waterJ, fastJ, scanJ, membersJ] = await Promise.all([
         nutRes.json(),
         waterRes.json(),
         fastRes.json(),
         scanRes.json(),
-        notifRes.json(),
         membersRes.json().catch(() => ({ success: false, data: [] }))
       ]);
 
@@ -71,7 +68,6 @@ export default function HealthPage() {
       if (waterJ.success) setWaterData(waterJ.data);
       if (fastJ.success) setFastingData(fastJ.data);
       if (scanJ.success) setFoodScanData(scanJ.data || []);
-      if (notifJ.success) setNotifData(notifJ.data);
       if (membersJ.success && Array.isArray(membersJ.data)) {
         setMembers(membersJ.data);
       }
@@ -159,7 +155,7 @@ export default function HealthPage() {
 
   if (loading) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <PageLoadingState
           icon="🧬"
           title="Sağlık & Biyometrik Veriler Yükleniyor..."
@@ -171,7 +167,7 @@ export default function HealthPage() {
   }
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout>
       {toastMsg && (
         <div className="toast-glass">
           {toastMsg}

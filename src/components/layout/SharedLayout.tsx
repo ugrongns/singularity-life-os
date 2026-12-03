@@ -52,8 +52,38 @@ interface SharedLayoutProps {
   notifications?: { notifications: any[]; critical: number; warning: number };
 }
 
-// Sayfa geçişlerinde (route navigation) tekrar tekrar beyaz ekran ve oturum sorgusu oluşmasını önleyen istemci önbelleği
-let _clientSessionCache: { isInitialized: boolean; isAuthenticated: boolean; user: any } | null = null;
+// Sayfa geçişlerinde (route navigation) tekrar tekrar beyaz ekran ve oturum/bildirim sorgusu oluşmasını önleyen istemci önbellekleri (60 sn TTL)
+const CLIENT_CACHE_TTL_MS = 60_000;
+let _clientSessionCache: { isInitialized: boolean; isAuthenticated: boolean; user: any; fetchedAt: number } | null = null;
+let _clientNotifCache: { data: { notifications: any[]; critical: number; warning: number }; fetchedAt: number } | null = null;
+let _inFlightNotifPromise: Promise<{ notifications: any[]; critical: number; warning: number } | null> | null = null;
+
+async function fetchNotificationsCached(): Promise<{ notifications: any[]; critical: number; warning: number } | null> {
+  if (_clientNotifCache && Date.now() - _clientNotifCache.fetchedAt < CLIENT_CACHE_TTL_MS) {
+    return _clientNotifCache.data;
+  }
+  if (!_inFlightNotifPromise) {
+    _inFlightNotifPromise = fetch('/api/notifications')
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && json.data) {
+          const data = {
+            notifications: json.data.notifications || [],
+            critical: json.data.critical || 0,
+            warning: json.data.warning || 0
+          };
+          _clientNotifCache = { data, fetchedAt: Date.now() };
+          return data;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        _inFlightNotifPromise = null;
+      });
+  }
+  return _inFlightNotifPromise;
+}
 
 export default function SharedLayout({ children, notifications }: SharedLayoutProps) {
   const pathname = usePathname();
@@ -82,6 +112,9 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
     return typeof window !== 'undefined' && sessionStorage.getItem('singularity_locked') === 'true';
   });
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [cachedNotifs, setCachedNotifs] = useState<{ notifications: any[]; critical: number; warning: number }>(
+    () => notifications || _clientNotifCache?.data || { notifications: [], critical: 0, warning: 0 }
+  );
 
   // Hızlı işlem modalları için hesap + kategori + aile üyesi verisi (lazy yüklenir)
   const [quickData, setQuickData] = useState<{
@@ -117,10 +150,16 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
         const nextState = {
           isInitialized: json.data.is_initialized,
           isAuthenticated: json.data.is_authenticated,
-          user: json.data.user
+          user: json.data.user,
+          fetchedAt: Date.now()
         };
         _clientSessionCache = nextState;
-        setAuthSession({ ...nextState, loading: false });
+        setAuthSession({
+          isInitialized: nextState.isInitialized,
+          isAuthenticated: nextState.isAuthenticated,
+          user: nextState.user,
+          loading: false
+        });
       } else {
         setAuthSession({
           isInitialized: true,
@@ -141,7 +180,16 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
 
   useEffect(() => {
     setMounted(true);
-    checkSession();
+    // 60sn içinde doğrulanmış oturum varsa rota geçişlerinde mükerrer /api/auth/session çağrısını atla
+    if (!_clientSessionCache || Date.now() - _clientSessionCache.fetchedAt >= CLIENT_CACHE_TTL_MS) {
+      checkSession();
+    }
+    // Bildirim prop'u verilmediyse arka planda (sayfayı bloklamadan) 60sn önbellekli çek
+    if (!notifications) {
+      void fetchNotificationsCached().then((data) => {
+        if (data) setCachedNotifs(data);
+      });
+    }
     // Tema ve sol menü tercihini yükle
     const savedTheme = (localStorage.getItem('singularity_theme') as 'dark' | 'light') || 'dark';
     setTheme(savedTheme);
@@ -172,6 +220,14 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
       window.removeEventListener('singularity-open-modal', onOpenModalEvent);
     };
   }, []);
+
+  // Dışarıdan (ör. Ana Sayfa composite) gelen bildirimleri istemci önbelleğiyle senkronize tut
+  useEffect(() => {
+    if (notifications && (notifications.notifications.length > 0 || notifications.critical > 0 || notifications.warning > 0)) {
+      _clientNotifCache = { data: notifications, fetchedAt: Date.now() };
+      setCachedNotifs(notifications);
+    }
+  }, [notifications]);
 
   // Modaller veya Drawer açıkken arkadaki sayfanın kaymasını engelle
   useEffect(() => {
@@ -292,9 +348,9 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
         <OnboardingModal
           isOpen={true}
           onSuccess={(newUser) => {
-            const nextState = { isInitialized: true, isAuthenticated: true, user: newUser };
+            const nextState = { isInitialized: true, isAuthenticated: true, user: newUser, fetchedAt: Date.now() };
             _clientSessionCache = nextState;
-            setAuthSession({ ...nextState, loading: false });
+            setAuthSession({ isInitialized: true, isAuthenticated: true, user: newUser, loading: false });
             showToast(`🎉 Hoş geldiniz, ${newUser.full_name}!`);
           }}
         />
@@ -568,13 +624,16 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
                 <Mic size={18} strokeWidth={1.75} />
               </button>
 
-              {notifications && (
-                <NotificationHub
-                  notifications={notifications.notifications}
-                  critical={notifications.critical}
-                  warning={notifications.warning}
-                />
-              )}
+              {(() => {
+                const activeNotifs = notifications || cachedNotifs;
+                return (
+                  <NotificationHub
+                    notifications={activeNotifs.notifications}
+                    critical={activeNotifs.critical}
+                    warning={activeNotifs.warning}
+                  />
+                );
+              })()}
 
               {/* Kilit Butonu */}
               <button

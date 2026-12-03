@@ -16,7 +16,6 @@ import PageLoadingState from '@/components/ui/PageLoadingState';
 
 export default function LibraryPage() {
   const [data, setData] = useState<any>(null);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [isSessionOpen, setIsSessionOpen] = useState(false);
@@ -37,20 +36,13 @@ export default function LibraryPage() {
   const fetchData = async () => {
     setFetchError(null);
     try {
-      const [libRes, notifRes] = await Promise.all([
-        fetch('/api/library'),
-        fetch('/api/notifications')
-      ]);
-      const [libJ, notifJ] = await Promise.all([
-        libRes.json(),
-        notifRes.json()
-      ]);
+      const libRes = await fetch('/api/library');
+      const libJ = await libRes.json();
       if (libRes.ok && libJ.success) {
         setData(libJ.data);
       } else {
         setFetchError(libJ?.error || 'Kütüphane verileri yüklenemedi.');
       }
-      if (notifRes.ok && notifJ.success) setNotifData(notifJ.data);
     } catch (err) {
       console.error('Kütüphane veri yükleme hatası:', err);
       setFetchError('Sunucuya bağlanılamadı. Lütfen bağlantınızı kontrol edip tekrar deneyin.');
@@ -115,7 +107,7 @@ export default function LibraryPage() {
 
   if (loading) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <PageLoadingState
           icon="📚"
           title="Kişisel Kütüphane Yükleniyor..."
@@ -128,7 +120,7 @@ export default function LibraryPage() {
 
   if (fetchError && !data) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <div style={{ padding: '24px 16px', maxWidth: '520px', margin: '40px auto' }}>
           <div className="card" style={{ textAlign: 'center', padding: '28px 20px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
             <div style={{ fontSize: '32px' }}>⚠️</div>
@@ -156,7 +148,7 @@ export default function LibraryPage() {
   }
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout>
       {toastMsg && (
         <div
           className="toast-glass"

@@ -9,29 +9,18 @@ import LifeCalendarHeatmap from '@/components/analytics/LifeCalendarHeatmap';
 export default function AnalyticsPage() {
   const [data, setData] = useState<any>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
     setFetchError(null);
     try {
-      const [anaResult, notifResult] = await Promise.allSettled([
-        fetch('/api/analytics').then(async (res) => ({ ok: res.ok, json: await res.json() })),
-        fetch('/api/notifications').then(async (res) => ({ ok: res.ok, json: await res.json() }))
-      ]);
+      const res = await fetch('/api/analytics');
+      const json = await res.json();
 
-      if (anaResult.status === 'fulfilled') {
-        if (anaResult.value.ok && anaResult.value.json?.success) {
-          setData(anaResult.value.json.data);
-        } else {
-          setFetchError(anaResult.value.json?.error || 'Analitik verileri yüklenemedi.');
-        }
+      if (res.ok && json?.success) {
+        setData(json.data);
       } else {
-        setFetchError('Analitik servisine ulaşılamadı.');
-      }
-
-      if (notifResult.status === 'fulfilled' && notifResult.value.ok && notifResult.value.json?.success) {
-        setNotifData(notifResult.value.json.data);
+        setFetchError(json?.error || 'Analitik verileri yüklenemedi.');
       }
     } catch (err: any) {
       console.error('Analytics page fetch error:', err);
@@ -53,7 +42,7 @@ export default function AnalyticsPage() {
 
   if (loading) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <PageLoadingState
           icon="📊"
           title="Yaşam Skoru & FIRE Analitiği Yükleniyor..."
@@ -65,7 +54,7 @@ export default function AnalyticsPage() {
   }
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout>
       {/* Sayfa Başlık Alanı */}
       <div style={{ padding: '0 4px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
         <div>

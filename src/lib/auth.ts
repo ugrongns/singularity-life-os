@@ -140,16 +140,17 @@ export async function getAuthUser(options?: { includeSecrets?: boolean }) {
       pending = (async () => {
         const { db } = await import('@/db');
         const { authSessions, users } = await import('@/db/schema');
-        const { eq } = await import('drizzle-orm');
+        const { eq, and, gte } = await import('drizzle-orm');
 
         const nowISO = new Date().toISOString();
-        const session = (await db.select().from(authSessions)
-          .where(eq(authSessions.token, sessionToken))
+        const joined = (await db
+          .select({ user: users })
+          .from(authSessions)
+          .innerJoin(users, eq(authSessions.user_id, users.id))
+          .where(and(eq(authSessions.token, sessionToken), gte(authSessions.expires_at, nowISO)))
           .limit(1))[0];
 
-        if (!session || session.expires_at < nowISO) return null;
-
-        const user = (await db.select().from(users).where(eq(users.id, session.user_id)).limit(1))[0];
+        const user = joined?.user;
         if (user) {
           _authCache.set(sessionToken, { user, expiresAt: Date.now() + 2000 });
         }

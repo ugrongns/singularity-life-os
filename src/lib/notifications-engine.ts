@@ -70,15 +70,111 @@ export async function computeUserNotifications({
 
   const notifications: AppNotification[] = [];
 
-  // 1. Dijital Kasa — Evrak bitiş uyarıları (yalnızca kullanıcının ailesine ait)
-  const vaultItems = await db.select().from(digitalVaultItems).where(
-    effectiveFamilyId
-      ? and(
-          eq(digitalVaultItems.family_id, effectiveFamilyId),
-          or(eq(digitalVaultItems.user_id, userId), eq(digitalVaultItems.is_family_shared, 1))
+  // 1. Bağımsız temel kaynakları tek turda paralel sorgula (7 seri waterfall yerine 2 paralel tur)
+  const [
+    vaultItems,
+    dates,
+    userVehicles,
+    homeMaint,
+    accounts
+  ] = await Promise.all([
+    db.select().from(digitalVaultItems).where(
+      effectiveFamilyId
+        ? and(
+            eq(digitalVaultItems.family_id, effectiveFamilyId),
+            or(eq(digitalVaultItems.user_id, userId), eq(digitalVaultItems.is_family_shared, 1))
+          )
+        : eq(digitalVaultItems.user_id, userId)
+    ),
+    db.select().from(importantDates).where(
+      effectiveFamilyId
+        ? or(eq(importantDates.family_id, effectiveFamilyId), eq(importantDates.user_id, userId))
+        : eq(importantDates.user_id, userId)
+    ),
+    db.select({ id: vehicles.id }).from(vehicles).where(
+      and(
+        eq(vehicles.is_active, 1),
+        effectiveFamilyId
+          ? or(
+              eq(vehicles.user_id, userId),
+              and(eq(vehicles.family_id, effectiveFamilyId), eq(vehicles.is_family_shared, 1))
+            )
+          : eq(vehicles.user_id, userId)
+      )
+    ),
+    db.select().from(homeMaintenanceRecords).where(
+      effectiveFamilyId
+        ? or(eq(homeMaintenanceRecords.family_id, effectiveFamilyId), eq(homeMaintenanceRecords.user_id, userId))
+        : eq(homeMaintenanceRecords.user_id, userId)
+    ),
+    userId
+      ? db.select().from(walletsAccounts).where(
+          and(
+            eq(walletsAccounts.is_active, 1),
+            effectiveFamilyId
+              ? or(eq(walletsAccounts.user_id, userId), eq(walletsAccounts.family_id, effectiveFamilyId))
+              : eq(walletsAccounts.user_id, userId)
+          )
         )
-      : eq(digitalVaultItems.user_id, userId)
-  );
+      : Promise.resolve([])
+  ]);
+
+  // 2. Bağımlı + kalan tüm sorguları ikinci turda tek Promise.all ile paralel çek
+  const vehicleIds = userVehicles.map(v => v.id);
+  const creditCardAccounts = accounts.filter(a => a.type === 'credit_card' && (a.balance || 0) > 0 && a.due_day);
+  const creditCardIds = creditCardAccounts.map(a => a.id);
+
+  const [
+    legalReminders,
+    cardTransactions,
+    notifCategories,
+    bills,
+    readingProfiles,
+    userSessions,
+    userBooks
+  ] = await Promise.all([
+    vehicleIds.length > 0
+      ? db.select().from(vehicleLegalReminders).where(
+          and(
+            eq(vehicleLegalReminders.is_completed, 0),
+            inArray(vehicleLegalReminders.vehicle_id, vehicleIds)
+          )
+        )
+      : Promise.resolve([]),
+    creditCardIds.length > 0
+      ? db.select({
+          wallet_id: transactions.wallet_id,
+          amount: transactions.amount,
+          transaction_date: transactions.transaction_date,
+          is_installment: transactions.is_installment,
+          merchant: transactions.merchant,
+          notes: transactions.notes,
+          category_id: transactions.category_id
+        })
+          .from(transactions)
+          .where(inArray(transactions.wallet_id, creditCardIds))
+      : Promise.resolve([]),
+    creditCardIds.length > 0 && effectiveFamilyId
+      ? db.select({ id: categories.id, type: categories.type })
+          .from(categories)
+          .where(eq(categories.family_id, effectiveFamilyId))
+      : Promise.resolve([]),
+    userId
+      ? db.select().from(recurringBills).where(
+          and(
+            eq(recurringBills.status, 'active'),
+            effectiveFamilyId
+              ? or(eq(recurringBills.user_id, userId), eq(recurringBills.family_id, effectiveFamilyId))
+              : eq(recurringBills.user_id, userId)
+          )
+        )
+      : Promise.resolve([]),
+    (async () => { try { return await db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, userId)).limit(1); } catch { return []; } })(),
+    (async () => { try { return await db.select().from(readingSessions).where(eq(readingSessions.user_id, userId)); } catch { return []; } })(),
+    (async () => { try { return await db.select().from(books).where(eq(books.user_id, userId)); } catch { return []; } })()
+  ]);
+
+  // 1. Dijital Kasa — Evrak bitiş uyarıları (yalnızca kullanıcının ailesine ait)
   for (const item of vaultItems) {
     if (!item.expiry_date) continue;
     const daysLeft = diffTurkeyCalendarDays(item.expiry_date, todayStr);
@@ -108,11 +204,6 @@ export async function computeUserNotifications({
   }
 
   // 2. Önemli Günler — Yaklaşan doğum günleri / yıldönümleri
-  const dates = await db.select().from(importantDates).where(
-    effectiveFamilyId
-      ? or(eq(importantDates.family_id, effectiveFamilyId), eq(importantDates.user_id, userId))
-      : eq(importantDates.user_id, userId)
-  );
   for (const d of dates) {
     if (!d.event_date) continue;
     const parts = d.event_date.split(/[-/.]/);
@@ -162,27 +253,6 @@ export async function computeUserNotifications({
   }
 
   // 3. Araç yasal hatırlatıcılar (yalnızca kullanıcının/paylaşımlı ailenin aktif araçları)
-  const userVehicles = await db.select({ id: vehicles.id }).from(vehicles).where(
-    and(
-      eq(vehicles.is_active, 1),
-      effectiveFamilyId
-        ? or(
-            eq(vehicles.user_id, userId),
-            and(eq(vehicles.family_id, effectiveFamilyId), eq(vehicles.is_family_shared, 1))
-          )
-        : eq(vehicles.user_id, userId)
-    )
-  );
-  const vehicleIds = userVehicles.map(v => v.id);
-  const legalReminders = vehicleIds.length > 0
-    ? await db.select().from(vehicleLegalReminders).where(
-        and(
-          eq(vehicleLegalReminders.is_completed, 0),
-          inArray(vehicleLegalReminders.vehicle_id, vehicleIds)
-        )
-      )
-    : [];
-
   for (const leg of legalReminders) {
     const daysLeft = diffTurkeyCalendarDays(leg.due_date, todayStr);
     if (daysLeft !== null && daysLeft <= 30) {
@@ -210,11 +280,6 @@ export async function computeUserNotifications({
   }
 
   // 4. Ev Bakım Uyarıları (kullanıcı/aile filtresi — dinamik takvim farkı ile)
-  const homeMaint = await db.select().from(homeMaintenanceRecords).where(
-    effectiveFamilyId
-      ? or(eq(homeMaintenanceRecords.family_id, effectiveFamilyId), eq(homeMaintenanceRecords.user_id, userId))
-      : eq(homeMaintenanceRecords.user_id, userId)
-  );
   for (const h of homeMaint) {
     const daysLeft = diffTurkeyCalendarDays(h.next_due_date, todayStr);
     if (daysLeft !== null && daysLeft <= 30) {
@@ -232,40 +297,6 @@ export async function computeUserNotifications({
   }
 
   // 5. Kredi kartı ekstre ve gecikme uyarıları
-  const accounts = userId
-    ? await db.select().from(walletsAccounts).where(
-        and(
-          eq(walletsAccounts.is_active, 1),
-          effectiveFamilyId
-            ? or(eq(walletsAccounts.user_id, userId), eq(walletsAccounts.family_id, effectiveFamilyId))
-            : eq(walletsAccounts.user_id, userId)
-        )
-      )
-    : [];
-
-  const creditCardAccounts = accounts.filter(a => a.type === 'credit_card' && (a.balance || 0) > 0 && a.due_day);
-  const creditCardIds = creditCardAccounts.map(a => a.id);
-  const [cardTransactions, notifCategories] = creditCardIds.length > 0
-    ? await Promise.all([
-        db.select({
-          wallet_id: transactions.wallet_id,
-          amount: transactions.amount,
-          transaction_date: transactions.transaction_date,
-          is_installment: transactions.is_installment,
-          merchant: transactions.merchant,
-          notes: transactions.notes,
-          category_id: transactions.category_id
-        })
-          .from(transactions)
-          .where(inArray(transactions.wallet_id, creditCardIds)),
-        effectiveFamilyId
-          ? db.select({ id: categories.id, type: categories.type })
-              .from(categories)
-              .where(eq(categories.family_id, effectiveFamilyId))
-          : Promise.resolve([])
-      ])
-    : [[], []];
-
   const categoryTypeMap = new Map(notifCategories.map(c => [c.id, c.type]));
 
   for (const acc of creditCardAccounts) {
@@ -308,17 +339,6 @@ export async function computeUserNotifications({
   }
 
   // 6. Periyodik Faturalar & Abonelikler (Ödenmemiş ve vadesi yaklaşanlar / geçenler)
-  const bills = userId
-    ? await db.select().from(recurringBills).where(
-        and(
-          eq(recurringBills.status, 'active'),
-          effectiveFamilyId
-            ? or(eq(recurringBills.user_id, userId), eq(recurringBills.family_id, effectiveFamilyId))
-            : eq(recurringBills.user_id, userId)
-        )
-      )
-    : [];
-
   const currentMonthStr = `${trYear}-${pad2(trMonth)}`;
   const maxDaysInCurMonth = new Date(Date.UTC(trYear, trMonth, 0)).getUTCDate();
 
@@ -365,11 +385,6 @@ export async function computeUserNotifications({
 
   // 7. Kütüphane — Adaptif Okuma Koçu (±%20 Hedef Sapması)
   try {
-    const [readingProfiles, userSessions, userBooks] = await Promise.all([
-      db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, userId)).limit(1),
-      db.select().from(readingSessions).where(eq(readingSessions.user_id, userId)),
-      db.select().from(books).where(eq(books.user_id, userId))
-    ]);
     const readingProfile = readingProfiles[0];
     if (readingProfile && Array.isArray(userSessions) && Array.isArray(userBooks)) {
       const coach = calculateReadingCoachState({

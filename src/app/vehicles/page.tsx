@@ -13,7 +13,6 @@ import PageLoadingState from '@/components/ui/PageLoadingState';
 export default function VehiclesPage() {
   const [vehicleData, setVehicleData] = useState<any>(null);
   const [homeData, setHomeData] = useState<any>(null);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -35,16 +34,14 @@ export default function VehiclesPage() {
       const activeVehId = vehId !== undefined ? vehId : selectedVehicleId;
       const vehUrl = activeVehId ? `/api/vehicles?vehicle_id=${activeVehId}` : '/api/vehicles';
 
-      const [vehRes, homeRes, notifRes] = await Promise.all([
+      const [vehRes, homeRes] = await Promise.all([
         fetch(vehUrl),
-        fetch('/api/home-operations'),
-        fetch('/api/notifications')
+        fetch('/api/home-operations')
       ]);
 
-      const [vehJ, homeJ, notifJ] = await Promise.all([
+      const [vehJ, homeJ] = await Promise.all([
         vehRes.json(),
-        homeRes.json(),
-        notifRes.json()
+        homeRes.json()
       ]);
 
       if (vehJ.success) {
@@ -54,7 +51,6 @@ export default function VehiclesPage() {
         }
       }
       if (homeJ.success) setHomeData(homeJ.data);
-      if (notifJ.success) setNotifData(notifJ.data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -84,7 +80,7 @@ export default function VehiclesPage() {
 
   if (loading) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <PageLoadingState
           icon="🚗"
           title="Araç & Ev Operasyonları Yükleniyor..."
@@ -96,7 +92,7 @@ export default function VehiclesPage() {
   }
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout>
       {toastMsg && (
         <div className="toast-glass">
           {toastMsg}

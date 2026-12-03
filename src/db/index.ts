@@ -15,14 +15,17 @@ if (databaseUrl.includes('db.xehnmpsaitliyekoahpl.supabase.co')) {
     .replace('postgresql://postgres:', 'postgresql://postgres.xehnmpsaitliyekoahpl:');
 }
 
-const pgClient = postgres(databaseUrl, { ssl: 'require', max: 2, prepare: false });
+const pgClient = postgres(databaseUrl, { ssl: 'require', max: 10, prepare: false });
 export const db = drizzle(pgClient, { schema });
 export const client = pgClient;
 
 let _initPromise: Promise<void> | null = null;
 
-/** DB tablolarını oluşturur. Singleton promise — paralel çağrılar aynı promise'i paylaşır. */
+/** DB tablolarını oluşturur. Üretimde cold-start bloklamasını önlemek için varsayılan olarak atlanır (RUN_DB_INIT=true ile açılabilir). */
 export function initDatabase(): Promise<void> {
+  if (process.env.NODE_ENV === 'production' && process.env.RUN_DB_INIT !== 'true') {
+    return Promise.resolve();
+  }
   if (!_initPromise) {
     _initPromise = _runInit();
   }

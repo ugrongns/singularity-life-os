@@ -9,7 +9,6 @@ import PageLoadingState from '@/components/ui/PageLoadingState';
 
 export default function VaultPage() {
   const [data, setData] = useState<any>(null);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -31,22 +30,14 @@ export default function VaultPage() {
 
   const fetchData = async () => {
     try {
-      const [vaultRes, notifRes] = await Promise.all([
-        fetch('/api/digital-vault'),
-        fetch('/api/notifications')
-      ]);
-
-      const [vaultJ, notifJ] = await Promise.all([
-        vaultRes.json(),
-        notifRes.json()
-      ]);
+      const vaultRes = await fetch('/api/digital-vault');
+      const vaultJ = await vaultRes.json();
 
       if (vaultJ.success) {
         setData(vaultJ.data);
       } else {
         setError(vaultJ.error || 'Kasa verileri yüklenemedi.');
       }
-      if (notifJ.success) setNotifData(notifJ.data);
     } catch (err: any) {
       console.error(err);
       setError('Kasa verilerine erişilemedi. Lütfen bağlantınızı kontrol edin.');
@@ -73,7 +64,7 @@ export default function VaultPage() {
 
   if (loading) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <PageLoadingState
           icon="🔒"
           title="Dijital Kasa & Evraklar Yükleniyor..."
@@ -85,7 +76,7 @@ export default function VaultPage() {
   }
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout>
       {toastMsg && (
         <div style={{ position: 'fixed', top: '20px', left: '50%', transform: 'translateX(-50%)', background: 'var(--text-main)', color: 'white', padding: '10px 20px', borderRadius: 'var(--radius-full)', fontSize: '13px', zIndex: 999, boxShadow: 'var(--shadow-lg)' }}>
           {toastMsg}

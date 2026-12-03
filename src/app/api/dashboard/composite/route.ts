@@ -56,7 +56,7 @@ export async function GET(req: Request) {
       getHome().then(r => r.json()),
       getNotifications().then(r => r.json()),
       fetchLiveExchangeRates(),
-      getTasks(new Request('http://localhost/api/tasks?view=today')).then(r => r.json()),
+      getTasks(new Request('http://localhost/api/tasks?view=today&include_bridge=false')).then(r => r.json()),
       getTimeBlocks(new NextRequest('http://localhost/api/time-blocks')).then(r => r.json()),
       getHabits(new Request('http://localhost/api/habits')).then(r => r.json())
     ]);

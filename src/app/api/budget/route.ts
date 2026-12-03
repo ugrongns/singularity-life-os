@@ -32,41 +32,99 @@ export async function GET(req: Request) {
     const today = parseTurkeyCalendarDate(todayTurkeyStr);
     const currentMonthStr = monthParam || localYYYYMM(today);
 
-    // Canlı Piyasa & TCMB / Serbest Piyasa Kurları
-    const liveRates = await fetchLiveExchangeRates();
+    const familyId = user?.family_id || (userId ? `fam-${userId}` : null);
+
+    // Bağımsız tüm bütçe/piyasa/araç/fatura/birikim sorgularını tek turda paralel çalıştır
+    const [
+      liveRates,
+      allFamilyMembers,
+      rawAccounts,
+      fetchedCategories,
+      allFamilyTxs,
+      userVehicles,
+      userBills,
+      sinkingFundsRes
+    ] = await Promise.all([
+      fetchLiveExchangeRates(),
+      familyId
+        ? db.select().from(familyMembers).where(and(eq(familyMembers.is_active, 1), eq(familyMembers.family_id, familyId)))
+        : db.select().from(familyMembers).where(eq(familyMembers.is_active, 1)),
+      userId
+        ? db.select().from(walletsAccounts).where(
+            and(
+              eq(walletsAccounts.is_active, 1),
+              familyId
+                ? and(
+                    eq(walletsAccounts.family_id, familyId),
+                    or(
+                      eq(walletsAccounts.user_id, userId),
+                      eq(walletsAccounts.is_family_shared, 1),
+                      sql`${walletsAccounts.user_id} IS NULL`
+                    )
+                  )
+                : eq(walletsAccounts.user_id, userId)
+            )
+          )
+        : Promise.resolve([]),
+      familyId
+        ? db.select().from(categories).where(eq(categories.family_id, familyId))
+        : Promise.resolve([]),
+      userId
+        ? db.select()
+            .from(transactions)
+            .where(
+              familyId
+                ? and(eq(transactions.family_id, familyId), or(eq(transactions.user_id, userId), eq(transactions.is_family_shared, 1)))
+                : eq(transactions.user_id, userId)
+            )
+            .orderBy(desc(transactions.transaction_date), desc(transactions.created_at))
+        : Promise.resolve([]),
+      userId
+        ? db.select({ id: vehicles.id }).from(vehicles).where(
+            familyId
+              ? or(eq(vehicles.family_id, familyId), eq(vehicles.user_id, userId))
+              : eq(vehicles.user_id, userId)
+          )
+        : Promise.resolve([]),
+      userId
+        ? db.select().from(recurringBills).where(
+            and(
+              eq(recurringBills.status, 'active'),
+              familyId
+                ? or(eq(recurringBills.family_id, familyId), eq(recurringBills.user_id, userId))
+                : eq(recurringBills.user_id, userId)
+            )
+          )
+        : Promise.resolve([]),
+      (async () => {
+        try {
+          return await db
+            .select()
+            .from(sinkingFunds)
+            .where(
+              familyId
+                ? or(
+                    eq(sinkingFunds.user_id, userId),
+                    and(eq(sinkingFunds.family_id, familyId), eq(sinkingFunds.is_family_shared, 1))
+                  )
+                : eq(sinkingFunds.user_id, userId)
+            )
+            .orderBy(desc(sinkingFunds.created_at));
+        } catch {
+          return [];
+        }
+      })()
+    ]);
+
     const USD_RATE = liveRates.USD_TRY || 0;
     const EUR_RATE = liveRates.EUR_TRY || 0;
     const GBP_RATE = liveRates.GBP_TRY || 0;
     const GOLD_GRAM_RATE = liveRates.GOLD_GRAM_TRY || 0;
     const BTC_RATE = liveRates.BTC_TRY || 0;
 
-    const familyId = user?.family_id || (userId ? `fam-${userId}` : null);
-
-    // 2.5. Aile Üyeleri Haritası
-    const allFamilyMembers = familyId
-      ? await db.select().from(familyMembers).where(and(eq(familyMembers.is_active, 1), eq(familyMembers.family_id, familyId)))
-      : await db.select().from(familyMembers).where(eq(familyMembers.is_active, 1));
     const familyMap = new Map((allFamilyMembers).map((fm: any) => [fm.id, fm]));
     const userToMemberMap = new Map((allFamilyMembers).filter((fm: any) => fm.user_id).map((fm: any) => [fm.user_id, fm]));
 
-    // 1. Hesaplar & Cüzdanlar (Sahiplik ve Rozet Bilgisi Eklenmiş)
-    const rawAccounts = userId
-      ? await db.select().from(walletsAccounts).where(
-          and(
-            eq(walletsAccounts.is_active, 1),
-            familyId
-              ? and(
-                  eq(walletsAccounts.family_id, familyId),
-                  or(
-                    eq(walletsAccounts.user_id, userId),
-                    eq(walletsAccounts.is_family_shared, 1),
-                    sql`${walletsAccounts.user_id} IS NULL`
-                  )
-                )
-              : eq(walletsAccounts.user_id, userId)
-          )
-        )
-      : [];
     const accounts = rawAccounts.map((acc: any) => {
       const ownerMember = acc.user_id ? userToMemberMap.get(acc.user_id) : null;
       const isMine = Boolean(userId && acc.user_id === userId);
@@ -83,9 +141,7 @@ export async function GET(req: Request) {
     });
 
     // 2. Kategoriler (Yalnızca bu aileye ait izole kategoriler; boşsa çekirdek şablonları ilk kez oluştur)
-    let allCategories = familyId
-      ? await db.select().from(categories).where(eq(categories.family_id, familyId))
-      : [];
+    let allCategories = fetchedCategories;
     if (allCategories.length === 0 && familyId) {
       allCategories = await ensureFamilyCategories(familyId);
     }
@@ -140,19 +196,7 @@ export async function GET(req: Request) {
       );
     };
 
-    // 3. Tüm Aile İşlemlerini Tek Sorguda Çek ve Bellekte İndeksle (15+ N+1 sorguyu 1 sorguya indirir)
-    const allFamilyTxs = userId
-      ? await db.select()
-          .from(transactions)
-          .where(
-            familyId
-              ? and(eq(transactions.family_id, familyId), or(eq(transactions.user_id, userId), eq(transactions.is_family_shared, 1)))
-              : eq(transactions.user_id, userId)
-          )
-          .orderBy(desc(transactions.transaction_date), desc(transactions.created_at))
-      : [];
-
-    // O(1) erişim için Cüzdan bazlı, Takvim Ayı (YYYY-MM) bazlı ve Tahmini Ekstre Ayı bazlı işlem indeksleri
+    // 3. O(1) erişim için Cüzdan bazlı, Takvim Ayı (YYYY-MM) bazlı ve Tahmini Ekstre Ayı bazlı işlem indeksleri
     const cardTxByWallet = new Map<string, any[]>();
     const txByMonth = new Map<string, any[]>();
     const forecastTxByMonth = new Map<string, any[]>();
@@ -277,13 +321,6 @@ export async function GET(req: Request) {
     }
 
     // C. Araç Yasal & Muayene Hatırlatıcıları (Kullanıcı / Aile Araçlarına Göre Filtreli)
-    const userVehicles = userId
-      ? await db.select({ id: vehicles.id }).from(vehicles).where(
-          familyId
-            ? or(eq(vehicles.family_id, familyId), eq(vehicles.user_id, userId))
-            : eq(vehicles.user_id, userId)
-        )
-      : [];
     const vehicleIds = userVehicles.map(v => v.id);
     const legalReminders = vehicleIds.length > 0
       ? await db.select().from(vehicleLegalReminders).where(
@@ -309,18 +346,7 @@ export async function GET(req: Request) {
       });
     }
 
-    // D. Periyodik Fatura & Abonelikler (Bu ay ödenmemiş olanlar)
-    const userBills = userId
-      ? await db.select().from(recurringBills).where(
-          and(
-            eq(recurringBills.status, 'active'),
-            familyId
-              ? or(eq(recurringBills.family_id, familyId), eq(recurringBills.user_id, userId))
-              : eq(recurringBills.user_id, userId)
-          )
-        )
-      : [];
-
+    // D. Periyodik Fatura & Abonelikler (Bu ay ödenmemiş olanlar — üstte paralel çekildi)
     for (const bill of userBills) {
       const schedule = calculateBillSchedule(bill, today);
       if (!schedule.is_paid_this_month) {
@@ -606,25 +632,8 @@ export async function GET(req: Request) {
 
     const isColdStart = accounts.length === 0 && effectiveIncome === 0 && allFamilyTxs.length === 0;
 
-    // Birikim Hedefleri (Sinking Funds)
-    let sinkingFundsRows: any[] = [];
-    try {
-      const rows = await db
-        .select()
-        .from(sinkingFunds)
-        .where(
-          familyId
-            ? or(
-                eq(sinkingFunds.user_id, userId),
-                and(eq(sinkingFunds.family_id, familyId), eq(sinkingFunds.is_family_shared, 1))
-              )
-            : eq(sinkingFunds.user_id, userId)
-        )
-        .orderBy(desc(sinkingFunds.created_at));
-      if (Array.isArray(rows)) sinkingFundsRows = rows;
-    } catch {
-      sinkingFundsRows = [];
-    }
+    // Birikim Hedefleri (Sinking Funds — üstte paralel çekildi)
+    const sinkingFundsRows: any[] = Array.isArray(sinkingFundsRes) ? sinkingFundsRes : [];
 
     // Güvenli Günlük Harcama Limiti (TR takvim gününe göre ayın kalan günü)
     const [selYear, selMonth] = currentMonthStr.split('-').map(Number);

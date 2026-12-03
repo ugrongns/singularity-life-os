@@ -8,7 +8,6 @@ import CheckoutToWalletModal from '@/components/modals/CheckoutToWalletModal';
 
 export default function ShoppingPage() {
   const [data, setData] = useState<any>(null);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -24,18 +23,10 @@ export default function ShoppingPage() {
 
   const fetchData = async () => {
     try {
-      const [shopRes, notifRes] = await Promise.all([
-        fetch('/api/shopping-list'),
-        fetch('/api/notifications')
-      ]);
-
-      const [shopJ, notifJ] = await Promise.all([
-        shopRes.json(),
-        notifRes.json()
-      ]);
+      const shopRes = await fetch('/api/shopping-list');
+      const shopJ = await shopRes.json();
 
       if (shopJ.success) setData(shopJ.data);
-      if (notifJ.success) setNotifData(notifJ.data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -61,7 +52,7 @@ export default function ShoppingPage() {
 
   if (loading) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout>
         <PageLoadingState
           icon="🛒"
           title="Alışveriş & İhtiyaç Listesi Yükleniyor..."
@@ -73,7 +64,7 @@ export default function ShoppingPage() {
   }
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout>
       {toastMsg && (
         <div className="toast-glass">
           {toastMsg}

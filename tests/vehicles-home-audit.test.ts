@@ -278,9 +278,9 @@ describe('🚗 Araç ve Ev Operasyonları (/vehicles) Denetim Testleri', () => {
         .mockReturnValueOnce(createSelectChain([])) // vault
         .mockReturnValueOnce(createSelectChain([])) // importantDates
         .mockReturnValueOnce(createSelectChain([{ id: 'veh-1' }])) // vehicles
-        .mockReturnValueOnce(createSelectChain([{ id: 'leg-mtv', vehicle_id: 'veh-1', type: 'mtv_2', due_date: in5Days, is_completed: 0 }])) // legalReminders
         .mockReturnValueOnce(createSelectChain([{ id: 'hm-1', title: 'Su Arıtma Filtresi', next_due_date: in5Days, status: 'ok' }])) // homeMaintenanceRecords
         .mockReturnValueOnce(createSelectChain([])) // walletsAccounts
+        .mockReturnValueOnce(createSelectChain([{ id: 'leg-mtv', vehicle_id: 'veh-1', type: 'mtv_2', due_date: in5Days, is_completed: 0 }])) // legalReminders
         .mockReturnValueOnce(createSelectChain([])); // recurringBills
 
       const notifRes = await getNotifications();
