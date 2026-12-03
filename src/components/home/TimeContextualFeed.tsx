@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { describeMitFeedItem } from '@/lib/tasks-engine';
+import { isHabitScheduledOnDate } from '@/lib/habits-engine';
 import {
   Sun,
   Sunset,
@@ -45,7 +46,7 @@ interface TimeContextualFeedProps {
   onQuickTakeSupplements?: () => void;
   onQuickAddWater?: () => void;
   onQuickCompleteTask?: (taskId: string) => void;
-  onQuickToggleHabit?: (habitId: string) => void;
+  onQuickToggleHabit?: (habit: any) => void;
 }
 
 export default function TimeContextualFeed({
@@ -350,13 +351,22 @@ export default function TimeContextualFeed({
       </div>
 
       {/* Bugünün Alışkanlıkları Hızlı Şeridi */}
-      {Array.isArray(habitsData?.habits) && habitsData.habits.filter((h: any) => !h.is_archived).length > 0 && (() => {
-        const activeHabits = habitsData.habits.filter((h: any) => !h.is_archived);
+      {Array.isArray(habitsData?.habits) && (() => {
+        const activeHabits = habitsData.habits.filter(
+          (h: any) => !h.is_archived && isHabitScheduledOnDate(h, todayStr)
+        );
+        if (activeHabits.length === 0) return null;
+
         const logsMap = habitsData.selectedDateLogs || {};
-        const doneCount = activeHabits.filter((h: any) => {
+        const isHabitDone = (h: any) => {
           const log = logsMap[h.id];
-          return log && (log.status === 'completed' || (log.value ?? 0) >= (h.target_value ?? 1));
-        }).length;
+          const targetVal = Number(h.target_value || 1);
+          return Boolean(log && (log.is_completed === 1 || Number(log.value || 0) >= targetVal));
+        };
+        const doneCount = activeHabits.filter(isHabitDone).length;
+
+        const linkedLabel = (mod?: string | null) =>
+          mod === 'reading' ? 'Okuma' : mod === 'workout' ? 'Spor' : mod === 'water' ? 'Su' : null;
 
         return (
           <div
@@ -384,13 +394,27 @@ export default function TimeContextualFeed({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
               {activeHabits.slice(0, 8).map((habit: any) => {
                 const log = logsMap[habit.id];
-                const isDone = Boolean(log && (log.status === 'completed' || (log.value ?? 0) >= (habit.target_value ?? 1)));
+                const isDone = isHabitDone(habit);
+                const isQuant = habit.target_type === 'numeric' || habit.target_type === 'timer';
+                const currVal = Number(log?.value || 0);
+                const targetVal = Number(habit.target_value || 1);
+                const autoSource = linkedLabel(habit.linked_module);
+
                 return (
                   <button
                     key={habit.id}
                     type="button"
-                    onClick={() => handleActionClick(`habit-${habit.id}`, () => onQuickToggleHabit?.(habit.id))}
+                    onClick={() => handleActionClick(`habit-${habit.id}`, () => onQuickToggleHabit?.(habit))}
                     disabled={executingId === `habit-${habit.id}`}
+                    title={
+                      autoSource
+                        ? `Otomatik bağlı (${autoSource}) — tıklayarak elle de güncelleyebilirsiniz`
+                        : isQuant
+                          ? `İlerleme eklemek için tıklayın (${currVal}/${targetVal} ${habit.unit_label || ''})`
+                          : isDone
+                            ? 'Geri almak için tıklayın'
+                            : 'Tamamlamak için tıklayın'
+                    }
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -403,12 +427,31 @@ export default function TimeContextualFeed({
                       border: `1px solid ${isDone ? 'rgba(16, 185, 129, 0.45)' : 'var(--border)'}`,
                       background: isDone ? 'rgba(16, 185, 129, 0.14)' : 'var(--surface)',
                       color: isDone ? 'var(--emerald)' : 'var(--text-main)',
-                      textDecoration: isDone ? 'line-through' : 'none',
                       transition: 'all 0.15s ease'
                     }}
                   >
-                    <span>{isDone ? '✓' : '○'}</span>
+                    <span style={{ fontWeight: 900 }}>{isDone ? '✓' : isQuant ? '+' : '○'}</span>
                     <span>{habit.title}</span>
+                    {isQuant && (
+                      <span
+                        className="tabular-nums"
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          opacity: 0.85,
+                          padding: '1px 5px',
+                          borderRadius: 'var(--radius-full)',
+                          background: isDone ? 'rgba(16, 185, 129, 0.16)' : 'var(--surface-subtle)'
+                        }}
+                      >
+                        {currVal}/{targetVal}{habit.unit_label ? ` ${habit.unit_label}` : ''}
+                      </span>
+                    )}
+                    {autoSource && (
+                      <span style={{ fontSize: '10px' }} aria-label={`Otomatik (${autoSource})`}>
+                        ⚡
+                      </span>
+                    )}
                   </button>
                 );
               })}

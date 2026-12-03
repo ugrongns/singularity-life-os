@@ -178,20 +178,33 @@ export default function HomePage() {
     }
   };
 
-  const handleQuickToggleHabit = async (habitId: string) => {
+  const handleQuickToggleHabit = async (habit: { id: string; target_type?: string; target_value?: number }) => {
     try {
+      const isQuant = habit.target_type === 'numeric' || habit.target_type === 'timer';
+      const targetVal = Number(habit.target_value || 1);
+      const delta = targetVal >= 1000 ? 250 : targetVal >= 20 ? 5 : 1;
+
       const res = await fetch('/api/habits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'toggle_log',
-          habit_id: habitId,
-          date: getTodayTurkeyDate()
-        })
+        body: JSON.stringify(
+          isQuant
+            ? {
+                action: 'increment_log',
+                habit_id: habit.id,
+                date: getTodayTurkeyDate(),
+                delta
+              }
+            : {
+                action: 'toggle_log',
+                habit_id: habit.id,
+                date: getTodayTurkeyDate()
+              }
+        )
       });
       const json = await res.json();
       if (json.success) {
-        showToast('🔁 Alışkanlık güncellendi!');
+        showToast(json.message || '🔁 Alışkanlık güncellendi!');
         handleUpdate();
       } else {
         showToast(json.error || 'Alışkanlık güncellenemedi.');
