@@ -27,6 +27,7 @@ import {
   filterTasksByScope,
   filterCrossModuleActionsByScope,
   computeTaskTabCounts,
+  dedupeCompletedRecurringTasks,
   sortTasksForDisplay,
   formatTaskScheduleLabel,
   describeMitFeedItem,
@@ -3325,6 +3326,33 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it('Rutinler sekmesi tamamlanan rutinleri dışlamalı; Tamamlananlar sekmesi aynı rutinin eski kopyalarını tekilleştirip ×N sayısını döndürmelidir', () => {
+      const sample: any[] = [
+        { id: 'r-active', title: 'Namaz', status: 'pending', recurrence: 'daily', due_date: '2026-12-05', priority: 'high', pillar: 'wellness', is_mit: 0 },
+        { id: 'r-done-1', title: 'Namaz', status: 'completed', recurrence: 'daily', due_date: '2026-12-03', completed_at: '2026-12-03T10:00:00.000Z', priority: 'high', pillar: 'wellness', is_mit: 0 },
+        { id: 'r-done-2', title: 'Namaz', status: 'completed', recurrence: 'daily', due_date: '2026-12-04', completed_at: '2026-12-04T10:00:00.000Z', priority: 'high', pillar: 'wellness', is_mit: 0 },
+        { id: 'one-off', title: 'GBPJPY-Backtest', status: 'completed', recurrence: 'none', due_date: '2026-11-17', completed_at: '2026-11-17T18:00:00.000Z', priority: 'medium', pillar: 'career', is_mit: 0 }
+      ];
+
+      // Rutinler sekmesinde yalnızca aktif rutin kalmalı
+      const recurringOnly = filterTasksByView(sample, 'recurring', '2026-12-04');
+      expect(recurringOnly.map((t) => t.id)).toEqual(['r-active']);
+
+      // Tamamlananlar tekilleştirmesi: 2 Namaz -> en son tamamlanan (r-done-2) + completedRepeatCount=2; tek seferlik korunur
+      const completedRaw = filterTasksByView(sample, 'completed', '2026-12-04');
+      const deduped = dedupeCompletedRecurringTasks(completedRaw);
+      expect(deduped).toHaveLength(2);
+      const namazEntry = deduped.find((t) => t.title === 'Namaz');
+      expect(namazEntry?.id).toBe('r-done-2');
+      expect(namazEntry?.completedRepeatCount).toBe(2);
+      expect(deduped.find((t) => t.id === 'one-off')).toBeDefined();
+
+      // Sekme sayacı da tekilleştirilmiş tamamlanan sayısını ve aktif rutin sayısını yansıtmalı
+      const counts = computeTaskTabCounts(sample, [], '2026-12-04');
+      expect(counts.recurring).toBe(1);
+      expect(counts.completed).toBe(2);
     });
   });
 });

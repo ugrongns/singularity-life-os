@@ -42,6 +42,7 @@ import {
   filterTasksByScope,
   filterCrossModuleActionsByScope,
   computeTaskTabCounts,
+  dedupeCompletedRecurringTasks,
   sortTasksForDisplay,
   formatTaskScheduleLabel,
   getOverdueTasks,
@@ -697,12 +698,15 @@ export default function TasksClient({
     searchQuery
   );
   const tabCounts = computeTaskTabCounts(scopedTasks, scopedCrossModuleActions, todayStr);
-  const displayedTasks = selectedDate
+  const rawViewTasks = selectedDate
     ? filterTasksByDate(scopedTasks, selectedDate)
     : sortTasksForDisplay(
         filterTasksByView(scopedTasks, activeTab === 'bridge' ? 'today' : activeTab, todayStr),
         activeTab
       );
+  const displayedTasks = !selectedDate && activeTab === 'completed'
+    ? dedupeCompletedRecurringTasks(rawViewTasks)
+    : rawViewTasks;
   const overdueTasksInView = !selectedDate && activeTab === 'today'
     ? getOverdueTasks(displayedTasks, todayStr)
     : [];
@@ -2043,6 +2047,15 @@ export default function TasksClient({
               const isOverdue = Boolean(task.due_date && task.due_date < todayStr && !isDone);
               const isToday = task.due_date === todayStr;
               const scheduleLabel = formatTaskScheduleLabel(task, todayStr);
+              const completedDayStr = isDone && task.completed_at
+                ? getTodayTurkeyDate(new Date(task.completed_at))
+                : null;
+              const completedLabel = completedDayStr
+                ? completedDayStr === todayStr
+                  ? 'Tamamlandı: Bugün'
+                  : `Tamamlandı: ${completedDayStr.slice(8, 10)}.${completedDayStr.slice(5, 7)}`
+                : null;
+              const repeatCount = (task as TaskItem & { completedRepeatCount?: number }).completedRepeatCount;
 
               return (
                 <div
@@ -2153,8 +2166,25 @@ export default function TasksClient({
                             </span>
                           )}
 
-                          {/* Vade Tarihi & Saat */}
-                          {scheduleLabel && (
+                          {/* Tamamlanma Tarihi (Tamamlananlar) veya Vade Tarihi & Saat */}
+                          {isDone && completedLabel ? (
+                            <span
+                              style={{
+                                fontSize: '10px',
+                                padding: '1px 6px',
+                                borderRadius: '4px',
+                                background: 'rgba(16, 185, 129, 0.14)',
+                                color: 'var(--emerald)',
+                                fontWeight: 700,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px'
+                              }}
+                            >
+                              <CheckCircle2 size={10} />
+                              {completedLabel}
+                            </span>
+                          ) : scheduleLabel && (
                             <span
                               style={{
                                 fontSize: '10px',
@@ -2179,6 +2209,27 @@ export default function TasksClient({
                               <Repeat size={10} /> {task.recurrence === 'daily' ? 'Günlük Rutin' : task.recurrence === 'weekly' ? 'Haftalık Rutin' : 'Aylık Rutin'}
                               {task.recurrence_limit ? ` (${task.recurrence_count ?? 1}/${task.recurrence_limit})` : ''}
                               {!task.recurrence_limit && task.recurrence_end_date ? ` · Bitiş: ${formatTurkishDisplayDate(task.recurrence_end_date)}` : ''}
+                            </span>
+                          )}
+
+                          {/* Tamamlananlar sekmesinde tekilleştirilen rutin tekrar sayısı */}
+                          {isDone && repeatCount && repeatCount > 1 && (
+                            <span
+                              title={`Bu rutin toplam ${repeatCount} kez tamamlandı`}
+                              style={{
+                                fontSize: '10px',
+                                padding: '1px 6px',
+                                borderRadius: '4px',
+                                background: 'rgba(16, 185, 129, 0.14)',
+                                color: 'var(--emerald)',
+                                border: '1px solid rgba(16, 185, 129, 0.3)',
+                                fontWeight: 800,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '2px'
+                              }}
+                            >
+                              ✓ {repeatCount}x
                             </span>
                           )}
 

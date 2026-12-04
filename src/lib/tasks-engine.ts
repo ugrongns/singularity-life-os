@@ -311,6 +311,7 @@ export function filterTasksByView(tasks: TaskItem[], view: string, todayStr: str
 
     case 'recurring':
       return tasks.filter(t => {
+        if (t.status === 'completed') return false;
         return t.recurrence && t.recurrence !== 'none';
       });
 
@@ -428,6 +429,50 @@ export function buildMaterializedRecurrenceDraft(
 /**
  * Aktif kapsam filtreleri altındaki tüm görev sekmelerinin sayaçlarını tek kaynaktan hesaplar.
  */
+/**
+ * Tamamlananlar sekmesinde aynı rutinin eski gün kopyalarının listeyi şişirmesini önler:
+ * Tek seferlik görevleri olduğu gibi korur, tekrarlayan rutinlerde yalnızca en son tamamlanan
+ * kaydı döndürür ve toplam tamamlanma sayısını `completedRepeatCount` olarak ekler.
+ */
+export function dedupeCompletedRecurringTasks(
+  completedTasks: TaskItem[]
+): Array<TaskItem & { completedRepeatCount?: number }> {
+  const recKey = (t: TaskItem) =>
+    `${(t.title || '').trim().toLocaleLowerCase('tr-TR')}|${t.recurrence}`;
+  const sortStamp = (t: TaskItem) =>
+    String(t.completed_at || t.updated_at || t.due_date || '');
+
+  const recGroups = new Map<string, { latest: TaskItem; count: number }>();
+  for (const t of completedTasks) {
+    if (!t.recurrence || t.recurrence === 'none') continue;
+    const key = recKey(t);
+    const existing = recGroups.get(key);
+    if (!existing) {
+      recGroups.set(key, { latest: t, count: 1 });
+    } else {
+      existing.count += 1;
+      if (sortStamp(t) > sortStamp(existing.latest)) {
+        existing.latest = t;
+      }
+    }
+  }
+
+  const emitted = new Set<string>();
+  const result: Array<TaskItem & { completedRepeatCount?: number }> = [];
+  for (const t of completedTasks) {
+    if (!t.recurrence || t.recurrence === 'none') {
+      result.push(t);
+      continue;
+    }
+    const key = recKey(t);
+    if (emitted.has(key)) continue;
+    emitted.add(key);
+    const grp = recGroups.get(key)!;
+    result.push({ ...grp.latest, completedRepeatCount: grp.count });
+  }
+  return result;
+}
+
 export function computeTaskTabCounts(
   scopedTasks: TaskItem[],
   scopedCrossModuleActions: CrossModuleAction[],
@@ -446,7 +491,7 @@ export function computeTaskTabCounts(
     backlog: filterTasksByView(scopedTasks, 'backlog', todayStr).length,
     recurring: filterTasksByView(scopedTasks, 'recurring', todayStr).length,
     bridge: scopedCrossModuleActions.length,
-    completed: filterTasksByView(scopedTasks, 'completed', todayStr).length
+    completed: dedupeCompletedRecurringTasks(filterTasksByView(scopedTasks, 'completed', todayStr)).length
   };
 }
 
