@@ -237,7 +237,10 @@ async function spawnNextRecurringTask(
   nowISO: string
 ): Promise<{ id: string; due_date: string } | null> {
   if (!existing.recurrence || existing.recurrence === 'none') return null;
-  const nextDueDate = calculateNextRecurrenceDate(existing.due_date, existing.recurrence as TaskRecurrence);
+  const todayStr = getTodayTurkeyDate(new Date(nowISO));
+  const rawNextDueDate = calculateNextRecurrenceDate(existing.due_date, existing.recurrence as TaskRecurrence);
+  // Çok gün gecikmiş rutinlerde geçmişe sahte gecikmiş kopya üretme; en az bugüne (todayStr) getir
+  const nextDueDate = rawNextDueDate && rawNextDueDate < todayStr ? todayStr : rawNextDueDate;
   const spawnCheck = canSpawnNextRecurrence({
     nextDueDate,
     recurrenceEndDate: existing.recurrence_end_date,
@@ -1079,8 +1082,11 @@ export async function POST(req: Request) {
       }
 
       const todayStr = getTodayTurkeyDate();
-      const baseForSkip = existing.due_date && existing.due_date >= todayStr ? existing.due_date : todayStr;
-      const nextDueDate = calculateNextRecurrenceDate(baseForSkip, existing.recurrence as TaskRecurrence);
+      // Gecikmiş bir rutin atlandığında yarına değil bugüne çekilir; bugünkü/gelecekteki rutin atlandığında sonraki periyoda geçer
+      const nextDueDate =
+        existing.due_date && existing.due_date < todayStr
+          ? todayStr
+          : calculateNextRecurrenceDate(existing.due_date || todayStr, existing.recurrence as TaskRecurrence);
       if (!nextDueDate) {
         return NextResponse.json({ success: false, error: 'Sonraki rutin tarihi hesaplanamadı.' }, { status: 400 });
       }

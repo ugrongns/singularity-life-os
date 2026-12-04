@@ -195,36 +195,42 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
     });
 
     it('toggle_subtask API: son adım işaretlenince görevi tamamlamalı ve tekrarlayan görevde mükerrer kopya üretmemelidir', async () => {
-      vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', family_id: 'fam-1' } as any);
-      const existingTask = {
-        id: 'task-1', title: 'Rutin', status: 'pending', recurrence: 'daily', due_date: '2026-11-17',
-        subtasks_json: JSON.stringify([
-          { id: 's1', title: 'A', is_completed: true },
-          { id: 's2', title: 'B', is_completed: false },
-        ]),
-        user_id: 'user-1', family_id: 'fam-1'
-      };
-      mockSelect
-        .mockReturnValueOnce(createSelectChain([existingTask]))      // görev sorgusu
-        .mockReturnValueOnce(createSelectChain([{ id: 'task-dup' }])); // mükerrer kontrolü → zaten var
-      const updateChain = createUpdateChain();
-      mockUpdate.mockReturnValue(updateChain);
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-17T10:00:00.000Z'));
+      try {
+        vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', family_id: 'fam-1' } as any);
+        const existingTask = {
+          id: 'task-1', title: 'Rutin', status: 'pending', recurrence: 'daily', due_date: '2026-11-17',
+          subtasks_json: JSON.stringify([
+            { id: 's1', title: 'A', is_completed: true },
+            { id: 's2', title: 'B', is_completed: false },
+          ]),
+          user_id: 'user-1', family_id: 'fam-1'
+        };
+        mockSelect
+          .mockReturnValueOnce(createSelectChain([existingTask]))      // görev sorgusu
+          .mockReturnValueOnce(createSelectChain([{ id: 'task-dup' }])); // mükerrer kontrolü → zaten var
+        const updateChain = createUpdateChain();
+        mockUpdate.mockReturnValue(updateChain);
 
-      const req = new Request('http://localhost/api/tasks', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'toggle_subtask', task_id: 'task-1', subtask_id: 's2' })
-      });
-      const res = await postTasks(req);
-      const json = await res.json();
+        const req = new Request('http://localhost/api/tasks', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'toggle_subtask', task_id: 'task-1', subtask_id: 's2' })
+        });
+        const res = await postTasks(req);
+        const json = await res.json();
 
-      expect(json.success).toBe(true);
-      expect(json.data.transition).toBe('completed');
-      expect(json.data.task_status).toBe('completed');
-      expect(json.data.spawned_next_task).toEqual({ id: 'task-dup', due_date: '2026-11-18' });
-      expect(mockInsert).not.toHaveBeenCalled();
-      const setArg = updateChain.set.mock.calls[0][0];
-      expect(setArg.status).toBe('completed');
-      expect(typeof setArg.completed_at).toBe('string');
+        expect(json.success).toBe(true);
+        expect(json.data.transition).toBe('completed');
+        expect(json.data.task_status).toBe('completed');
+        expect(json.data.spawned_next_task).toEqual({ id: 'task-dup', due_date: '2026-11-18' });
+        expect(mockInsert).not.toHaveBeenCalled();
+        const setArg = updateChain.set.mock.calls[0][0];
+        expect(setArg.status).toBe('completed');
+        expect(typeof setArg.completed_at).toBe('string');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('toggle_subtask API: tamamlanmış görevde adım geri alınınca görev yeniden açılmalıdır', async () => {
@@ -1043,48 +1049,54 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
     });
 
     it('toggle_complete tamamlanmış MIT görevi dolu günde yeniden açmayı engellemeli; tekrarlayan MIT dolulukta sonraki görevi is_mit=0 türetmelidir', async () => {
-      vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', family_id: 'fam-1' } as any);
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-01T10:00:00.000Z'));
+      try {
+        vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', family_id: 'fam-1' } as any);
 
-      // 1) Reopen MIT when target day already has 3 active MITs -> 400
-      mockSelect
-        .mockReturnValueOnce(createSelectChain([{
-          id: 'done-mit', title: 'Bitmiş MIT', status: 'completed', is_mit: 1, due_date: '2026-12-01', recurrence: 'none', user_id: 'user-1', family_id: 'fam-1'
-        }]))
-        .mockReturnValueOnce(createSelectChain([
-          { id: 'a1', is_mit: 1, status: 'pending', due_date: '2026-12-01' },
-          { id: 'a2', is_mit: 1, status: 'pending', due_date: '2026-12-01' },
-          { id: 'a3', is_mit: 1, status: 'pending', due_date: '2026-12-01' }
-        ]));
-      const reopenRes = await postTasks(new Request('http://localhost/api/tasks', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'toggle_complete', task_id: 'done-mit' })
-      }));
-      expect(reopenRes.status).toBe(400);
+        // 1) Reopen MIT when target day already has 3 active MITs -> 400
+        mockSelect
+          .mockReturnValueOnce(createSelectChain([{
+            id: 'done-mit', title: 'Bitmiş MIT', status: 'completed', is_mit: 1, due_date: '2026-12-01', recurrence: 'none', user_id: 'user-1', family_id: 'fam-1'
+          }]))
+          .mockReturnValueOnce(createSelectChain([
+            { id: 'a1', is_mit: 1, status: 'pending', due_date: '2026-12-01' },
+            { id: 'a2', is_mit: 1, status: 'pending', due_date: '2026-12-01' },
+            { id: 'a3', is_mit: 1, status: 'pending', due_date: '2026-12-01' }
+          ]));
+        const reopenRes = await postTasks(new Request('http://localhost/api/tasks', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'toggle_complete', task_id: 'done-mit' })
+        }));
+        expect(reopenRes.status).toBe(400);
 
-      // 2) Complete recurring MIT when next day (2026-12-02) already has 3 MITs -> spawned next task has is_mit: 0
-      mockSelect
-        .mockReturnValueOnce(createSelectChain([{
-          id: 'rec-mit', title: 'Günlük Odak', status: 'pending', is_mit: 1, due_date: '2026-12-01', recurrence: 'daily', subtasks_json: '[]', user_id: 'user-1', family_id: 'fam-1'
-        }]))
-        .mockReturnValueOnce(createSelectChain([])) // duplicate check in spawnNextRecurringTask
-        .mockReturnValueOnce(createSelectChain([ // visibleTasks MIT check for 2026-12-02
-          { id: 'n1', is_mit: 1, status: 'pending', due_date: '2026-12-02' },
-          { id: 'n2', is_mit: 1, status: 'pending', due_date: '2026-12-02' },
-          { id: 'n3', is_mit: 1, status: 'pending', due_date: '2026-12-02' }
-        ]));
-      mockUpdate.mockReturnValueOnce(createUpdateChain());
-      const insertChain = createInsertChain();
-      mockInsert.mockReturnValueOnce(insertChain);
+        // 2) Complete recurring MIT when next day (2026-12-02) already has 3 MITs -> spawned next task has is_mit: 0
+        mockSelect
+          .mockReturnValueOnce(createSelectChain([{
+            id: 'rec-mit', title: 'Günlük Odak', status: 'pending', is_mit: 1, due_date: '2026-12-01', recurrence: 'daily', subtasks_json: '[]', user_id: 'user-1', family_id: 'fam-1'
+          }]))
+          .mockReturnValueOnce(createSelectChain([])) // duplicate check in spawnNextRecurringTask
+          .mockReturnValueOnce(createSelectChain([ // visibleTasks MIT check for 2026-12-02
+            { id: 'n1', is_mit: 1, status: 'pending', due_date: '2026-12-02' },
+            { id: 'n2', is_mit: 1, status: 'pending', due_date: '2026-12-02' },
+            { id: 'n3', is_mit: 1, status: 'pending', due_date: '2026-12-02' }
+          ]));
+        mockUpdate.mockReturnValueOnce(createUpdateChain());
+        const insertChain = createInsertChain();
+        mockInsert.mockReturnValueOnce(insertChain);
 
-      const completeRes = await postTasks(new Request('http://localhost/api/tasks', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'toggle_complete', task_id: 'rec-mit' })
-      }));
-      expect(completeRes.status).toBe(200);
-      expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({
-        due_date: '2026-12-02',
-        is_mit: 0
-      }));
+        const completeRes = await postTasks(new Request('http://localhost/api/tasks', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'toggle_complete', task_id: 'rec-mit' })
+        }));
+        expect(completeRes.status).toBe(200);
+        expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({
+          due_date: '2026-12-02',
+          is_mit: 0
+        }));
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('import_cross_module çift tıklamada mükerrer görev oluşturmamalıdır (idempotency)', async () => {
@@ -3247,6 +3259,69 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
           focus_planned_minutes: 25,
           focus_logged_minutes: 5
         }));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('Gecikmiş günlük rutin tamamlandığında bugüne açılmalı (sahte geçmiş kopya üretmemeli) ve atlandığında yarına değil bugüne taşınmalıdır', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-04T13:00:00.000Z'));
+      try {
+        vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', family_id: 'fam-1' } as any);
+
+        // 1. 3 gün gecikmiş (2026-12-01) günlük görev tamamlandığında sonraki vade geçmişe (2026-12-02) değil bugüne (2026-12-04) açılmalı
+        mockSelect
+          .mockReturnValueOnce(createSelectChain([{
+            id: 't-over-1',
+            title: 'Günlük Rapor',
+            status: 'pending',
+            priority: 'medium',
+            pillar: 'career',
+            is_mit: 0,
+            due_date: '2026-12-01',
+            recurrence: 'daily',
+            recurrence_count: 0,
+            subtasks_json: '[]',
+            is_family_shared: 0,
+            user_id: 'user-1',
+            family_id: 'fam-1'
+          }]))
+          .mockReturnValueOnce(createSelectChain([])); // duplicate check
+        mockUpdate.mockReturnValueOnce(createUpdateChain());
+        const insertChain = createInsertChain();
+        mockInsert.mockReturnValueOnce(insertChain);
+
+        const completeRes = await postTasks(new Request('http://localhost/api/tasks', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'toggle_complete', task_id: 't-over-1' })
+        }));
+        const completeJson = await completeRes.json();
+        expect(completeRes.status).toBe(200);
+        expect(completeJson.data.spawned_next_task?.due_date).toBe('2026-12-04');
+        expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ due_date: '2026-12-04' }));
+
+        // 2. Dünkü (2026-12-03) gecikmiş günlük görev atlandığında (skip_occurrence) yarına (2026-12-05) değil bugüne (2026-12-04) taşınmalı
+        mockSelect.mockReturnValueOnce(createSelectChain([{
+          id: 't-over-2',
+          title: 'Günlük Okuma',
+          status: 'pending',
+          is_mit: 0,
+          due_date: '2026-12-03',
+          recurrence: 'daily',
+          subtasks_json: '[]',
+          user_id: 'user-1',
+          family_id: 'fam-1'
+        }]));
+        const skipUpdateChain = createUpdateChain();
+        mockUpdate.mockReturnValueOnce(skipUpdateChain);
+
+        const skipRes = await postTasks(new Request('http://localhost/api/tasks', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'skip_occurrence', task_id: 't-over-2' })
+        }));
+        expect(skipRes.status).toBe(200);
+        expect(skipUpdateChain.set).toHaveBeenCalledWith(expect.objectContaining({ due_date: '2026-12-04' }));
       } finally {
         vi.useRealTimers();
       }
