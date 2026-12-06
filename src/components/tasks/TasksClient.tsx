@@ -304,8 +304,9 @@ export default function TasksClient({
       });
       const json = await res.json();
       if (json.success) {
-        setPendingDeleteIds(prev => prev.filter(id => id !== taskId));
+        setTasks(prev => prev.filter(t => t.id !== taskId));
         await syncTasks();
+        setPendingDeleteIds(prev => prev.filter(id => id !== taskId));
       } else {
         setPendingDeleteIds(prev => prev.filter(id => id !== taskId));
         showToast(json.error || 'Görev silinemedi.');
