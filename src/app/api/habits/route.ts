@@ -83,7 +83,7 @@ export async function POST(req: Request) {
       const frequencyType = ['daily', 'specific_days', 'flexible_weekly'].includes(body.frequency_type) ? body.frequency_type : 'daily';
       const weeklyTarget = Math.max(1, Math.min(7, parseInt(body.weekly_target_count, 10) || (frequencyType === 'flexible_weekly' ? 3 : 7)));
       const timeOfDay = ['morning', 'afternoon', 'evening', 'all_day'].includes(body.time_of_day) ? body.time_of_day : 'all_day';
-      const linkedModule = ['reading', 'workout', 'water'].includes(body.linked_module) ? body.linked_module : null;
+      const linkedModule = ['reading', 'workout', 'water', 'calorie_limit'].includes(body.linked_module) ? body.linked_module : null;
       const daysJson = Array.isArray(body.frequency_days) ? JSON.stringify(body.frequency_days) : '[]';
 
       const id = `hab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

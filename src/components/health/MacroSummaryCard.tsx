@@ -103,7 +103,9 @@ export default function MacroSummaryCard({
   const circumference = normalizedRadius * 2 * Math.PI;
   const calPercent = Math.min(100, Math.max(0, percentages.calories || 0));
   const strokeDashoffset = circumference - (calPercent / 100) * circumference;
-  const remainingCalories = Math.max(0, targets.calories - consumed.calories);
+  const isOverCalorieLimit = targets.calories > 0 && consumed.calories > targets.calories;
+  const overCalories = isOverCalorieLimit ? Math.round(consumed.calories - targets.calories) : 0;
+  const remainingCalories = Math.max(0, Math.round(targets.calories - consumed.calories));
 
   // Öğünleri kategorilere ayır
   const groupedMeals: Record<string, MealItem[]> = {
@@ -274,8 +276,8 @@ export default function MacroSummaryCard({
           >
             <defs>
               <linearGradient id="calorieRingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#F43F5E" />
-                <stop offset="100%" stopColor="#FB7185" />
+                <stop offset="0%" stopColor={isOverCalorieLimit ? '#EF4444' : '#10B981'} />
+                <stop offset="100%" stopColor={isOverCalorieLimit ? '#DC2626' : '#34D399'} />
               </linearGradient>
             </defs>
 
@@ -332,11 +334,11 @@ export default function MacroSummaryCard({
               style={{
                 fontSize: '9px',
                 fontWeight: 800,
-                color: calPercent >= 100 ? '#10B981' : '#F43F5E',
+                color: isOverCalorieLimit ? '#EF4444' : '#10B981',
                 marginTop: '2px'
               }}
             >
-              %{calPercent}
+              {isOverCalorieLimit ? `+${overCalories} aşıldı` : `${remainingCalories} kaldı`}
             </span>
           </div>
         </div>
@@ -416,6 +418,27 @@ export default function MacroSummaryCard({
           </div>
         </div>
       </div>
+
+      {isOverCalorieLimit && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            padding: '8px 12px',
+            borderRadius: 'var(--radius-md)',
+            background: 'rgba(239, 68, 68, 0.1)',
+            border: '1px solid rgba(239, 68, 68, 0.3)',
+            color: '#EF4444',
+            fontSize: '12px',
+            fontWeight: 800
+          }}
+        >
+          <span>⚠️ Günlük kalori limiti aşıldı</span>
+          <span className="tabular-nums">+{overCalories} kcal</span>
+        </div>
+      )}
 
       {/* 4. Günlük Su Takip Bandı (Sky Blue) */}
       <div

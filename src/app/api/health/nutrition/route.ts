@@ -298,6 +298,7 @@ export async function POST(req: Request) {
         protein_g,
         carbs_g,
         fat_g,
+        date: data.date || today,
         userId: user.id,
         familyId
       });
@@ -330,7 +331,24 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ success: false, error: 'Öğün ID gereklidir.' }, { status: 400 });
     }
 
+    const mealToDelete = (
+      await db
+        .select({ date: nutritionMeals.date })
+        .from(nutritionMeals)
+        .where(and(eq(nutritionMeals.id, id), eq(nutritionMeals.user_id, user.id)))
+        .limit(1)
+    )[0];
+
     await deleteUserMealSafely(id, user.id);
+
+    try {
+      const { eventBus, EVENTS } = await import('@/lib/events');
+      await eventBus.emit(EVENTS.DIET_MEAL_RECORDED, {
+        user_id: user.id,
+        family_id: user.family_id,
+        date: mealToDelete?.date
+      });
+    } catch {}
 
     return NextResponse.json({
       success: true,

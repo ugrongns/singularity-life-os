@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   FileText,
   Sparkles,
@@ -17,6 +17,31 @@ import {
   Square,
   Copy
 } from 'lucide-react';
+
+type MealCategory = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+type MealTabFilter = 'all' | MealCategory;
+
+const MEAL_TABS: Array<{ key: MealTabFilter; label: string; emoji: string }> = [
+  { key: 'all', label: 'Tümü', emoji: '📋' },
+  { key: 'breakfast', label: 'Kahvaltı', emoji: '🌅' },
+  { key: 'lunch', label: 'Öğle', emoji: '☀️' },
+  { key: 'dinner', label: 'Akşam', emoji: '🌙' },
+  { key: 'snack', label: 'Ara Öğün', emoji: '🍎' }
+];
+
+const MEAL_TYPE_LABELS: Record<MealCategory, string> = {
+  breakfast: 'Kahvaltı',
+  lunch: 'Öğle Yemeği',
+  dinner: 'Akşam Yemeği',
+  snack: 'Ara Öğün'
+};
+
+function normalizeMealType(value?: string | null): MealCategory {
+  if (value === 'breakfast' || value === 'lunch' || value === 'dinner' || value === 'snack') {
+    return value;
+  }
+  return 'snack';
+}
 
 interface DietOption {
   id: string;
@@ -41,6 +66,8 @@ interface DietModalProps {
 export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: DietModalProps) {
   const [options, setOptions] = useState<DietOption[]>([]);
   const [selectedOption, setSelectedOption] = useState<DietOption | null>(null);
+  const [activeMealTab, setActiveMealTab] = useState<MealTabFilter>('all');
+  const [applyMealType, setApplyMealType] = useState<MealCategory>('breakfast');
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAddingToShopping, setIsAddingToShopping] = useState(false);
@@ -65,49 +92,78 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
   const [isParsingAI, setIsParsingAI] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  const fetchOptions = async () => {
+  const selectOptionWithDefaults = useCallback((opt: DietOption | null) => {
+    setSelectedOption(opt);
+    if (!opt) {
+      setCheckedItems({});
+      return;
+    }
+    setApplyMealType(normalizeMealType(opt.meal_type));
+    const initialCheck: Record<string, boolean> = {};
+    opt.checklist?.forEach((item: string) => {
+      initialCheck[item] = true;
+    });
+    setCheckedItems(initialCheck);
+  }, []);
+
+  const fetchOptions = useCallback(async (preferredTab: MealTabFilter = 'all') => {
     setIsLoading(true);
     try {
       const res = await fetch('/api/health/diet');
       const json = await res.json();
       if (json.success && json.data) {
-        setOptions(json.data);
-        if (json.data.length > 0) {
-          const defaultOpt = json.data[0];
-          setSelectedOption(defaultOpt);
-          const initialCheck: Record<string, boolean> = {};
-          defaultOpt?.checklist?.forEach((item: string) => {
-            initialCheck[item] = true;
-          });
-          setCheckedItems(initialCheck);
-        } else {
-          setSelectedOption(null);
-          setCheckedItems({});
-        }
+        const fetched: DietOption[] = json.data;
+        setOptions(fetched);
+        const scoped =
+          preferredTab === 'all'
+            ? fetched
+            : fetched.filter(o => normalizeMealType(o.meal_type) === preferredTab);
+        selectOptionWithDefaults(scoped[0] ?? null);
       }
     } catch (err) {
       console.error('Diyet menüleri yüklenemedi:', err);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [selectOptionWithDefaults]);
 
   useEffect(() => {
     if (isOpen) {
       setViewMode('list');
-      fetchOptions();
+      setActiveMealTab('all');
+      fetchOptions('all');
     }
-  }, [isOpen]);
+  }, [isOpen, fetchOptions]);
 
   if (!isOpen) return null;
 
+  const filteredOptions =
+    activeMealTab === 'all'
+      ? options
+      : options.filter(opt => normalizeMealType(opt.meal_type) === activeMealTab);
+
+  const mealCounts: Record<MealTabFilter, number> = {
+    all: options.length,
+    breakfast: options.filter(o => normalizeMealType(o.meal_type) === 'breakfast').length,
+    lunch: options.filter(o => normalizeMealType(o.meal_type) === 'lunch').length,
+    dinner: options.filter(o => normalizeMealType(o.meal_type) === 'dinner').length,
+    snack: options.filter(o => normalizeMealType(o.meal_type) === 'snack').length
+  };
+
+  const handleSelectMealTab = (tab: MealTabFilter) => {
+    setActiveMealTab(tab);
+    const scoped =
+      tab === 'all'
+        ? options
+        : options.filter(opt => normalizeMealType(opt.meal_type) === tab);
+    if (selectedOption && scoped.some(o => o.id === selectedOption.id)) {
+      return;
+    }
+    selectOptionWithDefaults(scoped[0] ?? null);
+  };
+
   const handleSelectOption = (opt: DietOption) => {
-    setSelectedOption(opt);
-    const initialCheck: Record<string, boolean> = {};
-    opt.checklist?.forEach(item => {
-      initialCheck[item] = true;
-    });
-    setCheckedItems(initialCheck);
+    selectOptionWithDefaults(opt);
   };
 
   const toggleCheck = (item: string) => {
@@ -126,7 +182,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
           option_id: selectedOption.id,
           member_id: memberId || undefined,
           custom_title: selectedOption.title,
-          meal_type: selectedOption.meal_type,
+          meal_type: applyMealType,
           calories: selectedOption.calories,
           protein_g: selectedOption.protein_g,
           carbs_g: selectedOption.carbs_g,
@@ -147,10 +203,10 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
     }
   };
 
-  const handleOpenCreate = () => {
+  const handleOpenCreate = (presetMealType?: MealCategory) => {
     setEditingId(null);
     setFormTitle('');
-    setFormMealType('breakfast');
+    setFormMealType(presetMealType ?? (activeMealTab !== 'all' ? activeMealTab : 'breakfast'));
     setFormDescription('');
     setFormChecklistText('');
     setFormCalories('');
@@ -187,7 +243,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
       const json = await res.json();
       if (json.success) {
         onSuccess(`🗑️ "${title}" menüsü silindi.`);
-        fetchOptions();
+        fetchOptions(activeMealTab);
       } else {
         alert(json.error || 'Menü silinemedi.');
       }
@@ -279,8 +335,10 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
         const json = await res.json();
         if (json.success) {
           onSuccess('✅ Yeni diyet menüsü başarıyla eklendi!');
+          const nextTab: MealTabFilter = activeMealTab === 'all' ? 'all' : formMealType;
+          setActiveMealTab(nextTab);
           setViewMode('list');
-          fetchOptions();
+          fetchOptions(nextTab);
         } else {
           alert(json.error || 'Menü kaydedilemedi.');
         }
@@ -303,8 +361,10 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
         const json = await res.json();
         if (json.success) {
           onSuccess('✅ Diyet menüsü güncellendi!');
+          const nextTab: MealTabFilter = activeMealTab === 'all' ? 'all' : formMealType;
+          setActiveMealTab(nextTab);
           setViewMode('list');
-          fetchOptions();
+          fetchOptions(nextTab);
         } else {
           alert(json.error || 'Güncelleme başarısız.');
         }
@@ -375,7 +435,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
               <button
                 type="button"
                 className="btn-primary"
-                onClick={handleOpenCreate}
+                onClick={() => handleOpenCreate()}
                 style={{ width: 'auto', marginTop: 0, padding: '7px 14px', fontSize: '12px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap' }}
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -445,15 +505,99 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                   <button
                     type="button"
                     className="btn-primary"
-                    onClick={handleOpenCreate}
+                    onClick={() => handleOpenCreate()}
                     style={{ padding: '8px 16px', fontSize: '12px', fontWeight: 800 }}
                   >
                     ✨ İlk Menüyü AI ile Ekle
                   </button>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {options.map(opt => {
+                <>
+                  {/* Kategori Sekmeleri */}
+                  <div
+                    role="tablist"
+                    aria-label="Öğün Kategorileri"
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '6px'
+                    }}
+                  >
+                    {MEAL_TABS.map(tab => {
+                      const isActive = activeMealTab === tab.key;
+                      const count = mealCounts[tab.key];
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => handleSelectMealTab(tab.key)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '6px 10px',
+                            borderRadius: '999px',
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            border: isActive ? '1px solid #6366F1' : '1px solid var(--border)',
+                            background: isActive ? 'rgba(99, 102, 241, 0.14)' : 'var(--surface-subtle)',
+                            color: isActive ? '#6366F1' : 'var(--text-muted)',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          <span>{tab.emoji}</span>
+                          <span>{tab.label}</span>
+                          <span
+                            className="tabular-nums"
+                            style={{
+                              fontSize: '10px',
+                              fontWeight: 800,
+                              padding: '1px 5px',
+                              borderRadius: '999px',
+                              background: isActive ? '#6366F1' : 'var(--surface)',
+                              color: isActive ? '#FFFFFF' : 'var(--text-muted)'
+                            }}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {filteredOptions.length === 0 ? (
+                    <div
+                      style={{
+                        textAlign: 'center',
+                        padding: '24px 16px',
+                        background: 'var(--surface-subtle)',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px dashed var(--border)'
+                      }}
+                    >
+                      <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--text-main)' }}>
+                        {activeMealTab !== 'all'
+                          ? `${MEAL_TYPE_LABELS[activeMealTab]} kategorisinde henüz kayıtlı menü yok`
+                          : 'Kayıtlı menü bulunamadı'}
+                      </div>
+                      <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '4px auto 12px' }}>
+                        Bu kategoriye özel yeni bir alternatif ekleyebilirsiniz.
+                      </p>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => handleOpenCreate(activeMealTab !== 'all' ? activeMealTab : 'breakfast')}
+                        style={{ width: 'auto', marginTop: 0, padding: '7px 14px', fontSize: '12px', fontWeight: 800 }}
+                      >
+                        + {activeMealTab !== 'all' ? `${MEAL_TYPE_LABELS[activeMealTab]} Menüsü Ekle` : 'Yeni Menü Ekle'}
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {filteredOptions.map(opt => {
                     const isSelected = selectedOption?.id === opt.id;
                     return (
                       <div
@@ -526,9 +670,11 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                           </div>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                    </div>
+                  )}
+                </>
               )}
 
               {/* Seçilen Menü Kontrol Listesi (Checklist) */}
@@ -568,6 +714,47 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
               {/* Alt Butonlar */}
               {selectedOption && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {/* Uygulama Anında Öğün Kategorisi Seçici */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      padding: '8px 12px',
+                      borderRadius: 'var(--radius-md)',
+                      background: 'var(--surface-subtle)',
+                      border: '1px solid var(--border)'
+                    }}
+                  >
+                    <label
+                      htmlFor="diet-apply-meal-type"
+                      style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}
+                    >
+                      İşlenecek Öğün:
+                    </label>
+                    <select
+                      id="diet-apply-meal-type"
+                      value={applyMealType}
+                      onChange={e => setApplyMealType(e.target.value as MealCategory)}
+                      style={{
+                        height: '30px',
+                        padding: '0 8px',
+                        borderRadius: '6px',
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface)',
+                        color: 'var(--text-main)',
+                        fontSize: '12px',
+                        fontWeight: 700
+                      }}
+                    >
+                      <option value="breakfast">🌅 Kahvaltı</option>
+                      <option value="lunch">☀️ Öğle Yemeği</option>
+                      <option value="dinner">🌙 Akşam Yemeği</option>
+                      <option value="snack">🍎 Ara Öğün</option>
+                    </select>
+                  </div>
+
                   <button
                     type="button"
                     className="btn-primary"

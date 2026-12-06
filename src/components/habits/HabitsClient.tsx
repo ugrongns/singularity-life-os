@@ -43,6 +43,18 @@ export default function HabitsClient() {
   // Detay Matris Modalı
   const [detailHabit, setDetailHabit] = useState<HabitItem | null>(null);
 
+const NUMERIC_UNIT_PRESETS = [
+  { value: 'kcal', label: 'Kalori (kcal)' },
+  { value: 'sayfa', label: 'Sayfa' },
+  { value: 'bardak', label: 'Bardak' },
+  { value: 'ml', label: 'Mililitre (ml)' },
+  { value: 'adım', label: 'Adım' },
+  { value: 'set', label: 'Set' },
+  { value: 'tekrar', label: 'Tekrar' },
+  { value: 'km', label: 'Kilometre (km)' },
+  { value: 'kez', label: 'Kez' }
+] as const;
+
   // Yeni Alışkanlık Modalı
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -51,7 +63,8 @@ export default function HabitsClient() {
   const [icon, setIcon] = useState('check');
   const [targetType, setTargetType] = useState<'boolean' | 'numeric' | 'timer'>('boolean');
   const [targetValue, setTargetValue] = useState('1');
-  const [unitLabel, setUnitLabel] = useState('kez');
+  const [unitPreset, setUnitPreset] = useState<string>('sayfa');
+  const [customUnitLabel, setCustomUnitLabel] = useState('');
   const [frequencyType, setFrequencyType] = useState<'daily' | 'flexible_weekly' | 'specific_days'>('daily');
   const [weeklyTargetCount, setWeeklyTargetCount] = useState('3');
   const [selectedDays, setSelectedDays] = useState<number[]>([1, 3, 5]);
@@ -129,6 +142,14 @@ export default function HabitsClient() {
     e.preventDefault();
     if (!title.trim() || submitting) return;
     setSubmitting(true);
+    const resolvedUnitLabel =
+      targetType === 'timer'
+        ? 'dk'
+        : targetType === 'numeric'
+        ? unitPreset === '__custom__'
+          ? customUnitLabel.trim() || 'kez'
+          : unitPreset
+        : 'kez';
     try {
       const res = await fetch('/api/habits', {
         method: 'POST',
@@ -141,7 +162,7 @@ export default function HabitsClient() {
           icon,
           target_type: targetType,
           target_value: targetType === 'boolean' ? 1 : Number(targetValue) || 1,
-          unit_label: unitLabel,
+          unit_label: resolvedUnitLabel,
           frequency_type: frequencyType,
           weekly_target_count: Number(weeklyTargetCount) || 3,
           frequency_days: selectedDays,
@@ -153,6 +174,7 @@ export default function HabitsClient() {
       if (json.success) {
         setIsCreateOpen(false);
         setTitle('');
+        setCustomUnitLabel('');
         setLinkedModule('');
         showToast(json.message);
         await fetchHabits();
@@ -392,7 +414,7 @@ export default function HabitsClient() {
                               )}
                               {habit.linked_module && (
                                 <span style={{ color: '#3B82F6', fontWeight: 700 }}>
-                                  • Otomatik ({habit.linked_module === 'reading' ? 'Okuma' : habit.linked_module === 'workout' ? 'Spor' : 'Su'})
+                                  • Otomatik ({habit.linked_module === 'reading' ? 'Okuma' : habit.linked_module === 'workout' ? 'Spor' : habit.linked_module === 'calorie_limit' ? 'Kalori Limiti' : 'Su'})
                                 </span>
                               )}
                             </div>
@@ -524,7 +546,20 @@ export default function HabitsClient() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Hedef Tipi</label>
-                  <select value={targetType} onChange={e => setTargetType(e.target.value as any)} className="input" style={{ width: '100%' }}>
+                  <select
+                    value={targetType}
+                    onChange={e => {
+                      const next = e.target.value as 'boolean' | 'numeric' | 'timer';
+                      setTargetType(next);
+                      if (next === 'timer' && (!targetValue || targetValue === '1')) {
+                        setTargetValue('30');
+                      } else if (next === 'numeric' && (!targetValue || targetValue === '1')) {
+                        setTargetValue('10');
+                      }
+                    }}
+                    className="input"
+                    style={{ width: '100%' }}
+                  >
                     <option value="boolean">Evet / Hayır</option>
                     <option value="numeric">Sayısal Sayaç</option>
                     <option value="timer">Süre Hedefli (dk)</option>
@@ -541,16 +576,68 @@ export default function HabitsClient() {
                 </div>
               </div>
 
-              {targetType !== 'boolean' && (
+              {targetType === 'timer' && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <div>
-                    <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Günlük Hedef Değer</label>
+                    <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Günlük Hedef Süre</label>
                     <input type="number" min="1" value={targetValue} onChange={e => setTargetValue(e.target.value)} className="input" style={{ width: '100%' }} />
                   </div>
                   <div>
                     <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Birim</label>
-                    <input type="text" value={unitLabel} onChange={e => setUnitLabel(e.target.value)} placeholder="dk, adım, sayfa" className="input" style={{ width: '100%' }} />
+                    <div
+                      className="input"
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        color: 'var(--text-muted)',
+                        background: 'var(--surface-subtle)',
+                        fontWeight: 700,
+                        cursor: 'default'
+                      }}
+                    >
+                      dk (Otomatik)
+                    </div>
                   </div>
+                </div>
+              )}
+
+              {targetType === 'numeric' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Günlük Hedef Değer</label>
+                      <input type="number" min="1" value={targetValue} onChange={e => setTargetValue(e.target.value)} className="input" style={{ width: '100%' }} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Birim</label>
+                      <select
+                        value={unitPreset}
+                        onChange={e => setUnitPreset(e.target.value)}
+                        className="input"
+                        style={{ width: '100%' }}
+                      >
+                        {NUMERIC_UNIT_PRESETS.map(u => (
+                          <option key={u.value} value={u.value}>{u.label}</option>
+                        ))}
+                        <option value="__custom__">Diğer (Özel)...</option>
+                      </select>
+                    </div>
+                  </div>
+                  {unitPreset === '__custom__' && (
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Özel Birim Adı</label>
+                      <input
+                        type="text"
+                        required
+                        value={customUnitLabel}
+                        onChange={e => setCustomUnitLabel(e.target.value)}
+                        placeholder="Örn. kelime, soru, litre"
+                        className="input"
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -604,10 +691,16 @@ export default function HabitsClient() {
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>EventBus Otomatik Tamamlama Köprüsü</label>
                 <select value={linkedModule} onChange={e => setLinkedModule(e.target.value)} className="input" style={{ width: '100%' }}>
                   <option value="">Manuel Tamamlama</option>
+                  <option value="calorie_limit">🥗 Günlük Kalori Limitinin Altında Kal</option>
                   <option value="reading">📚 Kitap Okuma Seansı Kaydedilince Otomatik İşaretle</option>
                   <option value="workout">🏋️ Antrenman Kaydedilince Otomatik İşaretle</option>
                   <option value="water">💧 Günlük Su Hedefine Ulaşılınca Otomatik İşaretle</option>
                 </select>
+                {linkedModule === 'calorie_limit' && (
+                  <p style={{ margin: '6px 0 0', fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                    Öğün kaydettikçe otomatik kontrol edilir: limitin altındaysan tamamlandı işaretlenir, aşarsan geri alınır. Üst limit olarak <strong>Sayısal Sayaç + kcal</strong> değerini (veya Evet/Hayır seçersen Sağlık profilindeki günlük kalori hedefini) kullanır.
+                  </p>
+                )}
               </div>
 
               <div>

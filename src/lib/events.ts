@@ -273,14 +273,16 @@ eventBus.subscribe(EVENTS.DIET_MEAL_RECORDED, async (data: any) => {
     const familyId = data.family_id || data.familyId;
     if (!userId && !familyId) return;
 
-    const today = getTodayTurkeyDate();
+    const targetDate = data?.date && /^\d{4}-\d{2}-\d{2}$/.test(String(data.date))
+      ? String(data.date)
+      : getTodayTurkeyDate();
     const mealFilter = familyId
       ? (userId ? or(eq(nutritionMeals.family_id, familyId), eq(nutritionMeals.user_id, userId)) : eq(nutritionMeals.family_id, familyId))
       : eq(nutritionMeals.user_id, userId!);
 
     const todayMeals = await db.select().from(nutritionMeals).where(
       and(
-        eq(nutritionMeals.date, today),
+        eq(nutritionMeals.date, targetDate),
         mealFilter
       )
     );
@@ -296,6 +298,7 @@ eventBus.subscribe(EVENTS.DIET_MEAL_RECORDED, async (data: any) => {
     const calPercent = Math.round((totalCal / targetCal) * 100);
 
     console.log(`[EventBus] 🥗 Günlük beslenme güncellendi: ${totalCal}/${targetCal} kcal (%${calPercent}) - Protein: ${totalPro}g`);
+    await syncCalorieLimitHabits(userId, targetDate, totalCal, todayMeals.length, targetCal);
   } catch (err) {
     console.error('[EventBus Error - DIET_MEAL_RECORDED]:', err);
   }
@@ -366,6 +369,70 @@ async function autoCompleteLinkedHabits(
     }
   } catch (err) {
     console.error(`[EventBus Error - Habit AutoComplete ${linkedModule}]:`, err);
+  }
+}
+
+// 6. Kalori Üst Limiti (Diyet) Alışkanlık Senkronizasyonu:
+// En az 1 öğün girildiyse ve günlük toplam kalori limitin altındaysa otomatik tamamlar; limit aşılırsa geri alır.
+async function syncCalorieLimitHabits(
+  userId: string | undefined,
+  dateStr: string,
+  totalCalories: number,
+  mealCount: number,
+  profileCalorieTarget: number
+) {
+  if (!userId) return;
+  try {
+    await initDatabase();
+    const linkedHabits = await db
+      .select()
+      .from(habits)
+      .where(and(eq(habits.user_id, userId), eq(habits.linked_module, 'calorie_limit'), eq(habits.is_archived, 0)));
+
+    if (!Array.isArray(linkedHabits) || linkedHabits.length === 0) return;
+    const now = new Date().toISOString();
+    const roundedCal = Math.max(0, Math.round(totalCalories));
+
+    for (const h of linkedHabits) {
+      if (!h || h.linked_module !== 'calorie_limit') continue;
+      const limit =
+        h.target_type === 'numeric' && Number(h.target_value) > 100
+          ? Number(h.target_value)
+          : profileCalorieTarget;
+      const isWithinLimit = mealCount > 0 && roundedCal <= limit;
+
+      const existing = (
+        await db
+          .select()
+          .from(habitLogs)
+          .where(and(eq(habitLogs.habit_id, h.id), eq(habitLogs.date, dateStr)))
+          .limit(1)
+      )[0];
+
+      if (existing) {
+        await db
+          .update(habitLogs)
+          .set({
+            is_completed: isWithinLimit ? 1 : 0,
+            value: h.target_type === 'numeric' ? roundedCal : (isWithinLimit ? 1 : 0),
+            updated_at: now
+          })
+          .where(eq(habitLogs.id, existing.id));
+      } else if (isWithinLimit) {
+        await db.insert(habitLogs).values({
+          id: `hlog-cal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          habit_id: h.id,
+          user_id: userId,
+          date: dateStr,
+          value: h.target_type === 'numeric' ? roundedCal : 1,
+          is_completed: 1,
+          created_at: now,
+          updated_at: now
+        });
+      }
+    }
+  } catch (err) {
+    console.error('[EventBus Error - Habit Calorie Limit Sync]:', err);
   }
 }
 
