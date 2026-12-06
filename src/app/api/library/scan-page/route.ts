@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
+import { RESILIENT_GEMINI_MODELS, buildGeminiGenerationConfig } from '@/lib/ai-vision';
 
 export const maxDuration = 60;
 
@@ -41,30 +42,30 @@ Görüntüde okunabilir kitap sayfası yoksa line_word_counts dizisini boş [] d
 SADECE şu geçerli JSON formatında yanıt ver:
 {"line_word_counts":[10,12,11],"first_five_words":"örnek ilk beş kelime","unreadable_count":0}`;
 
-    const MODELS = [
-      { name: 'gemini-flash-lite-latest', supportsThinkingConfig: false },
-      { name: 'gemini-3.5-flash-lite', supportsThinkingConfig: false },
-      { name: 'gemini-3-flash-preview', supportsThinkingConfig: true },
-      { name: 'gemini-flash-latest', supportsThinkingConfig: false }
-    ];
+    const MODELS = RESILIENT_GEMINI_MODELS;
+    const MAX_TOTAL_MS = 45000;
+    const PER_CALL_TIMEOUT_MS = 12000;
+    const startedAt = Date.now();
     let lastError = 'Yapay Zekâ Görsel OCR servisine erişilemedi.';
 
-    for (const model of MODELS) {
-      const modelName = model.name;
+    for (const modelName of MODELS) {
+      const remainingBeforeFirst = MAX_TOTAL_MS - (Date.now() - startedAt);
+      if (remainingBeforeFirst < 2500) {
+        lastError = 'Sayfa analizi toplam süre bütçesini aştı. Lütfen sayfayı daha net ve düz çekerek tekrar deneyin.';
+        break;
+      }
+
       try {
-        const generationConfig: Record<string, any> = {
+        const generationConfig = buildGeminiGenerationConfig(modelName, {
           temperature: 0.0
-        };
-        if (model.supportsThinkingConfig) {
-          generationConfig.thinkingConfig = { thinkingBudget: 0 };
-        }
+        });
 
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
 
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(Math.min(PER_CALL_TIMEOUT_MS, remainingBeforeFirst)),
           body: JSON.stringify({
             contents: [
               {
@@ -147,19 +148,22 @@ SADECE şu geçerli JSON formatında yanıt ver:
         }
 
         // RECITATION (Telif Koruması) veya boş içerik döndüğünde telif dostu satır bazlı kelime sayımı fallback'i çalıştır
+        const remainingBeforeSecond = MAX_TOTAL_MS - (Date.now() - startedAt);
+        if (remainingBeforeSecond < 2500) {
+          lastError = 'Sayfa analizi zaman aşımına yaklaştı. Lütfen sayfayı biraz daha dik ve net çekerek tekrar deneyin.';
+          break;
+        }
+
         console.warn(`[AI Vision Page Scan ${modelName}] Verbatim empty (finishReason: ${finishReason || 'NONE'}), trying non-verbatim line counter...`);
-        const countConfig: Record<string, any> = {
+        const countConfig = buildGeminiGenerationConfig(modelName, {
           temperature: 0.0,
           responseMimeType: 'application/json'
-        };
-        if (model.supportsThinkingConfig) {
-          countConfig.thinkingConfig = { thinkingBudget: 0 };
-        }
+        });
 
         const countRes = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(Math.min(PER_CALL_TIMEOUT_MS, remainingBeforeSecond)),
           body: JSON.stringify({
             contents: [
               {

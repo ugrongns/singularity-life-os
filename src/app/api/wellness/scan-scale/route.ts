@@ -1,13 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
+import { generateGeminiContent } from '@/lib/ai-vision';
 
-const SCALE_MODELS = [
-  'gemini-flash-lite-latest',
-  'gemini-3.5-flash-lite',
-  'gemini-3-flash-preview',
-  'gemini-3.5-flash',
-  'gemini-flash-latest'
-];
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   try {
@@ -69,54 +64,33 @@ Kurallar:
 
     const cleanBase64 = image_base64.replace(/^data:image\/\w+;base64,/, '');
 
-    let jsonResult: any = null;
-    let lastError: string | null = null;
-
-    // Dayanıklı model zinciri (gemini-2.5-flash -> gemini-2.0-flash -> gemini-1.5-flash)
-    for (const model of SCALE_MODELS) {
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: promptText },
-                    {
-                      inlineData: {
-                        mimeType: mime_type,
-                        data: cleanBase64
-                      }
-                    }
-                  ]
-                }
-              ],
-              generationConfig: {
-                temperature: 0.0,
-                responseMimeType: 'application/json'
+    const aiResult = await generateGeminiContent({
+      apiKey,
+      contents: [
+        {
+          parts: [
+            { text: promptText },
+            {
+              inlineData: {
+                mimeType: mime_type,
+                data: cleanBase64
               }
-            })
-          }
-        );
-
-        if (response.ok) {
-          jsonResult = await response.json();
-          break;
-        } else {
-          lastError = await response.text();
-          console.warn(`[Smart Scale OCR] Model ${model} failed:`, response.status, lastError);
+            }
+          ]
         }
-      } catch (err: any) {
-        lastError = err.message;
-        console.warn(`[Smart Scale OCR] Model ${model} network error:`, err);
-      }
-    }
+      ],
+      generationConfig: {
+        temperature: 0.0,
+        responseMimeType: 'application/json'
+      },
+      timeoutMs: 12000,
+      maxTotalMs: 40000,
+      logTag: 'Smart Scale OCR'
+    });
+    const jsonResult = aiResult?.json ?? null;
 
     if (!jsonResult || jsonResult.error) {
-      console.warn('[Smart Scale OCR Error]', jsonResult?.error || lastError);
+      console.warn('[Smart Scale OCR Error]', jsonResult?.error || 'Tüm modeller yanıt vermedi');
       return NextResponse.json({ success: false, error: 'Tartı verileri okunamadı. Lütfen tekrar deneyin.' }, { status: 500 });
     }
 

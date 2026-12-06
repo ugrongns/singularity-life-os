@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { parseBookCoverOrISBNImage } from '@/lib/ai-vision';
+import { parseBookCoverOrISBNImage, RESILIENT_GEMINI_MODELS, buildGeminiGenerationConfig } from '@/lib/ai-vision';
 import { getAuthUser } from '@/lib/auth';
 import { normalizeBookCategory } from '@/lib/book-categories';
 import { normalizeBookLanguage } from '@/lib/book-languages';
@@ -348,12 +348,7 @@ async function fetchFromKitapsepeti(queryOrIsbn: string): Promise<BookSearchResu
   return null;
 }
 
-const GEMINI_CATALOG_MODELS = [
-  { name: 'gemini-flash-lite-latest', supportsThinkingConfig: false },
-  { name: 'gemini-3.5-flash-lite', supportsThinkingConfig: false },
-  { name: 'gemini-3-flash-preview', supportsThinkingConfig: true },
-  { name: 'gemini-flash-latest', supportsThinkingConfig: false }
-];
+const GEMINI_CATALOG_MODELS = RESILIENT_GEMINI_MODELS;
 
 function cleanMetadataField(raw: unknown, placeholderPattern?: RegExp): string {
   if (typeof raw !== 'string') return '';
@@ -376,23 +371,24 @@ async function queryGeminiBookMetadata(
   if (!apiKey) return null;
 
   let searchAvailable = true;
-  const attempts: Array<{ model: (typeof GEMINI_CATALOG_MODELS)[number]; withSearch: boolean }> = [
-    ...GEMINI_CATALOG_MODELS.map(model => ({ model, withSearch: true })),
+  const startedAt = Date.now();
+  const MAX_TOTAL_MS = 38000;
+  const attempts: Array<{ modelName: string; withSearch: boolean }> = [
+    ...GEMINI_CATALOG_MODELS.map(modelName => ({ modelName, withSearch: true })),
     ...(defaults.allowUnsearchedFallback !== false
-      ? GEMINI_CATALOG_MODELS.map(model => ({ model, withSearch: false }))
+      ? GEMINI_CATALOG_MODELS.map(modelName => ({ modelName, withSearch: false }))
       : [])
   ];
 
-  for (const { model, withSearch } of attempts) {
+  for (const { modelName, withSearch } of attempts) {
     if (withSearch && !searchAvailable) continue;
-    const modelName = model.name;
+    const remaining = MAX_TOTAL_MS - (Date.now() - startedAt);
+    if (remaining < 2500) break;
+
     try {
-      const generationConfig: Record<string, any> = {
+      const generationConfig = buildGeminiGenerationConfig(modelName, {
         temperature: 0.0
-      };
-      if (model.supportsThinkingConfig) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
+      });
       const body: any = {
         contents: [{ parts: [{ text: promptText }] }],
         generationConfig
@@ -407,7 +403,7 @@ async function queryGeminiBookMetadata(
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(14000)
+          signal: AbortSignal.timeout(Math.min(12000, remaining))
         }
       );
 

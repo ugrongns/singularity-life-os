@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
-import { RESILIENT_GEMINI_MODELS } from '@/lib/ai-vision';
+import { generateGeminiContent } from '@/lib/ai-vision';
+
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   try {
@@ -47,43 +49,32 @@ SADECE aşağıdaki JSON formatında çıktı üret, başka hiçbir açıklama y
   "fat_g": 18
 }`;
 
-        let jsonResult: any = null;
-
-        for (const modelName of RESILIENT_GEMINI_MODELS) {
-          try {
-            const geminiRes = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [
-                    {
-                      parts: [{ text: promptText }]
-                    }
-                  ],
-                  generationConfig: {
-                    responseMimeType: 'application/json',
-                    temperature: 0.2
-                  }
-                })
-              }
-            );
-
-            if (geminiRes.ok) {
-              jsonResult = await geminiRes.json();
-              break;
+        const aiResult = await generateGeminiContent({
+          apiKey,
+          contents: [
+            {
+              parts: [{ text: promptText }]
             }
-          } catch (mErr) {
-            console.warn(`[Diet Parser] Error calling ${modelName}:`, mErr);
-          }
-        }
+          ],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2
+          },
+          timeoutMs: 12000,
+          maxTotalMs: 36000,
+          logTag: 'Diet Parser'
+        });
+        const jsonResult = aiResult?.json ?? null;
 
         if (jsonResult) {
           const textOutput = jsonResult.candidates?.[0]?.content?.parts?.[0]?.text;
           if (textOutput) {
             const cleanJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
-            const parsed = JSON.parse(cleanJson);
+            const rawParsed = JSON.parse(cleanJson);
+            const parsed = Array.isArray(rawParsed) ? rawParsed[0] : rawParsed;
+            if (!parsed || typeof parsed !== 'object') {
+              throw new Error('Geçersiz AI JSON yanıtı');
+            }
             return NextResponse.json({
               success: true,
               data: {

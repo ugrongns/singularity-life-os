@@ -212,6 +212,17 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
         body: JSON.stringify({ text: rawDietText.trim() })
       });
 
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        setAiError(
+          errJson.error ||
+            (res.status === 504
+              ? 'AI servisi zaman aşımına uğradı. Lütfen tekrar deneyin.'
+              : `AI servisi yanıt vermedi (${res.status}). Lütfen tekrar deneyin.`)
+        );
+        return;
+      }
+
       const json = await res.json();
       if (json.success && json.data) {
         const d = json.data;

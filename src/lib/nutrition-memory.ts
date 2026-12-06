@@ -1,6 +1,6 @@
 import { db } from '@/db';
 import { familyMembers, foodNutrientProfiles, nutritionMealItems, nutritionMeals } from '@/db/schema';
-import { RESILIENT_GEMINI_MODELS } from '@/lib/ai-vision';
+import { RESILIENT_GEMINI_MODELS, buildGeminiGenerationConfig } from '@/lib/ai-vision';
 import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 
 export type NutritionSourceType =
@@ -1336,10 +1336,10 @@ SADECE aşağıdaki JSON formatında yanıt ver:
           signal: AbortSignal.timeout(15000),
           body: JSON.stringify({
             contents: [{ parts: [{ text: promptText }] }],
-            generationConfig: {
+            generationConfig: buildGeminiGenerationConfig(modelName, {
               responseMimeType: 'application/json',
               temperature: 0.1
-            }
+            })
           })
         }
       );

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
 import { foodNutrientProfiles } from '@/db/schema';
 import { getAuthUser } from '@/lib/auth';
-import { RESILIENT_GEMINI_MODELS } from '@/lib/ai-vision';
+import { generateGeminiContent } from '@/lib/ai-vision';
 import { eq, isNull, or } from 'drizzle-orm';
 import { normalizeFoodKey } from '@/lib/nutrition-memory';
 
@@ -956,39 +956,33 @@ SADECE aşağıdaki esnek JSON formatında yanıt ver:
   ]
 }`;
 
-      for (const modelName of RESILIENT_GEMINI_MODELS) {
-        try {
-          const aiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: promptText }] }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
-            })
-          });
+      const aiResult = await generateGeminiContent({
+        apiKey,
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+        timeoutMs: 12000,
+        maxTotalMs: 36000,
+        logTag: 'Nutrition Profile AI'
+      });
 
-          if (aiRes.ok) {
-            const aiData = await aiRes.json();
-            const textOutput = aiData.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (textOutput) {
-              const cleanJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
-              parsed = JSON.parse(cleanJson);
-              if (parsed && (parsed.macros || parsed.categories)) {
-                parsed.portion_g = 100;
-                parsed.source_info = {
-                  type: "ai_grounded",
-                  badge: `🧬 Gemini AI Biyo-Kimya Analizi (${modelName})`,
-                  confidence: 95,
-                  reference: "TÜRKOMP & USDA İndeksi"
-                };
-                break; // Başarılı, döngüden çık
-              }
+      if (aiResult?.json) {
+        try {
+          const textOutput = aiResult.json.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (textOutput) {
+            const cleanJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
+            parsed = JSON.parse(cleanJson);
+            if (parsed && (parsed.macros || parsed.categories)) {
+              parsed.portion_g = 100;
+              parsed.source_info = {
+                type: "ai_grounded",
+                badge: `🧬 Gemini AI Biyo-Kimya Analizi (${aiResult.modelName})`,
+                confidence: 95,
+                reference: "TÜRKOMP & USDA İndeksi"
+              };
             }
-          } else {
-            console.warn(`[Gemini Model ${modelName}] Yanıt başarısız:`, aiRes.status);
           }
         } catch (mErr) {
-          console.warn(`[Gemini Model ${modelName} Error]:`, mErr);
+          console.warn(`[Gemini Model ${aiResult.modelName} Parse Error]:`, mErr);
         }
       }
     }

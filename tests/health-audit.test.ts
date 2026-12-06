@@ -521,7 +521,7 @@ describe('🩺 Sağlık & Beslenme Modülü (!denetle sağlık) Denetim & Regres
         }),
       }) as unknown as typeof fetch;
 
-      expect(RESILIENT_GEMINI_MODELS.every(m => !m.includes('gemini-3.5'))).toBe(true);
+      expect(RESILIENT_GEMINI_MODELS.every(m => !m.includes('gemini-2.5') && m !== 'gemini-flash-latest')).toBe(true);
 
       const res = await getNutritionProfile(
         new Request('http://localhost:3000/api/health/nutrition-profile?food_name=Egzotik+Quinoa+Kasesi&grams=250')

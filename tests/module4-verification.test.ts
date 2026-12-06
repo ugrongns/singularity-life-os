@@ -492,16 +492,17 @@ describe('🎯 Modül 4 Denetim Raporu Bulguları Doğrulama Testleri (TDD Verif
   // 5. Resmi Gemini Modelleri ve Markdown Fence Temizliği (Bulgu 5, 10, 11)
   // =========================================================================
   describe('5. AI Vision Resmi Modeller & JSON Markdown Temizliği (Bulgu 5, 10, 11)', () => {
-    it('RESILIENT_GEMINI_MODELS sadece resmi Google Gemini modellerini içermelidir (Bulgu 5)', () => {
-      // gemini-3.8, gemini-3.5, gemini-3.1-flash-lite listede OLMAMALIDIR
+    it('RESILIENT_GEMINI_MODELS sadece aktif ve hızlı Gemini modellerini içermelidir (Bulgu 5)', () => {
+      // Kapatılan legacy modeller (gemini-2.5, gemini-2.0, gemini-1.5) ve aşırı yavaş gemini-flash-latest listede OLMAMALIDIR
       for (const model of RESILIENT_GEMINI_MODELS) {
-        expect(model).not.toContain('gemini-3.8');
-        expect(model).not.toContain('gemini-3.5');
-        expect(model).not.toContain('gemini-3.1');
+        expect(model).not.toContain('gemini-2.5');
+        expect(model).not.toContain('gemini-2.0');
+        expect(model).not.toContain('gemini-1.5');
+        expect(model).not.toBe('gemini-flash-latest');
       }
 
-      expect(RESILIENT_GEMINI_MODELS).toContain('gemini-2.5-flash');
-      expect(RESILIENT_GEMINI_MODELS).toContain('gemini-2.0-flash');
+      expect(RESILIENT_GEMINI_MODELS).toContain('gemini-3.5-flash-lite');
+      expect(RESILIENT_GEMINI_MODELS).toContain('gemini-3.1-flash-lite');
     });
 
     it('parseReceiptImage markdown kod bloğu içine alınmış JSON cevabını hatasız ayrıştırmalıdır (Bulgu 10)', async () => {

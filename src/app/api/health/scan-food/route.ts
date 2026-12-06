@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
 import { packagedFoodScans } from '@/db/schema';
 import { desc, eq, or, and, ilike } from 'drizzle-orm';
-import { parsePlateImage, parsePackagedFoodImage, RESILIENT_GEMINI_MODELS } from '@/lib/ai-vision';
+import { parsePlateImage, parsePackagedFoodImage, buildGeminiGenerationConfig, RESILIENT_GEMINI_MODELS } from '@/lib/ai-vision';
 import { getAuthUser } from '@/lib/auth';
 import { resolveOptionalHealthMemberScope } from '@/lib/nutrition-memory';
 import { buildHealthMemberFilter } from '@/lib/health-water';
@@ -189,7 +189,7 @@ SADECE aşağıdaki JSON formatında yanıt ver:
 }`
                       }]
                     }],
-                    generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+                    generationConfig: buildGeminiGenerationConfig(fModel, { responseMimeType: 'application/json', temperature: 0.1 })
                   })
                 });
                 if (!aiRes.ok) continue;

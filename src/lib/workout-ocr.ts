@@ -1,4 +1,4 @@
-import { RESILIENT_GEMINI_MODELS } from '@/lib/ai-vision';
+import { generateGeminiContent } from '@/lib/ai-vision';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
 export interface ParsedWorkout {
@@ -161,45 +161,30 @@ Tespit Edilecek Alanlar:
 
 SADECE geçerli bir JSON çıktısı üret, markdown veya açıklama yazma.`;
 
-      let jsonResult: any = null;
-
-      for (const modelName of RESILIENT_GEMINI_MODELS) {
-        try {
-          const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    parts: [
-                      { text: promptText },
-                      ...base64Images.map((base64Image, index) => ({
-                        inlineData: {
-                          mimeType: mimeTypes[index] || 'image/jpeg',
-                          data: base64Image.replace(/^data:image\/\w+;base64,/, '')
-                        }
-                      }))
-                    ]
-                  }
-                ],
-                generationConfig: {
-                  responseMimeType: 'application/json',
-                  temperature: 0.1
+      const aiResult = await generateGeminiContent({
+        apiKey,
+        contents: [
+          {
+            parts: [
+              { text: promptText },
+              ...base64Images.map((base64Image, index) => ({
+                inlineData: {
+                  mimeType: mimeTypes[index] || 'image/jpeg',
+                  data: base64Image.replace(/^data:image\/\w+;base64,/, '')
                 }
-              })
-            }
-          );
-
-          if (response.ok) {
-            jsonResult = await response.json();
-            break;
+              }))
+            ]
           }
-        } catch (err) {
-          console.warn(`[Workout OCR] Error calling ${modelName}:`, err);
-        }
-      }
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1
+        },
+        timeoutMs: 12000,
+        maxTotalMs: 40000,
+        logTag: 'Workout OCR'
+      });
+      const jsonResult = aiResult?.json ?? null;
 
       if (jsonResult) {
         const textOutput = jsonResult.candidates?.[0]?.content?.parts?.[0]?.text;

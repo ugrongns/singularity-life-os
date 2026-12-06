@@ -588,8 +588,8 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
       expect(calledUrls.some((u) => u.includes('openlibrary.org/api/books'))).toBe(true);
       expect(calledUrls.some((u) => u.includes('kitapsepeti.com/arama'))).toBe(true);
       expect(geminiBodies.length).toBeGreaterThanOrEqual(2);
-      expect(geminiBodies[0].url).toContain('models/gemini-flash-lite-latest:generateContent');
-      expect(geminiBodies[0].body.generationConfig.thinkingConfig).toBeUndefined();
+      expect(geminiBodies[0].url).toContain('models/gemini-3.5-flash-lite:generateContent');
+      expect(geminiBodies[0].body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
       expect(json.data.cover_url).toBe('https://covers.openlibrary.org/b/id/999-M.jpg');
       expect(json.data.total_pages).toBe(320);
       expect(json.data.author).toBe('José Saramago');
@@ -742,10 +742,10 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
 
       expect(res.status).toBe(200);
       expect(json.success).toBe(true);
-      expect(json.model_name).toBe('gemini-flash-lite-latest');
-      expect(calledUrls[0]).toContain('models/gemini-flash-lite-latest:generateContent');
-      expect(calledUrls.some((u) => u.includes('gemini-2.5'))).toBe(false);
-      expect(calledBodies[0].generationConfig.thinkingConfig).toBeUndefined();
+      expect(json.model_name).toBe('gemini-3.5-flash-lite');
+      expect(calledUrls[0]).toContain('models/gemini-3.5-flash-lite:generateContent');
+      expect(calledUrls.some((u) => u.includes('gemini-2.5') || u.includes('gemini-flash-latest'))).toBe(false);
+      expect(calledBodies[0].generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
       expect(json.data.word_count).toBeGreaterThan(10);
 
       // Timeout senaryosu testi (ve yedek modellerde thinkingConfig uyumluluğu)
@@ -774,12 +774,12 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
       expect(timeoutRes.status).toBe(502);
       expect(timeoutJson.success).toBe(false);
       expect(timeoutJson.error).toContain('Sayfa analizi zaman aşımına uğradı');
-      const flashLiteCall = fallbackBodies.find((c) => c.url.includes('models/gemini-flash-lite-latest:generateContent'));
-      expect(flashLiteCall).toBeDefined();
-      expect(flashLiteCall?.body.generationConfig.thinkingConfig).toBeUndefined();
       const flash35LiteCall = fallbackBodies.find((c) => c.url.includes('models/gemini-3.5-flash-lite:generateContent'));
       expect(flash35LiteCall).toBeDefined();
-      expect(flash35LiteCall?.body.generationConfig.thinkingConfig).toBeUndefined();
+      expect(flash35LiteCall?.body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
+      const flash31LiteCall = fallbackBodies.find((c) => c.url.includes('models/gemini-3.1-flash-lite:generateContent'));
+      expect(flash31LiteCall).toBeDefined();
+      expect(flash31LiteCall?.body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
       const flash3PreviewCall = fallbackBodies.find((c) => c.url.includes('models/gemini-3-flash-preview:generateContent'));
       expect(flash3PreviewCall).toBeDefined();
       expect(flash3PreviewCall?.body.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });

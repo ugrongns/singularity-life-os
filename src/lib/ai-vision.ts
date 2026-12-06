@@ -22,61 +22,126 @@ export interface ParsedReceipt {
 }
 
 /**
- * Resmi Gemini Modelleri Öncelik Zinciri (Bulgu 5)
+ * Güncel ve Hızlı Gemini Modelleri Öncelik Zinciri
+ * (Kapatılan gemini-2.5/2.0/1.5 ve yavaş thinking'li gemini-flash-latest hariç tutulur)
  */
 export const RESILIENT_GEMINI_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-flash-latest',
-  'gemini-1.5-flash',
-  'gemini-flash-lite-latest'
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3-flash-preview'
 ];
 
 /**
- * Otomatik Failover / Yeniden Deneme & Backoff Özellikli Gemini Vision API Çağrıcısı (Bulgu 11)
+ * Modele uygun thinkingConfig + generationConfig üretir (gereksiz düşünme gecikmesini önler)
+ */
+export function buildGeminiGenerationConfig(
+  modelName: string,
+  baseConfig: Record<string, any> = {}
+): Record<string, any> {
+  const config: Record<string, any> = { ...baseConfig };
+  if (modelName === 'gemini-3-flash-preview') {
+    config.thinkingConfig = { thinkingBudget: 0 };
+  } else if (
+    modelName === 'gemini-3.5-flash-lite' ||
+    modelName === 'gemini-3.1-flash-lite' ||
+    modelName === 'gemini-flash-lite-latest'
+  ) {
+    // Gemini 3.5 / 3.1 Flash-Lite: minimal düşünme ile hızlı yanıt, legacy temperature kaldırılır
+    delete config.temperature;
+    config.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+  }
+  return config;
+}
+
+export interface GenerateGeminiOptions {
+  apiKey: string;
+  contents: any[];
+  generationConfig?: Record<string, any>;
+  models?: string[];
+  timeoutMs?: number;
+  maxTotalMs?: number;
+  logTag?: string;
+}
+
+/**
+ * Timeout korumalı, otomatik failover ve thinkingConfig uyumlu ortak Gemini API çağrıcısı.
+ * Toplam süre bütçesi Vercel 60 sn sınırının altında kalacak şekilde kontrol edilir.
+ */
+export async function generateGeminiContent({
+  apiKey,
+  contents,
+  generationConfig = { responseMimeType: 'application/json', temperature: 0.1 },
+  models = RESILIENT_GEMINI_MODELS,
+  timeoutMs = 12000,
+  maxTotalMs = 45000,
+  logTag = 'AI Vision'
+}: GenerateGeminiOptions): Promise<{ json: any; modelName: string } | null> {
+  const startedAt = Date.now();
+
+  for (const model of models) {
+    let attempts = 0;
+    while (attempts < 2) {
+      const elapsed = Date.now() - startedAt;
+      const remaining = maxTotalMs - elapsed;
+      if (remaining < 2000) {
+        console.warn(`[${logTag}] Toplam zaman bütçesi (${maxTotalMs}ms) doldu, döngü sonlandırılıyor.`);
+        return null;
+      }
+
+      attempts++;
+      try {
+        const effectiveTimeout = Math.min(timeoutMs, remaining);
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(effectiveTimeout),
+            body: JSON.stringify({
+              contents,
+              generationConfig: buildGeminiGenerationConfig(model, generationConfig)
+            })
+          }
+        );
+
+        if (response.ok) {
+          const json = await response.json();
+          return { json, modelName: model };
+        }
+
+        // 429 (Rate Limit) veya 503 (Service Unavailable) durumunda kısa backoff ile tekrar dene
+        if ((response.status === 429 || response.status === 503) && attempts < 2) {
+          console.warn(`[${logTag}] Model ${model} ${response.status} döndürdü, backoff ile bekleniyor... (Deneme ${attempts})`);
+          await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
+          continue;
+        }
+
+        console.warn(`[${logTag}] Model ${model} döndürdü: ${response.status}`);
+        break;
+      } catch (err) {
+        console.warn(`[${logTag}] ${model} çağrılırken hata:`, err);
+        break;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Otomatik Failover / Yeniden Deneme & Backoff Özellikli Gemini Vision API Çağrıcısı
  */
 async function callGeminiVision(
   apiKey: string,
   contents: any[],
   generationConfig: any = { responseMimeType: 'application/json', temperature: 0.1 }
 ): Promise<any> {
-  for (const model of RESILIENT_GEMINI_MODELS) {
-    let attempts = 0;
-    while (attempts < 2) {
-      attempts++;
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents,
-              generationConfig
-            })
-          }
-        );
-
-        if (response.ok) {
-          return await response.json();
-        }
-
-        // Bulgu 11: 429 (Rate Limit) veya 503 (Service Unavailable) durumunda backoff ile bekle
-        if ((response.status === 429 || response.status === 503) && attempts < 2) {
-          console.warn(`[AI Vision] Model ${model} ${response.status} döndürdü, backoff ile bekleniyor... (Deneme ${attempts})`);
-          await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
-          continue;
-        }
-
-        console.warn(`[AI Vision] Model ${model} döndürdü: ${response.status}`);
-        break;
-      } catch (err) {
-        console.warn(`[AI Vision] ${model} çağrılırken hata:`, err);
-        break;
-      }
-    }
-  }
-  return null;
+  const result = await generateGeminiContent({
+    apiKey,
+    contents,
+    generationConfig,
+    logTag: 'AI Vision'
+  });
+  return result?.json ?? null;
 }
 
 /**
@@ -518,65 +583,52 @@ export async function parseBookCoverOrISBNImage(
   "words_per_page": 250
 }`;
 
-      const MODELS = RESILIENT_GEMINI_MODELS;
-      for (const modelName of MODELS) {
-        try {
-          const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    parts: [
-                      { text: promptText },
-                      {
-                        inlineData: {
-                          mimeType: mimeType,
-                          data: base64Image.replace(/^data:image\/\w+;base64,/, '')
-                        }
-                      }
-                    ]
-                  }
-                ],
-                generationConfig: {
-                  responseMimeType: 'application/json',
-                  temperature: 0.1
+      const visionResult = await generateGeminiContent({
+        apiKey,
+        contents: [
+          {
+            parts: [
+              { text: promptText },
+              {
+                inlineData: {
+                  mimeType: mimeType,
+                  data: base64Image.replace(/^data:image\/\w+;base64,/, '')
                 }
-              })
-            }
-          );
-
-          if (response.ok) {
-            const jsonResult = await response.json();
-            const textOutput = jsonResult.candidates?.[0]?.content?.parts?.[0]?.text;
-
-            if (textOutput) {
-              const cleanJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
-              let parsed: any = {};
-              try { parsed = JSON.parse(cleanJson); } catch (e) {}
-              if (Array.isArray(parsed) && parsed.length > 0) parsed = parsed[0];
-
-              const detectedTitle = (parsed.title || '').trim();
-              if (detectedTitle && detectedTitle !== 'Taranan Kitap' && detectedTitle !== 'Kitap Tam Adı' && detectedTitle.length >= 2) {
-                const resolvedCategory = normalizeBookCategory(parsed.category, detectedTitle, parsed.summary);
-                return {
-                  title: detectedTitle,
-                  author: (parsed.author || '').replace(/Yazar Adı Soyadı/i, '').trim(),
-                  publisher: (parsed.publisher || '').replace(/Yayınevi Adı/i, '').trim(),
-                  isbn: (parsed.isbn || '').replace(/[^0-9X]/gi, '').trim(),
-                  total_pages: Number(parsed.total_pages) || 200,
-                  category: resolvedCategory,
-                  summary: parsed.summary || 'Yapay zeka görsel analizi ile taranan kitap.',
-                  words_per_page: Number(parsed.words_per_page) || 250,
-                  confidence: 0.95
-                };
               }
-            }
+            ]
           }
-        } catch (mErr) {
-          console.warn(`[AI Vision Book ${modelName} Warning]:`, mErr);
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1
+        },
+        logTag: 'AI Vision Book'
+      });
+
+      if (visionResult?.json) {
+        const textOutput = visionResult.json.candidates?.[0]?.content?.parts?.[0]?.text;
+
+        if (textOutput) {
+          const cleanJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
+          let parsed: any = {};
+          try { parsed = JSON.parse(cleanJson); } catch {}
+          if (Array.isArray(parsed) && parsed.length > 0) parsed = parsed[0];
+
+          const detectedTitle = (parsed.title || '').trim();
+          if (detectedTitle && detectedTitle !== 'Taranan Kitap' && detectedTitle !== 'Kitap Tam Adı' && detectedTitle.length >= 2) {
+            const resolvedCategory = normalizeBookCategory(parsed.category, detectedTitle, parsed.summary);
+            return {
+              title: detectedTitle,
+              author: (parsed.author || '').replace(/Yazar Adı Soyadı/i, '').trim(),
+              publisher: (parsed.publisher || '').replace(/Yayınevi Adı/i, '').trim(),
+              isbn: (parsed.isbn || '').replace(/[^0-9X]/gi, '').trim(),
+              total_pages: Number(parsed.total_pages) || 200,
+              category: resolvedCategory,
+              summary: parsed.summary || 'Yapay zeka görsel analizi ile taranan kitap.',
+              words_per_page: Number(parsed.words_per_page) || 250,
+              confidence: 0.95
+            };
+          }
         }
       }
     } catch (err) {
