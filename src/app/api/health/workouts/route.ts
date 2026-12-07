@@ -312,6 +312,11 @@ export async function POST(req: Request) {
       }
       await db.delete(workoutExerciseLogs).where(and(eq(workoutExerciseLogs.workout_id, workout_id), eq(workoutExerciseLogs.user_id, user.id)));
       await db.delete(workoutSessions).where(canDelete);
+      await eventBus.emit(EVENTS.WORKOUT_COMPLETED, {
+        userId: user.id,
+        workoutId: workout_id,
+        date: targetSession.date || getTodayTurkeyDate()
+      });
       return NextResponse.json({ success: true, message: 'Antrenman kaydı silindi.' });
     }
 

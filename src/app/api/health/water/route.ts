@@ -90,14 +90,12 @@ export async function POST(req: Request) {
       scope,
     });
 
-    if (!reset && targetMl > 0 && consumedMl >= targetMl) {
-      await eventBus.emit(EVENTS.WATER_GOAL_REACHED, {
-        userId: user.id,
-        consumedMl,
-        targetMl,
-        date: getTodayTurkeyDate()
-      });
-    }
+    await eventBus.emit(EVENTS.WATER_GOAL_REACHED, {
+      userId: user.id,
+      consumedMl,
+      targetMl,
+      date: getTodayTurkeyDate()
+    });
 
     return NextResponse.json({
       success: true,

@@ -225,17 +225,23 @@ export default function TimeContextualFeed({
   // Aktif Kitap Okuma Hedefi
   if (libraryData?.activeReadingBook) {
     const book = libraryData.activeReadingBook;
-    actions.push({
-      id: `book-${book.id}`,
-      level: 'routine',
-      category: 'Kütüphane & Odak',
-      title: `"${book.title}" Okuma Hedefi`,
-      subtitle: `Sayfa: ${book.current_page || 0} / ${book.total_pages || 0} • Günlük hedef: 20 sayfa`,
-      actionText: 'Şimdi Oku',
-      badge: 'GELİŞİM',
-      onClick: onOpenReadingSession,
-      href: '/library'
-    });
+    const dailyTargetPages = Number(
+      libraryData.coach?.dailyTargetPages || libraryData.profile?.daily_target_pages || 30
+    );
+    const todayPages = Number(libraryData.coach?.todayPages || 0);
+    if (todayPages < dailyTargetPages) {
+      actions.push({
+        id: `book-${book.id}`,
+        level: 'routine',
+        category: 'Kütüphane & Odak',
+        title: `"${book.title}" Okuma Hedefi`,
+        subtitle: `Sayfa: ${book.current_page || 0} / ${book.total_pages || 0} • Bugün: ${todayPages} / ${dailyTargetPages} sayfa`,
+        actionText: 'Şimdi Oku',
+        badge: 'GELİŞİM',
+        onClick: onOpenReadingSession,
+        href: '/library'
+      });
+    }
   }
 
   // Alışveriş Listesi Bekleyen Kalemler
@@ -366,7 +372,15 @@ export default function TimeContextualFeed({
         const doneCount = activeHabits.filter(isHabitDone).length;
 
         const linkedLabel = (mod?: string | null) =>
-          mod === 'reading' ? 'Okuma' : mod === 'workout' ? 'Spor' : mod === 'water' ? 'Su' : null;
+          mod === 'reading'
+            ? 'Okuma'
+            : mod === 'workout'
+              ? 'Spor'
+              : mod === 'water'
+                ? 'Su'
+                : mod === 'calorie_limit'
+                  ? 'Kalori'
+                  : null;
 
         return (
           <div

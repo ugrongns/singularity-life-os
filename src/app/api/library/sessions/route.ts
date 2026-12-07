@@ -302,6 +302,12 @@ export async function DELETE(req: Request) {
         .where(eq(userReadingProfile.id, profile.id));
     }
 
+    await eventBus.emit(EVENTS.READING_SESSION_COMPLETED, {
+      userId: user.id,
+      bookId: targetSession.book_id,
+      date: targetSession.session_date || getTodayTurkeyDate()
+    });
+
     return NextResponse.json({
       success: true,
       message: 'Okuma seansı silindi ve kitap ilerlemesi güncellendi.'

@@ -7,6 +7,7 @@ import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
 import { calculateReadingCoachState, calculateReadingQueueRunway } from '@/lib/reading-coach';
 import { persistBookCoverToDb } from '@/lib/book-cover-store';
 import { normalizeBookLanguage } from '@/lib/book-languages';
+import { eventBus, EVENTS } from '@/lib/events';
 
 function getVisibleBooksCondition(userId: string, familyId: string | null) {
   if (!familyId) return eq(books.user_id, userId);
@@ -873,6 +874,14 @@ export async function POST(req: Request) {
         family_id: familyId,
         created_at: now,
         updated_at: now
+      });
+
+      await eventBus.emit(EVENTS.READING_SESSION_COMPLETED, {
+        userId: user.id,
+        bookId: book_id,
+        pagesRead: deltaPages,
+        durationMinutes: 0,
+        date: todayTr
       });
     }
 

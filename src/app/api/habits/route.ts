@@ -5,6 +5,7 @@ import { eq, and, gte, asc } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
 import { computeHabitStats, computeHabitSummaryAndBadges, HabitItem, HabitLogItem } from '@/lib/habits-engine';
+import { syncLinkedHabitsForDate, AutoLinkedHabitModule } from '@/lib/events';
 
 export async function GET(req: Request) {
   try {
@@ -19,10 +20,29 @@ export async function GET(req: Request) {
     const selectedDate = searchParams.get('date') || todayTr;
     const sinceDate = shiftTurkeyDate(todayTr, -120);
 
-    const [userHabits, recentLogs] = await Promise.all([
-      db.select().from(habits).where(eq(habits.user_id, user.id)).orderBy(asc(habits.sort_order), asc(habits.created_at)),
-      db.select().from(habitLogs).where(and(eq(habitLogs.user_id, user.id), gte(habitLogs.date, sinceDate)))
-    ]);
+    const userHabits = await db
+      .select()
+      .from(habits)
+      .where(eq(habits.user_id, user.id))
+      .orderBy(asc(habits.sort_order), asc(habits.created_at));
+
+    const autoModules = Array.from(
+      new Set(
+        userHabits
+          .filter((h) => h.is_archived === 0 && ['reading', 'workout', 'water'].includes(String(h.linked_module || '')))
+          .map((h) => h.linked_module as AutoLinkedHabitModule)
+      )
+    );
+    if (autoModules.length > 0) {
+      await Promise.all(
+        autoModules.map((mod) => syncLinkedHabitsForDate(user.id, mod, selectedDate, { onlyAutoOrHigher: true }))
+      );
+    }
+
+    const recentLogs = await db
+      .select()
+      .from(habitLogs)
+      .where(and(eq(habitLogs.user_id, user.id), gte(habitLogs.date, sinceDate)));
 
     const typedHabits = userHabits as HabitItem[];
     const typedLogs = recentLogs as HabitLogItem[];
@@ -109,6 +129,10 @@ export async function POST(req: Request) {
         created_at: now,
         updated_at: now
       });
+
+      if (linkedModule && ['reading', 'workout', 'water'].includes(linkedModule)) {
+        await syncLinkedHabitsForDate(user.id, linkedModule as AutoLinkedHabitModule, todayTr, { onlyAutoOrHigher: true });
+      }
 
       return NextResponse.json({ success: true, message: `🔁 "${cleanTitle}" alışkanlığı oluşturuldu!` });
     }
@@ -223,6 +247,11 @@ export async function POST(req: Request) {
           updated_at: now
         })
         .where(eq(habits.id, habitId));
+
+      const nextLinked = body.linked_module !== undefined ? (body.linked_module || null) : targetHabit.linked_module;
+      if (nextLinked && ['reading', 'workout', 'water'].includes(nextLinked)) {
+        await syncLinkedHabitsForDate(user.id, nextLinked as AutoLinkedHabitModule, todayTr, { onlyAutoOrHigher: true });
+      }
 
       return NextResponse.json({ success: true, message: `✅ "${cleanTitle}" güncellendi.` });
     }

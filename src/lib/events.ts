@@ -4,7 +4,8 @@ import {
   transactions, categories, walletsAccounts, 
   vehicles, vehicleMaintenanceRecords, 
   nutritionMeals, userHealthProfile,
-  habits, habitLogs
+  habits, habitLogs,
+  readingSessions, workoutSessions, waterIntakeLogs
 } from '@/db/schema';
 import { eq, and, or, gte, lte } from 'drizzle-orm';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
@@ -319,11 +320,71 @@ eventBus.subscribe(EVENTS.TASK_COMPLETED, async (data: any) => {
   }
 });
 
-// 5. Alışkanlık Otomasyonu: Okuma, Antrenman veya Su Hedefi tamamlandığında bağlı alışkanlıkları işaretle
-async function autoCompleteLinkedHabits(
+export type AutoLinkedHabitModule = 'reading' | 'workout' | 'water';
+
+export interface LinkedHabitProgressInput {
+  linkedModule: AutoLinkedHabitModule;
+  targetType: string;
+  targetValue: number;
+  unitLabel?: string | null;
+  reading?: { sessionCount: number; totalMinutes: number; totalPages: number };
+  workout?: { sessionCount: number; totalMinutes: number };
+  water?: { totalAmountMl: number; goalMl: number };
+}
+
+/**
+ * Bağlı modülden gelen günlük gerçek veriye göre alışkanlığın sayısal değerini ve tamamlanma durumunu hesaplar.
+ */
+export function computeLinkedHabitProgress(input: LinkedHabitProgressInput): { value: number; isCompleted: number } {
+  const targetValue = Math.max(1, Number(input.targetValue) || 1);
+  const unit = (input.unitLabel || '').trim().toLocaleLowerCase('tr-TR');
+  const isBoolean = input.targetType === 'boolean';
+
+  if (input.linkedModule === 'reading') {
+    const r = input.reading || { sessionCount: 0, totalMinutes: 0, totalPages: 0 };
+    if (isBoolean) {
+      const done = r.sessionCount > 0 ? 1 : 0;
+      return { value: done, isCompleted: done };
+    }
+    const isPagesUnit = /(sayfa|sf|page)/i.test(unit);
+    const val = isPagesUnit ? Math.max(0, Math.round(r.totalPages)) : Math.max(0, Math.round(r.totalMinutes));
+    return { value: val, isCompleted: val >= targetValue ? 1 : 0 };
+  }
+
+  if (input.linkedModule === 'workout') {
+    const w = input.workout || { sessionCount: 0, totalMinutes: 0 };
+    if (isBoolean) {
+      const done = w.sessionCount > 0 ? 1 : 0;
+      return { value: done, isCompleted: done };
+    }
+    const isMinutesUnit = input.targetType === 'timer' || /(dk|dakika|min)/i.test(unit);
+    const val = isMinutesUnit ? Math.max(0, Math.round(w.totalMinutes)) : Math.max(0, w.sessionCount);
+    return { value: val, isCompleted: val >= targetValue ? 1 : 0 };
+  }
+
+  // water
+  const wa = input.water || { totalAmountMl: 0, goalMl: 2500 };
+  if (isBoolean) {
+    const done = wa.goalMl > 0 ? (wa.totalAmountMl >= wa.goalMl ? 1 : 0) : (wa.totalAmountMl > 0 ? 1 : 0);
+    return { value: done, isCompleted: done };
+  }
+  let val: number;
+  if (/^(l|lt|litre|liter)$/i.test(unit)) {
+    val = Math.round((wa.totalAmountMl / 1000) * 100) / 100;
+  } else if (/(bardak|glass)/i.test(unit)) {
+    val = Math.floor(wa.totalAmountMl / 250);
+  } else {
+    val = Math.max(0, Math.round(wa.totalAmountMl));
+  }
+  return { value: val, isCompleted: val >= targetValue ? 1 : 0 };
+}
+
+// 5. Alışkanlık Otomasyonu: Okuma, Antrenman veya Su verisi değiştiğinde bağlı alışkanlıkları gerçek değerle senkronize et
+export async function syncLinkedHabitsForDate(
   userId: string | undefined,
-  linkedModule: 'reading' | 'workout' | 'water',
-  dateStr?: string
+  linkedModule: AutoLinkedHabitModule,
+  dateStr?: string,
+  options?: { onlyAutoOrHigher?: boolean }
 ) {
   if (!userId) return;
   try {
@@ -335,10 +396,75 @@ async function autoCompleteLinkedHabits(
       .where(and(eq(habits.user_id, userId), eq(habits.linked_module, linkedModule), eq(habits.is_archived, 0)));
 
     if (!Array.isArray(linkedHabits) || linkedHabits.length === 0) return;
+
+    let readingAgg: { sessionCount: number; totalMinutes: number; totalPages: number } | undefined;
+    let workoutAgg: { sessionCount: number; totalMinutes: number } | undefined;
+    let waterAgg: { totalAmountMl: number; goalMl: number } | undefined;
+
+    if (linkedModule === 'reading') {
+      const rows = await db
+        .select({
+          pages_read: readingSessions.pages_read,
+          duration_minutes: readingSessions.duration_minutes
+        })
+        .from(readingSessions)
+        .where(and(eq(readingSessions.user_id, userId), eq(readingSessions.session_date, targetDate)));
+      let totalMinutes = 0;
+      let totalPages = 0;
+      for (const row of rows) {
+        totalMinutes += Math.max(0, Number(row.duration_minutes) || 0);
+        totalPages += Math.max(0, Number(row.pages_read) || 0);
+      }
+      readingAgg = { sessionCount: rows.length, totalMinutes, totalPages };
+    } else if (linkedModule === 'workout') {
+      const rows = await db
+        .select({
+          duration_minutes: workoutSessions.duration_minutes,
+          duration_seconds: workoutSessions.duration_seconds
+        })
+        .from(workoutSessions)
+        .where(and(eq(workoutSessions.user_id, userId), eq(workoutSessions.date, targetDate)));
+      let totalMinutes = 0;
+      for (const row of rows) {
+        const mins =
+          row.duration_minutes !== null && row.duration_minutes !== undefined
+            ? Number(row.duration_minutes)
+            : row.duration_seconds !== null && row.duration_seconds !== undefined
+              ? Number(row.duration_seconds) / 60
+              : 0;
+        totalMinutes += Math.max(0, Number.isFinite(mins) ? mins : 0);
+      }
+      workoutAgg = { sessionCount: rows.length, totalMinutes };
+    } else if (linkedModule === 'water') {
+      const rows = await db
+        .select({
+          member_id: waterIntakeLogs.member_id,
+          amount_ml: waterIntakeLogs.amount_ml,
+          goal_ml: waterIntakeLogs.goal_ml
+        })
+        .from(waterIntakeLogs)
+        .where(and(eq(waterIntakeLogs.user_id, userId), eq(waterIntakeLogs.date, targetDate)));
+      const primary = rows.find((r) => !r.member_id) || rows[0];
+      waterAgg = {
+        totalAmountMl: Math.max(0, Number(primary?.amount_ml) || 0),
+        goalMl: Math.max(0, Number(primary?.goal_ml) || 2500)
+      };
+    }
+
     const now = new Date().toISOString();
 
     for (const h of linkedHabits) {
       if (!h || h.linked_module !== linkedModule) continue;
+      const { value, isCompleted } = computeLinkedHabitProgress({
+        linkedModule,
+        targetType: h.target_type,
+        targetValue: Number(h.target_value || 1),
+        unitLabel: h.unit_label,
+        reading: readingAgg,
+        workout: workoutAgg,
+        water: waterAgg
+      });
+
       const existing = (
         await db
           .select()
@@ -348,27 +474,34 @@ async function autoCompleteLinkedHabits(
       )[0];
 
       if (existing) {
-        if (existing.is_completed !== 1) {
+        const isAutoLog = String(existing.id || '').startsWith('hlog-auto-');
+        const currentVal = Number(existing.value || 0);
+        if (options?.onlyAutoOrHigher && !isAutoLog) {
+          if (value <= currentVal && !(isCompleted === 1 && existing.is_completed !== 1)) {
+            continue;
+          }
+        }
+        if (currentVal !== value || existing.is_completed !== isCompleted) {
           await db
             .update(habitLogs)
-            .set({ is_completed: 1, value: h.target_value, updated_at: now })
+            .set({ is_completed: isCompleted, value, updated_at: now })
             .where(eq(habitLogs.id, existing.id));
         }
-      } else {
+      } else if (value > 0 || isCompleted === 1) {
         await db.insert(habitLogs).values({
           id: `hlog-auto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           habit_id: h.id,
           user_id: userId,
           date: targetDate,
-          value: h.target_value,
-          is_completed: 1,
+          value,
+          is_completed: isCompleted,
           created_at: now,
           updated_at: now
         });
       }
     }
   } catch (err) {
-    console.error(`[EventBus Error - Habit AutoComplete ${linkedModule}]:`, err);
+    console.error(`[EventBus Error - Habit Sync ${linkedModule}]:`, err);
   }
 }
 
@@ -437,13 +570,13 @@ async function syncCalorieLimitHabits(
 }
 
 eventBus.subscribe(EVENTS.READING_SESSION_COMPLETED, async (data: any) => {
-  await autoCompleteLinkedHabits(data?.userId || data?.user_id, 'reading', data?.date);
+  await syncLinkedHabitsForDate(data?.userId || data?.user_id, 'reading', data?.date);
 });
 
 eventBus.subscribe(EVENTS.WORKOUT_COMPLETED, async (data: any) => {
-  await autoCompleteLinkedHabits(data?.userId || data?.user_id, 'workout', data?.date);
+  await syncLinkedHabitsForDate(data?.userId || data?.user_id, 'workout', data?.date);
 });
 
 eventBus.subscribe(EVENTS.WATER_GOAL_REACHED, async (data: any) => {
-  await autoCompleteLinkedHabits(data?.userId || data?.user_id, 'water', data?.date);
+  await syncLinkedHabitsForDate(data?.userId || data?.user_id, 'water', data?.date);
 });
