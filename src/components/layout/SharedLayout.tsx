@@ -9,7 +9,6 @@ import {
   Car,
   BookOpen,
   Activity,
-  Sparkles,
   ShoppingCart,
   FolderLock,
   BarChart3,
@@ -327,13 +326,12 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
     { href: '/calendar',  icon: Calendar,     color: 'indigo',  label: 'Zaman Bloklama' },
     { href: '/tasks',     icon: CheckSquare,  color: 'emerald', label: 'Görevler & Odak' },
     { href: '/habits',    icon: Repeat,       color: 'cyan',    label: 'Alışkanlıklar' },
-    { href: '/health',    icon: Activity,     color: 'rose',    label: 'Sağlık & Beslenme' },
+    { href: '/health',    icon: Activity,     color: 'rose',    label: 'Sağlık & Yaşam' },
     { href: '/library',   icon: BookOpen,     color: 'amber',   label: 'Kütüphane' },
     { href: '/notes',     icon: FileText,     color: 'indigo',  label: 'Notlar & İkinci Beyin' },
     { href: '/okr',       icon: Target,       color: 'teal',    label: 'OKR & Vizyon' },
     { href: '/budget',    icon: Wallet,       color: 'emerald', label: 'Finans & Bütçe' },
     { href: '/vehicles',  icon: Car,          color: 'cyan',    label: 'Araç & Ev' },
-    { href: '/wellness',  icon: Sparkles,     color: 'purple',  label: 'Wellness & Rutin' },
     { href: '/shopping',  icon: ShoppingCart, color: 'amber',   label: 'Market Listesi' },
     { href: '/vault',     icon: FolderLock,   color: 'indigo',  label: 'Dijital Kasa' },
     { href: '/analytics', icon: BarChart3,    color: 'purple',  label: 'Yaşam Skoru' },
@@ -449,7 +447,7 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
         {/* Modül Linkleri */}
         <div className="sidebar-menu-list">
           {sidebarPages.map(page => {
-            const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/wellness' && pathname === '/boost');
+            const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/health' && (pathname === '/wellness' || pathname === '/boost'));
             const IconComponent = page.icon;
             return (
               <Link
@@ -714,8 +712,8 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
                 ? { label: 'Kitap Barkodu / ISBN Tara', desc: 'Kütüphane için önerilen işlem', icon: '📚', action: () => { setIsQuickMenuOpen(false); setActiveModal('barcode'); } }
                 : pathname.startsWith('/vehicles')
                 ? { label: 'Plaka / Akaryakıt Fişi Tara', desc: 'Araç & Ev için önerilen işlem', icon: '🚗', action: () => { setIsQuickMenuOpen(false); setActiveModal('plate'); } }
-                : pathname.startsWith('/health') || pathname.startsWith('/wellness')
-                ? { label: '+250 ml Su Ekle', desc: 'Sağlık & Wellness için önerilen işlem', icon: '💧', action: () => { setIsQuickMenuOpen(false); handleQuickWater(); } }
+                : pathname.startsWith('/health') || pathname.startsWith('/wellness') || pathname.startsWith('/boost')
+                ? { label: '+250 ml Su Ekle', desc: 'Sağlık & Yaşam için önerilen işlem', icon: '💧', action: () => { setIsQuickMenuOpen(false); handleQuickWater(); } }
                 : { label: 'Yeni Görev / MIT Ekle', desc: 'Hızlı planlama için önerilen işlem', icon: '✅', action: () => { loadQuickData(); setIsQuickMenuOpen(false); setActiveModal('task'); } };
 
               return (
@@ -1043,7 +1041,7 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
             {/* Modül Linkleri Listesi */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
               {sidebarPages.map(page => {
-                const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/wellness' && pathname === '/boost');
+                const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/health' && (pathname === '/wellness' || pathname === '/boost'));
                 const IconComponent = page.icon;
                 return (
                   <Link

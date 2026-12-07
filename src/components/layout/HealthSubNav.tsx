@@ -1,9 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, Sparkles, User, Users, Check } from 'lucide-react';
+import { Activity, Sparkles, Dumbbell, User, Users, Check, Droplets, Edit2 } from 'lucide-react';
+
+export type HealthHubTab = 'nutrition' | 'wellness' | 'body';
 
 export interface FamilyMemberItem {
   id: string;
@@ -13,20 +15,92 @@ export interface FamilyMemberItem {
   avatar_url?: string | null;
 }
 
+export interface UnifiedWaterSummary {
+  consumed_ml: number;
+  target_ml: number;
+  percentage: number;
+}
+
 interface HealthSubNavProps {
+  activeTab?: HealthHubTab;
+  onSelectTab?: (tab: HealthHubTab) => void;
   members?: FamilyMemberItem[];
   selectedMemberId?: string | null;
   onSelectMember?: (memberId: string | null) => void;
+  waterSummary?: UnifiedWaterSummary | null;
+  waterUpdating?: boolean;
+  onQuickWaterDelta?: (deltaMl: number) => void;
+  onUpdateWaterGoal?: (newGoalMl: number) => Promise<void> | void;
+  tabBadges?: Partial<Record<HealthHubTab, string | null>>;
 }
 
+const TAB_ITEMS: Array<{
+  key: HealthHubTab;
+  label: string;
+  href: string;
+  icon: typeof Activity;
+  activeColor: string;
+}> = [
+  {
+    key: 'nutrition',
+    label: 'Beslenme & Oruç',
+    href: '/health?tab=nutrition',
+    icon: Activity,
+    activeColor: 'var(--blue)'
+  },
+  {
+    key: 'wellness',
+    label: 'Rutin & Takviye',
+    href: '/health?tab=wellness',
+    icon: Sparkles,
+    activeColor: 'var(--emerald)'
+  },
+  {
+    key: 'body',
+    label: 'Antrenman & Vücut',
+    href: '/health?tab=body',
+    icon: Dumbbell,
+    activeColor: '#8B5CF6'
+  }
+];
+
 export default function HealthSubNav({
+  activeTab,
+  onSelectTab,
   members = [],
   selectedMemberId = null,
-  onSelectMember
+  onSelectMember,
+  waterSummary,
+  waterUpdating = false,
+  onQuickWaterDelta,
+  onUpdateWaterGoal,
+  tabBadges
 }: HealthSubNavProps) {
   const pathname = usePathname();
-  const isHealth = pathname === '/health';
-  const isWellness = pathname === '/wellness' || pathname === '/boost';
+  const [isEditingGoal, setIsEditingGoal] = useState(false);
+  const [goalInput, setGoalInput] = useState('');
+
+  const resolvedTab: HealthHubTab =
+    activeTab ||
+    (pathname === '/wellness' || pathname === '/boost' ? 'wellness' : 'nutrition');
+
+  const consumedMl = waterSummary?.consumed_ml ?? 0;
+  const targetMl = waterSummary?.target_ml ?? 2500;
+  const waterPct = Math.min(100, Math.max(0, waterSummary?.percentage ?? (targetMl > 0 ? Math.round((consumedMl / targetMl) * 100) : 0)));
+
+  const handleOpenGoalEdit = () => {
+    setGoalInput(String(targetMl));
+    setIsEditingGoal(prev => !prev);
+  };
+
+  const handleSaveGoal = async () => {
+    const parsed = parseInt(goalInput, 10);
+    if (!Number.isFinite(parsed) || parsed < 500 || parsed > 10000) return;
+    if (onUpdateWaterGoal) {
+      await onUpdateWaterGoal(parsed);
+    }
+    setIsEditingGoal(false);
+  };
 
   return (
     <div
@@ -39,10 +113,14 @@ export default function HealthSubNav({
         backgroundColor: 'var(--glass-surface)',
         borderBottom: '1px solid var(--border)',
         margin: '0 -16px 18px',
-        padding: '8px 16px',
+        padding: '10px 16px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
         transition: 'all 0.2s ease-in-out'
       }}
     >
+      {/* Üst Satır: 3'lü Sekme Seçici + Aile Üyesi Seçici */}
       <div
         style={{
           display: 'flex',
@@ -55,63 +133,89 @@ export default function HealthSubNav({
           boxSizing: 'border-box'
         }}
       >
-        {/* Sol Segmented Control: Modüller Arası Geçiş */}
+        {/* Sol Segmented Control: Anlık Sayfa İçi 3 Sekme */}
         <div
+          role="tablist"
+          aria-label="Sağlık ve Yaşam Sekmeleri"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '2px',
             backgroundColor: 'var(--surface-subtle)',
-            padding: '2px',
-            borderRadius: '9px',
+            padding: '3px',
+            borderRadius: '10px',
             border: '1px solid var(--border)',
-            flexShrink: 0
+            maxWidth: '100%'
           }}
         >
-          <Link
-            href="/health"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              padding: '5px 10px',
-              fontSize: '11px',
-              fontWeight: 800,
-              borderRadius: '7px',
-              textDecoration: 'none',
-              backgroundColor: isHealth ? 'var(--surface)' : 'transparent',
-              color: isHealth ? 'var(--blue)' : 'var(--text-muted)',
-              border: isHealth ? '1px solid var(--border)' : '1px solid transparent',
-              boxShadow: isHealth ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              transition: 'all 0.15s ease',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            <Activity size={14} />
-            <span>Beslenme & Oruç</span>
-          </Link>
+          {TAB_ITEMS.map((tab) => {
+            const isActive = resolvedTab === tab.key;
+            const Icon = tab.icon;
+            const badge = tabBadges?.[tab.key];
 
-          <Link
-            href={pathname === '/boost' ? '/boost' : '/wellness'}
-            style={{
+            const sharedStyle: React.CSSProperties = {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '5px',
-              padding: '5px 10px',
+              padding: '6px 11px',
               fontSize: '11px',
               fontWeight: 800,
               borderRadius: '7px',
               textDecoration: 'none',
-              backgroundColor: isWellness ? 'var(--surface)' : 'transparent',
-              color: isWellness ? 'var(--emerald)' : 'var(--text-muted)',
-              border: isWellness ? '1px solid var(--border)' : '1px solid transparent',
-              boxShadow: isWellness ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              backgroundColor: isActive ? 'var(--surface)' : 'transparent',
+              color: isActive ? tab.activeColor : 'var(--text-muted)',
+              border: isActive ? '1px solid var(--border)' : '1px solid transparent',
+              boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
               transition: 'all 0.15s ease',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            <Sparkles size={14} />
-            <span>Yaşam & Takviye</span>
-          </Link>
+              whiteSpace: 'nowrap',
+              cursor: 'pointer'
+            };
+
+            const innerContent = (
+              <>
+                <Icon size={14} />
+                <span>{tab.label}</span>
+                {badge && (
+                  <span
+                    className="tabular-nums"
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 800,
+                      padding: '1px 6px',
+                      borderRadius: '999px',
+                      backgroundColor: isActive ? 'rgba(16, 185, 129, 0.14)' : 'var(--surface)',
+                      color: isActive ? tab.activeColor : 'var(--text-muted)',
+                      border: '1px solid var(--border)'
+                    }}
+                  >
+                    {badge}
+                  </span>
+                )}
+              </>
+            );
+
+            if (onSelectTab) {
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => onSelectTab(tab.key)}
+                  style={sharedStyle}
+                >
+                  {innerContent}
+                </button>
+              );
+            }
+
+            return (
+              <Link key={tab.key} href={tab.href} style={sharedStyle}>
+                {innerContent}
+              </Link>
+            );
+          })}
         </div>
 
         {/* Sağ Segment: Aile Üyesi Seçici (Family Member Picker) */}
@@ -137,7 +241,7 @@ export default function HealthSubNav({
                 border: '1px solid var(--border)'
               }}
             >
-              {/* Tümü Hapı */}
+              {/* Tümü / Kendi Profilim Hapı */}
               <button
                 type="button"
                 onClick={() => onSelectMember(null)}
@@ -149,7 +253,6 @@ export default function HealthSubNav({
                   fontSize: '11px',
                   fontWeight: 700,
                   borderRadius: '6px',
-                  border: 'none',
                   cursor: 'pointer',
                   backgroundColor: selectedMemberId === null ? 'var(--surface)' : 'transparent',
                   color: selectedMemberId === null ? 'var(--text-main)' : 'var(--text-muted)',
@@ -181,7 +284,6 @@ export default function HealthSubNav({
                       fontSize: '11px',
                       fontWeight: 700,
                       borderRadius: '6px',
-                      border: 'none',
                       cursor: 'pointer',
                       backgroundColor: isSelected ? 'var(--surface)' : 'transparent',
                       color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
@@ -219,6 +321,169 @@ export default function HealthSubNav({
           </div>
         )}
       </div>
+
+      {/* Alt Şerit: Tüm Sekmelerden Erişilebilir Tekilleştirilmiş Hızlı Su Kokpiti */}
+      {waterSummary && onQuickWaterDelta && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px 14px',
+            padding: '7px 12px',
+            borderRadius: '10px',
+            backgroundColor: 'rgba(14, 165, 233, 0.08)',
+            border: '1px solid rgba(14, 165, 233, 0.24)'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 220px', minWidth: 0 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#0284C7', fontWeight: 800, fontSize: '12px', whiteSpace: 'nowrap' }}>
+              <Droplets size={15} />
+              <span>Günlük Su</span>
+            </div>
+
+            {isEditingGoal ? (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <input
+                  type="number"
+                  min={500}
+                  max={10000}
+                  step={100}
+                  value={goalInput}
+                  onChange={e => setGoalInput(e.target.value)}
+                  aria-label="Günlük su hedefi ml"
+                  style={{
+                    width: '84px',
+                    padding: '3px 7px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    borderRadius: '6px',
+                    border: '1px solid rgba(14, 165, 233, 0.45)',
+                    backgroundColor: 'var(--surface)',
+                    color: 'var(--text-main)'
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveGoal}
+                  style={{
+                    padding: '3px 8px',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    backgroundColor: '#0284C7',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Kaydet
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                <span className="tabular-nums" style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
+                  {consumedMl} <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>/ {targetMl} ml</span>
+                </span>
+                <div style={{ flex: 1, minWidth: '50px', maxWidth: '160px', height: '6px', backgroundColor: 'rgba(14, 165, 233, 0.2)', borderRadius: '999px', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      width: `${waterPct}%`,
+                      height: '100%',
+                      backgroundColor: '#0284C7',
+                      borderRadius: '999px',
+                      transition: 'width 0.35s ease'
+                    }}
+                  />
+                </div>
+                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#0284C7', whiteSpace: 'nowrap' }}>
+                  %{waterPct}
+                </span>
+                {onUpdateWaterGoal && (
+                  <button
+                    type="button"
+                    onClick={handleOpenGoalEdit}
+                    title="Günlük Su Hedefini Düzenle"
+                    aria-label="Günlük Su Hedefini Düzenle"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#0284C7',
+                      cursor: 'pointer',
+                      padding: '2px',
+                      display: 'inline-flex',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <Edit2 size={12} />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+            {consumedMl > 0 && (
+              <button
+                type="button"
+                disabled={waterUpdating}
+                onClick={() => onQuickWaterDelta(-250)}
+                title="250 ml Geri Al"
+                style={{
+                  padding: '4px 8px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: 'var(--text-muted)',
+                  backgroundColor: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '6px',
+                  cursor: waterUpdating ? 'wait' : 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                -250
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={waterUpdating}
+              onClick={() => onQuickWaterDelta(250)}
+              style={{
+                padding: '4px 9px',
+                fontSize: '11px',
+                fontWeight: 800,
+                color: '#0284C7',
+                backgroundColor: 'var(--surface)',
+                border: '1px solid rgba(14, 165, 233, 0.35)',
+                borderRadius: '6px',
+                cursor: waterUpdating ? 'wait' : 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              +250 ml
+            </button>
+            <button
+              type="button"
+              disabled={waterUpdating}
+              onClick={() => onQuickWaterDelta(500)}
+              style={{
+                padding: '4px 9px',
+                fontSize: '11px',
+                fontWeight: 800,
+                color: '#0284C7',
+                backgroundColor: 'var(--surface)',
+                border: '1px solid rgba(14, 165, 233, 0.35)',
+                borderRadius: '6px',
+                cursor: waterUpdating ? 'wait' : 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              +500 ml
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

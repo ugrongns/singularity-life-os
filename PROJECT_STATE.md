@@ -1,7 +1,7 @@
 # Singularity Life OS — Canlı Proje Durumu (`PROJECT_STATE.md`)
 
-> **Son Güncelleme:** 2026-12-01  
-> **Aktif Dal:** `main` (Telegram Otomatik Sabah Özeti 08:00 TR & `/bildirimler`, Kütüphane `to_buy` & Adaptif Okuma Koçu)  
+> **Son Güncelleme:** 2026-12-07  
+> **Aktif Dal:** `main` (Birleşik Sağlık & Yaşam Merkezi `/health` + UX Yol Haritası Raporları)  
 > **Canlı Ortam:** Vercel (`https://singularity-life-os.vercel.app`) + Supabase PostgreSQL (`eu-central-1`)
 
 ---
@@ -10,16 +10,20 @@
 - **Çerçeve & Derleme:** Next.js `15.5.23` (App Router), React `19`, TypeScript `5.7.3` (`strict: true`), Drizzle ORM `0.38.4`.
 - **Veritabanı Şeması:** `src/db/schema.ts` içinde **55 tablo** tanımlı (`sinking_funds`, `habits`, `habit_logs`, `notes`, `note_folders`, `book_bookmarks`, `book_covers`, `workout_routines`, `time_blocks`, `okr_objectives`, `okr_key_results`, `okr_check_ins` ile `packaged_food_scans` ve `workout_sessions` `member_id` kolonlarıyla genişletildi).
 - **Aktif Sayfa Modülleri (`src/app/` — 16 Modül):**
-  - `/` (Ana Akış & Özet), `/tasks` (Görevler, MIT, Alt Görevler, Yinelenme, Pomodoro/Odak, Kanban, Aylık Takvim), `/calendar` (Zaman Bloklama & Ajanda), `/okr` (OKR & Yaşam Vizyonu), `/budget` (Bütçe, Birikim Hedefleri, Banka CSV, Kredi İtfa & Borç Simülatörü), `/analytics` (5x20 Holistik Skor, FIRE & Yaşam Takvimi Isı Haritası), `/vehicles` (Araç & Ev), `/library` (Kütüphane, Canlı Kronometre, Yer İmleri, Goodreads CSV & Alıntılar), `/notes` (Notlar & İkinci Beyin), `/health` (Beslenme, Oruç, Antrenman & Hazır Rutinler), `/wellness` & `/boost` (Wellness, Takviye, Uyku, Tartı), `/habits` (Alışkanlıklar & Rutinler), `/vault` (Dijital Kasa), `/shopping` (Alışveriş Listesi), `/settings`, `/welcome`, `/auth`.
-- **Doğrulama Durumu (`2026-12-01` itibarıyla):**
+  - `/` (Ana Akış & Özet), `/tasks` (Görevler, MIT, Alt Görevler, Yinelenme, Pomodoro/Odak, Kanban, Aylık Takvim), `/calendar` (Zaman Bloklama & Ajanda), `/okr` (OKR & Yaşam Vizyonu), `/budget` (Bütçe, Birikim Hedefleri, Banka CSV, Kredi İtfa & Borç Simülatörü), `/analytics` (5x20 Holistik Skor, FIRE & Yaşam Takvimi Isı Haritası), `/vehicles` (Araç & Ev), `/library` (Kütüphane, Canlı Kronometre, Yer İmleri, Goodreads CSV & Alıntılar), `/notes` (Notlar & İkinci Beyin), `/health` (Birleşik Sağlık & Yaşam: Beslenme, Oruç, Rutin/Takviye, Uyku, Antrenman & Akıllı Tartı — `/wellness` ve `/boost` geriye dönük uyumlu), `/habits` (Alışkanlıklar & Rutinler), `/vault` (Dijital Kasa), `/shopping` (Alışveriş Listesi), `/settings`, `/welcome`, `/auth`.
+- **Doğrulama Durumu (`2026-12-07` itibarıyla):**
   - `npm run typecheck` (`tsc --noEmit`): Geçiyor (`exit 0`).
   - `npm run lint` (`eslint .` — `eslint.config.mjs`): Sıfır hata (`exit 0`, düzenlenen dosyalarda 0 yeni uyarı).
-  - `npm run test` (`vitest run`): Çalışma ağacında `34` dosya / `469` test geçiyor (`exit 0`).
+  - `npm run test` (`vitest run`): Çalışma ağacında `35` dosya / `476` test geçiyor (`exit 0`).
   - `npm run verify` / `npm run verify:full` (`next build` dahil): Geçiyor (`exit 0`).
 
 ---
 
 ## 2. Son Tamamlanan İşler
+- **[2026-12-07]** **Birleşik Sağlık & Yaşam Merkezi (`/health`, `UnifiedHealthHubClient.tsx`, `HealthSubNav.tsx`, `tests/unified-health-hub.test.ts`) & Kullanılabilirlik Raporları:**
+  - *Modül Birleştirme & Sıfır Tekrar:* `/health` ve `/wellness` (`boost`) ayrı sayfaları tek `Sağlık & Yaşam` (`/health`) merkezinde birleştirildi; üye seçimi sekmeler arasında korunuyor (`?tab=nutrition|wellness|body`), yalnızca aktif sekmenin verisi yükleniyor ve mükerrer `HomeWorkoutTrackerCard`, su barı ve `/api/notifications` çağrıları tekilleştirildi.
+  - *Üst Su Kokpiti & Katlanabilir Lab:* `HealthSubNav` içine 3'lü sekme geçişi ve tüm sekmelerden erişilebilir `-250/+250/+500 ml` su kontrolü eklendi; `FoodQualityScoreCard` ve `NutrientProfileCard` açılır/kapanır çekmeceye alındı (`35` test dosyası / `476` test, `npm run verify:full` sıfır hata).
+  - *Yol Haritası Raporları:* `UX_FRICTION_AND_IMPROVEMENT_REPORT.md` ve `DASHBOARD_AND_HEALTH_CONSOLIDATION_REPORT.md` sonraki fazlar için eklendi.
 - **[2026-12-01]** **Telegram Otomatik Sabah Özeti (08:00 TR) & Bildirim Cron Motoru (`src/lib/notifications-engine.ts`, `src/lib/telegram-digest.ts`, `/api/cron/telegram-notifications`, `vercel.json`, `TelegramBotCard.tsx`, `tests/telegram-notifications.test.ts`):**
   - *Ortak Bildirim Motoru:* `/api/notifications` mantığı `Europe/Istanbul` takvim günü standardıyla `src/lib/notifications-engine.ts` servisine taşındı; hem uygulama içi çan hem Telegram bildirimleri aynı kaynağı kullanıyor.
   - *Zamanlanmış Sabah Özeti & Güvenlik:* `vercel.json` içine `0 5 * * *` (08:00 TR) Vercel Cron eklendi; `/api/cron/telegram-notifications` `CRON_SECRET` (`timingSafeEqual`) doğrulaması ve `app_settings` günlük idempotensi kilidiyle mükerrer gönderimi engelliyor.

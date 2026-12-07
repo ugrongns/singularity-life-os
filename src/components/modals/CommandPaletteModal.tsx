@@ -34,8 +34,9 @@ const PAGE_ITEMS = [
   { href: '/vehicles', label: 'Araç & Ev Filosu', icon: '🚗', keywords: 'arac ev bakim yakit muayene' },
   { href: '/library', label: 'Kütüphane & Okuma', icon: '📚', keywords: 'kitap kutuphane okuma alinti wpm' },
   { href: '/notes', label: 'Notlar & İkinci Beyin', icon: '📝', keywords: 'not markdown ikinci beyin klasor gunluk' },
-  { href: '/health', label: 'Sağlık & Beslenme', icon: '🩺', keywords: 'saglik yemek kalori besin oruc antrenman' },
-  { href: '/wellness', label: 'Wellness & Akıllı Tartı', icon: '✨', keywords: 'wellness tarti uyku ruh hali su takviye' },
+  { href: '/health?tab=nutrition', label: 'Sağlık & Yaşam (Beslenme & Oruç)', icon: '🧬', keywords: 'saglik yemek kalori besin oruc diyet' },
+  { href: '/health?tab=wellness', label: 'Sağlık & Yaşam (Rutin, Uyku & Takviye)', icon: '💊', keywords: 'wellness uyku ruh hali su takviye boost' },
+  { href: '/health?tab=body', label: 'Sağlık & Yaşam (Antrenman & Akıllı Tartı)', icon: '🏋️', keywords: 'antrenman spor strava tarti kilo vucut bia' },
   { href: '/habits', label: 'Alışkanlıklar & Rutinler', icon: '🔁', keywords: 'aliskanlik habit rutin seri kota rozet' },
   { href: '/shopping', label: 'Market Listesi', icon: '🛒', keywords: 'market alisveris sepet reyon' },
   { href: '/vault', label: 'Dijital Kasa', icon: '🔐', keywords: 'kasa evrak pasaport ehliyet sigorta' },
@@ -120,7 +121,7 @@ export default function CommandPaletteModal({
     } else if (pathname.startsWith('/tasks')) {
       recommendedIds.add('cmd-task');
       recommendedIds.add('cmd-voice');
-    } else if (pathname.startsWith('/health') || pathname.startsWith('/wellness')) {
+    } else if (pathname.startsWith('/health') || pathname.startsWith('/wellness') || pathname.startsWith('/boost')) {
       recommendedIds.add('cmd-water');
       recommendedIds.add('cmd-voice');
     } else if (pathname.startsWith('/vehicles')) {

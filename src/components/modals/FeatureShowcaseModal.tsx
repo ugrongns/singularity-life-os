@@ -29,9 +29,9 @@ const MODULES_SHOWCASE = [
     description: 'ISBN Barkod okuma, sayfa kelime kalibrasyon motoru, WPM okuma hızı ve dinamik kitap bitiş tahmini (ETA).'
   },
   {
-    href: '/health',
+    href: '/health?tab=nutrition',
     icon: '🧬',
-    title: 'Bütünsel Sağlık & Beslenme',
+    title: 'Sağlık & Yaşam (Beslenme & Oruç)',
     badge: 'Blok 3',
     description: 'Makro besin takibi, 16:8 Aralıklı Oruç sayacı, diyetisyen menü checklisti ve paketli gıda katkı/pestisit risk karnesi.'
   },
@@ -43,11 +43,11 @@ const MODULES_SHOWCASE = [
     description: 'Pasaport, tapu, garanti ve taahhüt sözleşmeleri; yaklaşan doğum günleri ve evcil hayvan sağlık kayıtları.'
   },
   {
-    href: '/wellness',
+    href: '/health?tab=wellness',
     icon: '💊',
-    title: 'Wellness & Rutinler',
+    title: 'Sağlık & Yaşam (Rutin, Takviye & Tartı)',
     badge: 'Blok 3',
-    description: 'Tek tıkla takviye rutini alma & streak sayacı, uyku süresi/kalite grafiği ve 5 emojili günlük ruh hali takibi.'
+    description: 'Tek tıkla takviye rutini alma & streak sayacı, uyku süresi/kalite grafiği, antrenman ve akıllı tartı trend takibi.'
   },
   {
     href: '/shopping',

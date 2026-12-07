@@ -97,8 +97,8 @@ export default function HolisticScoreCard({ scoreData }: Props) {
   // 5 Ana Yaşam Sütunu (5 x 20 Puan = 100)
   const pillars = [
     { key: 'finance', icon: '💰', color: '#10B981', sublabel: 'Bütçe & Pozitif Varlık', link: '/budget', ...breakdown.finance },
-    { key: 'health', icon: '🧬', color: '#3B82F6', sublabel: 'Su, Öğün & Tartı', link: '/health', ...breakdown.health },
-    { key: 'wellness', icon: '💊', color: '#8B5CF6', sublabel: 'Uyku, Ruh Hali & Takviye', link: '/wellness', ...breakdown.wellness },
+    { key: 'health', icon: '🧬', color: '#3B82F6', sublabel: 'Su, Öğün & Tartı', link: '/health?tab=nutrition', ...breakdown.health },
+    { key: 'wellness', icon: '💊', color: '#8B5CF6', sublabel: 'Uyku, Ruh Hali & Takviye', link: '/health?tab=wellness', ...breakdown.wellness },
     { key: 'mind', icon: '📚', color: '#EC4899', sublabel: 'Kitap & Seanslar', link: '/library', ...breakdown.mind },
     { key: 'focus', icon: '🎯', color: '#F59E0B', sublabel: 'MIT, Tamamlama & Pomodoro', link: '/tasks', ...breakdown.focus },
   ];

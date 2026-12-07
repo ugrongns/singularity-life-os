@@ -401,7 +401,7 @@ export async function GET() {
         gap: Math.max(0, 20 - health20),
         title: 'Su & Beslenme Kaydı',
         desc: 'Günlük 2.5L su hedefini tamamlayın ve bugün en az 1 öğün veya oruç kaydı girin.',
-        link: '/health'
+        link: '/health?tab=nutrition'
       },
       {
         pillar: 'wellness',
@@ -410,7 +410,7 @@ export async function GET() {
         gap: Math.max(0, 20 - wellness20),
         title: 'Uyku & Takviye Rutini',
         desc: 'Günlük takviyelerinizi aldım olarak işaretleyin ve 7-8 saatlik uyku seansını kaydedin.',
-        link: '/wellness'
+        link: '/health?tab=wellness'
       },
       {
         pillar: 'mind',

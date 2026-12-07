@@ -61,6 +61,7 @@ interface MacroSummaryProps {
   onOpenEditProfile?: () => void;
   onAddWater?: (amount: number) => void;
   onDeleteMeal?: (mealId: string) => void;
+  hideWaterBar?: boolean;
 }
 
 const MEAL_CATEGORIES = [
@@ -79,7 +80,8 @@ export default function MacroSummaryCard({
   onOpenAddMeal,
   onOpenEditProfile,
   onAddWater,
-  onDeleteMeal
+  onDeleteMeal,
+  hideWaterBar = false
 }: MacroSummaryProps) {
   const { consumed, targets, percentages } = summary;
   const water = waterData || { consumed_ml: 0, target_ml: 2500, percentage: 0 };
@@ -440,7 +442,8 @@ export default function MacroSummaryCard({
         </div>
       )}
 
-      {/* 4. Günlük Su Takip Bandı (Sky Blue) */}
+      {/* 4. Günlük Su Takip Bandı (Sky Blue — birleşik kokpit üst şeridinde gösteriliyorsa gizlenir) */}
+      {!hideWaterBar && (
       <div
         style={{
           background: 'rgba(14, 165, 233, 0.08)',
@@ -517,6 +520,7 @@ export default function MacroSummaryCard({
           </div>
         )}
       </div>
+      )}
 
       {/* 5. Günün Öğünleri Akordeon Listesi (Collapsible Accordion) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
