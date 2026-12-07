@@ -1,10 +1,7 @@
-import SharedLayout from '@/components/layout/SharedLayout';
-import CalendarClient from '@/components/calendar/CalendarClient';
+'use client';
+
+import UnifiedPlanningHubClient from '@/components/tasks/UnifiedPlanningHubClient';
 
 export default function CalendarPage() {
-  return (
-    <SharedLayout>
-      <CalendarClient />
-    </SharedLayout>
-  );
+  return <UnifiedPlanningHubClient initialTab="calendar" />;
 }

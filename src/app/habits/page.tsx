@@ -1,10 +1,7 @@
-import SharedLayout from '@/components/layout/SharedLayout';
-import HabitsClient from '@/components/habits/HabitsClient';
+'use client';
+
+import UnifiedPlanningHubClient from '@/components/tasks/UnifiedPlanningHubClient';
 
 export default function HabitsPage() {
-  return (
-    <SharedLayout>
-      <HabitsClient />
-    </SharedLayout>
-  );
+  return <UnifiedPlanningHubClient initialTab="habits" />;
 }

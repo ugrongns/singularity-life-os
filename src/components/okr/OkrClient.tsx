@@ -12,8 +12,11 @@ import {
   Activity,
   History,
   Sparkles,
+  CheckSquare,
   X,
 } from 'lucide-react';
+import AddTaskModal from '@/components/modals/AddTaskModal';
+import type { TaskItem, TaskPillar } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import {
   OKR_CONFIDENCE_META,
@@ -68,7 +71,28 @@ function parseNumericInput(raw: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-export default function OkrClient() {
+function mapVisionPillarToTaskPillar(pillarId: string): TaskPillar {
+  switch (pillarId) {
+    case 'pillar_health':
+      return 'health';
+    case 'pillar_career':
+      return 'work';
+    case 'pillar_finance':
+      return 'finance';
+    case 'pillar_learning':
+      return 'mind';
+    case 'pillar_family':
+      return 'family';
+    default:
+      return 'general';
+  }
+}
+
+export interface OkrClientProps {
+  embedded?: boolean;
+}
+
+export default function OkrClient({ embedded = false }: OkrClientProps) {
   const defaultPeriod = useMemo(() => getDefaultOkrPeriod(getTodayTurkeyDate()), []);
   const [selectedPeriod, setSelectedPeriod] = useState<string>(defaultPeriod);
   const [selectedPillar, setSelectedPillar] = useState<string>('all');
@@ -124,6 +148,7 @@ export default function OkrClient() {
     title: string;
   } | null>(null);
   const [submittingModal, setSubmittingModal] = useState<'obj' | 'kr' | 'ci' | null>(null);
+  const [taskDraftForKr, setTaskDraftForKr] = useState<Partial<TaskItem> | null>(null);
 
   const notify = useCallback((text: string, type: 'ok' | 'err' = 'ok') => {
     setToast({ text, type });
@@ -405,16 +430,18 @@ export default function OkrClient() {
       )}
 
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ minWidth: 0 }}>
-          <h1 style={{ fontSize: '21px', fontWeight: 900, margin: 0, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <Target size={22} style={{ color: 'var(--emerald)', flexShrink: 0 }} />
-            <span>OKR &amp; Stratejik Yaşam Vizyonu</span>
-          </h1>
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            6 yaşam sütunu altında çeyreklik hedefler belirle, ölçülebilir anahtar sonuçlarla check-in yap.
-          </p>
-        </div>
+      <div style={{ display: 'flex', justifyContent: embedded ? 'flex-end' : 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        {!embedded && (
+          <div style={{ minWidth: 0 }}>
+            <h1 style={{ fontSize: '21px', fontWeight: 900, margin: 0, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <Target size={22} style={{ color: 'var(--emerald)', flexShrink: 0 }} />
+              <span>OKR &amp; Stratejik Yaşam Vizyonu</span>
+            </h1>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              6 yaşam sütunu altında çeyreklik hedefler belirle, ölçülebilir anahtar sonuçlarla check-in yap.
+            </p>
+          </div>
+        )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <select
@@ -798,7 +825,37 @@ export default function OkrClient() {
                                 </div>
                               </div>
 
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTaskDraftForKr({
+                                      title: kr.title,
+                                      description: `OKR Hedefi: ${obj.title} (${kr.current_value}/${kr.target_value} ${kr.unit})`,
+                                      pillar: mapVisionPillarToTaskPillar(obj.pillar_id),
+                                      priority: kr.confidence === 'at_risk' ? 'high' : 'medium',
+                                      due_date: getTodayTurkeyDate(),
+                                      is_family_shared: obj.is_family_shared === 1 ? 1 : 0,
+                                    })
+                                  }
+                                  style={{
+                                    padding: '6px 9px',
+                                    borderRadius: '8px',
+                                    background: 'rgba(16, 185, 129, 0.12)',
+                                    border: '1px solid rgba(16, 185, 129, 0.32)',
+                                    color: '#10B981',
+                                    fontSize: '11px',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    cursor: 'pointer',
+                                  }}
+                                  title="Bu anahtar sonuç için icra görevi oluştur"
+                                >
+                                  <CheckSquare size={12} />
+                                  <span>Görev Aç</span>
+                                </button>
                                 {isKrOwner && (
                                   <button
                                     type="button"
@@ -1523,6 +1580,17 @@ export default function OkrClient() {
           </div>
         </div>
       )}
+      {/* OKR -> İcra Görevi Hızlı Oluşturma Modalı */}
+      <AddTaskModal
+        isOpen={Boolean(taskDraftForKr)}
+        onClose={() => setTaskDraftForKr(null)}
+        initialData={taskDraftForKr}
+        onSuccess={(msg) => {
+          setTaskDraftForKr(null);
+          notify(msg || '🎯 OKR için yeni icra görevi oluşturuldu!');
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        }}
+      />
     </div>
   );
 }

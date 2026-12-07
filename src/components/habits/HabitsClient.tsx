@@ -28,7 +28,11 @@ const TIME_SLOTS: Array<{ id: string; label: string; icon: string }> = [
   { id: 'all_day', label: 'Gün Boyu', icon: '🔄' }
 ];
 
-export default function HabitsClient() {
+export interface HabitsClientProps {
+  embedded?: boolean;
+}
+
+export default function HabitsClient({ embedded = false }: HabitsClientProps) {
   const [todayTr] = useState(() => getTodayTurkeyDate());
   const [selectedDate, setSelectedDate] = useState(() => getTodayTurkeyDate());
   const [loading, setLoading] = useState(true);
@@ -237,15 +241,17 @@ const NUMERIC_UNIT_PRESETS = [
       )}
 
       {/* Üst Başlık & Tarih Çubuğu */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          <h1 style={{ fontSize: '21px', fontWeight: 900, margin: 0, color: 'var(--text-main)' }}>
-            🔁 Esnek Alışkanlık &amp; Rutin Motoru
-          </h1>
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
-            Cezasız esnek haftalık kotalar, 0–100 sağlık skoru ve otomatik modül köprüsü
-          </p>
-        </div>
+      <div style={{ display: 'flex', justifyContent: embedded ? 'flex-end' : 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        {!embedded && (
+          <div>
+            <h1 style={{ fontSize: '21px', fontWeight: 900, margin: 0, color: 'var(--text-main)' }}>
+              🔁 Esnek Alışkanlık &amp; Rutin Motoru
+            </h1>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
+              Cezasız esnek haftalık kotalar, 0–100 sağlık skoru ve otomatik modül köprüsü
+            </p>
+          </div>
+        )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: '999px', padding: '4px 8px' }}>

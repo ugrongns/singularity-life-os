@@ -418,7 +418,7 @@ export async function GET(req: Request) {
             title: b.title,
             subtitle: `${b.date} • ${b.start_time}-${b.end_time}`,
             icon: '📅',
-            href: '/calendar',
+            href: '/tasks?tab=calendar',
           });
           blockCount++;
         }
@@ -435,7 +435,7 @@ export async function GET(req: Request) {
             title: o.title,
             subtitle: `${o.period} • Stratejik Hedef`,
             icon: '🎯',
-            href: '/okr',
+            href: '/analytics?tab=okr',
           });
           okrCount++;
         }

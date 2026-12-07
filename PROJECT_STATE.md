@@ -1,7 +1,7 @@
 # Singularity Life OS — Canlı Proje Durumu (`PROJECT_STATE.md`)
 
 > **Son Güncelleme:** 2026-12-07  
-> **Aktif Dal:** `main` (Birleşik Sağlık & Yaşam Merkezi `/health` + UX Yol Haritası Raporları)  
+> **Aktif Dal:** `main` (Birleşik Planlama & İcra `/tasks`, Vizyon & Analitik `/analytics`, Sağlık & Yaşam `/health` — 10 Çekirdek Modül)  
 > **Canlı Ortam:** Vercel (`https://singularity-life-os.vercel.app`) + Supabase PostgreSQL (`eu-central-1`)
 
 ---
@@ -9,17 +9,20 @@
 ## 1. Mevcut Sistem Envanteri (Doğrulanmış Durum)
 - **Çerçeve & Derleme:** Next.js `15.5.23` (App Router), React `19`, TypeScript `5.7.3` (`strict: true`), Drizzle ORM `0.38.4`.
 - **Veritabanı Şeması:** `src/db/schema.ts` içinde **55 tablo** tanımlı (`sinking_funds`, `habits`, `habit_logs`, `notes`, `note_folders`, `book_bookmarks`, `book_covers`, `workout_routines`, `time_blocks`, `okr_objectives`, `okr_key_results`, `okr_check_ins` ile `packaged_food_scans` ve `workout_sessions` `member_id` kolonlarıyla genişletildi).
-- **Aktif Sayfa Modülleri (`src/app/` — 16 Modül):**
-  - `/` (Ana Akış & Özet), `/tasks` (Görevler, MIT, Alt Görevler, Yinelenme, Pomodoro/Odak, Kanban, Aylık Takvim), `/calendar` (Zaman Bloklama & Ajanda), `/okr` (OKR & Yaşam Vizyonu), `/budget` (Bütçe, Birikim Hedefleri, Banka CSV, Kredi İtfa & Borç Simülatörü), `/analytics` (5x20 Holistik Skor, FIRE & Yaşam Takvimi Isı Haritası), `/vehicles` (Araç & Ev), `/library` (Kütüphane, Canlı Kronometre, Yer İmleri, Goodreads CSV & Alıntılar), `/notes` (Notlar & İkinci Beyin), `/health` (Birleşik Sağlık & Yaşam: Beslenme, Oruç, Rutin/Takviye, Uyku, Antrenman & Akıllı Tartı — `/wellness` ve `/boost` geriye dönük uyumlu), `/habits` (Alışkanlıklar & Rutinler), `/vault` (Dijital Kasa), `/shopping` (Alışveriş Listesi), `/settings`, `/welcome`, `/auth`.
+- **Aktif Sayfa Modülleri (`src/app/` — Sol Menüde 10 Çekirdek Modül, Tüm Eski Rotalar Geriye Dönük Uyumlu):**
+  - `/` (Ana Akış & Özet), `/tasks` (Birleşik Planlama & İcra: Görevler/MIT/Kanban/Periyodik İşler, Zaman Bloklama & Alışkanlıklar — `/calendar` ve `/habits` geriye dönük uyumlu), `/health` (Birleşik Sağlık & Yaşam: Beslenme, Oruç, Rutin/Takviye, Uyku, Antrenman & Akıllı Tartı — `/wellness` ve `/boost` geriye dönük uyumlu), `/library` (Kütüphane, Canlı Kronometre, Yer İmleri, Goodreads CSV & Alıntılar), `/notes` (Notlar & İkinci Beyin), `/budget` (Bütçe, Birikim Hedefleri, Banka CSV, Kredi İtfa & Borç Simülatörü), `/vehicles` (Araç & Ev), `/shopping` (Alışveriş Listesi), `/vault` (Dijital Kasa), `/analytics` (Birleşik Vizyon & Analitik: 5x20 Holistik Skor, FIRE, Yaşam Takvimi & OKR Hedefleri — `/okr` geriye dönük uyumlu), `/settings`, `/welcome`, `/auth`.
 - **Doğrulama Durumu (`2026-12-07` itibarıyla):**
   - `npm run typecheck` (`tsc --noEmit`): Geçiyor (`exit 0`).
   - `npm run lint` (`eslint .` — `eslint.config.mjs`): Sıfır hata (`exit 0`, düzenlenen dosyalarda 0 yeni uyarı).
-  - `npm run test` (`vitest run`): Çalışma ağacında `35` dosya / `476` test geçiyor (`exit 0`).
+  - `npm run test` (`vitest run`): Çalışma ağacında `36` dosya / `481` test geçiyor (`exit 0`).
   - `npm run verify` / `npm run verify:full` (`next build` dahil): Geçiyor (`exit 0`).
 
 ---
 
 ## 2. Son Tamamlanan İşler
+- **[2026-12-07]** **İkili Konsolidasyon: Birleşik `Planlama & İcra` (`/tasks`) & `Vizyon & Analitik` (`/analytics`) Merkezleri (`UnifiedPlanningHubClient.tsx`, `UnifiedVisionHubClient.tsx`, `tests/unified-planning-vision-hub.test.ts`):**
+  - *Planlama & İcra (`/tasks` — 3 Sekme):* Görevler & Odak (`Periyodik İşler` adlandırması + satır içi tek tık `🕒 Bugüne Blokla`), Zaman Bloklama ve Alışkanlıklar tek merkezde birleştirildi (`/calendar` ve `/habits` geriye dönük uyumlu). Sekmeler üstü canlı **Aktif Odak (Pomodoro) Şeridi** eklendi.
+  - *Vizyon & Analitik (`/analytics` — 2 Sekme):* Yaşam Skoru & FIRE ile OKR & Çeyrek Vizyonu tek merkezde birleştirildi (`/okr` geriye dönük uyumlu); her OKR `Key Result` satırına tek tık `Görev Aç` (`AddTaskModal` + yaşam sütunu eşlemesi) köprüsü eklendi. Sol menü **10 çekirdek modüle** sadeleştirildi (`36` test dosyası / `481` test, `npm run verify:full` sıfır hata).
 - **[2026-12-07]** **Birleşik Sağlık & Yaşam Merkezi (`/health`, `UnifiedHealthHubClient.tsx`, `HealthSubNav.tsx`, `tests/unified-health-hub.test.ts`) & Kullanılabilirlik Raporları:**
   - *Modül Birleştirme & Sıfır Tekrar:* `/health` ve `/wellness` (`boost`) ayrı sayfaları tek `Sağlık & Yaşam` (`/health`) merkezinde birleştirildi; üye seçimi sekmeler arasında korunuyor (`?tab=nutrition|wellness|body`), yalnızca aktif sekmenin verisi yükleniyor ve mükerrer `HomeWorkoutTrackerCard`, su barı ve `/api/notifications` çağrıları tekilleştirildi.
   - *Üst Su Kokpiti & Katlanabilir Lab:* `HealthSubNav` içine 3'lü sekme geçişi ve tüm sekmelerden erişilebilir `-250/+250/+500 ml` su kontrolü eklendi; `FoodQualityScoreCard` ve `NutrientProfileCard` açılır/kapanır çekmeceye alındı (`35` test dosyası / `476` test, `npm run verify:full` sıfır hata).

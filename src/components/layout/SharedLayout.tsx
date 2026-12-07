@@ -26,10 +26,7 @@ import {
   ScanLine,
   CheckSquare,
   Search,
-  Repeat,
   FileText,
-  Calendar,
-  Target,
   PanelLeftClose,
   PanelLeftOpen
 } from 'lucide-react';
@@ -323,18 +320,15 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
 
   const sidebarPages = [
     { href: '/',          icon: Home,         color: 'blue',    label: 'Ana Sayfa' },
-    { href: '/calendar',  icon: Calendar,     color: 'indigo',  label: 'Zaman Bloklama' },
-    { href: '/tasks',     icon: CheckSquare,  color: 'emerald', label: 'Görevler & Odak' },
-    { href: '/habits',    icon: Repeat,       color: 'cyan',    label: 'Alışkanlıklar' },
+    { href: '/tasks',     icon: CheckSquare,  color: 'emerald', label: 'Planlama & İcra' },
     { href: '/health',    icon: Activity,     color: 'rose',    label: 'Sağlık & Yaşam' },
     { href: '/library',   icon: BookOpen,     color: 'amber',   label: 'Kütüphane' },
     { href: '/notes',     icon: FileText,     color: 'indigo',  label: 'Notlar & İkinci Beyin' },
-    { href: '/okr',       icon: Target,       color: 'teal',    label: 'OKR & Vizyon' },
     { href: '/budget',    icon: Wallet,       color: 'emerald', label: 'Finans & Bütçe' },
     { href: '/vehicles',  icon: Car,          color: 'cyan',    label: 'Araç & Ev' },
     { href: '/shopping',  icon: ShoppingCart, color: 'amber',   label: 'Market Listesi' },
     { href: '/vault',     icon: FolderLock,   color: 'indigo',  label: 'Dijital Kasa' },
-    { href: '/analytics', icon: BarChart3,    color: 'purple',  label: 'Yaşam Skoru' },
+    { href: '/analytics', icon: BarChart3,    color: 'purple',  label: 'Vizyon & Analitik' },
   ];
 
   if (!mounted || authSession.loading) {
@@ -447,7 +441,7 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
         {/* Modül Linkleri */}
         <div className="sidebar-menu-list">
           {sidebarPages.map(page => {
-            const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/health' && (pathname === '/wellness' || pathname === '/boost'));
+            const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/health' && (pathname === '/wellness' || pathname === '/boost')) || (page.href === '/tasks' && (pathname === '/calendar' || pathname === '/habits')) || (page.href === '/analytics' && pathname === '/okr');
             const IconComponent = page.icon;
             return (
               <Link
@@ -1041,7 +1035,7 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
             {/* Modül Linkleri Listesi */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
               {sidebarPages.map(page => {
-                const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/health' && (pathname === '/wellness' || pathname === '/boost'));
+                const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/health' && (pathname === '/wellness' || pathname === '/boost')) || (page.href === '/tasks' && (pathname === '/calendar' || pathname === '/habits')) || (page.href === '/analytics' && pathname === '/okr');
                 const IconComponent = page.icon;
                 return (
                   <Link

@@ -88,6 +88,7 @@ export default function TasksClient({
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
   const [focusDurationMinutes, setFocusDurationMinutes] = useState<number>(25);
   const [focusSubmittingId, setFocusSubmittingId] = useState<string | null>(null);
+  const [schedulingTaskId, setSchedulingTaskId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [internalCalendarOpen, setInternalCalendarOpen] = useState(false);
 
@@ -483,6 +484,38 @@ export default function TasksClient({
       showToast('Odak zamanlayıcısı güncellenirken hata oluştu.');
     } finally {
       setFocusSubmittingId(null);
+    }
+  };
+
+  const handleQuickScheduleToday = async (task: TaskItem) => {
+    if (schedulingTaskId) return;
+    setSchedulingTaskId(task.id);
+    try {
+      const res = await fetch('/api/time-blocks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'schedule_from_task',
+          task_id: task.id,
+          date: todayStr,
+          auto_slot: true
+        })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        const slotText =
+          json.data?.start_time && json.data?.end_time
+            ? `${json.data.start_time}–${json.data.end_time}`
+            : 'bugün';
+        showToast(`🕒 "${task.title}" ${slotText} aralığına bloklandı!`);
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      } else {
+        showToast(json.error || 'Zaman bloğu oluşturulamadı.');
+      }
+    } catch {
+      showToast('Zaman bloğu eklenirken bağlantı hatası oluştu.');
+    } finally {
+      setSchedulingTaskId(null);
     }
   };
 
@@ -1365,7 +1398,7 @@ export default function TasksClient({
               { id: 'today', label: '☀️ Bugün', count: tabCounts.today, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.15)' },
               { id: 'upcoming', label: '📅 Yaklaşan', count: tabCounts.upcoming, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.15)' },
               { id: 'backlog', label: '📥 Backlog', count: tabCounts.backlog, color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.15)' },
-              { id: 'recurring', label: '🔄 Rutinler', count: tabCounts.recurring, color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.15)' },
+              { id: 'recurring', label: '🔄 Periyodik İşler', count: tabCounts.recurring, color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.15)' },
               { id: 'bridge', label: '🌉 Sistem Köprüsü', count: tabCounts.bridge, color: '#EC4899', bg: 'rgba(236, 72, 153, 0.15)' },
               { id: 'completed', label: '✅ Tamamlananlar', count: tabCounts.completed, color: '#10B981', bg: 'rgba(16, 185, 129, 0.15)' },
             ].map((tab, tabIdx, allTabs) => {
@@ -2388,6 +2421,24 @@ export default function TasksClient({
                           title="Yarına ertele"
                         >
                           ⏭ Yarına
+                        </button>
+                      )}
+
+                      {/* Bugüne Tek Tıkla Saate Blokla Butonu */}
+                      {!isDone && (
+                        <button
+                          type="button"
+                          disabled={schedulingTaskId === task.id}
+                          onClick={() => void handleQuickScheduleToday(task)}
+                          style={{
+                            ...actionIconBtnStyle(false, '#6366F1'),
+                            background: 'rgba(99, 102, 241, 0.08)',
+                            border: '1px solid rgba(99, 102, 241, 0.28)'
+                          }}
+                          title="Bugün ilk boş saate blokla"
+                          aria-label={`${task.title} görevini bugüne blokla`}
+                        >
+                          <Clock size={15} />
                         </button>
                       )}
 

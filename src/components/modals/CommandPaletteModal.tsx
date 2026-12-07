@@ -27,9 +27,9 @@ interface CommandPaletteModalProps {
 
 const PAGE_ITEMS = [
   { href: '/', label: 'Ana Sayfa (Özet Panel)', icon: '🏠', keywords: 'dashboard ozet home' },
-  { href: '/tasks', label: 'Görevler & Odak (MIT & Kanban)', icon: '✅', keywords: 'gorev mit odak pomodoro kanban' },
-  { href: '/calendar', label: 'Zaman Bloklama & Ajanda', icon: '📅', keywords: 'takvim ajanda zaman bloklama calendar' },
-  { href: '/okr', label: 'OKR & Yaşam Vizyonu', icon: '🎯', keywords: 'okr hedef vizyon key result strateji' },
+  { href: '/tasks?tab=tasks', label: 'Planlama & İcra (Görevler & Odak)', icon: '✅', keywords: 'gorev mit odak pomodoro kanban periyodik' },
+  { href: '/tasks?tab=calendar', label: 'Planlama & İcra (Zaman Bloklama)', icon: '🕒', keywords: 'takvim ajanda zaman bloklama calendar' },
+  { href: '/tasks?tab=habits', label: 'Planlama & İcra (Alışkanlıklar)', icon: '🔁', keywords: 'aliskanlik habit rutin seri kota rozet' },
   { href: '/budget', label: 'Finans & Bütçe', icon: '💰', keywords: 'butce finans para kart kredi fatura birikim' },
   { href: '/vehicles', label: 'Araç & Ev Filosu', icon: '🚗', keywords: 'arac ev bakim yakit muayene' },
   { href: '/library', label: 'Kütüphane & Okuma', icon: '📚', keywords: 'kitap kutuphane okuma alinti wpm' },
@@ -37,10 +37,10 @@ const PAGE_ITEMS = [
   { href: '/health?tab=nutrition', label: 'Sağlık & Yaşam (Beslenme & Oruç)', icon: '🧬', keywords: 'saglik yemek kalori besin oruc diyet' },
   { href: '/health?tab=wellness', label: 'Sağlık & Yaşam (Rutin, Uyku & Takviye)', icon: '💊', keywords: 'wellness uyku ruh hali su takviye boost' },
   { href: '/health?tab=body', label: 'Sağlık & Yaşam (Antrenman & Akıllı Tartı)', icon: '🏋️', keywords: 'antrenman spor strava tarti kilo vucut bia' },
-  { href: '/habits', label: 'Alışkanlıklar & Rutinler', icon: '🔁', keywords: 'aliskanlik habit rutin seri kota rozet' },
   { href: '/shopping', label: 'Market Listesi', icon: '🛒', keywords: 'market alisveris sepet reyon' },
   { href: '/vault', label: 'Dijital Kasa', icon: '🔐', keywords: 'kasa evrak pasaport ehliyet sigorta' },
-  { href: '/analytics', label: 'Bütünsel Yaşam Skoru', icon: '📊', keywords: 'skor analiz fire isi haritasi' },
+  { href: '/analytics?tab=analytics', label: 'Vizyon & Analitik (Yaşam Skoru & FIRE)', icon: '📊', keywords: 'skor analiz fire isi haritasi' },
+  { href: '/analytics?tab=okr', label: 'Vizyon & Analitik (OKR & Hedefler)', icon: '🎯', keywords: 'okr hedef vizyon key result strateji' },
   { href: '/settings', label: 'Ayarlar & Yedekleme', icon: '⚙️', keywords: 'ayarlar yedek profil aile' }
 ];
 
@@ -118,7 +118,7 @@ export default function CommandPaletteModal({
     } else if (pathname.startsWith('/budget')) {
       recommendedIds.add('cmd-manual-tx');
       recommendedIds.add('cmd-receipt');
-    } else if (pathname.startsWith('/tasks')) {
+    } else if (pathname.startsWith('/tasks') || pathname.startsWith('/calendar') || pathname.startsWith('/habits')) {
       recommendedIds.add('cmd-task');
       recommendedIds.add('cmd-voice');
     } else if (pathname.startsWith('/health') || pathname.startsWith('/wellness') || pathname.startsWith('/boost')) {

@@ -304,7 +304,7 @@ describe('📊 Analitik Modülü (!denetle analitik) Denetim & Regresyon Testler
     const fireCard = fs.readFileSync(path.join(root, 'src/components/analytics/FireAnalyticsCard.tsx'), 'utf8');
     const holisticCard = fs.readFileSync(path.join(root, 'src/components/analytics/HolisticScoreCard.tsx'), 'utf8');
     const heatmap = fs.readFileSync(path.join(root, 'src/components/analytics/LifeCalendarHeatmap.tsx'), 'utf8');
-    const page = fs.readFileSync(path.join(root, 'src/app/analytics/page.tsx'), 'utf8');
+    const page = fs.readFileSync(path.join(root, 'src/components/analytics/UnifiedVisionHubClient.tsx'), 'utf8');
 
     expect(css).toContain('@media (min-width: 768px) and (max-width: 1023px)');
     expect(fireCard).toContain("flexWrap: 'wrap'");

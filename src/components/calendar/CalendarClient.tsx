@@ -85,7 +85,11 @@ const PRIORITY_LABELS: Record<string, string> = {
   low: '⚪ Düşük',
 };
 
-export default function CalendarClient() {
+export interface CalendarClientProps {
+  embedded?: boolean;
+}
+
+export default function CalendarClient({ embedded = false }: CalendarClientProps) {
   const [today, setToday] = useState<string>(() => getTodayTurkeyDate());
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayTurkeyDate());
   const [viewMode, setViewMode] = useState<'daily' | 'weekly'>('weekly');
@@ -435,6 +439,7 @@ export default function CalendarClient() {
       const json = await res.json();
       if (json.success) {
         notify(`"${block.title}" için ${duration} dk odak oturumu başlatıldı.`);
+        window.dispatchEvent(new CustomEvent('singularity-focus-changed'));
       } else {
         notify(json.error || 'Odak başlatılamadı.', 'err');
       }
@@ -586,31 +591,33 @@ export default function CalendarClient() {
       <div
         style={{
           display: 'flex',
-          justifyContent: 'space-between',
+          justifyContent: embedded ? 'flex-end' : 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
           gap: '12px',
         }}
       >
-        <div style={{ minWidth: 0 }}>
-          <h1
-            style={{
-              fontSize: '21px',
-              fontWeight: 900,
-              margin: 0,
-              color: 'var(--text-main)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
-            <CalendarIcon size={22} style={{ color: 'var(--indigo)', flexShrink: 0 }} />
-            <span>Zaman Bloklama &amp; Haftalık Ajanda</span>
-          </h1>
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '3px 0 0' }}>
-            Gününü saatlik bloklara ayır, çakışmaları yakala ve görev, kitap veya alışkanlık hedeflerini takvime yerleştir.
-          </p>
-        </div>
+        {!embedded && (
+          <div style={{ minWidth: 0 }}>
+            <h1
+              style={{
+                fontSize: '21px',
+                fontWeight: 900,
+                margin: 0,
+                color: 'var(--text-main)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <CalendarIcon size={22} style={{ color: 'var(--indigo)', flexShrink: 0 }} />
+              <span>Zaman Bloklama &amp; Haftalık Ajanda</span>
+            </h1>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '3px 0 0' }}>
+              Gününü saatlik bloklara ayır, çakışmaları yakala ve görev, kitap veya alışkanlık hedeflerini takvime yerleştir.
+            </p>
+          </div>
+        )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {/* Günlük / Haftalık Seçici */}

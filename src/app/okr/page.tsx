@@ -1,10 +1,7 @@
-import SharedLayout from '@/components/layout/SharedLayout';
-import OkrClient from '@/components/okr/OkrClient';
+'use client';
+
+import UnifiedVisionHubClient from '@/components/analytics/UnifiedVisionHubClient';
 
 export default function OkrPage() {
-  return (
-    <SharedLayout>
-      <OkrClient />
-    </SharedLayout>
-  );
+  return <UnifiedVisionHubClient initialTab="okr" />;
 }

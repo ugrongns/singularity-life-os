@@ -2458,7 +2458,8 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       expect(homePageSrc).toContain('follow_up_action');
       expect(homePageSrc).toContain('Bağlı modül onay kısayolu');
 
-      expect(analyticsPageSrc).toContain('görev &amp; odak');
+      const analyticsHubSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/analytics/UnifiedVisionHubClient.tsx'), 'utf8');
+      expect(analyticsHubSrc).toContain('planlama');
     });
 
     it('GET /api/analytics dinamik gap aksiyon puanı ve TR tarih sınırlarında doğru aylık enflasyon / gün hesabı yapmalıdır', async () => {
@@ -3057,7 +3058,7 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       expect(tabBlock).not.toContain("flex: '1 1 540px'");
 
       // Tüm 6 sekme ve ARIA tablist/tab/tabpanel semantiği korunmalı
-      for (const label of ['Bugün', 'Yaklaşan', 'Backlog', 'Rutinler', 'Sistem Köprüsü', 'Tamamlananlar']) {
+      for (const label of ['Bugün', 'Yaklaşan', 'Backlog', 'Periyodik İşler', 'Sistem Köprüsü', 'Tamamlananlar']) {
         expect(tabBlock).toContain(label);
       }
       expect(tabBlock).toContain('role="tablist"');
