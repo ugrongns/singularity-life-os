@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Wallet, TrendingUp, TrendingDown, Scale, ArrowUpRight, ShieldCheck, Sparkles } from 'lucide-react';
+import { Wallet, TrendingUp, TrendingDown, ArrowUpRight, ShieldCheck, Sparkles, Eye, EyeOff } from 'lucide-react';
 
 interface HeroNetWorthBentoCardProps {
   netWorthData?: {
@@ -43,6 +43,23 @@ export default function HeroNetWorthBentoCard({
   compact = false
 }: HeroNetWorthBentoCardProps) {
   const [currency, setCurrency] = useState<CurrencyType>('TRY');
+  const [isMasked, setIsMasked] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setIsMasked(localStorage.getItem('singularity_mask_finance') === 'true');
+    }
+  }, []);
+
+  const toggleMask = () => {
+    setIsMasked((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('singularity_mask_finance', String(next));
+      }
+      return next;
+    });
+  };
 
   const rawTRY = netWorthData?.TRY ?? 0;
   const cashAssetsTRY = netWorthData?.breakdown?.cashAndBanks ?? 0;
@@ -166,6 +183,28 @@ export default function HeroNetWorthBentoCard({
             ))}
           </div>
 
+          <button
+            type="button"
+            onClick={toggleMask}
+            aria-label={isMasked ? 'Finans tutarlarını göster' : 'Finans tutarlarını gizle'}
+            title={isMasked ? 'Tutarları Göster' : 'Tutarları Maskele (Mahremiyet)'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '28px',
+              height: '28px',
+              borderRadius: 'var(--radius-full)',
+              background: isMasked ? 'rgba(99, 102, 241, 0.14)' : 'var(--surface-subtle)',
+              border: `1px solid ${isMasked ? 'rgba(99, 102, 241, 0.35)' : 'var(--border)'}`,
+              color: isMasked ? 'var(--indigo)' : 'var(--text-muted)',
+              cursor: 'pointer',
+              flexShrink: 0
+            }}
+          >
+            {isMasked ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+
           <Link
             href="/budget"
             style={{
@@ -205,7 +244,11 @@ export default function HeroNetWorthBentoCard({
               color: rawTRY >= 0 ? 'var(--text-main)' : 'var(--rose)'
             }}
           >
-            {currency === 'GOLD' ? `${displayNetWorth} ${currencySymbol}` : `${currencySymbol} ${displayNetWorth}`}
+            {isMasked
+              ? `•••••• ${currencySymbol}`
+              : currency === 'GOLD'
+                ? `${displayNetWorth} ${currencySymbol}`
+                : `${currencySymbol} ${displayNetWorth}`}
           </span>
           <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>
             {currencyLabel}
@@ -217,11 +260,11 @@ export default function HeroNetWorthBentoCard({
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, marginBottom: '6px' }}>
             <span style={{ color: 'var(--emerald)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--emerald)', display: 'inline-block' }} />
-              Varlık: {totalAssetsTRY.toLocaleString('tr-TR')} ₺ (%{assetRatio})
+              Varlık: {isMasked ? '•••••• ₺' : `${totalAssetsTRY.toLocaleString('tr-TR')} ₺`} (%{assetRatio})
             </span>
             <span style={{ color: 'var(--rose)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--rose)', display: 'inline-block' }} />
-              Borç: {debtsTRY.toLocaleString('tr-TR')} ₺ (%{debtRatio})
+              Borç: {isMasked ? '•••••• ₺' : `${debtsTRY.toLocaleString('tr-TR')} ₺`} (%{debtRatio})
             </span>
           </div>
           <div
@@ -293,7 +336,7 @@ export default function HeroNetWorthBentoCard({
             }}
           >
             {netCashFlow >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-            <span>{netCashFlow >= 0 ? '+' : ''}{netCashFlow.toLocaleString('tr-TR')} ₺</span>
+            <span>{isMasked ? '•••• ₺' : `${netCashFlow >= 0 ? '+' : ''}${netCashFlow.toLocaleString('tr-TR')} ₺`}</span>
           </div>
         </div>
 
@@ -352,7 +395,7 @@ export default function HeroNetWorthBentoCard({
             }}
           >
             <Sparkles size={14} />
-            <span>{dailyBudgetGuideline.toLocaleString('tr-TR')} ₺ / gün</span>
+            <span>{isMasked ? '•••• ₺ / gün' : `${dailyBudgetGuideline.toLocaleString('tr-TR')} ₺ / gün`}</span>
           </div>
         </div>
       </div>

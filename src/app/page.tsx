@@ -1,25 +1,43 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, X, SlidersHorizontal } from 'lucide-react';
 import type { CrossModuleFollowUp } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
+import {
+  DashboardWidgetConfig,
+  DEFAULT_DASHBOARD_LAYOUT,
+  normalizeDashboardLayout
+} from '@/lib/dashboard-widgets';
 import SharedLayout from '@/components/layout/SharedLayout';
 import LandingPage from '@/components/landing/LandingPage';
 
-// Executive Bento Bileşenleri
+// Çekirdek Bento Bileşenleri
 import TodayScheduleBentoCard from '@/components/home/TodayScheduleBentoCard';
 import HeroNetWorthBentoCard from '@/components/home/HeroNetWorthBentoCard';
 import QuickIngestHub from '@/components/home/QuickIngestHub';
 import TimeContextualFeed from '@/components/home/TimeContextualFeed';
 import HomeBentoSkeleton from '@/components/home/HomeBentoSkeleton';
+import DashboardCustomizeModal from '@/components/home/DashboardCustomizeModal';
+
+// Etkileşimli Widget Kataloğu Bileşenleri
+import ShoppingListWidgetCard from '@/components/home/widgets/ShoppingListWidgetCard';
+import NutritionFastingWidgetCard from '@/components/home/widgets/NutritionFastingWidgetCard';
+import WellnessHabitsWidgetCard from '@/components/home/widgets/WellnessHabitsWidgetCard';
+import ActiveReadingWidgetCard from '@/components/home/widgets/ActiveReadingWidgetCard';
+import UpcomingBillsBudgetWidgetCard from '@/components/home/widgets/UpcomingBillsBudgetWidgetCard';
+import QuickNotesWidgetCard from '@/components/home/widgets/QuickNotesWidgetCard';
+import VehiclesHomeWidgetCard from '@/components/home/widgets/VehiclesHomeWidgetCard';
+import VisionScoreWidgetCard from '@/components/home/widgets/VisionScoreWidgetCard';
 
 // Modaller
 import ReadingSessionModal from '@/components/modals/ReadingSessionModal';
 
 export default function HomePage() {
   const [session, setSession] = useState<any>(null);
+  const [layout, setLayout] = useState<DashboardWidgetConfig[]>(DEFAULT_DASHBOARD_LAYOUT);
   const [budgetData, setBudgetData] = useState<any>(null);
+  const [vehiclesData, setVehiclesData] = useState<any>(null);
   const [libraryData, setLibraryData] = useState<any>(null);
   const [fastingData, setFastingData] = useState<any>(null);
   const [wellnessData, setWellnessData] = useState<any>(null);
@@ -28,6 +46,11 @@ export default function HomePage() {
   const [tasksData, setTasksData] = useState<any>(null);
   const [timeBlocksData, setTimeBlocksData] = useState<any>(null);
   const [habitsData, setHabitsData] = useState<any>(null);
+  const [nutritionData, setNutritionData] = useState<any>(null);
+  const [waterData, setWaterData] = useState<any>(null);
+  const [notesData, setNotesData] = useState<any>(null);
+  const [analyticsData, setAnalyticsData] = useState<any>(null);
+  const [okrData, setOkrData] = useState<any>(null);
   const [marketRates, setMarketRates] = useState<any>(null);
   const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
@@ -37,13 +60,14 @@ export default function HomePage() {
 
   // Modaller
   const [isSessionOpen, setIsSessionOpen] = useState(false);
+  const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3000);
-  };
+  }, []);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setFetchError(null);
       const res = await fetch('/api/dashboard/composite');
@@ -60,7 +84,11 @@ export default function HomePage() {
       }
 
       setSession(json.data.session);
+      if (Array.isArray(json.data.layout)) {
+        setLayout(normalizeDashboardLayout(json.data.layout));
+      }
       setBudgetData(json.data.budget);
+      setVehiclesData(json.data.vehicles);
       setLibraryData(json.data.library);
       setFastingData(json.data.fasting);
       setWellnessData(json.data.wellness);
@@ -69,6 +97,11 @@ export default function HomePage() {
       setTasksData(json.data.tasks);
       setTimeBlocksData(json.data.timeBlocks);
       setHabitsData(json.data.habits);
+      setNutritionData(json.data.nutrition);
+      setWaterData(json.data.water);
+      setNotesData(json.data.notes);
+      setAnalyticsData(json.data.analytics);
+      setOkrData(json.data.okr);
       setMarketRates(json.data.market_rates || json.data.budget?.marketRates);
       setNotifData(json.data.notifications || { notifications: [], critical: 0, warning: 0 });
     } catch (err) {
@@ -77,30 +110,33 @@ export default function HomePage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchData();
   }, []);
 
-  // SharedLayout veya modalların veriyi güncellediğini bildirmesi için dinleyici
   useEffect(() => {
-    const handler = () => fetchData();
+    void fetchData();
+  }, [fetchData]);
+
+  useEffect(() => {
+    const handler = () => void fetchData();
     window.addEventListener('singularity-refresh', handler);
     return () => window.removeEventListener('singularity-refresh', handler);
-  }, []);
+  }, [fetchData]);
 
   const handleUpdate = () => {
-    fetchData();
+    void fetchData();
   };
 
-  // Küçük hızlı işlemlerde tüm 12 modüllük composite yerine yalnızca ilgili modülü tazele
+  // Küçük hızlı işlemlerde yalnızca ilgili modülü tazele
   const refreshWellness = async (includeHabits = false) => {
     try {
-      const calls: Promise<any>[] = [fetch('/api/wellness').then((r) => r.json())];
+      const calls: Promise<any>[] = [
+        fetch('/api/wellness').then((r) => r.json()),
+        fetch('/api/health/water').then((r) => r.json())
+      ];
       if (includeHabits) calls.push(fetch('/api/habits').then((r) => r.json()));
-      const [wJson, hJson] = await Promise.all(calls);
+      const [wJson, waterJson, hJson] = await Promise.all(calls);
       if (wJson?.success) setWellnessData(wJson.data);
+      if (waterJson?.success) setWaterData(waterJson.data);
       if (hJson?.success) setHabitsData(hJson.data);
     } catch {
       // sessizce geç
@@ -134,22 +170,94 @@ export default function HomePage() {
     }
   };
 
-  const handleQuickAddWater = async () => {
+  const refreshShopping = async () => {
     try {
-      const res = await fetch('/api/health/water', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount_ml: 500 })
-      });
-      if (res.ok) {
-        showToast('💧 +500ml Su tüketimi kaydedildi!');
-        void refreshWellness(true);
+      const json = await fetch('/api/shopping-list').then((r) => r.json());
+      if (json?.success) setShoppingData(json.data);
+    } catch {
+      // sessizce geç
+    }
+  };
+
+  const refreshNotes = async () => {
+    try {
+      const json = await fetch('/api/notes').then((r) => r.json());
+      if (json?.success) setNotesData(json.data);
+    } catch {
+      // sessizce geç
+    }
+  };
+
+  const refreshFasting = async () => {
+    try {
+      const json = await fetch('/api/health/fasting').then((r) => r.json());
+      if (json?.success) setFastingData(json.data);
+    } catch {
+      // sessizce geç
+    }
+  };
+
+  const handleQuickAddWater = async () => {
+    await handleQuickWaterDelta(500);
+  };
+
+  const handleQuickWaterDelta = async (deltaMl: number) => {
+    try {
+      const currentConsumed = Number(waterData?.consumed_ml ?? wellnessData?.todayWater?.amount_ml ?? 0);
+      const currentTarget = Number(waterData?.target_ml ?? wellnessData?.todayWater?.goal_ml ?? 2500);
+      if (deltaMl < 0) {
+        const nextAmount = Math.max(0, currentConsumed + deltaMl);
+        const res = await fetch('/api/wellness', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_water',
+            amount_ml: nextAmount,
+            goal_ml: currentTarget,
+            date: getTodayTurkeyDate()
+          })
+        });
+        if (res.ok) {
+          showToast(`💧 Su tüketimi ${nextAmount} ml olarak güncellendi.`);
+          void refreshWellness(true);
+        } else {
+          showToast('Su güncellenemedi.');
+        }
       } else {
-        showToast('Su eklenemedi.');
+        const res = await fetch('/api/health/water', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount_ml: deltaMl })
+        });
+        if (res.ok) {
+          showToast(`💧 +${deltaMl}ml Su tüketimi kaydedildi!`);
+          void refreshWellness(true);
+        } else {
+          showToast('Su eklenemedi.');
+        }
       }
     } catch (e) {
-      console.error('Water add error:', e);
-      showToast('Su eklenirken hata oluştu.');
+      console.error('Water update error:', e);
+      showToast('Su güncellenirken hata oluştu.');
+    }
+  };
+
+  const handleQuickToggleFasting = async (action: 'start' | 'end') => {
+    try {
+      const res = await fetch('/api/health/fasting', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, protocol: '16:8' })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast(json.message || (action === 'start' ? '⏱️ 16:8 Oruç başlatıldı!' : '✅ Oruç tamamlandı!'));
+        void refreshFasting();
+      } else {
+        showToast(json.error || 'Oruç durumu güncellenemedi.');
+      }
+    } catch {
+      showToast('Oruç güncellenirken hata oluştu.');
     }
   };
 
@@ -173,8 +281,32 @@ export default function HomePage() {
     }
   };
 
+  const handleQuickAddTask = async (title: string) => {
+    try {
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create',
+          title,
+          due_date: getTodayTurkeyDate(),
+          priority: 'medium',
+          pillar: 'general'
+        })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast(`🎯 "${title}" bugünün görevlerine eklendi!`);
+        void refreshTasks();
+      } else {
+        showToast(json.error || 'Görev eklenemedi.');
+      }
+    } catch {
+      showToast('Görev eklenirken hata oluştu.');
+    }
+  };
+
   const handleQuickCompleteTask = async (taskId: string) => {
-    // İyimser güncelleme
     setTasksData((prev: any) =>
       prev && Array.isArray(prev.tasks)
         ? {
@@ -216,7 +348,6 @@ export default function HomePage() {
   };
 
   const handleQuickToggleBlock = async (blockId: string) => {
-    // İyimser güncelleme
     setTimeBlocksData((prev: any) =>
       prev && Array.isArray(prev.blocks)
         ? {
@@ -253,7 +384,6 @@ export default function HomePage() {
     const targetVal = Number(habit.target_value || 1);
     const delta = targetVal >= 1000 ? 250 : targetVal >= 20 ? 5 : 1;
 
-    // İyimser güncelleme
     setHabitsData((prev: any) => {
       if (!prev) return prev;
       const logsMap = { ...(prev.selectedDateLogs || {}) };
@@ -282,17 +412,8 @@ export default function HomePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           isQuant
-            ? {
-                action: 'increment_log',
-                habit_id: habit.id,
-                date: getTodayTurkeyDate(),
-                delta
-              }
-            : {
-                action: 'toggle_log',
-                habit_id: habit.id,
-                date: getTodayTurkeyDate()
-              }
+            ? { action: 'increment_log', habit_id: habit.id, date: getTodayTurkeyDate(), delta }
+            : { action: 'toggle_log', habit_id: habit.id, date: getTodayTurkeyDate() }
         )
       });
       const json = await res.json();
@@ -310,6 +431,23 @@ export default function HomePage() {
     }
   };
 
+  const handleSaveLayout = async (nextLayout: DashboardWidgetConfig[]) => {
+    const res = await fetch('/api/dashboard/layout', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ layout: nextLayout })
+    });
+    const json = await res.json();
+    if (res.ok && json.success) {
+      setLayout(normalizeDashboardLayout(json.data?.layout || nextLayout));
+      showToast(json.message || '🎛️ Kokpit düzeniniz kaydedildi!');
+      // Yeni açılan kartların verisini çekmek için composite'i tazele
+      await fetchData();
+    } else {
+      showToast(json.error || 'Düzen kaydedilemedi.');
+    }
+  };
+
   // 1. Shimmer / Skeleton Durumu (Sıfır CLS)
   if (loading) {
     return (
@@ -319,8 +457,8 @@ export default function HomePage() {
     );
   }
 
-  // 2. Hata Durumu (Ağ/Bağlantı hatasında kullanıcıyı landing'e düşürmek yerine hata UI göster)
-  if (fetchError && !budgetData) {
+  // 2. Hata Durumu
+  if (fetchError && !session) {
     return (
       <SharedLayout notifications={notifData}>
         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 20px' }}>
@@ -328,7 +466,7 @@ export default function HomePage() {
             <div className="error-icon">⚠️</div>
             <div className="error-title">Bağlantı Hatası</div>
             <div className="error-desc">{fetchError}</div>
-            <button className="btn-retry" onClick={() => { setLoading(true); fetchData(); }}>
+            <button className="btn-retry" onClick={() => { setLoading(true); void fetchData(); }}>
               🔄 Yeniden Dene
             </button>
           </div>
@@ -342,6 +480,129 @@ export default function HomePage() {
     return <LandingPage />;
   }
 
+  const activeWidgets = layout.filter((w) => w.enabled);
+
+  const renderWidget = (widget: DashboardWidgetConfig) => {
+    switch (widget.id) {
+      case 'today_schedule':
+        return (
+          <TodayScheduleBentoCard
+            timeBlocksData={timeBlocksData}
+            tasksData={tasksData}
+            onQuickToggleBlock={handleQuickToggleBlock}
+            onQuickCompleteTask={handleQuickCompleteTask}
+            onQuickAddTask={handleQuickAddTask}
+          />
+        );
+      case 'quick_ingest':
+        return (
+          <QuickIngestHub
+            onOpenReceiptScan={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'receipt' } }))}
+            onOpenFoodScan={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'plate' } }))}
+            onOpenVoiceCommand={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'voice' } }))}
+            onOpenBarcodeScan={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'barcode' } }))}
+            onOpenReadingSession={() => setIsSessionOpen(true)}
+            onQuickAddWater={handleQuickAddWater}
+            onQuickTakeSupplements={handleQuickTakeSupplements}
+          />
+        );
+      case 'contextual_feed':
+        return (
+          <TimeContextualFeed
+            userName={session?.user?.full_name?.split(' ')[0] || session?.user?.username}
+            upcomingPayments={budgetData?.upcomingPayments || []}
+            wellnessData={wellnessData}
+            fastingData={fastingData}
+            libraryData={libraryData}
+            homeData={homeData}
+            shoppingData={shoppingData}
+            tasksData={tasksData}
+            habitsData={habitsData}
+            onOpenReadingSession={() => setIsSessionOpen(true)}
+            onQuickTakeSupplements={handleQuickTakeSupplements}
+            onQuickAddWater={handleQuickAddWater}
+            onQuickCompleteTask={handleQuickCompleteTask}
+            onQuickToggleHabit={handleQuickToggleHabit}
+          />
+        );
+      case 'net_worth':
+        return (
+          <HeroNetWorthBentoCard
+            netWorthData={budgetData?.netWorth}
+            monthlySummary={budgetData?.monthlySummary}
+            marketRates={marketRates}
+            compact
+          />
+        );
+      case 'upcoming_bills':
+        return (
+          <UpcomingBillsBudgetWidgetCard
+            budgetData={budgetData}
+            onOpenManualExpense={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'manual' } }))}
+          />
+        );
+      case 'nutrition_fasting':
+        return (
+          <NutritionFastingWidgetCard
+            nutritionData={nutritionData}
+            fastingData={fastingData}
+            waterData={waterData || (wellnessData?.todayWater ? { consumed_ml: wellnessData.todayWater.amount_ml, target_ml: wellnessData.todayWater.goal_ml } : null)}
+            onQuickWaterDelta={handleQuickWaterDelta}
+            onToggleFasting={handleQuickToggleFasting}
+            onOpenFoodScan={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'plate' } }))}
+          />
+        );
+      case 'wellness_habits':
+        return (
+          <WellnessHabitsWidgetCard
+            wellnessData={wellnessData}
+            habitsData={habitsData}
+            onQuickTakeSupplements={handleQuickTakeSupplements}
+            onQuickToggleHabit={handleQuickToggleHabit}
+          />
+        );
+      case 'shopping_list':
+        return (
+          <ShoppingListWidgetCard
+            shoppingData={shoppingData}
+            onRefreshShopping={refreshShopping}
+            onNotify={showToast}
+          />
+        );
+      case 'active_reading':
+        return (
+          <ActiveReadingWidgetCard
+            libraryData={libraryData}
+            onOpenReadingSession={() => setIsSessionOpen(true)}
+          />
+        );
+      case 'quick_notes':
+        return (
+          <QuickNotesWidgetCard
+            notesData={notesData}
+            onRefreshNotes={refreshNotes}
+            onNotify={showToast}
+          />
+        );
+      case 'vehicles_home':
+        return (
+          <VehiclesHomeWidgetCard
+            vehiclesData={vehiclesData}
+            homeData={homeData}
+          />
+        );
+      case 'vision_score':
+        return (
+          <VisionScoreWidgetCard
+            analyticsData={analyticsData}
+            okrData={okrData}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
     <SharedLayout notifications={notifData}>
       {/* Toast Bildirimi */}
@@ -350,6 +611,43 @@ export default function HomePage() {
           {toastMsg}
         </div>
       )}
+
+      {/* Kompakt Üst Kokpit Aksiyon Şeridi */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
+          marginBottom: '12px',
+          padding: '0 2px'
+        }}
+      >
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>
+          👋 Hoş geldin, <strong style={{ color: 'var(--text-main)' }}>{session?.user?.full_name?.split(' ')[0] || session?.user?.username}</strong> • {activeWidgets.length} aktif kart
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsCustomizeOpen(true)}
+          className="btn-subtle"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '6px 12px',
+            borderRadius: 'var(--radius-md)',
+            fontSize: '12px',
+            fontWeight: 700,
+            border: '1px solid var(--border)',
+            cursor: 'pointer'
+          }}
+        >
+          <SlidersHorizontal size={13} />
+          <span>Kokpiti Düzenle</span>
+        </button>
+      </div>
 
       {/* Çift Yönlü Köprü Onay Kısayolu (Ana Sayfa Hızlı Tamamlama Sonrası) */}
       {completedTaskFollowUp && (
@@ -424,61 +722,22 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 🏛️ Executive Bento Command Center */}
+      {/* 🏛️ Executive Bento Command Center (Özelleştirilebilir Widget Izgarası) */}
       <div className="bento-grid" style={{ width: '100%', alignItems: 'stretch' }}>
-        {/* Üst Satır Sol (8 Sütun): Bugünün Programı (Zaman Bloklama + Görevler) */}
-        <div className="col-span-8">
-          <TodayScheduleBentoCard
-            timeBlocksData={timeBlocksData}
-            tasksData={tasksData}
-            onQuickToggleBlock={handleQuickToggleBlock}
-            onQuickCompleteTask={handleQuickCompleteTask}
-          />
-        </div>
-
-        {/* Üst Satır Sağ (4 Sütun): Hızlı İşlem & Veri Giriş Hub'ı (2x2 Grid) */}
-        <div className="col-span-4">
-          <QuickIngestHub
-            onOpenReceiptScan={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'receipt' } }))}
-            onOpenFoodScan={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'plate' } }))}
-            onOpenVoiceCommand={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'voice' } }))}
-            onOpenBarcodeScan={() => window.dispatchEvent(new CustomEvent('singularity-open-modal', { detail: { modal: 'barcode' } }))}
-            onOpenReadingSession={() => setIsSessionOpen(true)}
-            onQuickAddWater={handleQuickAddWater}
-            onQuickTakeSupplements={handleQuickTakeSupplements}
-          />
-        </div>
-
-        {/* Alt Satır Sol (6 Sütun): Alışkanlıklar & Bağlamsal Günlük Akış */}
-        <div className="col-span-6">
-          <TimeContextualFeed
-            userName={session?.user?.full_name?.split(' ')[0] || session?.user?.username}
-            upcomingPayments={budgetData?.upcomingPayments || []}
-            wellnessData={wellnessData}
-            fastingData={fastingData}
-            libraryData={libraryData}
-            homeData={homeData}
-            shoppingData={shoppingData}
-            tasksData={tasksData}
-            habitsData={habitsData}
-            onOpenReadingSession={() => setIsSessionOpen(true)}
-            onQuickTakeSupplements={handleQuickTakeSupplements}
-            onQuickAddWater={handleQuickAddWater}
-            onQuickCompleteTask={handleQuickCompleteTask}
-            onQuickToggleHabit={handleQuickToggleHabit}
-          />
-        </div>
-
-        {/* Alt Satır Sağ (6 Sütun): Kompakt Konsolide Net Servet */}
-        <div className="col-span-6">
-          <HeroNetWorthBentoCard
-            netWorthData={budgetData?.netWorth}
-            monthlySummary={budgetData?.monthlySummary}
-            marketRates={marketRates}
-            compact
-          />
-        </div>
+        {activeWidgets.map((widget) => (
+          <div key={widget.id} className={`col-span-${widget.colSpan}`}>
+            {renderWidget(widget)}
+          </div>
+        ))}
       </div>
+
+      {/* Kokpit Düzenleme Modalı */}
+      <DashboardCustomizeModal
+        isOpen={isCustomizeOpen}
+        currentLayout={layout}
+        onClose={() => setIsCustomizeOpen(false)}
+        onSave={handleSaveLayout}
+      />
 
       {/* Sayfa-Özel Modaller */}
       <ReadingSessionModal

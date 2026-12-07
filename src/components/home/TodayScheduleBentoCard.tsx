@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
   Flame,
   Sparkles,
+  Plus,
 } from 'lucide-react';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
@@ -44,6 +45,7 @@ interface TodayScheduleBentoCardProps {
   } | null;
   onQuickToggleBlock?: (blockId: string) => void | Promise<void>;
   onQuickCompleteTask?: (taskId: string) => void | Promise<void>;
+  onQuickAddTask?: (title: string) => void | Promise<void>;
 }
 
 function getCurrentMinutesTR(): number {
@@ -73,8 +75,11 @@ export default function TodayScheduleBentoCard({
   tasksData,
   onQuickToggleBlock,
   onQuickCompleteTask,
+  onQuickAddTask,
 }: TodayScheduleBentoCardProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [addingTask, setAddingTask] = useState(false);
   const todayStr = getTodayTurkeyDate();
   const nowMin = getCurrentMinutesTR();
 
@@ -561,6 +566,73 @@ export default function TodayScheduleBentoCard({
                 </Link>
               )}
             </div>
+          )}
+
+          {/* Satır İçi Hızlı Görev Ekleme */}
+          {onQuickAddTask && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const trimmed = quickTaskTitle.trim();
+                if (!trimmed || addingTask) return;
+                setAddingTask(true);
+                try {
+                  await onQuickAddTask(trimmed);
+                  setQuickTaskTitle('');
+                } finally {
+                  setAddingTask(false);
+                }
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                marginTop: 'auto',
+                paddingTop: '8px',
+                borderTop: '1px solid var(--border)',
+              }}
+            >
+              <input
+                type="text"
+                value={quickTaskTitle}
+                onChange={(e) => setQuickTaskTitle(e.target.value)}
+                placeholder="Bugüne hızlı görev ekle..."
+                aria-label="Bugüne hızlı görev ekle"
+                disabled={addingTask}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  padding: '6px 10px',
+                  fontSize: '12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface)',
+                  color: 'var(--text-main)',
+                }}
+              />
+              <button
+                type="submit"
+                disabled={addingTask || !quickTaskTitle.trim()}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                  background: 'rgba(16, 185, 129, 0.14)',
+                  color: 'var(--emerald)',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  cursor: addingTask || !quickTaskTitle.trim() ? 'not-allowed' : 'pointer',
+                  opacity: !quickTaskTitle.trim() ? 0.6 : 1,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Plus size={13} />
+                <span>Ekle</span>
+              </button>
+            </form>
           )}
         </div>
       </div>

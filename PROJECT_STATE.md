@@ -1,7 +1,7 @@
 # Singularity Life OS — Canlı Proje Durumu (`PROJECT_STATE.md`)
 
 > **Son Güncelleme:** 2026-12-07  
-> **Aktif Dal:** `main` (Birleşik Planlama & İcra `/tasks`, Vizyon & Analitik `/analytics`, Sağlık & Yaşam `/health` — 10 Çekirdek Modül)  
+> **Aktif Dal:** `main` (Özelleştirilebilir Ana Sayfa Bento Kokpiti + Birleşik 10 Çekirdek Modül)  
 > **Canlı Ortam:** Vercel (`https://singularity-life-os.vercel.app`) + Supabase PostgreSQL (`eu-central-1`)
 
 ---
@@ -14,12 +14,15 @@
 - **Doğrulama Durumu (`2026-12-07` itibarıyla):**
   - `npm run typecheck` (`tsc --noEmit`): Geçiyor (`exit 0`).
   - `npm run lint` (`eslint .` — `eslint.config.mjs`): Sıfır hata (`exit 0`, düzenlenen dosyalarda 0 yeni uyarı).
-  - `npm run test` (`vitest run`): Çalışma ağacında `36` dosya / `481` test geçiyor (`exit 0`).
+  - `npm run test` (`vitest run`): Çalışma ağacında `37` dosya / `485` test geçiyor (`exit 0`).
   - `npm run verify` / `npm run verify:full` (`next build` dahil): Geçiyor (`exit 0`).
 
 ---
 
 ## 2. Son Tamamlanan İşler
+- **[2026-12-07]** **Özelleştirilebilir Ana Sayfa Bento Kokpiti & Seçici Composite API (`src/lib/dashboard-widgets.ts`, `/api/dashboard/layout`, `/api/dashboard/composite`, `DashboardCustomizeModal.tsx`, `src/components/home/widgets/*`, `tests/dashboard-widgets.test.ts`):**
+  - *12 Kartlık Widget Kataloğu & 4 Hazır Şablon:* Kullanıcı `Kokpiti Düzenle` üzerinden kartları açıp kapatabiliyor, sıralayabiliyor (`↑/↓`) ve genişlik seçebiliyor (`4/6/8/12`); düzen `app_settings` (`dashboard_layout_${userId}`) içinde cihazlar arası senkron saklanıyor.
+  - *Seçici Composite & Hızlı Etkileşim:* `/api/dashboard/composite` yalnızca aktif kartların gerektirdiği modülleri sorguluyor; `HeroNetWorthBentoCard` içine `👁️` mahremiyet maskesi, `TodayScheduleBentoCard`, `ShoppingListWidgetCard` ve `QuickNotesWidgetCard` içine satır içi hızlı ekleme eklendi (`37` test dosyası / `485` test, `npm run verify:full` sıfır hata).
 - **[2026-12-07]** **İkili Konsolidasyon: Birleşik `Planlama & İcra` (`/tasks`) & `Vizyon & Analitik` (`/analytics`) Merkezleri (`UnifiedPlanningHubClient.tsx`, `UnifiedVisionHubClient.tsx`, `tests/unified-planning-vision-hub.test.ts`):**
   - *Planlama & İcra (`/tasks` — 3 Sekme):* Görevler & Odak (`Periyodik İşler` adlandırması + satır içi tek tık `🕒 Bugüne Blokla`), Zaman Bloklama ve Alışkanlıklar tek merkezde birleştirildi (`/calendar` ve `/habits` geriye dönük uyumlu). Sekmeler üstü canlı **Aktif Odak (Pomodoro) Şeridi** eklendi.
   - *Vizyon & Analitik (`/analytics` — 2 Sekme):* Yaşam Skoru & FIRE ile OKR & Çeyrek Vizyonu tek merkezde birleştirildi (`/okr` geriye dönük uyumlu); her OKR `Key Result` satırına tek tık `Görev Aç` (`AddTaskModal` + yaşam sütunu eşlemesi) köprüsü eklendi. Sol menü **10 çekirdek modüle** sadeleştirildi (`36` test dosyası / `481` test, `npm run verify:full` sıfır hata).

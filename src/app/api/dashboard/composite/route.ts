@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { eq } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
-import { initDatabase } from '@/db';
+import { db, initDatabase } from '@/db';
+import { appSettings } from '@/db/schema';
+import {
+  DEFAULT_DASHBOARD_LAYOUT,
+  getDashboardLayoutSettingKey,
+  normalizeDashboardLayout,
+  resolveRequiredModules
+} from '@/lib/dashboard-widgets';
 import { GET as getBudget } from '@/app/api/budget/route';
 import { GET as getVehicles } from '@/app/api/vehicles/route';
 import { GET as getLibrary } from '@/app/api/library/route';
@@ -12,12 +20,27 @@ import { GET as getNotifications } from '@/app/api/notifications/route';
 import { GET as getTasks } from '@/app/api/tasks/route';
 import { GET as getTimeBlocks } from '@/app/api/time-blocks/route';
 import { GET as getHabits } from '@/app/api/habits/route';
+import { GET as getNutrition } from '@/app/api/health/nutrition/route';
+import { GET as getWater } from '@/app/api/health/water/route';
+import { GET as getNotes } from '@/app/api/notes/route';
+import { GET as getAnalytics } from '@/app/api/analytics/route';
+import { GET as getOkr } from '@/app/api/okr/route';
 import { fetchLiveExchangeRates } from '@/lib/market-data';
 
+async function safeInvoke(promise: Promise<Response>): Promise<any> {
+  try {
+    const res = await promise;
+    const json = await res.json();
+    return json?.success ? json.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Composite Dashboard Aggregate Endpoint
- * Tek bir HTTP isteği ile ana sayfanın 9 modül verisini ve piyasa kurlarını bellek içi
- * (in-process) paralel toplayıp döner. Döngüsel HTTP/fetch çağrılarını ve ağ gecikmesini sıfırlar.
+ * Seçici (Selective) Composite Dashboard Aggregate Endpoint
+ * Kullanıcının app_settings üzerindeki aktif Ana Sayfa widget düzenini okur ve
+ * yalnızca açık olan kartların ihtiyaç duyduğu modül verilerini bellek içi paralel çeker.
  */
 export async function GET(req: Request) {
   try {
@@ -32,36 +55,74 @@ export async function GET(req: Request) {
       }, { status: 200 });
     }
 
-    // Tüm dashboard modül işleyicilerini bellek içi (in-process) paralel çalıştır
-    const [
-      budgetRes,
-      vehicleRes,
-      libraryRes,
-      fastingRes,
-      wellnessRes,
-      shoppingRes,
-      homeRes,
-      notifRes,
-      ratesRes,
-      tasksRes,
-      timeBlocksRes,
-      habitsRes
-    ] = await Promise.allSettled([
-      getBudget(req).then(r => r.json()),
-      getVehicles(req).then(r => r.json()),
-      getLibrary().then(r => r.json()),
-      getFasting().then(r => r.json()),
-      getWellness().then(r => r.json()),
-      getShopping().then(r => r.json()),
-      getHome().then(r => r.json()),
-      getNotifications().then(r => r.json()),
-      fetchLiveExchangeRates(),
-      getTasks(new Request('http://localhost/api/tasks?view=today&include_bridge=false')).then(r => r.json()),
-      getTimeBlocks(new NextRequest('http://localhost/api/time-blocks')).then(r => r.json()),
-      getHabits(new Request('http://localhost/api/habits')).then(r => r.json())
-    ]);
+    // 1. Kullanıcıya özel Ana Sayfa yerleşimini oku (yoksa varsayılan dengeli düzen)
+    const layoutKey = getDashboardLayoutSettingKey(user.id);
+    let layout = DEFAULT_DASHBOARD_LAYOUT.map((w) => ({ ...w }));
+    try {
+      const settingRows = await db
+        .select()
+        .from(appSettings)
+        .where(eq(appSettings.key, layoutKey))
+        .limit(1);
+      if (settingRows[0]?.value) {
+        layout = normalizeDashboardLayout(JSON.parse(settingRows[0].value));
+      }
+    } catch {
+      layout = DEFAULT_DASHBOARD_LAYOUT.map((w) => ({ ...w }));
+    }
 
-    const getVal = (res: PromiseSettledResult<any>) => (res.status === 'fulfilled' && res.value?.success) ? res.value.data : null;
+    const needed = resolveRequiredModules(layout);
+
+    // 2. Yalnızca aktif widget'ların ihtiyaç duyduğu modülleri paralel çağır
+    const [
+      budget,
+      vehicles,
+      library,
+      fasting,
+      wellness,
+      shopping,
+      home,
+      notifications,
+      marketRates,
+      tasks,
+      timeBlocks,
+      habits,
+      nutrition,
+      water,
+      notes,
+      analytics,
+      okr
+    ] = await Promise.all([
+      needed.has('budget') ? safeInvoke(getBudget(req)) : Promise.resolve(null),
+      needed.has('vehicles') ? safeInvoke(getVehicles(req)) : Promise.resolve(null),
+      needed.has('library') ? safeInvoke(getLibrary()) : Promise.resolve(null),
+      needed.has('fasting') ? safeInvoke(getFasting()) : Promise.resolve(null),
+      needed.has('wellness') ? safeInvoke(getWellness()) : Promise.resolve(null),
+      needed.has('shopping') ? safeInvoke(getShopping()) : Promise.resolve(null),
+      needed.has('home') ? safeInvoke(getHome()) : Promise.resolve(null),
+      safeInvoke(getNotifications()),
+      needed.has('market_rates')
+        ? fetchLiveExchangeRates().catch(() => null)
+        : Promise.resolve(null),
+      needed.has('tasks')
+        ? safeInvoke(getTasks(new Request('http://localhost/api/tasks?view=today&include_bridge=false')))
+        : Promise.resolve(null),
+      needed.has('timeBlocks')
+        ? safeInvoke(getTimeBlocks(new NextRequest('http://localhost/api/time-blocks')))
+        : Promise.resolve(null),
+      needed.has('habits')
+        ? safeInvoke(getHabits(new Request('http://localhost/api/habits')))
+        : Promise.resolve(null),
+      needed.has('nutrition')
+        ? safeInvoke(getNutrition(new Request('http://localhost/api/health/nutrition')))
+        : Promise.resolve(null),
+      needed.has('water') ? safeInvoke(getWater()) : Promise.resolve(null),
+      needed.has('notes') ? safeInvoke(getNotes()) : Promise.resolve(null),
+      needed.has('analytics') ? safeInvoke(getAnalytics()) : Promise.resolve(null),
+      needed.has('okr')
+        ? safeInvoke(getOkr(new NextRequest('http://localhost/api/okr')))
+        : Promise.resolve(null)
+    ]);
 
     return NextResponse.json({
       success: true,
@@ -81,18 +142,24 @@ export async function GET(req: Request) {
             is_master_account: user.is_master_account === 1
           }
         },
-        budget: getVal(budgetRes),
-        vehicles: getVal(vehicleRes),
-        library: getVal(libraryRes),
-        fasting: getVal(fastingRes),
-        wellness: getVal(wellnessRes),
-        shopping: getVal(shoppingRes),
-        home: getVal(homeRes),
-        tasks: getVal(tasksRes),
-        timeBlocks: getVal(timeBlocksRes),
-        habits: getVal(habitsRes),
-        notifications: getVal(notifRes) || { notifications: [], critical: 0, warning: 0 },
-        market_rates: ratesRes.status === 'fulfilled' ? ratesRes.value : null,
+        layout,
+        budget,
+        vehicles,
+        library,
+        fasting,
+        wellness,
+        shopping,
+        home,
+        tasks,
+        timeBlocks,
+        habits,
+        nutrition,
+        water,
+        notes,
+        analytics,
+        okr,
+        notifications: notifications || { notifications: [], critical: 0, warning: 0 },
+        market_rates: marketRates || budget?.marketRates || null,
         timestamp: new Date().toISOString()
       }
     });
