@@ -194,15 +194,17 @@ export default function ShoppingListCard({
           estimated_price: 0
         })
       });
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
         setQuickInput('');
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         if (onRefresh) onRefresh();
         if (onToast) onToast(`🛒 "${parsed.name}" listeye eklendi!`);
+      } else {
+        if (onToast) onToast(`❌ ${json.error || 'Ürün listeye eklenemedi.'}`);
       }
     } catch {
-      if (onToast) onToast('Ekleme hatası oluştu.');
+      if (onToast) onToast('❌ Ekleme sırasında bağlantı hatası oluştu.');
     } finally {
       setAddingQuick(false);
       if (quickInputRef.current) quickInputRef.current.focus();
@@ -212,16 +214,21 @@ export default function ShoppingListCard({
   const handleDelete = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     try {
-      await fetch('/api/shopping-list', {
+      const res = await fetch('/api/shopping-list', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete', id })
       });
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
-      if (onToast) onToast('Ürün listeden silindi.');
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        if (onRefresh) onRefresh();
+        if (onToast) onToast('Ürün listeden silindi.');
+      } else {
+        if (onToast) onToast(`❌ ${json.error || 'Ürün silinemedi.'}`);
+      }
     } catch {
-      //
+      if (onToast) onToast('❌ Ürün silinirken bağlantı hatası oluştu.');
     }
   };
 
@@ -233,28 +240,37 @@ export default function ShoppingListCard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'clear_checked' })
       });
-      const j = await res.json();
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
-      if (onToast) onToast(`🧹 ${j.deleted || 0} adet ürün temizlendi.`);
+      const j = await res.json().catch(() => ({ success: false }));
+      if (res.ok && j.success) {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        if (onRefresh) onRefresh();
+        if (onToast) onToast(`🧹 ${j.deleted || 0} adet ürün temizlendi.`);
+      } else {
+        if (onToast) onToast(`❌ ${j.error || 'Alınan ürünler temizlenemedi.'}`);
+      }
     } catch {
-      //
+      if (onToast) onToast('❌ Temizleme sırasında bağlantı hatası oluştu.');
     }
   };
 
   const handleClearAll = async () => {
     if (!confirm('Tüm alışveriş listenizi sıfırlamak istediğinize emin misiniz?')) return;
     try {
-      await fetch('/api/shopping-list', {
+      const res = await fetch('/api/shopping-list', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'clear_all' })
       });
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
-      if (onToast) onToast('Tüm alışveriş listesi sıfırlandı.');
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        if (onRefresh) onRefresh();
+        if (onToast) onToast('Tüm alışveriş listesi sıfırlandı.');
+      } else {
+        if (onToast) onToast(`❌ ${json.error || 'Alışveriş listesi sıfırlanamadı.'}`);
+      }
     } catch {
-      //
+      if (onToast) onToast('❌ Liste sıfırlanırken bağlantı hatası oluştu.');
     }
   };
 
@@ -271,12 +287,16 @@ export default function ShoppingListCard({
         method: 'POST',
         body: formData
       });
-      const json = await res.json();
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
-      if (onToast && json.message) onToast(json.message);
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        if (onRefresh) onRefresh();
+        if (onToast) onToast(json.message || '🧾 Fiş tarama tamamlandı.');
+      } else {
+        if (onToast) onToast(`❌ ${json.error || 'Fiş tarama başarısız oldu.'}`);
+      }
     } catch {
-      if (onToast) onToast('Fiş AI tarama hatası.');
+      if (onToast) onToast('❌ Fiş AI tarama sırasında bağlantı hatası oluştu.');
     } finally {
       setScanningAI(false);
     }
@@ -322,7 +342,7 @@ export default function ShoppingListCard({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%', minWidth: 0, boxSizing: 'border-box' }}>
       {/* 2 Sütunlu Masaüstü / Tek Sütunlu Mobil Split Izgara */}
-      <div className="shopping-split-grid">
+      <div className={`shopping-split-grid ${summary.done > 0 ? 'has-mobile-dock' : ''}`}>
         {/* SOL SÜTUN: ALINACAKLAR & REYONLAR */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0, width: '100%', boxSizing: 'border-box' }}>
           {/* Üst Kart Başlık Barı */}

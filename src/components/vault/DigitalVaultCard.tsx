@@ -213,14 +213,16 @@ export default function DigitalVaultCard({
     if (!confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
     try {
       const res = await fetch(`/api/digital-vault?id=${id}&section=${section}`, { method: 'DELETE' });
-      const j = await res.json();
-      if (j.success) {
+      const j = await res.json().catch(() => ({ success: false }));
+      if (res.ok && j.success) {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         if (onRefresh) onRefresh();
         if (onToast) onToast('Kayıt başarıyla silindi.');
+      } else {
+        if (onToast) onToast(`❌ ${j.error || 'Kayıt silinemedi.'}`);
       }
     } catch {
-      //
+      if (onToast) onToast('❌ Kayıt silinirken bağlantı hatası oluştu.');
     }
   };
 

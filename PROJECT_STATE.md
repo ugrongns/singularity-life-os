@@ -14,12 +14,16 @@
 - **Doğrulama Durumu (`2026-12-07` itibarıyla):**
   - `npm run typecheck` (`tsc --noEmit`): Geçiyor (`exit 0`).
   - `npm run lint` (`eslint .` — `eslint.config.mjs`): Sıfır hata (`exit 0`, düzenlenen dosyalarda 0 yeni uyarı).
-  - `npm run test` (`vitest run`): Çalışma ağacında `37` dosya / `485` test geçiyor (`exit 0`).
+  - `npm run test` (`vitest run`): Çalışma ağacında `38` dosya / `498` test geçiyor (`exit 0`).
   - `npm run verify` / `npm run verify:full` (`next build` dahil): Geçiyor (`exit 0`).
 
 ---
 
 ## 2. Son Tamamlanan İşler
+- **[2026-12-07]** **3. & 4. Kısım Kullanıcı Akışı, Hata Yönetimi ve UX/UI Denetim Düzeltmeleri:**
+  - *Ana Sayfa Widget & Sayfa Dayanıklılığı:* `NutritionFastingWidgetCard`, `UpcomingBillsBudgetWidgetCard` ve `VehiclesHomeWidgetCard` alan eşleşmeleri düzeltildi; `/shopping` ve `/vehicles` sayfalarına hata + `"Tekrar Dene"` kartları eklendi ve `/vehicles` mükerrer paralel API çağrısı tekilleştirildi.
+  - *Hata Yakalama, Sekme Senkronu & Güvenli Yönlendirme:* `RecurringBillsCard`, `ShoppingListCard`, `DigitalVaultCard`, `HomeOperationsCard` ve `NotesClient` aksiyonlarına hata bildirimi/çift tıklama koruması eklendi; `UnifiedPlanningHubClient` & `UnifiedVisionHubClient` alt rotalarda `?tab=` senkronu ve `login` sayfasında güvenli göreli `redirect` desteği sağlandı.
+  - *Koyu Tema Kontrastı, Mobil Yerleşim & Dil Tutarlılığı:* `.toast-glass` (`z-index: 10050`), koyu tema kontrast kuralları (`.error-card .btn-retry`, `.scan-center-btn`, `budget/page.tsx` KPI renkleri, `SharedLayout` hızlı işlem butonu, `PwaManager`, `FeatureShowcaseModal`), `/budget`・`/health`・`/settings` hata durumları, `.shopping-mobile-dock` safe-area/alt boşluk, `ReceiptScanModal` duyarlı taksit ızgarası ve Türkçe arayüz/API hata metinleri tamamlandı (`38` test dosyası / `498` test, `npm run verify` + `npm run build` sıfır hata).
 - **[2026-12-07]** **Özelleştirilebilir Ana Sayfa Bento Kokpiti & Seçici Composite API (`src/lib/dashboard-widgets.ts`, `/api/dashboard/layout`, `/api/dashboard/composite`, `DashboardCustomizeModal.tsx`, `src/components/home/widgets/*`, `tests/dashboard-widgets.test.ts`):**
   - *12 Kartlık Widget Kataloğu & 4 Hazır Şablon:* Kullanıcı `Kokpiti Düzenle` üzerinden kartları açıp kapatabiliyor, sıralayabiliyor (`↑/↓`) ve genişlik seçebiliyor (`4/6/8/12`); düzen `app_settings` (`dashboard_layout_${userId}`) içinde cihazlar arası senkron saklanıyor.
   - *Seçici Composite & Hızlı Etkileşim:* `/api/dashboard/composite` yalnızca aktif kartların gerektirdiği modülleri sorguluyor; `HeroNetWorthBentoCard` içine `👁️` mahremiyet maskesi, `TodayScheduleBentoCard`, `ShoppingListWidgetCard` ve `QuickNotesWidgetCard` içine satır içi hızlı ekleme eklendi (`37` test dosyası / `485` test, `npm run verify:full` sıfır hata).

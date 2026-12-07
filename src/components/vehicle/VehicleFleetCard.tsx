@@ -434,7 +434,7 @@ export default function VehicleFleetCard({
               <Gauge size={16} />
             </div>
             <div style={{ minWidth: 0, overflow: 'hidden' }}>
-              <div style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: 800, letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>ODOMETER</div>
+              <div style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: 800, letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>KİLOMETRE</div>
               <div className="tabular-nums" style={{ fontSize: '13px', fontWeight: 900, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {currentKm.toLocaleString('tr-TR')} <span style={{ fontSize: '10px', fontWeight: 600 }}>KM</span>
               </div>

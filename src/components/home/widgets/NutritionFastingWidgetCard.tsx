@@ -31,7 +31,7 @@ export default function NutritionFastingWidgetCard({
   const protConsumed = Math.round(Number(summary?.consumed?.protein_g || 0));
   const protTarget = Math.round(Number(summary?.targets?.protein_g || 120));
 
-  const isFastingActive = Boolean(fastingData?.is_active || fastingData?.activeSession);
+  const isFastingActive = Boolean(fastingData?.isActive || fastingData?.is_active || fastingData?.activeSession);
   const protocol = fastingData?.protocol || fastingData?.activeSession?.protocol || '16:8';
 
   const waterConsumed = Number(waterData?.consumed_ml ?? 0);

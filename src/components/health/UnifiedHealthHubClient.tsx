@@ -554,8 +554,11 @@ export default function UnifiedHealthHubClient({
       </div>
 
       {/* Ortak Hata Şeridi */}
-      {fetchError && (
+      {fetchError &&
+        !((activeTab === 'nutrition' && !nutritionData && !nutritionLoading) ||
+          (activeTab === 'wellness' && !wellnessData && !wellnessLoading)) && (
         <div
+          role="alert"
           style={{
             marginBottom: '16px',
             display: 'flex',
@@ -607,6 +610,19 @@ export default function UnifiedHealthHubClient({
               description="Kalori, makro dengesi ve aralıklı oruç sayacı hazırlanıyor"
               color="#3B82F6"
             />
+          ) : !nutritionData && fetchError ? (
+            <div className="error-card" role="alert">
+              <div className="error-icon">⚠️</div>
+              <div className="error-title">Beslenme verileri yüklenemedi</div>
+              <div className="error-desc">{fetchError}</div>
+              <button
+                type="button"
+                className="btn-retry"
+                onClick={() => void fetchNutritionTab(selectedMemberId, true)}
+              >
+                🔄 Tekrar Dene
+              </button>
+            </div>
           ) : (
             <>
               <div className="health-bento-grid">
@@ -780,6 +796,19 @@ export default function UnifiedHealthHubClient({
               description="Takviye listesi, uyku döngüsü ve ruh hali kayıtları hazırlanıyor"
               color="#8B5CF6"
             />
+          ) : !wellnessData && fetchError ? (
+            <div className="error-card" role="alert">
+              <div className="error-icon">⚠️</div>
+              <div className="error-title">Rutin ve takviye verileri yüklenemedi</div>
+              <div className="error-desc">{fetchError}</div>
+              <button
+                type="button"
+                className="btn-retry"
+                onClick={() => void fetchWellnessTab(selectedMemberId, selectedDate, true)}
+              >
+                🔄 Tekrar Dene
+              </button>
+            </div>
           ) : (
             <WellnessCard
               supplements={wellnessData?.supplements || { morning: [], evening: [], with_meal: [], total: 0, taken: 0, all: [] }}

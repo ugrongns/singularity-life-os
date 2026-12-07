@@ -216,11 +216,15 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
     if (!confirm(`"${billName}" faturasını silmek istediğinize emin misiniz?`)) return;
     try {
       const res = await fetch(`/api/budget/recurring-bills?id=${id}`, { method: 'DELETE' });
-      const j = await res.json();
-      if (j.success) {
+      const j = await res.json().catch(() => ({ success: false }));
+      if (res.ok && j.success) {
         fetchBills();
         if (onToast) onToast(`🗑️ ${billName} silindi.`);
         if (onUpdate) onUpdate();
+      } else {
+        const errText = j.error || 'Fatura silinemedi.';
+        if (onToast) onToast(`❌ ${errText}`);
+        else alert(errText);
       }
     } catch {
       alert('Silme işlemi başarısız.');
@@ -249,13 +253,17 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
           amount: Number(customPayAmount) || payModalBill.amount
         })
       });
-      const j = await res.json();
-      if (j.success) {
+      const j = await res.json().catch(() => ({ success: false }));
+      if (res.ok && j.success) {
         setPayModalBill(null);
         fetchBills();
         if (onToast) onToast(j.message);
         if (onUpdate) onUpdate();
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      } else {
+        const errText = j.error || 'Ödeme kaydedilemedi.';
+        if (onToast) onToast(`❌ ${errText}`);
+        alert(errText);
       }
     } catch {
       alert('Ödeme kaydedilemedi.');
@@ -271,11 +279,15 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: b.id, action: 'unmark_paid' })
       });
-      const j = await res.json();
-      if (j.success) {
+      const j = await res.json().catch(() => ({ success: false }));
+      if (res.ok && j.success) {
         fetchBills();
         if (onToast) onToast(j.message);
         if (onUpdate) onUpdate();
+      } else {
+        const errText = j.error || 'Ödeme durumu güncellenemedi.';
+        if (onToast) onToast(`❌ ${errText}`);
+        else alert(errText);
       }
     } catch {
       alert('İşlem başarısız.');

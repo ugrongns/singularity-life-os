@@ -128,7 +128,7 @@ export default function BudgetPage() {
   return (
     <SharedLayout>
       {toastMsg && (
-        <div style={{ position: 'fixed', top: '20px', left: '50%', transform: 'translateX(-50%)', background: 'var(--text-main)', color: 'white', padding: '10px 20px', borderRadius: 'var(--radius-full)', fontSize: '13px', fontWeight: 500, boxShadow: 'var(--shadow-lg)', zIndex: 9999 }}>
+        <div className="toast-glass" role="status" aria-live="polite">
           {toastMsg}
         </div>
       )}
@@ -251,44 +251,63 @@ export default function BudgetPage() {
         loading={ratesLoading}
       />
 
-      {/* ⚠️ Veri Yükleme Hata Şeridi */}
-      {fetchError && (
-        <div
-          role="alert"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px',
-            padding: '10px 14px',
-            marginBottom: '16px',
-            borderRadius: 'var(--radius-lg)',
-            background: '#FEF2F2',
-            border: '1px solid #FECACA',
-            color: '#B91C1C',
-            fontSize: '12px',
-            fontWeight: 700
-          }}
-        >
-          <span>⚠️ {fetchError}</span>
+      {/* ⚠️ Veri Yükleme Hata Durumu */}
+      {fetchError && !data ? (
+        <div className="error-card" role="alert" style={{ marginTop: '12px' }}>
+          <div className="error-icon">⚠️</div>
+          <div className="error-title">Bütçe verileri yüklenemedi</div>
+          <div className="error-desc">{fetchError}</div>
           <button
             type="button"
-            onClick={() => fetchData()}
-            style={{
-              padding: '4px 10px',
-              borderRadius: 'var(--radius-full)',
-              border: '1px solid #FCA5A5',
-              background: '#FFFFFF',
-              color: '#B91C1C',
-              fontSize: '11px',
-              fontWeight: 700,
-              cursor: 'pointer'
+            className="btn-retry"
+            onClick={() => {
+              setLoading(true);
+              setFetchError(null);
+              void fetchData();
             }}
           >
-            Yenile
+            🔄 Tekrar Dene
           </button>
         </div>
-      )}
+      ) : (
+        <>
+          {fetchError && (
+            <div
+              role="alert"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                padding: '10px 14px',
+                marginBottom: '16px',
+                borderRadius: 'var(--radius-lg)',
+                background: 'var(--rose-bg)',
+                border: '1px solid var(--rose)',
+                color: 'var(--rose)',
+                fontSize: '12px',
+                fontWeight: 700
+              }}
+            >
+              <span>⚠️ {fetchError}</span>
+              <button
+                type="button"
+                onClick={() => fetchData()}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 'var(--radius-full)',
+                  border: '1px solid var(--rose)',
+                  background: 'var(--surface)',
+                  color: 'var(--rose)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                Tekrar Dene
+              </button>
+            </div>
+          )}
 
       {/* 🎛️ Aile / Kişi Görünüm Filtresi Barı */}
       {data?.monthlySummary?.familyMembers && data.monthlySummary.familyMembers.length > 0 && (
@@ -439,7 +458,7 @@ export default function BudgetPage() {
                   </span>
                   <span style={{ fontSize: '16px' }}>🏦</span>
                 </div>
-                <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: '#065F46', marginTop: '4px' }}>
+                <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: 'var(--emerald)', marginTop: '4px' }}>
                   {formatTRY(totalAssets)}
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -462,7 +481,7 @@ export default function BudgetPage() {
                   </span>
                   <span style={{ fontSize: '16px' }}>💳</span>
                 </div>
-                <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: '#991B1B', marginTop: '4px' }}>
+                <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: 'var(--rose)', marginTop: '4px' }}>
                   {formatTRY(totalDebts)}
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -485,7 +504,7 @@ export default function BudgetPage() {
                   </span>
                   <span style={{ fontSize: '16px' }}>⚖️</span>
                 </div>
-                <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: netWorth >= 0 ? '#1E40AF' : '#991B1B', marginTop: '4px' }}>
+                <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: netWorth >= 0 ? 'var(--blue)' : 'var(--rose)', marginTop: '4px' }}>
                   {formatTRY(netWorth)}
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -508,7 +527,7 @@ export default function BudgetPage() {
                   </span>
                   <span style={{ fontSize: '16px' }}>📊</span>
                 </div>
-                <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: netCashFlow >= 0 ? '#059669' : '#D97706', marginTop: '4px' }}>
+                <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: netCashFlow >= 0 ? 'var(--emerald)' : 'var(--amber)', marginTop: '4px' }}>
                   {netCashFlow >= 0 ? `+${formatTRY(netCashFlow)}` : formatTRY(netCashFlow)}
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -701,6 +720,8 @@ export default function BudgetPage() {
           </>
         );
       })()}
+        </>
+      )}
 
       <ReceiptScanModal
         isOpen={isScanOpen}

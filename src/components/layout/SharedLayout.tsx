@@ -385,7 +385,7 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
                     v2.1
                   </span>
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Life Management</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Kişisel & Aile Yönetimi</div>
               </div>
             )}
           </div>
@@ -948,7 +948,7 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
               justifyContent: 'center',
               boxShadow: '0 4px 14px rgba(16,185,129,0.45)',
               cursor: 'pointer',
-              color: 'white',
+              color: isQuickMenuOpen ? 'var(--bg)' : 'white',
               border: '3px solid var(--surface)',
               transition: 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s',
               transform: isQuickMenuOpen ? 'rotate(45deg)' : 'none',

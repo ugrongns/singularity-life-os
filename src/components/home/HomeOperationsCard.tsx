@@ -99,11 +99,13 @@ export default function HomeOperationsCard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete_appliance', id })
       });
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
         if (onToast) onToast(json.message || 'Cihaz kaydı silindi.');
         onRefresh();
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      } else {
+        if (onToast) onToast(`❌ ${json.error || 'Cihaz kaydı silinemedi.'}`);
       }
     } catch {
       if (onToast) onToast('❌ Silme hatası.');

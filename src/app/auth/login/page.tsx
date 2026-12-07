@@ -33,8 +33,20 @@ export default function LoginPage() {
 
       const json = await res.json();
       if (json.success) {
-        router.push('/');
-        setTimeout(() => window.location.href = '/', 300);
+        let target = '/';
+        if (typeof window !== 'undefined') {
+          const rawRedirect = new URLSearchParams(window.location.search).get('redirect')?.trim() || '';
+          if (
+            rawRedirect.startsWith('/') &&
+            !rawRedirect.includes('//') &&
+            !rawRedirect.includes('\\') &&
+            !rawRedirect.toLowerCase().includes('http')
+          ) {
+            target = rawRedirect;
+          }
+        }
+        router.push(target);
+        setTimeout(() => { window.location.href = target; }, 300);
       } else {
         setErrorMsg('❌ ' + (json.error || 'Giriş başarısız. Lütfen bilgilerinizi kontrol edin.'));
       }

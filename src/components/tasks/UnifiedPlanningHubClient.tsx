@@ -91,7 +91,12 @@ export default function UnifiedPlanningHubClient({
 
   const handleSelectTab = useCallback((nextTab: PlanningHubTab) => {
     setActiveTab(nextTab);
-    if (typeof window !== 'undefined' && window.location.pathname === '/tasks') {
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.pathname === '/tasks' ||
+        window.location.pathname === '/calendar' ||
+        window.location.pathname === '/habits')
+    ) {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', nextTab);
       window.history.replaceState(null, '', `${url.pathname}?${url.searchParams.toString()}`);

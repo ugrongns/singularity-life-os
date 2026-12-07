@@ -1221,7 +1221,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
                   </span>
                 )}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '4px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '6px' }}>
                 {[1, 2, 3, 6, 9, 12].map(num => {
                   const isDisabled = !isCreditCard && num > 1;
                   return (
@@ -1233,7 +1233,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
                         if (!isDisabled) setSelectedInstallments(num);
                       }}
                       style={{
-                        padding: '6px 2px',
+                        padding: '6px 4px',
                         fontSize: '11px',
                         textAlign: 'center',
                         opacity: isDisabled ? 0.35 : 1,

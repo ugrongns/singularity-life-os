@@ -9,6 +9,7 @@ import CheckoutToWalletModal from '@/components/modals/CheckoutToWalletModal';
 export default function ShoppingPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Modals State
@@ -22,13 +23,19 @@ export default function ShoppingPage() {
   };
 
   const fetchData = async () => {
+    setFetchError(null);
     try {
       const shopRes = await fetch('/api/shopping-list');
       const shopJ = await shopRes.json();
 
-      if (shopJ.success) setData(shopJ.data);
+      if (shopRes.ok && shopJ.success) {
+        setData(shopJ.data);
+      } else {
+        setFetchError(shopJ?.error || 'Alışveriş listesi yüklenemedi.');
+      }
     } catch (err) {
       console.error(err);
+      setFetchError('Sunucuya bağlanılamadı. Lütfen bağlantınızı kontrol edip tekrar deneyin.');
     } finally {
       setLoading(false);
     }
@@ -59,6 +66,35 @@ export default function ShoppingPage() {
           description="Tükenen malzemeler, planlanan alımlar ve bütçe sepeti derleniyor"
           color="#F59E0B"
         />
+      </SharedLayout>
+    );
+  }
+
+  if (fetchError && !data) {
+    return (
+      <SharedLayout>
+        <div style={{ padding: '24px 16px', maxWidth: '520px', margin: '40px auto' }}>
+          <div className="card" style={{ textAlign: 'center', padding: '28px 20px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+            <div style={{ fontSize: '32px' }}>⚠️</div>
+            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
+              Alışveriş Listesi Yüklenemedi
+            </h2>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
+              {fetchError}
+            </p>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                setLoading(true);
+                void fetchData();
+              }}
+              style={{ padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}
+            >
+              Tekrar Dene
+            </button>
+          </div>
+        </div>
       </SharedLayout>
     );
   }

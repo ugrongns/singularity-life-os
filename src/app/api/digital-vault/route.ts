@@ -314,12 +314,12 @@ export async function DELETE(request: Request) {
   try {
     await initDatabase();
     const user = await getAuthUser();
-    if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    if (!user) return NextResponse.json({ success: false, error: 'Yetkisiz erişim.' }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     const section = searchParams.get('section');
-    if (!id) return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
+    if (!id) return NextResponse.json({ success: false, error: 'Kayıt ID gereklidir.' }, { status: 400 });
     const familyId = user.family_id || `fam-${user.id}`;
 
     if (section === 'vault') {

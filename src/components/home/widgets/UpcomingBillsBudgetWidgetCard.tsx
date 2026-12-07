@@ -17,7 +17,9 @@ interface UpcomingBillsBudgetWidgetCardProps {
       id: string;
       name: string;
       type?: string;
+      monthly_budget_limit?: number;
       monthly_limit?: number;
+      spent_this_month?: number;
       spent?: number;
     }>;
   } | null;
@@ -33,10 +35,10 @@ export default function UpcomingBillsBudgetWidgetCard({
     : [];
 
   const topLimits = (Array.isArray(budgetData?.categories) ? budgetData.categories : [])
-    .filter((c) => c.type !== 'income' && Number(c.monthly_limit || 0) > 0)
+    .filter((c) => c.type !== 'income' && Number(c.monthly_budget_limit ?? c.monthly_limit ?? 0) > 0)
     .map((c) => {
-      const limit = Number(c.monthly_limit || 0);
-      const spent = Number(c.spent || 0);
+      const limit = Number(c.monthly_budget_limit ?? c.monthly_limit ?? 0);
+      const spent = Number(c.spent_this_month ?? c.spent ?? 0);
       const pct = limit > 0 ? Math.round((spent / limit) * 100) : 0;
       return { ...c, limit, spent, pct };
     })

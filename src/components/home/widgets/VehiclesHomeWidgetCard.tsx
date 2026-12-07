@@ -8,12 +8,20 @@ interface VehiclesHomeWidgetCardProps {
   vehiclesData?: {
     vehicles?: Array<{
       id: string;
+      make?: string;
       brand?: string;
       model?: string;
       plate?: string;
       current_km?: number;
       inspection_date?: string | null;
       insurance_date?: string | null;
+    }>;
+    legalReminders?: Array<{
+      id: string;
+      vehicle_id?: string;
+      type?: string;
+      due_date?: string | null;
+      days_left?: number;
     }>;
   } | null;
   homeData?: {
@@ -31,9 +39,20 @@ export default function VehiclesHomeWidgetCard({
   homeData
 }: VehiclesHomeWidgetCardProps) {
   const vehicles = Array.isArray(vehiclesData?.vehicles) ? vehiclesData.vehicles : [];
+  const legalReminders = Array.isArray(vehiclesData?.legalReminders) ? vehiclesData.legalReminders : [];
   const maintenance = Array.isArray(homeData?.maintenanceRecords)
     ? homeData.maintenanceRecords.slice(0, 3)
     : [];
+
+  const getInspectionDateForVehicle = (v: { id: string; inspection_date?: string | null }) => {
+    const matchedReminder = legalReminders.find(
+      (rem) =>
+        rem.vehicle_id === v.id &&
+        (rem.type === 'muayene' || rem.type === 'inspection') &&
+        Boolean(rem.due_date)
+    );
+    return matchedReminder?.due_date || v.inspection_date || null;
+  };
 
   return (
     <div className="card" style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: '12px', padding: '18px 20px' }}>
@@ -66,35 +85,38 @@ export default function VehiclesHomeWidgetCard({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-          {vehicles.slice(0, 2).map((v) => (
-            <div
-              key={v.id}
-              style={{
-                padding: '9px 11px',
-                borderRadius: '8px',
-                background: 'var(--surface-subtle)',
-                border: '1px solid var(--border)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  🚗 {[v.brand, v.model].filter(Boolean).join(' ') || v.plate || 'Araç'}
+          {vehicles.slice(0, 2).map((v) => {
+            const inspectionDate = getInspectionDateForVehicle(v);
+            return (
+              <div
+                key={v.id}
+                style={{
+                  padding: '9px 11px',
+                  borderRadius: '8px',
+                  background: 'var(--surface-subtle)',
+                  border: '1px solid var(--border)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    🚗 {[v.make || v.brand, v.model].filter(Boolean).join(' ') || v.plate || 'Araç'}
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                    {v.plate ? `${v.plate} • ` : ''}{Number(v.current_km || 0).toLocaleString('tr-TR')} km
+                  </div>
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                  {v.plate ? `${v.plate} • ` : ''}{Number(v.current_km || 0).toLocaleString('tr-TR')} km
-                </div>
+                {inspectionDate && (
+                  <span className="tabular-nums" style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                    Muayene: {inspectionDate}
+                  </span>
+                )}
               </div>
-              {v.inspection_date && (
-                <span className="tabular-nums" style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                  Muayene: {v.inspection_date}
-                </span>
-              )}
-            </div>
-          ))}
+            );
+          })}
 
           {maintenance.map((m) => {
             const isUrgent = m.status === 'urgent' || (m.days_left !== undefined && m.days_left <= 7);

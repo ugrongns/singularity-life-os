@@ -31,17 +31,27 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('all');
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const [backupRetrying, setBackupRetrying] = useState(false);
 
-  const fetchData = async () => {
+  const fetchData = async (isRetry = false) => {
+    if (isRetry) setBackupRetrying(true);
+    setBackupError(null);
     try {
       const backupRes = await fetch('/api/backup');
       const backupJ = await backupRes.json();
 
-      if (backupJ.success) setData(backupJ.data);
+      if (backupRes.ok && backupJ?.success) {
+        setData(backupJ.data);
+      } else {
+        setBackupError(backupJ?.error || 'Yedekleme durumu alınamadı.');
+      }
     } catch (err) {
       console.error(err);
+      setBackupError('Yedekleme verileri alınırken bağlantı hatası oluştu.');
     } finally {
       setLoading(false);
+      setBackupRetrying(false);
     }
   };
 
@@ -107,6 +117,24 @@ export default function SettingsPage() {
     </div>
   );
 
+  const renderBackupErrorCard = () => (
+    <div className="error-card" role="alert">
+      <div className="error-icon">⚠️</div>
+      <div className="error-title">Yedekleme verileri yüklenemedi</div>
+      <div className="error-desc">
+        {backupError || 'Supabase yedekleme durumuna şu anda ulaşılamıyor.'}
+      </div>
+      <button
+        type="button"
+        className="btn-retry"
+        disabled={backupRetrying}
+        onClick={() => void fetchData(true)}
+      >
+        {backupRetrying ? 'Yenileniyor...' : '🔄 Tekrar Dene'}
+      </button>
+    </div>
+  );
+
   return (
     <SharedLayout>
       {/* Başlık Alanı */}
@@ -145,7 +173,7 @@ export default function SettingsPage() {
         <aside className="settings-sidebar-desktop" aria-label="Ayar Kategorileri">
           <div className="settings-nav-sidebar" style={{ width: '100%' }}>
             <div style={{ padding: '6px 10px 10px', fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.5px' }}>
-              SYSTEM PREFERENCES
+              SİSTEM TERCİHLERİ
             </div>
             {SETTINGS_TABS.map(tab => {
               const isActive = activeTab === tab.id;
@@ -180,13 +208,15 @@ export default function SettingsPage() {
               <SecuritySettingsCard />
               <TelegramBotCard />
               <AnalyticsSettingsCard />
-              {data && (
+              {data ? (
                 <BackupStatusCard
                   last_backup={data.last_backup}
                   backup_count={data.backup_count || 0}
                   backups={data.backups || []}
                   db_size_kb={data.db_size_kb || 0}
                 />
+              ) : (
+                renderBackupErrorCard()
               )}
               {renderPrivacyCard()}
             </>
@@ -226,9 +256,7 @@ export default function SettingsPage() {
                   db_size_kb={data.db_size_kb || 0}
                 />
               ) : (
-                <div className="card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                  Yedekleme verileri yükleniyor...
-                </div>
+                renderBackupErrorCard()
               )}
             </div>
           )}

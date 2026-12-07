@@ -408,7 +408,7 @@ export async function DELETE(req: Request) {
   try {
     await initDatabase();
     const user = await getAuthUser();
-    if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    if (!user) return NextResponse.json({ success: false, error: 'Yetkisiz erişim.' }, { status: 401 });
 
     const { searchParams } = new URL(req.url, 'http://localhost');
     const id = searchParams.get('id');

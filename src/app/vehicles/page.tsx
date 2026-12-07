@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import SharedLayout from '@/components/layout/SharedLayout';
 import VehicleFleetCard from '@/components/vehicle/VehicleFleetCard';
 import HomeOperationsCard from '@/components/home/HomeOperationsCard';
@@ -15,6 +15,7 @@ export default function VehiclesPage() {
   const [homeData, setHomeData] = useState<any>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Modals
@@ -29,7 +30,8 @@ export default function VehiclesPage() {
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  const fetchData = async (vehId?: string | null) => {
+  const fetchData = useCallback(async (vehId?: string | null) => {
+    setFetchError(null);
     try {
       const activeVehId = vehId !== undefined ? vehId : selectedVehicleId;
       const vehUrl = activeVehId ? `/api/vehicles?vehicle_id=${activeVehId}` : '/api/vehicles';
@@ -40,37 +42,39 @@ export default function VehiclesPage() {
       ]);
 
       const [vehJ, homeJ] = await Promise.all([
-        vehRes.json(),
-        homeRes.json()
+        vehRes.json().catch(() => ({ success: false })),
+        homeRes.json().catch(() => ({ success: false }))
       ]);
 
-      if (vehJ.success) {
-        setVehicleData(vehJ.data);
-        if (vehJ.data?.vehicle?.id && !selectedVehicleId) {
-          setSelectedVehicleId(vehJ.data.vehicle.id);
-        }
+      const vehOk = vehRes.ok && vehJ.success;
+      const homeOk = homeRes.ok && homeJ.success;
+
+      if (vehOk) setVehicleData(vehJ.data);
+      if (homeOk) setHomeData(homeJ.data);
+
+      if (!vehOk && !homeOk) {
+        setFetchError(vehJ?.error || homeJ?.error || 'Araç ve ev verileri yüklenemedi.');
       }
-      if (homeJ.success) setHomeData(homeJ.data);
     } catch (err) {
       console.error(err);
+      setFetchError('Sunucuya bağlanılamadı. Lütfen bağlantınızı kontrol edip tekrar deneyin.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedVehicleId]);
 
   useEffect(() => {
-    fetchData();
+    void fetchData();
 
     const handleRefresh = () => {
-      fetchData();
+      void fetchData();
     };
     window.addEventListener('singularity-refresh', handleRefresh);
     return () => window.removeEventListener('singularity-refresh', handleRefresh);
-  }, [selectedVehicleId]);
+  }, [fetchData]);
 
   const handleSelectVehicle = (vehId: string) => {
     setSelectedVehicleId(vehId);
-    fetchData(vehId);
   };
 
   const handleSuccess = (msg?: string) => {
@@ -87,6 +91,35 @@ export default function VehiclesPage() {
           description="Muayene/kasko yasal tarihleri, servis kayıtları ve ev bakım takvimi denetleniyor"
           color="#06B6D4"
         />
+      </SharedLayout>
+    );
+  }
+
+  if (fetchError && !vehicleData && !homeData) {
+    return (
+      <SharedLayout>
+        <div style={{ padding: '24px 16px', maxWidth: '520px', margin: '40px auto' }}>
+          <div className="card" style={{ textAlign: 'center', padding: '28px 20px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+            <div style={{ fontSize: '32px' }}>⚠️</div>
+            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
+              Araç &amp; Ev Verileri Yüklenemedi
+            </h2>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
+              {fetchError}
+            </p>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                setLoading(true);
+                void fetchData();
+              }}
+              style={{ padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}
+            >
+              Tekrar Dene
+            </button>
+          </div>
+        </div>
       </SharedLayout>
     );
   }
@@ -111,7 +144,7 @@ export default function VehiclesPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', width: '100%', minWidth: 0 }}>
           <VehicleFleetCard
             data={vehicleData || { vehicles: [], maintenanceRecords: [] }}
-            selectedVehicleId={selectedVehicleId || undefined}
+            selectedVehicleId={selectedVehicleId || vehicleData?.vehicle?.id || undefined}
             onSelectVehicle={handleSelectVehicle}
             onOpenHistory={() => setIsMaintHistOpen(true)}
             onOpenFuelModal={() => setIsFuelModalOpen(true)}

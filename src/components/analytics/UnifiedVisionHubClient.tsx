@@ -61,7 +61,10 @@ export default function UnifiedVisionHubClient({
 
   const handleSelectTab = useCallback((nextTab: VisionHubTab) => {
     setActiveTab(nextTab);
-    if (typeof window !== 'undefined' && window.location.pathname === '/analytics') {
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.pathname === '/analytics' || window.location.pathname === '/okr')
+    ) {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', nextTab);
       window.history.replaceState(null, '', `${url.pathname}?${url.searchParams.toString()}`);

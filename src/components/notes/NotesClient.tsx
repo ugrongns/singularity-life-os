@@ -73,6 +73,7 @@ export default function NotesClient() {
   const [draftLinkedFundId, setDraftLinkedFundId] = useState<string>('');
   const [previewMode, setPreviewMode] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
 
   // Klasör ekleme
   const [newFolderName, setNewFolderName] = useState('');
@@ -128,28 +129,36 @@ export default function NotesClient() {
   };
 
   const handleCreateFromTemplate = async (tmpl: NoteTemplate) => {
-    const res = await fetch('/api/notes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'create_note',
-        title: tmpl.defaultTitle,
-        content: tmpl.content,
-        folder_id: !['all', 'pinned', 'archived'].includes(selectedFolderFilter) ? selectedFolderFilter : null
-      })
-    });
-    const json = await res.json();
-    if (json.success) {
-      showToast(json.message);
-      if (json.note) {
-        loadNoteIntoEditor(json.note);
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create_note',
+          title: tmpl.defaultTitle,
+          content: tmpl.content,
+          folder_id: !['all', 'pinned', 'archived'].includes(selectedFolderFilter) ? selectedFolderFilter : null
+        })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast(json.message);
+        if (json.note) {
+          loadNoteIntoEditor(json.note);
+        } else {
+          setActiveNoteId(json.id);
+        }
+        setIsMobileEditorOpen(true);
+        await fetchNotes();
       } else {
-        setActiveNoteId(json.id);
+        showToast(json?.error || 'Not oluşturulamadı.');
       }
-      setIsMobileEditorOpen(true);
-      await fetchNotes();
-    } else {
-      showToast(json.error || 'Not oluşturulamadı.');
+    } catch {
+      showToast('Bağlantı hatası: Not oluşturulamadı.');
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -190,61 +199,100 @@ export default function NotesClient() {
   };
 
   const handleTogglePin = async (noteId: string) => {
-    const res = await fetch('/api/notes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'toggle_pin', id: noteId })
-    });
-    const json = await res.json();
-    if (json.success) {
-      showToast(json.message);
-      await fetchNotes();
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle_pin', id: noteId })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast(json.message);
+        await fetchNotes();
+      } else {
+        showToast(json?.error || 'Sabitleme durumu güncellenemedi.');
+      }
+    } catch {
+      showToast('Bağlantı hatası: Sabitleme işlemi yapılamadı.');
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handleToggleArchive = async (noteId: string) => {
-    const res = await fetch('/api/notes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'toggle_archive', id: noteId })
-    });
-    const json = await res.json();
-    if (json.success) {
-      showToast(json.message);
-      await fetchNotes();
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle_archive', id: noteId })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast(json.message);
+        await fetchNotes();
+      } else {
+        showToast(json?.error || 'Arşivleme durumu güncellenemedi.');
+      }
+    } catch {
+      showToast('Bağlantı hatası: Arşivleme işlemi yapılamadı.');
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handleDeleteNote = async (noteId: string) => {
+    if (actionBusy) return;
     if (!confirm('Bu notu kalıcı olarak silmek istediğinize emin misiniz?')) return;
-    const res = await fetch('/api/notes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'delete_note', id: noteId })
-    });
-    const json = await res.json();
-    if (json.success) {
-      showToast(json.message);
-      setActiveNoteId(null);
-      setIsMobileEditorOpen(false);
-      await fetchNotes();
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_note', id: noteId })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast(json.message);
+        setActiveNoteId(null);
+        setIsMobileEditorOpen(false);
+        await fetchNotes();
+      } else {
+        showToast(json?.error || 'Not silinemedi.');
+      }
+    } catch {
+      showToast('Bağlantı hatası: Not silinemedi.');
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handleCreateFolder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newFolderName.trim()) return;
-    const res = await fetch('/api/notes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'create_folder', name: newFolderName.trim() })
-    });
-    const json = await res.json();
-    if (json.success) {
-      setNewFolderName('');
-      setShowFolderForm(false);
-      showToast(json.message);
-      await fetchNotes();
+    if (actionBusy || !newFolderName.trim()) return;
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create_folder', name: newFolderName.trim() })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setNewFolderName('');
+        setShowFolderForm(false);
+        showToast(json.message);
+        await fetchNotes();
+      } else {
+        showToast(json?.error || 'Klasör oluşturulamadı.');
+      }
+    } catch {
+      showToast('Bağlantı hatası: Klasör oluşturulamadı.');
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -306,6 +354,7 @@ export default function NotesClient() {
             <button
               key={t.id}
               type="button"
+              disabled={actionBusy}
               onClick={() => void handleCreateFromTemplate(t)}
               className={t.id === 'blank' ? 'btn-primary' : 'btn-subtle'}
               style={{
@@ -409,8 +458,8 @@ export default function NotesClient() {
             className="input"
             style={{ flex: 1, fontSize: '12px' }}
           />
-          <button type="submit" className="btn-primary" style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 800 }}>
-            Ekle
+          <button type="submit" disabled={actionBusy} className="btn-primary" style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 800 }}>
+            {actionBusy ? '...' : 'Ekle'}
           </button>
         </form>
       )}
@@ -533,13 +582,13 @@ export default function NotesClient() {
                     {draftFamilyShared ? <Users size={13} /> : <Lock size={13} />}
                     <span>{draftFamilyShared ? 'Aileyle Paylaşılıyor' : 'Kişisel'}</span>
                   </button>
-                  <button type="button" onClick={() => handleTogglePin(activeNote.id)} className="btn-subtle" style={{ padding: '6px 8px' }} title="Sabitle">
+                  <button type="button" disabled={actionBusy} onClick={() => handleTogglePin(activeNote.id)} className="btn-subtle" style={{ padding: '6px 8px' }} title="Sabitle">
                     <Pin size={14} />
                   </button>
-                  <button type="button" onClick={() => handleToggleArchive(activeNote.id)} className="btn-subtle" style={{ padding: '6px 8px' }} title="Arşivle">
+                  <button type="button" disabled={actionBusy} onClick={() => handleToggleArchive(activeNote.id)} className="btn-subtle" style={{ padding: '6px 8px' }} title="Arşivle">
                     <Archive size={14} />
                   </button>
-                  <button type="button" onClick={() => handleDeleteNote(activeNote.id)} className="btn-subtle" style={{ padding: '6px 8px', color: '#DC2626' }} title="Sil">
+                  <button type="button" disabled={actionBusy} onClick={() => handleDeleteNote(activeNote.id)} className="btn-subtle" style={{ padding: '6px 8px', color: '#DC2626' }} title="Sil">
                     <Trash2 size={14} />
                   </button>
                   <button
