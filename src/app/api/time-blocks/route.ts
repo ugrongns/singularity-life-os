@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
-import { timeBlocks, tasks, books, habits, users, familyMembers } from '@/db/schema';
+import { timeBlocks, tasks, books, habits, habitLogs, users, familyMembers } from '@/db/schema';
 import { and, asc, desc, eq, gte, lte, ne, or } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { diffTurkeyCalendarDays, getTodayTurkeyDate } from '@/lib/date-utils';
@@ -464,8 +464,59 @@ export async function POST(req: NextRequest) {
         .set({ is_completed: nextCompleted, updated_at: now })
         .where(and(eq(timeBlocks.id, id), getVisibleTimeBlocksCondition(user.id, familyId)));
 
+      let syncedHabit = false;
+      if (existing.linked_habit_id) {
+        const [linkedHabit] = await db
+          .select()
+          .from(habits)
+          .where(and(eq(habits.id, existing.linked_habit_id), eq(habits.user_id, user.id)))
+          .limit(1);
+
+        // Otomatik modül (Okuma/Spor/Su/Kalori) bağlı sayısal alışkanlıklar kendi modülünden beslenir;
+        // diğer alışkanlıklarda (örn. Öğle Namazı, Backtest) zaman bloğu ile alışkanlık kaydı senkronize edilir.
+        const isAutoNumericModule =
+          Boolean(linkedHabit?.linked_module) && linkedHabit?.target_type !== 'boolean';
+
+        if (linkedHabit && !isAutoNumericModule) {
+          const [existingLog] = await db
+            .select()
+            .from(habitLogs)
+            .where(and(eq(habitLogs.habit_id, linkedHabit.id), eq(habitLogs.date, existing.date)))
+            .limit(1);
+
+          const targetVal = Math.max(1, Number(linkedHabit.target_value || 1));
+          if (nextCompleted === 1) {
+            if (existingLog) {
+              const nextVal = Math.max(Number(existingLog.value || 0), targetVal);
+              await db
+                .update(habitLogs)
+                .set({ is_completed: 1, value: nextVal, updated_at: now })
+                .where(eq(habitLogs.id, existingLog.id));
+            } else {
+              await db.insert(habitLogs).values({
+                id: `hlog-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                habit_id: linkedHabit.id,
+                user_id: user.id,
+                date: existing.date,
+                value: targetVal,
+                is_completed: 1,
+                created_at: now,
+                updated_at: now,
+              });
+            }
+          } else if (existingLog) {
+            await db
+              .update(habitLogs)
+              .set({ is_completed: 0, value: 0, updated_at: now })
+              .where(eq(habitLogs.id, existingLog.id));
+          }
+          syncedHabit = true;
+        }
+      }
+
       return NextResponse.json({
         success: true,
+        syncedHabit,
         data: { ...existing, is_completed: nextCompleted, updated_at: now },
       });
     }

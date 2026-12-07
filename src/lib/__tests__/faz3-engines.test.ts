@@ -378,6 +378,59 @@ describe('Time Blocks API & Middleware Security Audit (/calendar & /api/time-blo
     expect(okJson.data.linked_task_id).toBe('task-owned');
   });
 
+  it('syncs linked boolean habit log when toggling time block completion', async () => {
+    mockGetAuthUser.mockResolvedValue({ id: 'usr-1', family_id: 'fam-1' });
+    const existingBlock = {
+      id: 'blk-namaz',
+      user_id: 'usr-1',
+      family_id: null,
+      title: 'Rutin: Öğle Namazı',
+      category: 'personal',
+      date: '2026-12-07',
+      start_time: '12:45',
+      end_time: '13:00',
+      color: '#06B6D4',
+      is_completed: 0,
+      is_family_shared: 0,
+      linked_task_id: null,
+      linked_book_id: null,
+      linked_habit_id: 'hab-namaz',
+      notes: null,
+    };
+
+    mockSelect
+      .mockReturnValueOnce(createSelectChain([existingBlock]))
+      .mockReturnValueOnce(
+        createSelectChain([
+          {
+            id: 'hab-namaz',
+            user_id: 'usr-1',
+            title: 'Öğle Namazı',
+            target_type: 'boolean',
+            target_value: 1,
+            linked_module: null,
+          },
+        ])
+      )
+      .mockReturnValueOnce(createSelectChain([])); // no existing habitLog for date
+
+    const res = await postTimeBlocks(
+      new NextRequest('http://localhost:3000/api/time-blocks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'toggle_complete',
+          id: 'blk-namaz',
+        }),
+      })
+    );
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.syncedHabit).toBe(true);
+    expect(json.data.is_completed).toBe(1);
+  });
+
   it('enriches GET /api/time-blocks rows with owner_name and owner_avatar for shared blocks', async () => {
     mockGetAuthUser.mockResolvedValue({
       id: 'usr-1',

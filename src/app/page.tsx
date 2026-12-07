@@ -366,8 +366,9 @@ export default function HomePage() {
       });
       const json = await res.json();
       if (json.success) {
-        showToast('📅 Zaman bloğu güncellendi!');
+        showToast(json.syncedHabit ? '📅 Zaman bloğu ve bağlı alışkanlık güncellendi!' : '📅 Zaman bloğu güncellendi!');
         void refreshTimeBlocks();
+        if (json.syncedHabit) void refreshHabits();
       } else {
         showToast(json.error || 'Zaman bloğu güncellenemedi.');
         void refreshTimeBlocks();
@@ -420,6 +421,7 @@ export default function HomePage() {
       if (json.success) {
         showToast(json.message || '🔁 Alışkanlık güncellendi!');
         void refreshHabits();
+        void refreshTimeBlocks();
       } else {
         showToast(json.error || 'Alışkanlık güncellenemedi.');
         void refreshHabits();

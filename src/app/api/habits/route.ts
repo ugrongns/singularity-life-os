@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
-import { habits, habitLogs } from '@/db/schema';
+import { habits, habitLogs, timeBlocks } from '@/db/schema';
 import { eq, and, gte, asc } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
@@ -162,9 +162,12 @@ export async function POST(req: Request) {
         const nextValue = nextCompleted === 1 ? targetHabit.target_value : 0;
 
         if (existingLog) {
+          const nextId = String(existingLog.id || '').startsWith('hlog-auto-')
+            ? `hlog-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+            : existingLog.id;
           await db
             .update(habitLogs)
-            .set({ is_completed: nextCompleted, value: nextValue, updated_at: now })
+            .set({ id: nextId, is_completed: nextCompleted, value: nextValue, updated_at: now })
             .where(eq(habitLogs.id, existingLog.id));
         } else {
           await db.insert(habitLogs).values({
@@ -179,6 +182,11 @@ export async function POST(req: Request) {
           });
         }
 
+        await db
+          .update(timeBlocks)
+          .set({ is_completed: nextCompleted, updated_at: now })
+          .where(and(eq(timeBlocks.user_id, user.id), eq(timeBlocks.linked_habit_id, habitId), eq(timeBlocks.date, targetDate)));
+
         return NextResponse.json({
           success: true,
           message: nextCompleted === 1 ? `✅ "${targetHabit.title}" tamamlandı!` : `↩️ "${targetHabit.title}" geri alındı.`
@@ -192,9 +200,12 @@ export async function POST(req: Request) {
       const nextCompleted = nextVal >= targetHabit.target_value ? 1 : 0;
 
       if (existingLog) {
+        const nextId = String(existingLog.id || '').startsWith('hlog-auto-')
+          ? `hlog-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+          : existingLog.id;
         await db
           .update(habitLogs)
-          .set({ value: nextVal, is_completed: nextCompleted, updated_at: now })
+          .set({ id: nextId, value: nextVal, is_completed: nextCompleted, updated_at: now })
           .where(eq(habitLogs.id, existingLog.id));
       } else {
         await db.insert(habitLogs).values({
@@ -208,6 +219,11 @@ export async function POST(req: Request) {
           updated_at: now
         });
       }
+
+      await db
+        .update(timeBlocks)
+        .set({ is_completed: nextCompleted, updated_at: now })
+        .where(and(eq(timeBlocks.user_id, user.id), eq(timeBlocks.linked_habit_id, habitId), eq(timeBlocks.date, targetDate)));
 
       return NextResponse.json({
         success: true,

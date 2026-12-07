@@ -311,15 +311,19 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
             b.id === block.id ? { ...b, is_completed: nextCompleted } : b
           )
         );
-        if (nextCompleted === 1 && (block.linked_task_id || block.linked_habit_id)) {
+        if (json.syncedHabit) {
+          notify(nextCompleted === 1 ? '✅ Blok ve bağlı alışkanlık tamamlandı!' : '↩️ Blok ve bağlı alışkanlık geri alındı.');
+        }
+        const followHabitId = block.linked_habit_id && !json.syncedHabit ? block.linked_habit_id : null;
+        if (nextCompleted === 1 && (block.linked_task_id || followHabitId)) {
           setPendingFollowUp({
             blockId: block.id,
             blockTitle: block.title,
             blockDate: block.date,
             taskId: block.linked_task_id || null,
-            habitId: block.linked_habit_id || null,
+            habitId: followHabitId,
           });
-        } else if (nextCompleted === 0 && pendingFollowUp?.blockId === block.id) {
+        } else if ((nextCompleted === 0 || !block.linked_task_id) && pendingFollowUp?.blockId === block.id) {
           setPendingFollowUp(null);
         }
       } else {
