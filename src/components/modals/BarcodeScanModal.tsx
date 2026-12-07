@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from 'react';
 
 import NutrientProfileModal from '@/components/modals/NutrientProfileModal';
+import { compressImageToDataUrl } from '@/lib/image-compression';
 
 interface BarcodeScanModalProps {
   isOpen: boolean;
@@ -122,35 +123,6 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
 
   if (!isOpen) return null;
 
-  const compressImage = (file: File): Promise<string> => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          let width = img.width;
-          let height = img.height;
-          const MAX = 1800;
-          if (width > height && width > MAX) {
-            height = Math.round((height * MAX) / width);
-            width = MAX;
-          } else if (height > MAX) {
-            width = Math.round((width * MAX) / height);
-            height = MAX;
-          }
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx?.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', 0.88));
-        };
-        img.src = e.target?.result as string;
-      };
-      reader.readAsDataURL(file);
-    });
-  };
-
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -158,7 +130,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
     stopLiveCamera();
     setStep('scanning');
     try {
-      const compressedBase64 = await compressImage(file);
+      const compressedBase64 = await compressImageToDataUrl(file, { maxDimension: 1800, quality: 0.88 });
       const res = await fetch('/api/health/scan-food', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

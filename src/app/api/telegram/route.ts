@@ -30,7 +30,7 @@ function resolveWebhookOrigin(req: Request): string {
     : new URL(req.url).origin;
 
   if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
-    origin = process.env.NEXT_PUBLIC_APP_URL || 'https://singularity-life-os.vercel.app';
+    origin = process.env.NEXT_PUBLIC_BASE_URL || 'https://singularity-life-os.vercel.app';
   }
   return origin.replace(/\/+$/, '');
 }

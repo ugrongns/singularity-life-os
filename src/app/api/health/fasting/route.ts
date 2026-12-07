@@ -5,6 +5,7 @@ import { eq, desc, and } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { resolveOptionalHealthMemberScope } from '@/lib/nutrition-memory';
 import { buildHealthMemberFilter } from '@/lib/health-water';
+import { getFastingBiologicalPhase } from '@/lib/module3-utils';
 
 export async function GET(): Promise<NextResponse>;
 export async function GET(req: Request): Promise<NextResponse>;
@@ -91,40 +92,8 @@ export async function GET(req?: Request) {
 
     const progressPercent = Math.min(100, Math.round((elapsedMs / totalDurationMs) * 100));
 
-    // Biyolojik Faz Tespiti
-    let currentPhase = 'Kan Şekeri Düşüşü';
-    let phaseColor = '#3B82F6';
-    let phaseDescription = 'Vücut sindirimi tamamlıyor, insülin seviyeleri dengeleniyor.';
-
-    if (elapsedHours >= 72) {
-      currentPhase = '🛡️ 72 Saat: Bağışıklık Sistemi Yenilenmesi';
-      phaseColor = '#EC4899';
-      phaseDescription = 'Eski akyuvarlar (bağışıklık hücreleri) tamamen geridönüştürüldü, yeni kök hücre tabanlı bağışıklık sistemi oluşuyor.';
-    } else if (elapsedHours >= 48) {
-      currentPhase = '👑 48 Saat: Kök Hücre & Büyüme Hormonu Zirvesi';
-      phaseColor = '#8B5CF6';
-      phaseDescription = 'Büyüme hormonu (HGH) %500 arttı; hücresel yaşlanmaya karşı kök hücre aktivasyonu maksimum seviyede.';
-    } else if (elapsedHours >= 36) {
-      currentPhase = '🧬 36 Saat: Derin Otofaji & Derin Hücresel Temizlik';
-      phaseColor = '#6366F1';
-      phaseDescription = 'Hücre içi çöp, katlanmamış proteinler ve disfonksiyonel organeller %300 hızla temizleniyor.';
-    } else if (elapsedHours >= 24) {
-      currentPhase = '🔥 24 Saat: Tam Otofaji & Glikojen Sıfırlaması';
-      phaseColor = '#F59E0B';
-      phaseDescription = 'Karaciğer glikojen depoları tamamen boşaldı, otofajik süreç aktif olarak hasarlı proteinleri dönüştürüyor.';
-    } else if (elapsedHours >= 18) {
-      currentPhase = '🧬 Otofaji Başlangıcı';
-      phaseColor = '#8B5CF6';
-      phaseDescription = 'Eski ve hasarlı hücreler temizleniyor, hücresel gençleşme devrede.';
-    } else if (elapsedHours >= 12) {
-      currentPhase = '🔥 Ketozis & Yüksek Yağ Yakımı';
-      phaseColor = '#F59E0B';
-      phaseDescription = 'Glikojen depoları tükendi; vücut birincil enerji olarak yağ yakıyor.';
-    } else if (elapsedHours >= 4) {
-      currentPhase = '⚡ Yağ Yakımına Geçiş';
-      phaseColor = '#10B981';
-      phaseDescription = 'İnsülin düştü, yağ asitleri serbest bırakılıyor.';
-    }
+    // Biyolojik Faz Tespiti (ortak yardımcıdan tek kaynak)
+    const { currentPhase, phaseColor, phaseDescription } = getFastingBiologicalPhase(elapsedHours);
 
     return NextResponse.json({
       success: true,

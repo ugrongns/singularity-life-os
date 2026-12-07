@@ -5,6 +5,7 @@ import { BOOK_LANGUAGES, normalizeBookLanguage } from '@/lib/book-languages';
 import PageCalibrationModal from '@/components/modals/PageCalibrationModal';
 import BookCoverImage from '@/components/library/BookCoverImage';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
+import { compressImageIfNeeded } from '@/lib/image-compression';
 
 interface Book {
   id: string;
@@ -222,62 +223,6 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
     }
   };
 
-  const compressCoverFile = (file: File): Promise<File> => {
-    return new Promise((resolve) => {
-      if (!file.type.startsWith('image/')) {
-        resolve(file);
-        return;
-      }
-      const objectUrl = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(objectUrl);
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-        const maxDim = 1024;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          canvas.width = 0;
-          canvas.height = 0;
-          resolve(file);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        canvas.toBlob(
-          (blob) => {
-            canvas.width = 0;
-            canvas.height = 0;
-            img.src = '';
-            if (blob) {
-              resolve(new File([blob], 'cover.jpg', { type: 'image/jpeg' }));
-            } else {
-              resolve(file);
-            }
-          },
-          'image/jpeg',
-          0.78
-        );
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(objectUrl);
-        resolve(file);
-      };
-      img.src = objectUrl;
-    });
-  };
-
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -286,7 +231,13 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
     setErrorMsg(null);
 
     try {
-      const processedFile = await compressCoverFile(file);
+      const processedFile = await compressImageIfNeeded(file, {
+        maxDimension: 1024,
+        quality: 0.78,
+        skipIfSmallerThanBytes: 0,
+        onlyIfSmaller: false,
+        outputFileName: 'cover.jpg',
+      });
       const formData = new FormData();
       formData.append('file', processedFile);
 

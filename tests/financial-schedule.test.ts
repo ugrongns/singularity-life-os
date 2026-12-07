@@ -27,7 +27,7 @@ import {
 import { generateCrossModuleActionItems } from '../src/lib/tasks-engine';
 import { sanitizeUser } from '../src/lib/auth';
 import { eventBus, EVENTS } from '../src/lib/events';
-import { domainEventBus } from '../src/lib/event-bus';
+import { domainEventBus } from '../src/lib/events';
 import path from 'path';
 
 describe('Financial Schedule, Installment & Security Calculations', () => {

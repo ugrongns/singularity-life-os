@@ -5,6 +5,7 @@ import PageCalibrationModal from './PageCalibrationModal';
 import { BOOK_CATEGORIES, sortCategoriesInTurkish } from '@/lib/book-categories';
 import { BOOK_LANGUAGES, normalizeBookLanguage } from '@/lib/book-languages';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
+import { compressImageToDataUrl } from '@/lib/image-compression';
 import type { ReadingQueueRunway } from '@/lib/reading-coach';
 
 interface AddBookModalProps {
@@ -116,54 +117,6 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // İstemci tarafında hızlı ve bellek dostu görsel sıkıştırma (URL.createObjectURL + Max 1024px, 0.75 Kalite)
-  const compressImage = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const objectUrl = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(objectUrl);
-        try {
-          const canvas = document.createElement('canvas');
-          let width = img.width;
-          let height = img.height;
-          const maxDim = 1024;
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            canvas.width = 0;
-            canvas.height = 0;
-            reject(new Error('Görsel sıkıştırma bağlamı oluşturulamadı.'));
-            return;
-          }
-          ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-          canvas.width = 0;
-          canvas.height = 0;
-          img.src = '';
-          resolve(dataUrl);
-        } catch (err) {
-          reject(err);
-        }
-      };
-      img.onerror = (err) => {
-        URL.revokeObjectURL(objectUrl);
-        reject(err);
-      };
-      img.src = objectUrl;
-    });
-  };
-
   // 2. Aşama: Kapak Fotoğrafından Otomatik Bilgi Çıkarma & Kapak Resmi Olarak Kaydetme
   const handlePhotoCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -174,7 +127,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
     setSuccessNotice(null);
 
     try {
-      const compressedBase64 = await compressImage(file);
+      const compressedBase64 = await compressImageToDataUrl(file, { maxDimension: 1024, quality: 0.75 });
       // Çekilen kapak fotoğrafını doğrudan kapak görseli olarak kaydet
       setCoverUrl(compressedBase64);
 

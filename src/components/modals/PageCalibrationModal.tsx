@@ -1,6 +1,7 @@
 'use client';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { compressImageToDataUrl } from '@/lib/image-compression';
 
 interface PageCalibrationModalProps {
   isOpen: boolean;
@@ -240,7 +241,7 @@ export default function PageCalibrationModal({
 
     try {
       // Bellek dostu ObjectURL + Canvas sıkıştırma (max 1200px, 0.75 JPEG)
-      const base64Data = await compressImage(file);
+      const base64Data = await compressImageToDataUrl(file, { maxDimension: 1200, quality: 0.75 });
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -1098,59 +1099,4 @@ function captureVideoFrame(video: HTMLVideoElement): string {
   canvas.height = 0;
 
   return dataUrl;
-}
-
-// Dosyadan Görsel Sıkıştırma Yardımcısı (FileReader KULLANMADAN, URL.createObjectURL + Max 1200px, 0.75 kalite)
-function compressImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      try {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-        const MAX = 1200;
-
-        if (width > height && width > MAX) {
-          height = Math.round((height * MAX) / width);
-          width = MAX;
-        } else if (height > MAX) {
-          width = Math.round((width * MAX) / height);
-          height = MAX;
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          canvas.width = 0;
-          canvas.height = 0;
-          reject(new Error('Görsel sıkıştırma bağlamı oluşturulamadı.'));
-          return;
-        }
-
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-
-        // Canvas ve Image bellek referanslarını anında temizle
-        canvas.width = 0;
-        canvas.height = 0;
-        img.src = '';
-
-        resolve(dataUrl);
-      } catch (err) {
-        reject(err);
-      }
-    };
-
-    img.onerror = (err) => {
-      URL.revokeObjectURL(objectUrl);
-      reject(err);
-    };
-
-    img.src = objectUrl;
-  });
 }

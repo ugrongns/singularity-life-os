@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
 import { transactions, walletsAccounts, books, shoppingListItems, supplementRoutines, supplementIntakeLogs, moodLogs, users, tasks } from '@/db/schema';
 import { eq, or, and } from 'drizzle-orm';
@@ -32,9 +33,14 @@ function isValidParsedAction(act: any): act is ParsedAction {
 export async function POST(req: Request) {
   try {
     await initDatabase();
-    const internalKey = process.env.INTERNAL_SERVICE_KEY;
-    const incomingInternalKey = req.headers.get('x-internal-service-key');
-    const isInternalService = Boolean(internalKey && incomingInternalKey && incomingInternalKey === internalKey);
+    const internalKey = process.env.INTERNAL_SERVICE_KEY?.trim();
+    const incomingInternalKey = req.headers.get('x-internal-service-key')?.trim();
+    const isInternalService = Boolean(
+      internalKey &&
+      incomingInternalKey &&
+      Buffer.byteLength(internalKey, 'utf8') === Buffer.byteLength(incomingInternalKey, 'utf8') &&
+      crypto.timingSafeEqual(Buffer.from(internalKey, 'utf8'), Buffer.from(incomingInternalKey, 'utf8'))
+    );
 
     let user = null;
     if (!isInternalService) {

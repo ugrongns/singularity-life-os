@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import { compressImageToDataUrl } from '@/lib/image-compression';
 import {
   Camera,
   Image as ImageIcon,
@@ -93,7 +94,7 @@ export default function PlateScanModal({
     setPreviewUrl(objectUrl);
 
     try {
-      const base64 = await compressImage(file);
+      const base64 = await compressImageToDataUrl(file, { maxDimension: 1600, quality: 0.85 });
       const mimeType = 'image/jpeg';
 
       const controller = new AbortController();
@@ -709,36 +710,4 @@ export default function PlateScanModal({
       </div>
     </div>
   );
-}
-
-// Utility: Görsel sıkıştırma
-function compressImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-        const MAX = 1600;
-        if (width > height && width > MAX) {
-          height = Math.round((height * MAX) / width);
-          width = MAX;
-        } else if (height > MAX) {
-          width = Math.round((width * MAX) / height);
-          height = MAX;
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = reject;
-      img.src = e.target?.result as string;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 // ─── Rate Limit Konfigürasyonu ─────────────────────────────────────────────
 /** Login: 15 dakikada 10 başarısız deneme (IP bazlı) */
@@ -10,72 +11,27 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 dakika
 const REGISTER_MAX = 5;
 const REGISTER_WINDOW_MS = 60 * 60 * 1000; // 1 saat
 
-interface RateLimitEntry {
-  count: number;
-  resetAt: number;
-}
-
-// Bounded in-memory store (DoS ve bellek sızıntısına karşı korumalı)
-const MAX_RATE_LIMIT_ENTRIES = 5000;
-const rateLimitStore = new Map<string, RateLimitEntry>();
-
-function evictExpiredOrOldest(now: number) {
-  for (const [key, entry] of rateLimitStore.entries()) {
-    if (now > entry.resetAt) {
-      rateLimitStore.delete(key);
-    }
-  }
-  while (rateLimitStore.size >= MAX_RATE_LIMIT_ENTRIES) {
-    const oldestKey = rateLimitStore.keys().next().value;
-    if (oldestKey) {
-      rateLimitStore.delete(oldestKey);
-    } else {
-      break;
-    }
-  }
-}
-
-function checkRateLimit(
-  key: string,
-  maxRequests: number,
-  windowMs: number
-): { allowed: boolean; retryAfterMs: number } {
-  const now = Date.now();
-  const entry = rateLimitStore.get(key);
-
-  if (!entry || now > entry.resetAt) {
-    if (rateLimitStore.size >= MAX_RATE_LIMIT_ENTRIES) {
-      evictExpiredOrOldest(now);
-    }
-    rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, retryAfterMs: 0 };
-  }
-
-  if (entry.count >= maxRequests) {
-    return { allowed: false, retryAfterMs: entry.resetAt - now };
-  }
-
-  entry.count++;
-  return { allowed: true, retryAfterMs: 0 };
-}
-
 /**
- * Spoofing korumalı güvenli IP tespiti
+ * Edge Runtime uyumlu sabit zamanlı (constant-time) string karşılaştırması.
+ * INTERNAL_SERVICE_KEY doğrulamasında zamanlama saldırılarını önler.
  */
-function getClientIp(request: NextRequest): string {
-  const vercelIp = request.headers.get('x-vercel-proxied-for');
-  if (vercelIp) return vercelIp.split(',')[0].trim();
+function constantTimeEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const bufA = encoder.encode(a);
+  const bufB = encoder.encode(b);
+  if (bufA.length !== bufB.length) return false;
+  let diff = 0;
+  for (let i = 0; i < bufA.length; i++) {
+    diff |= bufA[i] ^ bufB[i];
+  }
+  return diff === 0;
+}
 
-  const cfIp = request.headers.get('cf-connecting-ip');
-  if (cfIp) return cfIp.trim();
-
-  const realIp = request.headers.get('x-real-ip');
-  if (realIp) return realIp.trim();
-
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim();
-
-  return '127.0.0.1';
+function hasValidInternalServiceKey(request: NextRequest): boolean {
+  const expectedKey = process.env.INTERNAL_SERVICE_KEY?.trim();
+  const providedKey = request.headers.get('x-internal-service-key')?.trim();
+  if (!expectedKey || !providedKey) return false;
+  return constantTimeEqual(providedKey, expectedKey);
 }
 
 // ─── Oturum Token Format Doğrulama ─────────────────────────────────────────
@@ -190,6 +146,16 @@ export function middleware(request: NextRequest) {
   // Public API Rota Geçişi
   const isPublic = PUBLIC_API_ROUTES.some((route) => pathname.startsWith(route));
   if (isPublic) {
+    return NextResponse.next();
+  }
+
+  // İç Servis Çağrısı (Telegram Webhook -> /api/voice-command):
+  // Yalnızca geçerli INTERNAL_SERVICE_KEY başlığına sahip POST isteklerine izin ver; aksi halde oturum kontrolüne düşür (401).
+  if (
+    pathname === '/api/voice-command' &&
+    request.method === 'POST' &&
+    hasValidInternalServiceKey(request)
+  ) {
     return NextResponse.next();
   }
 

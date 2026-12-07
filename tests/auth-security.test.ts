@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextRequest } from 'next/server';
 import { hashPassword, hashPin, verifyPassword, verifyPin, sanitizeUser } from '../src/lib/auth';
 import { checkRateLimit, getClientIp } from '../src/lib/rate-limit';
+import { middleware } from '../src/middleware';
 
 // Next.js Route Handlers
 import { POST as handleLogin } from '../src/app/api/auth/login/route';
@@ -334,6 +336,112 @@ describe('🛡️ Singularity Modül 1 — Güvenlik & Auth Birim Testleri', () 
       });
 
       expect(getClientIp(requestWithRealIp)).toBe('203.0.113.19');
+    });
+
+    it('KRİTİK: Canlı middleware /api/auth/login üzerinde src/lib/rate-limit.ts motorunu çalıştırıp 10 denemeden sonra 429 dönmelidir', async () => {
+      const testIp = `198.51.100.${Math.floor(Math.random() * 200) + 10}`;
+
+      for (let i = 0; i < 10; i++) {
+        const req = new NextRequest('http://localhost/api/auth/login', {
+          method: 'POST',
+          headers: { 'x-vercel-proxied-for': testIp },
+        });
+        const res = middleware(req);
+        expect(res.status).not.toBe(429);
+      }
+
+      // 11. istek canlı middleware üzerinden 429 ile engellenmeli
+      const blockedReq = new NextRequest('http://localhost/api/auth/login', {
+        method: 'POST',
+        headers: { 'x-vercel-proxied-for': testIp },
+      });
+      const blockedRes = middleware(blockedReq);
+      const blockedJson = await blockedRes.json();
+
+      expect(blockedRes.status).toBe(429);
+      expect(blockedJson.code).toBe('RATE_LIMITED');
+      expect(blockedRes.headers.get('X-RateLimit-Remaining')).toBe('0');
+    });
+  });
+
+  // =========================================================================
+  // 5. MIDDLEWARE INTERNAL_SERVICE_KEY (/api/voice-command) YETKİ TESTLERİ
+  // =========================================================================
+  describe('5. Middleware INTERNAL_SERVICE_KEY Koruması (/api/voice-command)', () => {
+    const originalInternalKey = process.env.INTERNAL_SERVICE_KEY;
+
+    beforeEach(() => {
+      if (originalInternalKey === undefined) {
+        delete process.env.INTERNAL_SERVICE_KEY;
+      } else {
+        process.env.INTERNAL_SERVICE_KEY = originalInternalKey;
+      }
+    });
+
+    it('oturum çerezi ve geçerli internal key olmadan /api/voice-command isteği 401 dönmelidir', async () => {
+      process.env.INTERNAL_SERVICE_KEY = 'super-secret-internal-key-2026';
+
+      const req = new NextRequest('http://localhost/api/voice-command', {
+        method: 'POST',
+      });
+      const res = middleware(req);
+      const json = await res.json();
+
+      expect(res.status).toBe(401);
+      expect(json.code).toBe('UNAUTHORIZED');
+    });
+
+    it('yanlış x-internal-service-key başlığı ile /api/voice-command isteği 401 dönmelidir', async () => {
+      process.env.INTERNAL_SERVICE_KEY = 'super-secret-internal-key-2026';
+
+      const req = new NextRequest('http://localhost/api/voice-command', {
+        method: 'POST',
+        headers: { 'x-internal-service-key': 'wrong-key' },
+      });
+      const res = middleware(req);
+      const json = await res.json();
+
+      expect(res.status).toBe(401);
+      expect(json.code).toBe('UNAUTHORIZED');
+    });
+
+    it('INTERNAL_SERVICE_KEY ortam değişkeni tanımlı değilken başlık gönderilse bile 401 dönmelidir', async () => {
+      delete process.env.INTERNAL_SERVICE_KEY;
+
+      const req = new NextRequest('http://localhost/api/voice-command', {
+        method: 'POST',
+        headers: { 'x-internal-service-key': 'any-key' },
+      });
+      const res = middleware(req);
+
+      expect(res.status).toBe(401);
+    });
+
+    it('geçerli x-internal-service-key başlığı ile POST /api/voice-command middleware geçişine izin vermelidir', () => {
+      process.env.INTERNAL_SERVICE_KEY = 'super-secret-internal-key-2026';
+
+      const req = new NextRequest('http://localhost/api/voice-command', {
+        method: 'POST',
+        headers: { 'x-internal-service-key': 'super-secret-internal-key-2026' },
+      });
+      const res = middleware(req);
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('x-middleware-next')).toBe('1');
+    });
+
+    it('geçerli x-internal-service-key diğer korumalı API rotalarını (örn. /api/budget) atlatamamalıdır', async () => {
+      process.env.INTERNAL_SERVICE_KEY = 'super-secret-internal-key-2026';
+
+      const req = new NextRequest('http://localhost/api/budget', {
+        method: 'POST',
+        headers: { 'x-internal-service-key': 'super-secret-internal-key-2026' },
+      });
+      const res = middleware(req);
+      const json = await res.json();
+
+      expect(res.status).toBe(401);
+      expect(json.code).toBe('UNAUTHORIZED');
     });
   });
 });
