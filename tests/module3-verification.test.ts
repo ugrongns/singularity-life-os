@@ -52,6 +52,7 @@ function createSelectChain(data: any[]) {
   obj.where = vi.fn(() => obj);
   obj.orderBy = vi.fn(() => obj);
   obj.limit = vi.fn(() => Promise.resolve(data));
+  obj.for = vi.fn(() => Promise.resolve(data));
   obj.innerJoin = vi.fn(() => obj);
   obj.then = (onFulfilled: any, onRejected?: any) => Promise.resolve(data).then(onFulfilled, onRejected);
   return obj;
@@ -79,10 +80,11 @@ function createInsertChain() {
   return obj;
 }
 
-function createDeleteChain() {
+function createDeleteChain(returningData: any[] = []) {
   const obj: any = {};
-  obj.where = vi.fn(() => Promise.resolve([]));
-  obj.then = (onFulfilled: any, onRejected?: any) => Promise.resolve([]).then(onFulfilled, onRejected);
+  obj.where = vi.fn(() => obj);
+  obj.returning = vi.fn(() => Promise.resolve(returningData));
+  obj.then = (onFulfilled: any, onRejected?: any) => Promise.resolve(returningData).then(onFulfilled, onRejected);
   return obj;
 }
 
@@ -351,33 +353,32 @@ describe('🎯 Modül 3 Denetim Raporu Doğrulama Testleri (TDD Verification)', 
         family_id: 'fam-1'
       });
 
-      // 1. checked shoppingListItems
-      const checkedItems = [
-        { id: 'item-1', name: 'Süt', estimated_price: 40, is_checked: 1 },
-        { id: 'item-2', name: 'Yumurta', estimated_price: 60, is_checked: 1 }
-      ];
-      // 2. wallet
+      // 1. categories, 2. locked wallet (FOR UPDATE)
+      const categories = [{ id: 'cat-market', name: 'Market' }];
       const wallet = [{
         id: 'wal-1',
         name: 'Vadesiz Hesap',
         balance: 1000,
         type: 'checking',
+        is_active: 1,
         user_id: 'usr-1',
         family_id: 'fam-1'
       }];
-      // 3. categories
-      const categories = [{ id: 'cat-market', name: 'Market' }];
+      // 3. atomik DELETE ... RETURNING ile tüketilen checkedItems
+      const checkedItems = [
+        { id: 'item-1', name: 'Süt', estimated_price: 40, is_checked: 1 },
+        { id: 'item-2', name: 'Yumurta', estimated_price: 60, is_checked: 1 }
+      ];
 
       mockSelect
-        .mockReturnValueOnce(createSelectChain(checkedItems))
-        .mockReturnValueOnce(createSelectChain(wallet))
-        .mockReturnValueOnce(createSelectChain(categories));
+        .mockReturnValueOnce(createSelectChain(categories))
+        .mockReturnValueOnce(createSelectChain(wallet));
 
       const updateChain = createUpdateChain();
       mockUpdate.mockReturnValue(updateChain);
       const insertChain = createInsertChain();
       mockInsert.mockReturnValue(insertChain);
-      mockDelete.mockReturnValue(createDeleteChain());
+      mockDelete.mockReturnValue(createDeleteChain(checkedItems));
 
       const req = new Request('http://localhost/api/shopping-list', {
         method: 'POST',
@@ -390,10 +391,46 @@ describe('🎯 Modül 3 Denetim Raporu Doğrulama Testleri (TDD Verification)', 
 
       expect(res.status).toBe(200);
       expect(data.success).toBe(true);
+      expect(data.totalAmount).toBe(100);
 
       // Atomik SQL ifadesi doğrulaması
       expect(updateChain.lastSet).toBeDefined();
       expect(typeof updateChain.lastSet.balance).toBe('object'); // Drizzle SQL expression object
+    });
+
+    it('checkout_to_wallet eşzamanlı ikinci istekte DELETE RETURNING boş dönerse 400 vermeli ve bakiyeden düşmemelidir', async () => {
+      (getAuthUser as any).mockResolvedValue({
+        id: 'usr-1',
+        family_id: 'fam-1'
+      });
+
+      mockSelect
+        .mockReturnValueOnce(createSelectChain([{ id: 'cat-market', name: 'Market' }]))
+        .mockReturnValueOnce(createSelectChain([{
+          id: 'wal-1',
+          name: 'Vadesiz Hesap',
+          balance: 1000,
+          type: 'checking',
+          is_active: 1,
+          user_id: 'usr-1',
+          family_id: 'fam-1'
+        }]));
+      // İlk istek ürünleri zaten tükettiği için ikinci istek boş dizi alır
+      mockDelete.mockReturnValue(createDeleteChain([]));
+
+      const req = new Request('http://localhost/api/shopping-list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'checkout_to_wallet', wallet_id: 'wal-1' })
+      });
+
+      const res = await handleShoppingListPost(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(data.success).toBe(false);
+      expect(mockUpdate).not.toHaveBeenCalled();
+      expect(mockInsert).not.toHaveBeenCalled();
     });
 
     it('shopping-list toggle ve delete işlemleri başka kullanıcının ürünü için 403 dönmelidir', async () => {
@@ -755,13 +792,12 @@ describe('🎯 Modül 3 Denetim Raporu Doğrulama Testleri (TDD Verification)', 
       });
 
       mockSelect
-        .mockReturnValueOnce(createSelectChain([{ id: 'item-1', name: 'Zeytin', estimated_price: 80, is_checked: 1 }]))
-        .mockReturnValueOnce(createSelectChain([{ id: 'wal-1', balance: 500, type: 'checking', user_id: 'usr-buyer' }]))
-        .mockReturnValueOnce(createSelectChain([{ id: 'cat-market', name: 'Market' }]));
+        .mockReturnValueOnce(createSelectChain([{ id: 'cat-market', name: 'Market' }]))
+        .mockReturnValueOnce(createSelectChain([{ id: 'wal-1', balance: 500, type: 'checking', is_active: 1, user_id: 'usr-buyer' }]));
 
       mockUpdate.mockReturnValue(createUpdateChain());
       mockInsert.mockReturnValue(createInsertChain());
-      mockDelete.mockReturnValue(createDeleteChain());
+      mockDelete.mockReturnValue(createDeleteChain([{ id: 'item-1', name: 'Zeytin', estimated_price: 80, is_checked: 1 }]));
 
       const req = new Request('http://localhost/api/shopping-list', {
         method: 'POST',

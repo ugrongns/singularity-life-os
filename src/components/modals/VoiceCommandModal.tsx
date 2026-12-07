@@ -99,18 +99,22 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: textToAnalyze })
       });
-      const json = await res.json();
-      if (json.success && json.actions) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success && Array.isArray(json.actions) && json.actions.length > 0) {
         setActions(json.actions);
         setStep('confirm');
+      } else {
+        alert(json.error || 'Sesli komut çözümlenemedi. Lütfen tekrar deneyin.');
+        setStep('input');
       }
-    } catch (err) {
+    } catch {
       alert('Sesli komut çözümlenemedi.');
       setStep('input');
     }
   };
 
   const handleExecuteActions = async () => {
+    if (isSubmitting) return;
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/voice-command', {
@@ -118,12 +122,14 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'execute', actions })
       });
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
         onSuccess(`🎙️ ${json.message}`);
         handleClose();
+      } else {
+        alert(json.error || 'İşlemler kaydedilemedi. Lütfen bakiye ve bilgilerinizi kontrol edin.');
       }
-    } catch (err) {
+    } catch {
       alert('İşlemler kaydedilirken hata oluştu.');
     } finally {
       setIsSubmitting(false);

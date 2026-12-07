@@ -46,6 +46,7 @@ function createSelectChain(data: any[]) {
   obj.where = vi.fn(() => obj);
   obj.orderBy = vi.fn(() => obj);
   obj.limit = vi.fn(() => Promise.resolve(data));
+  obj.for = vi.fn(() => Promise.resolve(data));
   obj.then = (onFulfilled: any, onRejected?: any) => Promise.resolve(data).then(onFulfilled, onRejected);
   return obj;
 }
@@ -75,9 +76,9 @@ describe('🎯 Modül 4 Denetim Raporu Bulguları Doğrulama Testleri (TDD Verif
     mockUpdate.mockImplementation(() => createUpdateChain());
     mockTransaction.mockImplementation(async (cb: any) => {
       const tx = {
-        insert: vi.fn(() => createInsertChain()),
-        update: vi.fn(() => createUpdateChain()),
-        select: vi.fn(() => createSelectChain([])),
+        insert: (...args: any[]) => mockInsert(...args),
+        update: (...args: any[]) => mockUpdate(...args),
+        select: (...args: any[]) => mockSelect(...args),
       };
       return await cb(tx);
     });
@@ -645,7 +646,7 @@ describe('🎯 Modül 4 Denetim Raporu Bulguları Doğrulama Testleri (TDD Verif
 
       // Kullanıcının cüzdanı 'wallet-custom-akbank'
       mockSelect.mockImplementation(() => createSelectChain([
-        { id: 'wallet-custom-akbank', name: 'Akbank Vadesiz', type: 'checking', balance: 5000 }
+        { id: 'wallet-custom-akbank', name: 'Akbank Vadesiz', type: 'checking', balance: 5000, is_active: 1, user_id: 'user-1', family_id: 'fam-1' }
       ]));
 
       const req = new Request('http://localhost:3000/api/voice-command', {
@@ -666,6 +667,56 @@ describe('🎯 Modül 4 Denetim Raporu Bulguları Doğrulama Testleri (TDD Verif
       expect(json.success).toBe(true);
       // Sadece 1 geçerli eylem yürütülmüş olmalı
       expect(json.executed.length).toBe(1);
+    });
+
+    it('execute expense eyleminde 0/negatif tutar, pasif cüzdan ve yetersiz bakiye 400 ile reddedilmelidir', async () => {
+      (getAuthUser as any).mockResolvedValue({ id: 'user-1', family_id: 'fam-1' });
+
+      // 1. 0 TL tutar reddi
+      const zeroRes = await handleVoiceCommandPost(new Request('http://localhost:3000/api/voice-command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'execute',
+          actions: [{ type: 'expense', title: 'Harcama', icon: '💳', details: { amount: 0, merchant: 'Market' } }]
+        })
+      }));
+      expect(zeroRes.status).toBe(400);
+      expect(mockInsert).not.toHaveBeenCalled();
+
+      // 2. Yetersiz bakiye reddi
+      mockSelect.mockImplementation(() => createSelectChain([
+        { id: 'wal-low', name: 'Nakit', type: 'cash', balance: 100, is_active: 1, user_id: 'user-1', family_id: 'fam-1' }
+      ]));
+      const lowRes = await handleVoiceCommandPost(new Request('http://localhost:3000/api/voice-command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'execute',
+          actions: [{ type: 'expense', title: 'Harcama', icon: '💳', details: { amount: 500, merchant: 'Market', wallet_id: 'wal-low' } }]
+        })
+      }));
+      const lowJson = await lowRes.json();
+      expect(lowRes.status).toBe(400);
+      expect(lowJson.success).toBe(false);
+      expect(lowJson.error).toContain('Yetersiz Bakiye');
+      expect(mockUpdate).not.toHaveBeenCalled();
+
+      // 3. Pasif cüzdan reddi
+      mockSelect.mockImplementation(() => createSelectChain([
+        { id: 'wal-inactive', name: 'Eski Hesap', type: 'checking', balance: 5000, is_active: 0, user_id: 'user-1', family_id: 'fam-1' }
+      ]));
+      const inactiveRes = await handleVoiceCommandPost(new Request('http://localhost:3000/api/voice-command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'execute',
+          actions: [{ type: 'expense', title: 'Harcama', icon: '💳', details: { amount: 100, merchant: 'Market', wallet_id: 'wal-inactive' } }]
+        })
+      }));
+      const inactiveJson = await inactiveRes.json();
+      expect(inactiveRes.status).toBe(400);
+      expect(inactiveJson.error).toContain('pasif');
     });
   });
 

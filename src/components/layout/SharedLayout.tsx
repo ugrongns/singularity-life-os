@@ -1,5 +1,5 @@
 'use client';
-import { ReactNode, useState, useEffect } from 'react';
+import { ReactNode, useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -121,10 +121,10 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
     categories: any[];
     members: Array<{ id: string; name: string; avatar: string }>;
   }>({ accounts: [], categories: [], members: [] });
-  const [quickDataLoaded, setQuickDataLoaded] = useState(false);
+  const quickDataLoadedRef = useRef(false);
 
-  const loadQuickData = async () => {
-    if (quickDataLoaded) return;
+  const loadQuickData = async (force = false) => {
+    if (quickDataLoadedRef.current && !force) return;
     try {
       const res = await fetch('/api/budget');
       const json = await res.json();
@@ -134,7 +134,7 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
           categories: json.data.categories || [],
           members: json.data.monthlySummary?.familyMembers || [],
         });
-        setQuickDataLoaded(true);
+        quickDataLoadedRef.current = true;
       }
     } catch {
       // sessizce geç — modal boş gösterecek
@@ -211,12 +211,18 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
       }
     };
 
+    const onRefreshEvent = () => {
+      quickDataLoadedRef.current = false;
+    };
+
     window.addEventListener('singularity-lock-screen', onLockScreenEvent);
     window.addEventListener('singularity-open-modal', onOpenModalEvent);
+    window.addEventListener('singularity-refresh', onRefreshEvent);
 
     return () => {
       window.removeEventListener('singularity-lock-screen', onLockScreenEvent);
       window.removeEventListener('singularity-open-modal', onOpenModalEvent);
+      window.removeEventListener('singularity-refresh', onRefreshEvent);
     };
   }, []);
 

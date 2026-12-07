@@ -43,6 +43,7 @@ export default function CheckoutToWalletModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!selectedWalletId) {
       alert('Lütfen harcama yapılacak bir cüzdan veya kart seçin.');
       return;

@@ -85,6 +85,8 @@ export async function POST(req: Request) {
       const nowISO = now.toISOString();
       const today = getTodayTurkeyDate(now);
       const results: string[] = [];
+      const errors: string[] = [];
+      let executedCount = 0;
 
       const currentUserId = targetUserIdFromInternal || user?.id || (await db.select().from(users).where(eq(users.is_master_account, 1)).limit(1))[0]?.id;
       if (!currentUserId) {
@@ -95,27 +97,46 @@ export async function POST(req: Request) {
       for (const act of actionsToExecute) {
         if (act.type === 'expense') {
           const id = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          const amount = Number(act.details.amount) || 0;
-          let walletId = act.details.wallet_id;
-          let wallet = walletId ? (await db.select().from(walletsAccounts).where(eq(walletsAccounts.id, walletId)).limit(1))[0] : null;
+          const amount = Number(act.details.amount);
+          if (!Number.isFinite(amount) || amount <= 0) {
+            const errMsg = `${act.details.merchant || 'Harcama'} kaydedilemedi: 0'dan büyük geçerli bir tutar gereklidir.`;
+            errors.push(errMsg);
+            results.push(`⚠️ ${errMsg}`);
+            continue;
+          }
 
-          if (!wallet) {
+          let walletId: string | null = typeof act.details.wallet_id === 'string' && act.details.wallet_id.trim()
+            ? act.details.wallet_id.trim()
+            : null;
+
+          if (!walletId) {
             const userWallets = await db.select().from(walletsAccounts).where(
-              or(eq(walletsAccounts.user_id, currentUserId), eq(walletsAccounts.family_id, currentFamilyId))
+              and(
+                eq(walletsAccounts.is_active, 1),
+                or(
+                  eq(walletsAccounts.user_id, currentUserId),
+                  and(eq(walletsAccounts.family_id, currentFamilyId), eq(walletsAccounts.is_family_shared, 1))
+                )
+              )
             );
+            const spendableWallets = userWallets.filter(
+              (w: any) => w.type !== 'loan' && w.type !== 'time_deposit'
+            );
+            const candidateWallets = spendableWallets.length > 0 ? spendableWallets : userWallets;
             const hint = String(act.details.wallet_hint || '').toLowerCase();
-            if (hint && userWallets.length > 0) {
-              wallet = userWallets.find((w: any) => w.name.toLowerCase().includes(hint) || (hint === 'nakit' && w.type === 'cash')) || userWallets[0];
-            } else {
-              wallet = userWallets[0] || null;
-            }
-            if (!wallet) {
-              results.push(`⚠️ ${act.details.merchant || 'Harcama'} kaydedilemedi: Önce bir cüzdan/hesap oluşturun.`);
+            const matchedWallet = hint && candidateWallets.length > 0
+              ? (candidateWallets.find((w: any) => w.name.toLowerCase().includes(hint) || (hint === 'nakit' && w.type === 'cash')) || candidateWallets[0])
+              : (candidateWallets[0] || null);
+
+            if (!matchedWallet) {
+              const errMsg = `${act.details.merchant || 'Harcama'} kaydedilemedi: Önce aktif bir cüzdan/hesap oluşturun.`;
+              errors.push(errMsg);
+              results.push(`⚠️ ${errMsg}`);
               continue;
             }
-            walletId = wallet.id;
+            walletId = matchedWallet.id;
           }
-          
+
           const rawCatId = act.details.category_id || 'cat-market';
           const resolvedCatId = currentFamilyId
             ? resolveCategoryIdForFamily(currentFamilyId, rawCatId)
@@ -126,34 +147,82 @@ export async function POST(req: Request) {
             } catch {}
           }
 
-          await db.insert(transactions).values({
-            id,
-            wallet_id: walletId,
-            category_id: resolvedCatId,
-            user_id: currentUserId,
-            family_id: currentFamilyId,
-            merchant: act.details.merchant || 'Sesli Harcama',
-            amount,
-            currency: 'TRY',
-            transaction_date: today,
-            notes: '🎙️ Sesli Çoklu Komut ile eklendi',
-            is_installment: 0,
-            installment_number: 1,
-            total_installments: 1,
-            is_verified: 1,
-            is_family_shared: 1,
-            created_at: nowISO,
-            updated_at: nowISO,
-            sync_status: 'synced',
-            device_id: 'voice-ai'
-          });
+          try {
+            await db.transaction(async (tx) => {
+              // 1. Cüzdanı FOR UPDATE ile kilitleyerek çek (BOLA + aktiflik + lost-update koruması)
+              const lockedWallet = (await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, walletId!)).for('update'))[0];
+              if (!lockedWallet) {
+                throw new Error('Seçilen hesap bulunamadı.');
+              }
+              if (lockedWallet.is_active === 0) {
+                throw new Error('Arşivlenmiş veya pasif bir hesapta işlem yapılamaz.');
+              }
 
-          // Cüzdan Bakiyesi
-          if (wallet) {
-            const newBal = wallet.type === 'credit_card' ? wallet.balance + amount : wallet.balance - amount;
-            await db.update(walletsAccounts).set({ balance: newBal, updated_at: nowISO }).where(eq(walletsAccounts.id, walletId));
+              const isSameFamily = lockedWallet.family_id ? Boolean(currentFamilyId && lockedWallet.family_id === currentFamilyId) : false;
+              const isOwner = lockedWallet.user_id === currentUserId || (isSameFamily && (lockedWallet.is_family_shared === 1 || !lockedWallet.user_id));
+              if (!isOwner) {
+                throw new Error('Yetkisiz erişim: Bu hesap sizin veya ailenizin paylaşımlı hesabına ait değil.');
+              }
+
+              // 2. Kredi Kartı, KMH veya Nakit Limit Kontrolü (api/transactions/route.ts ile aynı standart)
+              let newBal: number;
+              if (lockedWallet.type === 'credit_card') {
+                const creditLimit = lockedWallet.credit_limit || 0;
+                const currentDebt = lockedWallet.balance || 0;
+                const availableLimit = Math.max(0, creditLimit - currentDebt);
+                if (amount > availableLimit) {
+                  throw new Error(`Kredi Kartı Limiti Aşıldı! ${lockedWallet.name} kartınızın kullanılabilir limiti sadece ${availableLimit.toLocaleString('tr-TR')} ₺'dir.`);
+                }
+                newBal = currentDebt + amount;
+              } else if (lockedWallet.type === 'kmh') {
+                const overdraftLimit = lockedWallet.overdraft_limit || 0;
+                const availableKMH = lockedWallet.balance + overdraftLimit;
+                if (amount > availableKMH) {
+                  throw new Error(`KMH (Ek Hesap) Limiti Aşıldı! ${lockedWallet.name} hesabınızın kullanılabilir toplam limiti ${availableKMH.toLocaleString('tr-TR')} ₺'dir.`);
+                }
+                newBal = lockedWallet.balance - amount;
+              } else {
+                if (amount > lockedWallet.balance) {
+                  throw new Error(`Yetersiz Bakiye! ${lockedWallet.name} hesabınızda sadece ${lockedWallet.balance.toLocaleString('tr-TR')} ₺ bakiye bulunmaktadır.`);
+                }
+                newBal = lockedWallet.balance - amount;
+              }
+
+              // 3. Harcama kaydını oluştur ve cüzdan bakiyesini atomik güncelle
+              await tx.insert(transactions).values({
+                id,
+                wallet_id: walletId!,
+                category_id: resolvedCatId,
+                user_id: currentUserId,
+                family_id: currentFamilyId,
+                merchant: act.details.merchant || 'Sesli Harcama',
+                amount,
+                currency: lockedWallet.currency || 'TRY',
+                transaction_date: today,
+                notes: '🎙️ Sesli Çoklu Komut ile eklendi',
+                is_installment: 0,
+                installment_number: 1,
+                total_installments: 1,
+                is_verified: 1,
+                is_family_shared: lockedWallet.is_family_shared === 0 ? 0 : 1,
+                created_at: nowISO,
+                updated_at: nowISO,
+                sync_status: 'synced',
+                device_id: 'voice-ai'
+              });
+
+              await tx.update(walletsAccounts)
+                .set({ balance: newBal, updated_at: nowISO })
+                .where(eq(walletsAccounts.id, walletId!));
+            });
+
+            executedCount++;
+            results.push(`💳 ${act.details.merchant || 'Sesli Harcama'} (${amount} ₺)`);
+          } catch (expErr: any) {
+            const errMsg = expErr?.message || 'Harcama kaydedilemedi.';
+            errors.push(errMsg);
+            results.push(`⚠️ ${errMsg}`);
           }
-          results.push(`💳 ${act.details.merchant} (${amount} ₺)`);
         } else if (act.type === 'water') {
           const parsedAmount = Number(act.details.amount_ml);
           const amount = Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : 250;
@@ -300,6 +369,15 @@ export async function POST(req: Request) {
           });
           results.push(`🎯 Görev: ${act.details.title || act.title}${mitNotice}`);
         }
+      }
+
+      const nonErrorCount = executedCount + results.filter((r) => !r.startsWith('⚠️ ') && !r.startsWith('💳 ')).length;
+      if (nonErrorCount === 0 && errors.length > 0) {
+        return NextResponse.json({
+          success: false,
+          error: errors.join(' | '),
+          executed: results
+        }, { status: 400 });
       }
 
       return NextResponse.json({

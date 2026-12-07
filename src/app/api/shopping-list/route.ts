@@ -174,53 +174,8 @@ export async function POST(request: Request) {
     // Alışverişi Bitir & Cüzdana Harcama Olarak İşle
     if (action === 'checkout_to_wallet') {
       const walletId = data.wallet_id;
-      const checkedItems = await db.select().from(shoppingListItems)
-        .where(and(eq(shoppingListItems.is_checked, 1), familyId ? eq(shoppingListItems.family_id, familyId) : eq(shoppingListItems.user_id, user.id)));
-      
       if (!walletId) {
         return NextResponse.json({ success: false, error: 'Lütfen harcama yapılacak cüzdanı seçin.' }, { status: 400 });
-      }
-
-      const totalAmount = (checkedItems).reduce((sum: number, i: any) => sum + (i.estimated_price || 0), 0);
-      if (totalAmount <= 0) {
-        return NextResponse.json({ success: false, error: 'Alınan ürün tutarı 0 TL. Harcama kaydedilemedi.' }, { status: 400 });
-      }
-
-      // Cüzdanı al ve yetkisini doğrula
-      const wallet = (await db.select().from(walletsAccounts).where(
-        and(
-          eq(walletsAccounts.id, walletId),
-          familyId ? or(eq(walletsAccounts.family_id, familyId), eq(walletsAccounts.user_id, user.id)) : eq(walletsAccounts.user_id, user.id)
-        )
-      ).limit(1))[0];
-
-      if (!wallet) {
-        return NextResponse.json({ success: false, error: 'Seçilen hesap bulunamadı veya bu işlem için yetkiniz yok.' }, { status: 403 });
-      }
-
-      // Limit / bakiye kontrolü (KMH ve Kredi kartı dahil)
-      if (wallet.type === 'credit_card') {
-        const avail = Math.max(0, (wallet.credit_limit || 0) - wallet.balance);
-        if (totalAmount > avail) {
-          return NextResponse.json({ success: false, error: `Kredi Kartı Limiti Aşıldı! ${wallet.name} kartınızda sadece ${avail.toLocaleString('tr-TR')} ₺ kullanılabilir limit var.` }, { status: 400 });
-        }
-      } else if (wallet.type === 'kmh') {
-        const avail = wallet.balance + (wallet.overdraft_limit || 0);
-        if (totalAmount > avail) {
-          return NextResponse.json({ success: false, error: `KMH Limiti Aşıldı! ${wallet.name} hesabınızda toplam ${avail.toLocaleString('tr-TR')} ₺ kullanılabilir limit var.` }, { status: 400 });
-        }
-      } else if (totalAmount > wallet.balance) {
-        return NextResponse.json({ success: false, error: `Yetersiz Bakiye! ${wallet.name} hesabınızda sadece ${wallet.balance.toLocaleString('tr-TR')} ₺ bakiye var.` }, { status: 400 });
-      }
-
-      const isCreditCard = wallet.type === 'credit_card';
-      let newBalance = wallet.balance;
-      if (isCreditCard) {
-        newBalance = (wallet.balance || 0) + totalAmount;
-      } else if (wallet.type === 'kmh') {
-        newBalance = (wallet.balance || 0) - totalAmount; // KMH eksiye düşebilir
-      } else {
-        newBalance = Math.max(0, (wallet.balance || 0) - totalAmount);
       }
 
       // Kategori eşleştirme (Aileye izole 'Market & Gıda' kategorisi)
@@ -250,49 +205,116 @@ export async function POST(request: Request) {
         resolvedMarketCatId = expectedMarketCatId;
       }
 
-      const txId = `tx-shop-${Date.now()}`;
-      const itemNames = (checkedItems).map((i: any) => i.name).join(', ');
+      const txId = `tx-shop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      let checkoutResult: { totalAmount: number; walletName: string } | null = null;
 
-      // Atomik Veritabanı İşlemi (db.transaction)
-      await db.transaction(async (tx) => {
-        // 1. Cüzdan bakiyesini atomik SQL ifadesi ile güncelle (TOCTOU race condition koruması)
-        await tx.update(walletsAccounts).set({
-          balance: isCreditCard 
-            ? sql`${walletsAccounts.balance} + ${totalAmount}` 
-            : sql`${walletsAccounts.balance} - ${totalAmount}`,
-          updated_at: now
-        }).where(eq(walletsAccounts.id, walletId));
+      try {
+        // Atomik Veritabanı İşlemi: cüzdan FOR UPDATE kilidi + checked kalemlerin DELETE ... RETURNING ile tek seferlik tüketimi
+        checkoutResult = await db.transaction(async (tx) => {
+          // 1. Cüzdanı FOR UPDATE ile kilitleyerek oku ve sahiplik/aktiflik doğrula
+          const lockedWallet = (await tx.select().from(walletsAccounts).where(
+            and(
+              eq(walletsAccounts.id, walletId),
+              familyId ? or(eq(walletsAccounts.family_id, familyId), eq(walletsAccounts.user_id, user.id)) : eq(walletsAccounts.user_id, user.id)
+            )
+          ).for('update'))[0];
 
-        // 2. Harcama işlemi kaydet (transactions)
-        await tx.insert(transactions).values({
-          id: txId,
-          wallet_id: walletId,
-          category_id: resolvedMarketCatId,
-          merchant: 'Market Alışverişi',
-          amount: totalAmount,
-          currency: wallet.currency || 'TRY',
-          transaction_date: today,
-          notes: `Market Listesi Alışverişi: ${itemNames.substring(0, 100)}...`,
-          is_verified: 1,
-          is_family_shared: 1,
-          sync_status: 'synced',
-          device_id: 'web-client',
-          user_id: user.id,
-          family_id: familyId,
-          created_at: now,
-          updated_at: now
+          const isSameFamily = lockedWallet?.family_id ? Boolean(familyId && lockedWallet.family_id === familyId) : false;
+          const isAuthorizedWallet = Boolean(
+            lockedWallet &&
+            (lockedWallet.user_id === user.id || (isSameFamily && (lockedWallet.is_family_shared === 1 || !lockedWallet.user_id)))
+          );
+
+          if (!isAuthorizedWallet) {
+            throw new Error('FORBIDDEN: Seçilen hesap bulunamadı veya bu işlem için yetkiniz yok.');
+          }
+          if (lockedWallet.is_active === 0) {
+            throw new Error('BAD_REQUEST: Arşivlenmiş veya pasif bir hesapta işlem yapılamaz.');
+          }
+
+          // 2. Sepetteki işaretli ürünleri atomik DELETE ... RETURNING ile tüket (eşzamanlı çift ödemeyi engeller)
+          const deletedItems = await tx.delete(shoppingListItems)
+            .where(and(
+              eq(shoppingListItems.is_checked, 1),
+              familyId ? eq(shoppingListItems.family_id, familyId) : eq(shoppingListItems.user_id, user.id)
+            ))
+            .returning();
+
+          if (!deletedItems || deletedItems.length === 0) {
+            throw new Error('BAD_REQUEST: Sepette ödenecek işaretli ürün bulunamadı veya zaten işlendi.');
+          }
+
+          const totalAmount = deletedItems.reduce((sum: number, i: any) => sum + (Number(i.estimated_price) || 0), 0);
+          if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+            throw new Error('BAD_REQUEST: Alınan ürün tutarı 0 TL. Harcama kaydedilemedi.');
+          }
+
+          // 3. Kilitli cüzdan bakiyesi üzerinde limit / bakiye kontrolü (hata fırlatılırsa DELETE geri alınır)
+          if (lockedWallet.type === 'credit_card') {
+            const avail = Math.max(0, (lockedWallet.credit_limit || 0) - lockedWallet.balance);
+            if (totalAmount > avail) {
+              throw new Error(`BAD_REQUEST: Kredi Kartı Limiti Aşıldı! ${lockedWallet.name} kartınızda sadece ${avail.toLocaleString('tr-TR')} ₺ kullanılabilir limit var.`);
+            }
+          } else if (lockedWallet.type === 'kmh') {
+            const avail = lockedWallet.balance + (lockedWallet.overdraft_limit || 0);
+            if (totalAmount > avail) {
+              throw new Error(`BAD_REQUEST: KMH Limiti Aşıldı! ${lockedWallet.name} hesabınızda toplam ${avail.toLocaleString('tr-TR')} ₺ kullanılabilir limit var.`);
+            }
+          } else if (totalAmount > lockedWallet.balance) {
+            throw new Error(`BAD_REQUEST: Yetersiz Bakiye! ${lockedWallet.name} hesabınızda sadece ${lockedWallet.balance.toLocaleString('tr-TR')} ₺ bakiye var.`);
+          }
+
+          const isCreditCard = lockedWallet.type === 'credit_card';
+          const itemNames = deletedItems.map((i: any) => i.name).join(', ');
+
+          // 4. Cüzdan bakiyesini atomik SQL ifadesi ile güncelle
+          await tx.update(walletsAccounts).set({
+            balance: isCreditCard
+              ? sql`${walletsAccounts.balance} + ${totalAmount}`
+              : sql`${walletsAccounts.balance} - ${totalAmount}`,
+            updated_at: now
+          }).where(eq(walletsAccounts.id, walletId));
+
+          // 5. Harcama işlemi kaydet (transactions)
+          await tx.insert(transactions).values({
+            id: txId,
+            wallet_id: walletId,
+            category_id: resolvedMarketCatId,
+            merchant: 'Market Alışverişi',
+            amount: totalAmount,
+            currency: lockedWallet.currency || 'TRY',
+            transaction_date: today,
+            notes: `Market Listesi Alışverişi: ${itemNames.substring(0, 100)}...`,
+            is_verified: 1,
+            is_family_shared: 1,
+            sync_status: 'synced',
+            device_id: 'web-client',
+            user_id: user.id,
+            family_id: familyId,
+            created_at: now,
+            updated_at: now
+          });
+
+          return {
+            totalAmount,
+            walletName: lockedWallet.name || 'Cüzdan'
+          };
         });
-
-        // 3. Alınan ürünleri listeden temizle
-        for (const item of checkedItems) {
-          await tx.delete(shoppingListItems).where(eq(shoppingListItems.id, item.id));
+      } catch (txErr: any) {
+        const msg = txErr?.message || '';
+        if (msg.startsWith('FORBIDDEN: ')) {
+          return NextResponse.json({ success: false, error: msg.slice('FORBIDDEN: '.length) }, { status: 403 });
         }
-      });
+        if (msg.startsWith('BAD_REQUEST: ')) {
+          return NextResponse.json({ success: false, error: msg.slice('BAD_REQUEST: '.length) }, { status: 400 });
+        }
+        throw txErr;
+      }
 
-      // 4. Event Bus Bildirimi
+      // 6. Event Bus Bildirimi
       await eventBus.emit(EVENTS.TRANSACTION_CREATED, {
         transactionId: txId,
-        amount: totalAmount,
+        amount: checkoutResult.totalAmount,
         merchant: 'Market Alışverişi',
         wallet_id: walletId,
         category_id: resolvedMarketCatId,
@@ -302,9 +324,9 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         success: true,
-        totalAmount,
-        walletName: wallet?.name || 'Cüzdan',
-        message: `💳 ₺${totalAmount} tutarındaki market alışverişi ${wallet?.name || 'cüzdanınıza'} harcama olarak işlendi!`
+        totalAmount: checkoutResult.totalAmount,
+        walletName: checkoutResult.walletName,
+        message: `💳 ₺${checkoutResult.totalAmount} tutarındaki market alışverişi ${checkoutResult.walletName} hesabınıza harcama olarak işlendi!`
       });
     }
 
