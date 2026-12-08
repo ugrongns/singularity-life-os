@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { X, Calculator, TrendingDown } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 import { calculateLoanAmortization, TR_LOAN_TAX_MULTIPLIER } from '@/lib/debt-simulators';
 
 interface LoanAccount {
@@ -63,20 +64,22 @@ export default function LoanAmortizationModal({ isOpen, account, onClose }: Loan
     new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(v || 0);
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
-      <div
-        className="modal-card"
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxWidth: '760px',
-          width: '100%',
-          maxHeight: '88dvh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          padding: 0
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Kredi Ödeme ve Amortisman Planı"
+      overlayStyle={{ zIndex: 1100 }}
+      contentClassName="modal-card"
+      contentStyle={{
+        maxWidth: '760px',
+        width: '100%',
+        maxHeight: '88dvh',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        padding: 0
+      }}
+    >
         {/* Başlık */}
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -204,7 +207,6 @@ export default function LoanAmortizationModal({ isOpen, account, onClose }: Loan
             </table>
           </div>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

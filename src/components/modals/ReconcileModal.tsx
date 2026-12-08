@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface Account {
   id: string;
@@ -91,8 +92,12 @@ export default function ReconcileModal({ isOpen, account, onClose, onSuccess }: 
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Hesap Bakiyesi Mutabakatı"
+      contentStyle={{ maxWidth: '480px' }}
+    >
         <div className="sheet-handle"></div>
 
         {/* Modal Başlığı */}
@@ -300,7 +305,6 @@ export default function ReconcileModal({ isOpen, account, onClose, onSuccess }: 
             {submitting ? 'Mutabakat Kaydediliyor...' : '⚖️ Mutabakatı Onayla & Bakiyeyi Güncelle'}
           </button>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -1,8 +1,11 @@
 'use client';
-import { useState, useRef, useEffect, useCallback } from 'react';
-import LiveBarcodeScannerModal from './LiveBarcodeScannerModal';
-import PageCalibrationModal from './PageCalibrationModal';
+import { useState, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
+import ModalShell from '@/components/ui/ModalShell';
 import { BOOK_CATEGORIES, sortCategoriesInTurkish } from '@/lib/book-categories';
+
+const LiveBarcodeScannerModal = dynamic(() => import('./LiveBarcodeScannerModal'), { ssr: false });
+const PageCalibrationModal = dynamic(() => import('./PageCalibrationModal'), { ssr: false });
 import { BOOK_LANGUAGES, normalizeBookLanguage } from '@/lib/book-languages';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { compressImageToDataUrl } from '@/lib/image-compression';
@@ -62,17 +65,6 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
     setIsBarcodeScannerOpen(false);
     onClose();
   }, [onClose]);
-
-  // ESC tuşuyla kapatma
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        handleCloseModal();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleCloseModal]);
 
   if (!isOpen) return null;
 
@@ -351,8 +343,14 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
 
   return (
     <>
-      <div className="modal-overlay" onClick={handleCloseModal} style={{ zIndex: 1000 }}>
-        <div className="bottom-sheet modal-lg" onClick={e => e.stopPropagation()} style={{ maxWidth: '680px', overflowX: 'hidden' }}>
+      <ModalShell
+        isOpen={isOpen}
+        onClose={handleCloseModal}
+        ariaLabel="Yeni Kitap Ekle"
+        overlayStyle={{ zIndex: 1000 }}
+        contentClassName="bottom-sheet modal-lg"
+        contentStyle={{ maxWidth: '680px', overflowX: 'hidden' }}
+      >
           <div className="sheet-handle" />
 
           {/* Header */}
@@ -1125,15 +1123,16 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
               </button>
             </div>
           </form>
-        </div>
-      </div>
+      </ModalShell>
 
       {/* 3. Aşama: Canlı Barkod Kamera Tarayıcı Modalı */}
-      <LiveBarcodeScannerModal
-        isOpen={isBarcodeScannerOpen}
-        onClose={() => setIsBarcodeScannerOpen(false)}
-        onDetected={handleBarcodeDetected}
-      />
+      {isBarcodeScannerOpen && (
+        <LiveBarcodeScannerModal
+          isOpen={isBarcodeScannerOpen}
+          onClose={() => setIsBarcodeScannerOpen(false)}
+          onDetected={handleBarcodeDetected}
+        />
+      )}
 
       {/* 4. Aşama: Sayfa Kelime Kalibrasyon Modalı */}
       {isCalibrationOpen && (

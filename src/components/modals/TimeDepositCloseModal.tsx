@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { formatFinancialCurrency } from '@/lib/financial-utils';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface Account {
   id: string;
@@ -132,8 +133,12 @@ export default function TimeDepositCloseModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '440px' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Vadeli Mevduat Hesabını Kapat"
+      contentStyle={{ maxWidth: '440px' }}
+    >
         <div className="sheet-handle"></div>
         <div style={{ fontSize: '16px', fontWeight: 800, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span>🏛️</span>
@@ -241,7 +246,6 @@ export default function TimeDepositCloseModal({
             </div>
           </form>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

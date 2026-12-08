@@ -47,7 +47,6 @@ import {
   formatTaskScheduleLabel,
   getOverdueTasks,
   buildMaterializedRecurrenceDraft,
-  computeFocusCountdown,
   formatFocusDurationSummary,
   resolveCrossModuleFollowUp
 } from '@/lib/tasks-engine';
@@ -55,6 +54,7 @@ import { getTodayTurkeyDate, shiftTurkeyDate, formatTurkishDisplayDate } from '@
 import AddTaskModal from '@/components/modals/AddTaskModal';
 import TaskCalendarPanel from '@/components/tasks/TaskCalendarPanel';
 import TaskKanbanBoard, { KanbanColumnId } from '@/components/tasks/TaskKanbanBoard';
+import FocusCountdownTicker from '@/components/tasks/FocusCountdownTicker';
 
 interface TasksClientProps {
   initialData?: any;
@@ -89,7 +89,6 @@ export default function TasksClient({
   const [focusDurationMinutes, setFocusDurationMinutes] = useState<number>(25);
   const [focusSubmittingId, setFocusSubmittingId] = useState<string | null>(null);
   const [schedulingTaskId, setSchedulingTaskId] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [internalCalendarOpen, setInternalCalendarOpen] = useState(false);
 
   const calendarOpen = isCalendarOpen ?? internalCalendarOpen;
@@ -475,7 +474,6 @@ export default function TasksClient({
       if (json.success) {
         if (json.message) showToast(json.message);
         captureFollowUp(taskId, json.data?.follow_up_action);
-        setNowMs(Date.now());
         await syncTasks();
       } else {
         showToast(json.error || fallbackError);
@@ -607,7 +605,6 @@ export default function TasksClient({
     const json = await res.json();
     if (json.success) {
       showToast(col === 'in_progress' ? `⏱️ Kart eklendi ve ${focusDurationMinutes} dk odak başladı!` : '✅ Kart eklendi!');
-      setNowMs(Date.now());
       await syncTasks();
     } else {
       showToast(json.error || 'Kart eklenemedi.');
@@ -658,53 +655,6 @@ export default function TasksClient({
   }, []);
 
   const activeFocusTask = tasks.find(t => t.status === 'in_progress' && Boolean(t.focus_started_at)) || null;
-  const activeFocusCountdown = activeFocusTask ? computeFocusCountdown(activeFocusTask, nowMs) : null;
-  const baseDocTitleRef = useRef<string | null>(null);
-
-  // Yalnızca aktif odak (Pomodoro) seansı varken 1 sn zamanlayıcı ve sekme başlığı senkronu
-  useEffect(() => {
-    if (!activeFocusTask || !activeFocusCountdown) {
-      if (baseDocTitleRef.current !== null) {
-        document.title = baseDocTitleRef.current;
-        baseDocTitleRef.current = null;
-      }
-      return;
-    }
-
-    if (baseDocTitleRef.current === null) {
-      baseDocTitleRef.current = document.title;
-    }
-
-    setNowMs(Date.now());
-    const tickId = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-
-    return () => {
-      window.clearInterval(tickId);
-    };
-  }, [activeFocusTask?.id, activeFocusTask?.focus_started_at, activeFocusTask?.focus_planned_minutes]);
-
-  useEffect(() => {
-    if (activeFocusTask && activeFocusCountdown) {
-      const prefix = activeFocusCountdown.isFinished
-        ? '✅ Süre Doldu!'
-        : `⏱️ ${activeFocusCountdown.formattedRemaining}`;
-      document.title = `${prefix} • ${activeFocusTask.title} | Singularity`;
-    } else if (baseDocTitleRef.current !== null) {
-      document.title = baseDocTitleRef.current;
-      baseDocTitleRef.current = null;
-    }
-  }, [activeFocusTask?.id, activeFocusTask?.title, activeFocusCountdown?.formattedRemaining, activeFocusCountdown?.isFinished]);
-
-  useEffect(() => {
-    return () => {
-      if (baseDocTitleRef.current !== null) {
-        document.title = baseDocTitleRef.current;
-        baseDocTitleRef.current = null;
-      }
-    };
-  }, []);
 
   // Silme kuyruğundaki görevleri anlık gizle (8 sn Geri Al penceresi)
   const visibleTasks = pendingDeleteIds.length > 0
@@ -1120,7 +1070,6 @@ export default function TasksClient({
             const isDone = task.status === 'completed';
             const isInFocus = task.status === 'in_progress' && Boolean(task.focus_started_at);
             const focusSummary = formatFocusDurationSummary(task.focus_logged_minutes);
-            const cardCountdown = isInFocus ? computeFocusCountdown(task, nowMs) : null;
             const pillarCfg = PILLAR_CONFIGS[task.pillar] || PILLAR_CONFIGS.general;
 
             return (
@@ -1186,9 +1135,9 @@ export default function TasksClient({
                         <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: pillarCfg.bg, color: pillarCfg.color, fontWeight: 700 }}>
                           {pillarCfg.icon} {pillarCfg.label}
                         </span>
-                        {cardCountdown && (
+                        {isInFocus && (
                           <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--emerald-bg)', color: '#10B981', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                            ⏱️ {cardCountdown.isFinished ? 'Süre Doldu!' : cardCountdown.formattedRemaining}
+                            ⏱️ <FocusCountdownTicker task={task} variant="inline" />
                           </span>
                         )}
                         {focusSummary && (
@@ -1261,128 +1210,17 @@ export default function TasksClient({
         </div>
       </div>
 
-      {/* 1.5 AKTİF ODAK SEANSI BANNER'I (Pomodoro) */}
-      {activeFocusTask && activeFocusCountdown && (
-        <div
-          className="card"
-          role="region"
-          aria-label="Aktif odak seansı zamanlayıcısı"
-          style={{
-            background: activeFocusCountdown.isFinished
-              ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(245, 158, 11, 0.12))'
-              : 'linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(59, 130, 246, 0.08))',
-            border: '1px solid rgba(16, 185, 129, 0.45)',
-            padding: '16px 18px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 240px' }}>
-              <div
-                style={{
-                  minWidth: '82px',
-                  padding: '8px 12px',
-                  borderRadius: '10px',
-                  background: 'rgba(16, 185, 129, 0.18)',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
-                  color: '#10B981',
-                  fontSize: '20px',
-                  fontWeight: 900,
-                  textAlign: 'center',
-                  fontVariantNumeric: 'tabular-nums',
-                  letterSpacing: '0.5px'
-                }}
-              >
-                {activeFocusCountdown.formattedRemaining}
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '10px', fontWeight: 800, color: '#10B981', letterSpacing: '0.4px' }}>
-                  {activeFocusCountdown.isFinished
-                    ? `🎉 ${activeFocusCountdown.plannedMinutes} DK ODAK SEANSI TAMAMLANDI!`
-                    : `⏱️ ODAK SEANSI AKTİF (${activeFocusCountdown.plannedMinutes} DK POMODORO)`}
-                </div>
-                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px', wordBreak: 'break-word' }}>
-                  {activeFocusTask.title}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-              {!activeFocusCountdown.isFinished && (
-                <button
-                  type="button"
-                  disabled={focusSubmittingId !== null}
-                  onClick={() => handlePauseFocus(activeFocusTask.id)}
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 800,
-                    padding: '7px 11px',
-                    minHeight: '36px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border)',
-                    background: 'var(--surface)',
-                    color: 'var(--text-main)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <Pause size={13} />
-                  <span>Duraklat</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                disabled={focusSubmittingId !== null}
-                onClick={() => handleCompleteFocus(activeFocusTask.id, false)}
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  padding: '7px 11px',
-                  minHeight: '36px',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(59, 130, 246, 0.4)',
-                  background: 'rgba(59, 130, 246, 0.12)',
-                  color: '#3B82F6',
-                  cursor: 'pointer'
-                }}
-              >
-                💾 Seansı Kaydet
-              </button>
-
-              <button
-                type="button"
-                disabled={focusSubmittingId !== null}
-                onClick={() => handleCompleteFocus(activeFocusTask.id, true)}
-                className="btn-primary"
-                style={{
-                  ...compactPrimaryBtnStyle,
-                  fontSize: '11px',
-                  padding: '7px 12px',
-                  minHeight: '36px',
-                  fontWeight: 800
-                }}
-              >
-                ✅ Kaydet &amp; Görevi Tamamla
-              </button>
-            </div>
-          </div>
-
-          <div style={{ width: '100%', height: '6px', background: 'var(--surface-subtle)', borderRadius: '999px', overflow: 'hidden' }}>
-            <div
-              style={{
-                width: `${activeFocusCountdown.progressPercent}%`,
-                height: '100%',
-                background: 'linear-gradient(90deg, #10B981, #3B82F6)',
-                transition: 'width 0.4s ease'
-              }}
-            />
-          </div>
-        </div>
+      {/* 1.5 AKTİF ODAK SEANSI BANNER'I (Pomodoro — yalıtılmış 1 sn geri sayım) */}
+      {activeFocusTask && (
+        <FocusCountdownTicker
+          task={activeFocusTask}
+          variant="banner"
+          syncDocumentTitle
+          focusSubmittingId={focusSubmittingId}
+          onPauseFocus={handlePauseFocus}
+          onCompleteFocus={handleCompleteFocus}
+          compactPrimaryBtnStyle={compactPrimaryBtnStyle}
+        />
       )}
 
       {/* 2. GÖRÜNÜM SEÇİCİ SEKMELER & FİLTRELER */}
@@ -2009,7 +1847,6 @@ export default function TasksClient({
             <TaskKanbanBoard
               tasks={scopedTasks}
               todayStr={todayStr}
-              nowMs={nowMs}
               focusDurationMinutes={focusDurationMinutes}
               focusSubmittingId={focusSubmittingId}
               reschedulingId={reschedulingId}
@@ -2071,7 +1908,6 @@ export default function TasksClient({
             displayedTasks.map(task => {
               const isDone = task.status === 'completed';
               const isInFocus = task.status === 'in_progress' && Boolean(task.focus_started_at);
-              const focusCountdown = isInFocus ? computeFocusCountdown(task, nowMs) : null;
               const focusSummary = formatFocusDurationSummary(task.focus_logged_minutes);
               const isExpanded = expandedTaskIds.has(task.id);
               const pillarCfg = PILLAR_CONFIGS[task.pillar] || PILLAR_CONFIGS.general;
@@ -2184,12 +2020,12 @@ export default function TasksClient({
                           )}
 
                           {/* Aktif Odak / Toplam Pomodoro Rozeti */}
-                          {focusCountdown && (
+                          {isInFocus && (
                             <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--emerald-bg)', color: '#10B981', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px', fontVariantNumeric: 'tabular-nums' }}>
-                              <Timer size={10} /> {focusCountdown.isFinished ? 'Süre Doldu!' : `Odakta • ${focusCountdown.formattedRemaining}`}
+                              <Timer size={10} /> Odakta • <FocusCountdownTicker task={task} variant="inline" />
                             </span>
                           )}
-                          {!focusCountdown && task.status === 'in_progress' && (
+                          {!isInFocus && task.status === 'in_progress' && (
                             <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                               <Timer size={10} /> Devam Ediyor
                             </span>

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library';
+import { useModalAccessibility } from '@/components/ui/ModalShell';
 
 interface LiveBarcodeScannerModalProps {
   isOpen: boolean;
@@ -316,11 +317,27 @@ export default function LiveBarcodeScannerModal({
     };
   }, [isOpen, onClose]);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useModalAccessibility(dialogRef, {
+    isOpen,
+    onClose: () => {
+      stopCamera();
+      onClose();
+    },
+  });
+
   if (!isOpen) return null;
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 2000,
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Canlı Barkod Tarayıcı"
+      tabIndex={-1}
+      style={{
+      position: 'fixed', inset: 0, zIndex: 2000, outline: 'none',
       background: 'rgba(0, 0, 0, 0.95)', backdropFilter: 'blur(10px)', display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'space-between', padding: '16px'
     }}>

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
 import { walletsAccounts, categories, transactions, vehicleLegalReminders, familyMembers, recurringBills, vehicles, sinkingFunds } from '@/db/schema';
 import { calculateSafeDailySpendLimit } from '@/lib/debt-simulators';
-import { desc, eq, and, sql, or, inArray } from 'drizzle-orm';
+import { desc, eq, and, sql, or, inArray, gte, lte } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 
 import {
@@ -27,12 +27,86 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url, 'http://localhost');
     const monthParam = searchParams.get('month'); // YYYY-MM
+    const includeDuplicatesOnly = searchParams.get('include_duplicates') === '1';
 
     const todayTurkeyStr = getTodayTurkeyDate();
     const today = parseTurkeyCalendarDate(todayTurkeyStr);
     const currentMonthStr = monthParam || localYYYYMM(today);
 
     const familyId = user?.family_id || (userId ? `fam-${userId}` : null);
+
+    // Hafif hızlı yol: Banka CSV içe aktarım modalı açıldığında yalnızca son 500 işlemin mükerrer kontrol özetini döndür
+    if (includeDuplicatesOnly) {
+      const [dupCats, dupTxs] = await Promise.all([
+        familyId
+          ? db.select({ id: categories.id, type: categories.type }).from(categories).where(eq(categories.family_id, familyId))
+          : Promise.resolve([]),
+        db
+          .select({
+            transaction_date: transactions.transaction_date,
+            amount: transactions.amount,
+            merchant: transactions.merchant,
+            category_id: transactions.category_id,
+            notes: transactions.notes
+          })
+          .from(transactions)
+          .where(
+            familyId
+              ? and(eq(transactions.family_id, familyId), or(eq(transactions.user_id, userId), eq(transactions.is_family_shared, 1)))
+              : eq(transactions.user_id, userId)
+          )
+          .orderBy(desc(transactions.transaction_date), desc(transactions.created_at))
+          .limit(600)
+      ]);
+
+      const dupCatMap = new Map(dupCats.map((c: any) => [c.id, c]));
+      const duplicateCheckTransactions = dupTxs
+        .filter((tx: any) => {
+          const cat = tx.category_id ? dupCatMap.get(tx.category_id) : null;
+          const isNonPurchase = isCardNonPurchaseTx({
+            categoryType: cat?.type || null,
+            merchant: tx.merchant,
+            notes: tx.notes
+          });
+          const notesLower = (tx.notes || '').toLowerCase();
+          const isTransfer =
+            (isNonPurchase && (
+              tx.merchant?.includes('Kart Ödeme') ||
+              tx.merchant?.includes('Transfer') ||
+              tx.notes?.includes('[from_wallet:') ||
+              tx.notes?.includes('[to_wallet:')
+            )) ||
+            tx.merchant?.includes('Vadeli Mevduat Açılışı') ||
+            tx.merchant?.includes('Vadeli Mevduat Dönüşü (Anapara)') ||
+            tx.merchant?.includes('Kredi Çekim Anaparası') ||
+            notesLower.includes('transfer');
+          return !isTransfer;
+        })
+        .slice(0, 500)
+        .map((tx: any) => ({
+          transaction_date: tx.transaction_date,
+          amount: tx.amount,
+          merchant: tx.merchant
+        }));
+
+      return NextResponse.json({
+        success: true,
+        data: { duplicateCheckTransactions }
+      });
+    }
+
+    // Seçili ay + kredi kartı kesim penceresi (-2 ay) ve 6 aylık gelecek projeksiyonu (+6 ay) için tarih aralığı
+    const [selYearNum, selMonthNum] = currentMonthStr.split('-').map(Number);
+    const selectedMonthDate = Number.isFinite(selYearNum) && Number.isFinite(selMonthNum)
+      ? new Date(selYearNum, selMonthNum - 1, 1)
+      : new Date(today.getFullYear(), today.getMonth(), 1);
+    const todayMonthDate = new Date(today.getFullYear(), today.getMonth(), 1);
+    const earliestMonth = selectedMonthDate < todayMonthDate ? selectedMonthDate : todayMonthDate;
+    const latestMonth = selectedMonthDate > todayMonthDate ? selectedMonthDate : todayMonthDate;
+    const windowStartDate = new Date(earliestMonth.getFullYear(), earliestMonth.getMonth() - 2, 1);
+    const windowEndDate = new Date(latestMonth.getFullYear(), latestMonth.getMonth() + 6, 31);
+    const txWindowStartStr = `${localYYYYMM(windowStartDate)}-01`;
+    const txWindowEndStr = `${localYYYYMM(windowEndDate)}-31`;
 
     // Bağımsız tüm bütçe/piyasa/araç/fatura/birikim sorgularını tek turda paralel çalıştır
     const [
@@ -93,9 +167,13 @@ export async function GET(req: Request) {
           })
             .from(transactions)
             .where(
-              familyId
-                ? and(eq(transactions.family_id, familyId), or(eq(transactions.user_id, userId), eq(transactions.is_family_shared, 1)))
-                : eq(transactions.user_id, userId)
+              and(
+                familyId
+                  ? and(eq(transactions.family_id, familyId), or(eq(transactions.user_id, userId), eq(transactions.is_family_shared, 1)))
+                  : eq(transactions.user_id, userId),
+                gte(transactions.transaction_date, txWindowStartStr),
+                lte(transactions.transaction_date, txWindowEndStr)
+              )
             )
             .orderBy(desc(transactions.transaction_date), desc(transactions.created_at))
         : Promise.resolve([]),
@@ -676,23 +754,12 @@ export async function GET(req: Request) {
       remainingDaysInMonth
     });
 
-    // CSV içe aktarım mükerrer kontrolü için son 500 harcama + gelir özeti (virman hariç)
-    const duplicateCheckTransactions = allFamilyTxs
-      .filter((tx: any) => !isTransferOrPaymentTx(tx))
-      .slice(0, 500)
-      .map((tx: any) => ({
-        transaction_date: tx.transaction_date,
-        amount: tx.amount,
-        merchant: tx.merchant
-      }));
-
     return NextResponse.json({
       success: true,
       data: {
         accounts,
         categories: categoriesWithSpending,
         recentTransactions: recentTx,
-        duplicateCheckTransactions,
         upcomingPayments: top5Upcoming,
         sinkingFunds: sinkingFundsRows,
         safeDailyLimit,

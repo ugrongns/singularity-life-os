@@ -9,7 +9,7 @@ import {
   DEFAULT_DASHBOARD_LAYOUT,
   normalizeDashboardLayout
 } from '@/lib/dashboard-widgets';
-import SharedLayout from '@/components/layout/SharedLayout';
+import SharedLayout, { seedClientSessionCache } from '@/components/layout/SharedLayout';
 import LandingPage from '@/components/landing/LandingPage';
 
 // Çekirdek Bento Bileşenleri
@@ -83,6 +83,7 @@ export default function HomePage() {
         return;
       }
 
+      seedClientSessionCache(json.data.session);
       setSession(json.data.session);
       if (Array.isArray(json.data.layout)) {
         setLayout(normalizeDashboardLayout(json.data.layout));
@@ -453,7 +454,7 @@ export default function HomePage() {
   // 1. Shimmer / Skeleton Durumu (Sıfır CLS)
   if (loading) {
     return (
-      <SharedLayout notifications={{ notifications: [], critical: 0, warning: 0 }}>
+      <SharedLayout skipSessionFetch={true} notifications={{ notifications: [], critical: 0, warning: 0 }}>
         <HomeBentoSkeleton />
       </SharedLayout>
     );
@@ -462,7 +463,7 @@ export default function HomePage() {
   // 2. Hata Durumu
   if (fetchError && !session) {
     return (
-      <SharedLayout notifications={notifData}>
+      <SharedLayout skipSessionFetch={true} notifications={notifData}>
         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 20px' }}>
           <div className="error-card">
             <div className="error-icon">⚠️</div>
@@ -606,7 +607,7 @@ export default function HomePage() {
   };
 
   return (
-    <SharedLayout notifications={notifData}>
+    <SharedLayout skipSessionFetch={true} notifications={notifData}>
       {/* Toast Bildirimi */}
       {toastMsg && (
         <div className="toast-glass" role="status" aria-live="polite">

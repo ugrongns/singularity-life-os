@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
 import * as schema from '@/db/schema';
-import { eq, or, and, inArray, isNull } from 'drizzle-orm';
+import { eq, or, and, inArray, isNull, sql } from 'drizzle-orm';
 import crypto from 'crypto';
 import { getAuthUser } from '@/lib/auth';
 
@@ -122,6 +122,87 @@ async function fetchSafeData(userId: string, familyId: string) {
   return exportData;
 }
 
+async function fetchBackupSummary(userId: string, familyId: string): Promise<{ totalRecords: number; sizeKb: number }> {
+  const [userVehicles, userMeals] = await Promise.all([
+    db.select({ id: schema.vehicles.id }).from(schema.vehicles).where(
+      or(
+        eq(schema.vehicles.user_id, userId),
+        and(eq(schema.vehicles.family_id, familyId), eq(schema.vehicles.is_family_shared, 1))
+      )
+    ),
+    db.select({ id: schema.nutritionMeals.id }).from(schema.nutritionMeals).where(
+      or(
+        eq(schema.nutritionMeals.user_id, userId),
+        and(eq(schema.nutritionMeals.family_id, familyId), eq(schema.nutritionMeals.is_family_shared, 1))
+      )
+    )
+  ]);
+
+  const vIds = userVehicles.map(v => v.id);
+  const mIds = userMeals.map(m => m.id);
+
+  const countPromises = SAFE_EXPORT_TABLES.map(async ({ name, table }) => {
+    try {
+      const t = table as any;
+      let whereExpr: any = null;
+
+      if (name === 'families') {
+        whereExpr = eq(t.id, familyId);
+      } else if (name === 'vehicle_maintenance_records' || name === 'vehicle_fuel_logs' || name === 'vehicle_legal_reminders') {
+        if (vIds.length === 0) return 0;
+        whereExpr = inArray(t.vehicle_id, vIds);
+      } else if (name === 'nutrition_meal_items') {
+        if (mIds.length === 0) return 0;
+        whereExpr = inArray(t.meal_id, mIds);
+      } else if (name === 'reading_sessions' || name === 'user_reading_profile') {
+        whereExpr = eq(t.user_id, userId);
+      } else if (name === 'book_quotes') {
+        whereExpr = or(eq(t.user_id, userId), eq(t.family_id, familyId));
+      } else if (t.family_id && t.user_id) {
+        whereExpr = t.is_family_shared
+          ? name === 'wallets_accounts'
+            ? or(
+                eq(t.user_id, userId),
+                and(eq(t.family_id, familyId), eq(t.is_family_shared, 1)),
+                and(eq(t.family_id, familyId), isNull(t.user_id))
+              )
+            : or(
+                eq(t.user_id, userId),
+                and(eq(t.family_id, familyId), eq(t.is_family_shared, 1))
+              )
+          : or(eq(t.user_id, userId), eq(t.family_id, familyId));
+      } else if (t.family_id) {
+        whereExpr = eq(t.family_id, familyId);
+      } else if (t.user_id) {
+        whereExpr = eq(t.user_id, userId);
+      } else {
+        return 0;
+      }
+
+      const rows = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(t)
+        .where(whereExpr);
+      return Number(rows[0]?.count) || 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  const userCountPromise = db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(schema.users)
+    .where(or(eq(schema.users.id, userId), eq(schema.users.family_id, familyId)))
+    .then(rows => Number(rows[0]?.count) || 0)
+    .catch(() => 0);
+
+  const counts = await Promise.all([...countPromises, userCountPromise]);
+  const totalRecords = counts.reduce((sum, n) => sum + n, 0);
+  // Hafif özet tahmini (satır başı ~0.5 KB); tam JSON serileştirme yalnızca indirme/export sırasında yapılır
+  const sizeKb = Math.max(1, Math.round(totalRecords * 0.5));
+  return { totalRecords, sizeKb };
+}
+
 export async function GET(req: Request) {
   try {
     await initDatabase();
@@ -134,13 +215,10 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url, 'http://localhost');
     const download = searchParams.get('download');
 
-    const exportData = await fetchSafeData(user.id, familyId);
-    const totalRecords = Object.values(exportData).reduce((sum, rows) => sum + rows.length, 0);
-    const rawJson = JSON.stringify(exportData);
-    const sizeKb = Math.round(Buffer.byteLength(rawJson, 'utf8') / 1024);
-
-    // Eğer doğrudan dosya indirilmek isteniyorsa
+    // Eğer doğrudan dosya indirilmek isteniyorsa tam veriyi çek ve indir
     if (download === 'true') {
+      const exportData = await fetchSafeData(user.id, familyId);
+      const totalRecords = Object.values(exportData).reduce((sum, rows) => sum + rows.length, 0);
       const payload = JSON.stringify({
         exported_at: new Date().toISOString(),
         version: '1.0.0',
@@ -157,6 +235,9 @@ export async function GET(req: Request) {
         }
       });
     }
+
+    // Durum özeti için tüm tabloları SELECT * ile indirmek yerine hafif COUNT(*) özeti çalıştır
+    const { totalRecords, sizeKb } = await fetchBackupSummary(user.id, familyId);
 
     return NextResponse.json({
       success: true,

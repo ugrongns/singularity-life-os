@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { compressImageToDataUrl } from '@/lib/image-compression';
 
@@ -250,12 +251,12 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div 
-        className="bottom-sheet" 
-        onClick={e => e.stopPropagation()} 
-        style={{ maxWidth: '600px', maxHeight: '92vh', overflowY: 'auto' }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Akıllı Tartı Ekranı Tarama"
+      contentStyle={{ maxWidth: '600px', maxHeight: '92vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
           <div style={{ fontSize: '18px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-main)' }}>
@@ -615,7 +616,6 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
             <span>{isSaving ? 'Kaydediliyor...' : 'Ölçüm Verilerini Kaydet'}</span>
           </button>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

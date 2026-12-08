@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { X, CheckCircle2, Wallet } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import type { ReadingQueueRunway } from '@/lib/reading-coach';
 
@@ -168,10 +169,12 @@ export default function MarkBookPurchasedModal({
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      onClick={handleClose}
-      style={{
+    <ModalShell
+      isOpen={isOpen}
+      onClose={handleClose}
+      ariaLabel="Satın Alındı Olarak İşaretle"
+      overlayClassName="modal-backdrop"
+      overlayStyle={{
         position: 'fixed',
         inset: 0,
         backgroundColor: 'rgba(15, 23, 42, 0.72)',
@@ -182,22 +185,19 @@ export default function MarkBookPurchasedModal({
         padding: '16px',
         zIndex: 1060
       }}
+      contentClassName="card"
+      contentStyle={{
+        width: '100%',
+        maxWidth: '460px',
+        maxHeight: '90vh',
+        overflowY: 'auto',
+        padding: '20px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '14px',
+        border: '1px solid var(--border)'
+      }}
     >
-      <div
-        className="card"
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: '460px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          padding: '20px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '14px',
-          border: '1px solid var(--border)'
-        }}
-      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <CheckCircle2 size={18} color="#10B981" />
@@ -481,7 +481,6 @@ export default function MarkBookPurchasedModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

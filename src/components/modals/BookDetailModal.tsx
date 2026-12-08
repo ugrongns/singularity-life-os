@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useMemo, useRef } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { BOOK_CATEGORIES, sortCategoriesInTurkish } from '@/lib/book-categories';
 import { BOOK_LANGUAGES, normalizeBookLanguage } from '@/lib/book-languages';
 import PageCalibrationModal from '@/components/modals/PageCalibrationModal';
@@ -280,8 +281,13 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '540px', maxHeight: '90vh', overflowY: 'auto' }}>
+    <>
+      <ModalShell
+        isOpen={isOpen}
+        onClose={onClose}
+        ariaLabel={book?.title ? `${book.title} Kitap Detayı` : 'Kitap Detayı'}
+        contentStyle={{ maxWidth: '540px', maxHeight: '90vh', overflowY: 'auto' }}
+      >
         <div className="sheet-handle"></div>
 
         {/* Üst Bilgi & Kapak Resmi Bölümü */}
@@ -940,7 +946,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
             </button>
           </div>
         </form>
-      </div>
+      </ModalShell>
 
       {isCalibrationOpen && (
         <PageCalibrationModal
@@ -958,6 +964,6 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
           }}
         />
       )}
-    </div>
+    </>
   );
 }

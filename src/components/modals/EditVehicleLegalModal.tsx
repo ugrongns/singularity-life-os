@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { ShieldCheck, X, Calendar, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
 import { TurkishPlateBadge } from '@/components/vehicle/VehicleFleetCard';
 import { diffTurkeyCalendarDays } from '@/lib/date-utils';
@@ -136,12 +137,13 @@ export default function EditVehicleLegalModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1000 }}>
-      <div
-        className="bottom-sheet"
-        onClick={e => e.stopPropagation()}
-        style={{ maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Araç Muayene ve Sigorta Tarihleri"
+      overlayStyle={{ zIndex: 1000 }}
+      contentStyle={{ maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle" />
 
         {/* Modal Başlığı */}
@@ -293,7 +295,6 @@ export default function EditVehicleLegalModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

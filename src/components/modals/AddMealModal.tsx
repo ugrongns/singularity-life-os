@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface AddMealModalProps {
   isOpen: boolean;
@@ -445,8 +446,12 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px', maxHeight: '92vh', overflowY: 'auto' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Akıllı Öğün Ekle"
+      contentStyle={{ maxWidth: '520px', maxHeight: '92vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -748,7 +753,6 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
             {submitting ? 'Kaydediliyor...' : '🥗 Öğünü Beslenmeye Ekle'}
           </button>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { ArrowLeftRight, CreditCard, X, AlertTriangle } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface Account {
   id: string;
@@ -154,8 +155,12 @@ export default function TransferModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel={isCardPayment ? 'Kredi Kartı Ödemesi' : 'Hesaplar Arası Transfer'}
+      contentStyle={{ maxWidth: '480px' }}
+    >
         <div className="sheet-handle" />
 
         {/* Modal Başlık */}
@@ -346,7 +351,6 @@ export default function TransferModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

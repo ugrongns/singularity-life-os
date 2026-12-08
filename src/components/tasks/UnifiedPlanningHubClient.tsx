@@ -14,7 +14,8 @@ import {
 import SharedLayout from '@/components/layout/SharedLayout';
 import TasksClient from '@/components/tasks/TasksClient';
 import PageLoadingState from '@/components/ui/PageLoadingState';
-import { computeFocusCountdown, TaskItem } from '@/lib/tasks-engine';
+import FocusCountdownTicker from '@/components/tasks/FocusCountdownTicker';
+import type { TaskItem } from '@/lib/tasks-engine';
 
 const CalendarClient = dynamic(() => import('@/components/calendar/CalendarClient'), {
   loading: () => (
@@ -69,7 +70,6 @@ export default function UnifiedPlanningHubClient({
   const [tasksLoadedOnce, setTasksLoadedOnce] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [focusBusy, setFocusBusy] = useState(false);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -150,19 +150,6 @@ export default function UnifiedPlanningHubClient({
       null
     );
   }, [tasksData]);
-
-  // Aktif odak varsa 1 saniyelik canlı geri sayım
-  useEffect(() => {
-    if (!activeFocusTask) return;
-    setNowMs(Date.now());
-    const interval = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, [activeFocusTask]);
-
-  const activeFocusCountdown = useMemo(() => {
-    if (!activeFocusTask) return null;
-    return computeFocusCountdown(activeFocusTask, nowMs);
-  }, [activeFocusTask, nowMs]);
 
   const handleGlobalFocusAction = async (action: 'pause_focus' | 'complete_focus') => {
     if (!activeFocusTask || focusBusy) return;
@@ -312,7 +299,7 @@ export default function UnifiedPlanningHubClient({
         </div>
 
         {/* Sekmeler Üstü Sabit Aktif Odak (Pomodoro) Şeridi */}
-        {activeFocusTask && activeFocusCountdown?.isRunning && (
+        {activeFocusTask && (
           <div
             role="region"
             aria-label="Aktif Odak Sayacı"
@@ -324,21 +311,15 @@ export default function UnifiedPlanningHubClient({
               gap: '10px',
               padding: '8px 12px',
               borderRadius: '10px',
-              background: activeFocusCountdown.isFinished
-                ? 'rgba(245, 158, 11, 0.14)'
-                : 'rgba(16, 185, 129, 0.12)',
-              border: `1px solid ${
-                activeFocusCountdown.isFinished
-                  ? 'rgba(245, 158, 11, 0.45)'
-                  : 'rgba(16, 185, 129, 0.38)'
-              }`
+              background: 'rgba(16, 185, 129, 0.12)',
+              border: '1px solid rgba(16, 185, 129, 0.38)'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: '1 1 200px' }}>
               <Timer
                 size={16}
                 style={{
-                  color: activeFocusCountdown.isFinished ? '#F59E0B' : '#10B981',
+                  color: '#10B981',
                   flexShrink: 0
                 }}
               />
@@ -354,21 +335,7 @@ export default function UnifiedPlanningHubClient({
               >
                 Aktif Odak: {activeFocusTask.title}
               </span>
-              <span
-                className="tabular-nums"
-                style={{
-                  fontSize: '12px',
-                  fontWeight: 900,
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  backgroundColor: 'var(--surface)',
-                  color: activeFocusCountdown.isFinished ? '#F59E0B' : '#10B981',
-                  border: '1px solid var(--border)',
-                  flexShrink: 0
-                }}
-              >
-                {activeFocusCountdown.isFinished ? 'Süre Doldu!' : activeFocusCountdown.formattedRemaining}
-              </span>
+              <FocusCountdownTicker task={activeFocusTask} variant="pill" />
             </div>
 
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>

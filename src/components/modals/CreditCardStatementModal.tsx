@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import { CreditCard, X, Download, Calendar, Search } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 import { generateCSVContent, downloadCSV, CSVColumn } from '@/lib/export-csv';
 import { formatDateSafe } from '@/lib/financial-utils';
 import { localYYYYMMDD } from '@/lib/bill-schedule';
@@ -130,8 +131,13 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
   if (!isOpen || !accountId) return null;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet modal-lg" onClick={e => e.stopPropagation()} style={{ maxWidth: '820px' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Kredi Kartı Ekstresi"
+      contentClassName="bottom-sheet modal-lg"
+      contentStyle={{ maxWidth: '820px' }}
+    >
         <div className="sheet-handle" />
 
         {/* Header */}
@@ -518,7 +524,6 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

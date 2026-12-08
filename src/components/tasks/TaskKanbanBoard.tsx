@@ -7,18 +7,17 @@ import {
   TaskPillar,
   PILLAR_CONFIGS,
   PRIORITY_CONFIGS,
-  computeFocusCountdown,
   formatTaskScheduleLabel,
   sortTasksForDisplay
 } from '@/lib/tasks-engine';
 import { shiftTurkeyDate } from '@/lib/date-utils';
+import FocusCountdownTicker from '@/components/tasks/FocusCountdownTicker';
 
 export type KanbanColumnId = 'backlog' | 'todo' | 'in_progress' | 'completed';
 
 interface TaskKanbanBoardProps {
   tasks: TaskItem[];
   todayStr: string;
-  nowMs: number;
   focusDurationMinutes: number;
   focusSubmittingId: string | null;
   reschedulingId: string | null;
@@ -75,7 +74,6 @@ const COLUMNS: Array<{
 export default function TaskKanbanBoard({
   tasks,
   todayStr,
-  nowMs,
   focusDurationMinutes,
   focusSubmittingId,
   reschedulingId,
@@ -296,7 +294,6 @@ export default function TaskKanbanBoard({
               const priorityCfg = PRIORITY_CONFIGS[task.priority] || PRIORITY_CONFIGS.medium;
               const isDone = task.status === 'completed';
               const isInFocus = task.status === 'in_progress' && Boolean(task.focus_started_at);
-              const focusCountdown = isInFocus ? computeFocusCountdown(task, nowMs) : null;
               const scheduleLabel = formatTaskScheduleLabel(task, todayStr);
 
               return (
@@ -358,9 +355,9 @@ export default function TaskKanbanBoard({
                         {scheduleLabel}
                       </span>
                     )}
-                    {focusCountdown && (
+                    {isInFocus && (
                       <span style={{ fontSize: '10px', fontWeight: 900, color: '#10B981', background: 'rgba(16, 185, 129, 0.14)', padding: '2px 6px', borderRadius: '5px', fontVariantNumeric: 'tabular-nums' }}>
-                        ⏱️ {focusCountdown.formattedRemaining}
+                        ⏱️ <FocusCountdownTicker task={task} variant="inline" />
                       </span>
                     )}
                   </div>

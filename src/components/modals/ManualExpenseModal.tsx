@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface Account {
   id: string;
@@ -108,17 +109,6 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
     onClose();
   };
 
-  // ESC tuşuyla kapatma
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        handleClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
-
   if (!isOpen) return null;
 
   const selectedWallet = activeAccounts.find(a => a.id === walletId);
@@ -191,9 +181,12 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
   };
 
   return (
-    <div className="modal-overlay" onClick={handleClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()}>
-        <div className="sheet-handle"></div>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={handleClose}
+      ariaLabel={txType === 'income' ? 'Manuel Gelir Ekle' : 'Manuel Harcama Ekle'}
+    >
+      <div className="sheet-handle"></div>
 
         {/* Gider vs Gelir Sekme Değiştirici */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', background: 'var(--surface-subtle)', padding: '4px', borderRadius: 'var(--radius-md)' }}>
@@ -354,7 +347,6 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

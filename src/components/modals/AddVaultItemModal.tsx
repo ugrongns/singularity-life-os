@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { compressImageIfNeeded } from '@/lib/image-compression';
 
 interface VaultItem {
@@ -195,16 +196,17 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div
-        className="bottom-sheet modal-xl"
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxHeight: '92vh',
-          overflowY: 'auto',
-          padding: '24px'
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel={isEditing ? 'Belgeyi Düzenle' : 'Kasaya Yeni Belge Ekle'}
+      contentClassName="bottom-sheet modal-xl"
+      contentStyle={{
+        maxHeight: '92vh',
+        overflowY: 'auto',
+        padding: '24px'
+      }}
+    >
         <div className="sheet-handle"></div>
 
         {/* Modal Üst Başlık */}
@@ -604,7 +606,6 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
             </div>
           </form>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

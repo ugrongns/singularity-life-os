@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface ImportantDate {
   id?: string;
@@ -82,8 +83,12 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel={isEditing ? 'Önemli Günü Düzenle' : 'Yeni Önemli Gün Ekle'}
+      contentStyle={{ maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -176,7 +181,6 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
             {submitting ? 'Kaydediliyor...' : isEditing ? '💾 Güncelle' : '➕ Önemli Gün Ekle'}
           </button>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

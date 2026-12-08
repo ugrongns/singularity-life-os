@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -104,8 +105,14 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
   };
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 10000, backdropFilter: 'blur(12px)', background: 'rgba(15, 23, 42, 0.75)' }}>
-      <div className="bottom-sheet" style={{ maxWidth: '520px', borderRadius: '24px', padding: '28px' }}>
+    <ModalShell
+      isOpen={isOpen}
+      closeOnBackdropClick={false}
+      closeOnEscape={false}
+      ariaLabel="Singularity İlk Kurulum Sihirbazı"
+      overlayStyle={{ zIndex: 10000, backdropFilter: 'blur(12px)', background: 'rgba(15, 23, 42, 0.75)' }}
+      contentStyle={{ maxWidth: '520px', borderRadius: '24px', padding: '28px' }}
+    >
         
         {/* Header & İlerleme */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
@@ -407,7 +414,6 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
           )}
         </div>
 
-      </div>
-    </div>
+    </ModalShell>
   );
 }

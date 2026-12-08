@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -194,29 +195,33 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
   };
 
   return (
-    <div className="modal-overlay" style={{
-      zIndex: 100000,
-      background: 'radial-gradient(ellipse at center, rgba(15, 23, 42, 0.90) 0%, rgba(2, 6, 23, 0.96) 100%)',
-      backdropFilter: 'blur(20px)',
-      WebkitBackdropFilter: 'blur(20px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
-    }}>
-      <div
-        className={isShaking ? 'pin-shake' : ''}
-        style={{
-          background: 'rgba(255, 255, 255, 0.05)',
-          border: '1px solid rgba(255, 255, 255, 0.14)',
-          borderRadius: '32px',
-          padding: '36px 28px',
-          maxWidth: '380px',
-          width: '100%',
-          boxShadow: '0 30px 60px -12px rgba(0, 0, 0, 0.65)',
-          textAlign: 'center',
-          color: 'white',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)'
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      closeOnBackdropClick={false}
+      closeOnEscape={false}
+      ariaLabel="Uygulama PIN Kilit Ekranı"
+      overlayStyle={{
+        zIndex: 100000,
+        background: 'radial-gradient(ellipse at center, rgba(15, 23, 42, 0.90) 0%, rgba(2, 6, 23, 0.96) 100%)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
+      }}
+      contentClassName={isShaking ? 'pin-shake' : ''}
+      contentStyle={{
+        background: 'rgba(255, 255, 255, 0.05)',
+        border: '1px solid rgba(255, 255, 255, 0.14)',
+        borderRadius: '32px',
+        padding: '36px 28px',
+        maxWidth: '380px',
+        width: '100%',
+        boxShadow: '0 30px 60px -12px rgba(0, 0, 0, 0.65)',
+        textAlign: 'center',
+        color: 'white',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)'
+      }}
+    >
         {/* Kullanıcı Avatarı & Başlık */}
         <div style={{
           width: '76px', height: '76px', borderRadius: '50%',
@@ -365,7 +370,6 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
             </button>
           </form>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

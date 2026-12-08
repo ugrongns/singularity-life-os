@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface VoiceCommandModalProps {
   isOpen: boolean;
@@ -150,8 +151,12 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
   };
 
   return (
-    <div className="modal-overlay" onClick={handleClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '520px' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={handleClose}
+      ariaLabel="Sesli Komut Asistanı"
+      contentStyle={{ maxWidth: '520px' }}
+    >
         <div className="sheet-handle"></div>
 
         {/* Modal Başlığı */}
@@ -280,7 +285,6 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

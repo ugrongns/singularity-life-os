@@ -19,12 +19,14 @@ describe('🎯 Birleşik Planlama & İcra + Vizyon & Analitik Merkezleri (Seçen
 
   it('UnifiedPlanningHubClient 3 sekmeyi ve sekmeler üstü sabit Aktif Odak (Pomodoro) şeridini içermelidir', () => {
     const planningHub = fs.readFileSync(path.join(root, 'src/components/tasks/UnifiedPlanningHubClient.tsx'), 'utf8');
+    const tickerSrc = fs.readFileSync(path.join(root, 'src/components/tasks/FocusCountdownTicker.tsx'), 'utf8');
     const calendarClient = fs.readFileSync(path.join(root, 'src/components/calendar/CalendarClient.tsx'), 'utf8');
 
     expect(planningHub).toContain("key: 'tasks'");
     expect(planningHub).toContain("key: 'calendar'");
     expect(planningHub).toContain("key: 'habits'");
-    expect(planningHub).toContain('computeFocusCountdown');
+    expect(planningHub).toContain('FocusCountdownTicker');
+    expect(tickerSrc).toContain('computeFocusCountdown');
     expect(planningHub).toContain('singularity-focus-changed');
     expect(planningHub).toContain('<CalendarClient embedded={true} />');
     expect(planningHub).toContain('<HabitsClient embedded={true} />');

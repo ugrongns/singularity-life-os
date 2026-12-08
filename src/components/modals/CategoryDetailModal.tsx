@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { Tag, X, Trash2, Calendar, CreditCard, Wallet, User, Plus, Edit3, Check, ChevronDown, ChevronUp, Image as ImageIcon } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 import { parseFinancialAmount, formatDateSafe } from '@/lib/financial-utils';
 
 interface CategoryDetailModalProps {
@@ -176,8 +177,12 @@ export default function CategoryDetailModal({
 
   return (
     <>
-      <div className="modal-overlay" onClick={onClose}>
-        <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '580px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
+      <ModalShell
+        isOpen={isOpen}
+        onClose={onClose}
+        ariaLabel={categoryName ? `${categoryName} Kategori Detayı` : 'Kategori Detayı'}
+        contentStyle={{ maxWidth: '580px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+      >
           <div className="sheet-handle" />
 
           {/* ======================================================== */}
@@ -797,30 +802,28 @@ export default function CategoryDetailModal({
               Kapat
             </button>
           </div>
-        </div>
-      </div>
+      </ModalShell>
 
       {/* ======================================================== */}
       {/* FİŞ FOTOĞRAFI TAM EKRAN LIGHTBOX */}
       {/* ======================================================== */}
       {previewImage && (
-        <div
-          className="modal-overlay"
-          style={{ zIndex: 11000, background: 'rgba(0, 0, 0, 0.85)', backdropFilter: 'blur(8px)' }}
-          onClick={() => setPreviewImage(null)}
+        <ModalShell
+          isOpen={Boolean(previewImage)}
+          onClose={() => setPreviewImage(null)}
+          ariaLabel="Fiş Fotoğrafı Önizleme"
+          overlayStyle={{ zIndex: 11000, background: 'rgba(0, 0, 0, 0.85)', backdropFilter: 'blur(8px)' }}
+          contentClassName=""
+          contentStyle={{
+            position: 'relative',
+            maxWidth: '90vw',
+            maxHeight: '85vh',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}
         >
-          <div
-            onClick={e => e.stopPropagation()}
-            style={{
-              position: 'relative',
-              maxWidth: '90vw',
-              maxHeight: '85vh',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
             <button
               onClick={() => setPreviewImage(null)}
               style={{
@@ -854,8 +857,7 @@ export default function CategoryDetailModal({
                 boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
               }}
             />
-          </div>
-        </div>
+        </ModalShell>
       )}
     </>
   );

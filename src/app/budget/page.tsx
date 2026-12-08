@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import SharedLayout from '@/components/layout/SharedLayout';
 import AccountsCard from '@/components/budget/AccountsCard';
 import { BudgetRiskCard } from '@/components/budget/BudgetRiskCard';
@@ -9,16 +10,19 @@ import FutureForecastCard from '@/components/budget/FutureForecastCard';
 import PersonalDebtsCard from '@/components/budget/PersonalDebtsCard';
 import RecurringBillsCard from '@/components/budget/RecurringBillsCard';
 import SpendingHabitsCard from '@/components/budget/SpendingHabitsCard';
-import ReceiptScanModal from '@/components/modals/ReceiptScanModal';
-import ManualExpenseModal, { ManualExpenseDraft } from '@/components/modals/ManualExpenseModal';
-import CreditCardStatementModal from '@/components/modals/CreditCardStatementModal';
-import CategoryDetailModal from '@/components/modals/CategoryDetailModal';
-import TransferModal from '@/components/modals/TransferModal';
-import BankCsvImportModal from '@/components/modals/BankCsvImportModal';
+import type { ManualExpenseDraft } from '@/components/modals/ManualExpenseModal';
 import MarketRatesBar from '@/components/budget/MarketRatesBar';
 import SavingsGoalsCard from '@/components/budget/SavingsGoalsCard';
 import PageLoadingState from '@/components/ui/PageLoadingState';
 import { parseQuickFinanceInput } from '@/lib/finance-quick-parser';
+
+// Ağır modallar (özellikle @zxing/library içeren ReceiptScanModal) yalnızca açıldığında indirilir
+const ReceiptScanModal = dynamic(() => import('@/components/modals/ReceiptScanModal'), { ssr: false });
+const ManualExpenseModal = dynamic(() => import('@/components/modals/ManualExpenseModal'), { ssr: false });
+const CreditCardStatementModal = dynamic(() => import('@/components/modals/CreditCardStatementModal'), { ssr: false });
+const CategoryDetailModal = dynamic(() => import('@/components/modals/CategoryDetailModal'), { ssr: false });
+const TransferModal = dynamic(() => import('@/components/modals/TransferModal'), { ssr: false });
+const BankCsvImportModal = dynamic(() => import('@/components/modals/BankCsvImportModal'), { ssr: false });
 
 export default function BudgetPage() {
   const [data, setData] = useState<any>(null);
@@ -31,6 +35,7 @@ export default function BudgetPage() {
   const [ratesLoading, setRatesLoading] = useState(false);
   const [isScanOpen, setIsScanOpen] = useState(false);
   const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
+  const [csvDuplicateTxs, setCsvDuplicateTxs] = useState<any[] | null>(null);
   const [isManualOpen, setIsManualOpen] = useState(false);
   const [manualDraft, setManualDraft] = useState<ManualExpenseDraft | null>(null);
   const [quickFinanceText, setQuickFinanceText] = useState('');
@@ -91,7 +96,23 @@ export default function BudgetPage() {
     setSelectedMonth(mStr);
   };
 
+  const handleOpenCsvImport = () => {
+    setIsCsvImportOpen(true);
+    if (csvDuplicateTxs !== null) return;
+    void fetch('/api/budget?include_duplicates=1')
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data?.duplicateCheckTransactions)) {
+          setCsvDuplicateTxs(json.data.duplicateCheckTransactions);
+        }
+      })
+      .catch(() => {
+        // sessizce geç — recentTransactions fallback olarak kullanılır
+      });
+  };
+
   const handleUpdate = (msg?: string) => {
+    setCsvDuplicateTxs(null);
     fetchData();
     if (msg) showToast(msg);
   };
@@ -144,7 +165,7 @@ export default function BudgetPage() {
         <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={() => setIsCsvImportOpen(true)}
+            onClick={handleOpenCsvImport}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: '6px',
               height: '36px', padding: '0 12px', borderRadius: 'var(--radius-full)',
@@ -723,63 +744,75 @@ export default function BudgetPage() {
         </>
       )}
 
-      <ReceiptScanModal
-        isOpen={isScanOpen}
-        onClose={() => setIsScanOpen(false)}
-        accounts={data?.accounts || []}
-        onSuccess={() => handleUpdate('✅ Fiş başarıyla kaydedildi!')}
-      />
+      {isScanOpen && (
+        <ReceiptScanModal
+          isOpen={isScanOpen}
+          onClose={() => setIsScanOpen(false)}
+          accounts={data?.accounts || []}
+          onSuccess={() => handleUpdate('✅ Fiş başarıyla kaydedildi!')}
+        />
+      )}
 
-      <ManualExpenseModal
-        isOpen={isManualOpen}
-        onClose={() => { setIsManualOpen(false); setPreselectedCatId(null); setManualDraft(null); }}
-        accounts={data?.accounts || []}
-        categories={data?.categories || []}
-        initialCategoryId={preselectedCatId}
-        initialDraft={manualDraft}
-        onSuccess={(msg) => {
-          setQuickFinanceText('');
-          setManualDraft(null);
-          handleUpdate(msg);
-        }}
-      />
+      {isManualOpen && (
+        <ManualExpenseModal
+          isOpen={isManualOpen}
+          onClose={() => { setIsManualOpen(false); setPreselectedCatId(null); setManualDraft(null); }}
+          accounts={data?.accounts || []}
+          categories={data?.categories || []}
+          initialCategoryId={preselectedCatId}
+          initialDraft={manualDraft}
+          onSuccess={(msg) => {
+            setQuickFinanceText('');
+            setManualDraft(null);
+            handleUpdate(msg);
+          }}
+        />
+      )}
 
-      <CreditCardStatementModal
-        isOpen={Boolean(cardStatementAccId)}
-        accountId={cardStatementAccId}
-        onClose={() => setCardStatementAccId(null)}
-      />
+      {Boolean(cardStatementAccId) && (
+        <CreditCardStatementModal
+          isOpen={Boolean(cardStatementAccId)}
+          accountId={cardStatementAccId}
+          onClose={() => setCardStatementAccId(null)}
+        />
+      )}
 
-      <CategoryDetailModal
-        isOpen={Boolean(categoryDetail.catId)}
-        categoryId={categoryDetail.catId}
-        categoryName={categoryDetail.catName}
-        monthStr={selectedMonth}
-        onClose={() => setCategoryDetail({ catId: null })}
-        onUpdate={(msg) => handleUpdate(msg)}
-        onAddExpense={(catId) => {
-          setCategoryDetail({ catId: null });
-          setPreselectedCatId(catId);
-          setIsManualOpen(true);
-        }}
-      />
+      {Boolean(categoryDetail.catId) && (
+        <CategoryDetailModal
+          isOpen={Boolean(categoryDetail.catId)}
+          categoryId={categoryDetail.catId}
+          categoryName={categoryDetail.catName}
+          monthStr={selectedMonth}
+          onClose={() => setCategoryDetail({ catId: null })}
+          onUpdate={(msg) => handleUpdate(msg)}
+          onAddExpense={(catId) => {
+            setCategoryDetail({ catId: null });
+            setPreselectedCatId(catId);
+            setIsManualOpen(true);
+          }}
+        />
+      )}
 
-      <TransferModal
-        isOpen={isTransferOpen}
-        onClose={() => { setIsTransferOpen(false); setTransferDefaultTargetId(null); }}
-        accounts={data?.accounts || []}
-        defaultToAccountId={transferDefaultTargetId}
-        onSuccess={(msg) => handleUpdate(msg)}
-      />
+      {isTransferOpen && (
+        <TransferModal
+          isOpen={isTransferOpen}
+          onClose={() => { setIsTransferOpen(false); setTransferDefaultTargetId(null); }}
+          accounts={data?.accounts || []}
+          defaultToAccountId={transferDefaultTargetId}
+          onSuccess={(msg) => handleUpdate(msg)}
+        />
+      )}
 
-      <BankCsvImportModal
-        isOpen={isCsvImportOpen}
-        accounts={data?.accounts || []}
-        categories={data?.categories || []}
-        existingTransactions={data?.duplicateCheckTransactions || data?.recentTransactions || []}
-        onClose={() => setIsCsvImportOpen(false)}
-        onSuccess={(msg) => handleUpdate(msg)}
-      />
+      {isCsvImportOpen && (
+        <BankCsvImportModal
+          isOpen={isCsvImportOpen}
+          accounts={data?.accounts || []}
+          categories={data?.categories || []}
+          existingTransactions={csvDuplicateTxs || data?.recentTransactions || []}
+          onClose={() => setIsCsvImportOpen(false)}
+          onSuccess={(msg) => handleUpdate(msg)}
+        />
+      )}
     </SharedLayout>
   );
 }

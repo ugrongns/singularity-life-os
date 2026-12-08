@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import {
   X,
   Plus,
@@ -198,18 +199,19 @@ export default function AddTaskModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 9999 }}>
-      <div
-        className="bottom-sheet"
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxWidth: '540px',
-          maxHeight: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
-          padding: '20px'
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel={initialData?.id ? 'Görevi Düzenle' : 'Yeni Görev Oluştur'}
+      overlayStyle={{ zIndex: 9999 }}
+      contentStyle={{
+        maxWidth: '540px',
+        maxHeight: '90vh',
+        display: 'flex',
+        flexDirection: 'column',
+        padding: '20px'
+      }}
+    >
         <div className="sheet-handle" />
 
         {/* Modal Header */}
@@ -705,7 +707,6 @@ export default function AddTaskModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

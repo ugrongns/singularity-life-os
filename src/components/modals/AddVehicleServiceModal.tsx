@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { Wrench, X, ShieldCheck, DollarSign, Calendar } from 'lucide-react';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
@@ -82,12 +83,13 @@ export default function AddVehicleServiceModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1000 }}>
-      <div 
-        className="bottom-sheet" 
-        onClick={e => e.stopPropagation()} 
-        style={{ maxWidth: '480px', maxHeight: '92vh', overflowY: 'auto' }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Araç Servis ve Bakım Kaydı Ekle"
+      overlayStyle={{ zIndex: 1000 }}
+      contentStyle={{ maxWidth: '480px', maxHeight: '92vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle" />
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
@@ -271,7 +273,6 @@ export default function AddVehicleServiceModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, Upload, AlertCircle, CheckCircle2 } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 import { parseTurkishBankCsv, ParsedBankCsvRow } from '@/lib/bank-csv-parser';
 
 interface BankCsvImportModalProps {
@@ -109,20 +110,22 @@ export default function BankCsvImportModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
-      <div
-        className="modal-card"
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxWidth: '720px',
-          width: '100%',
-          maxHeight: '88dvh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          padding: 0
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="TR Banka Ekstresi CSV İçe Aktarma"
+      overlayStyle={{ zIndex: 1100 }}
+      contentClassName="modal-card"
+      contentStyle={{
+        maxWidth: '720px',
+        width: '100%',
+        maxHeight: '88dvh',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        padding: 0
+      }}
+    >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>📥 TR Banka Ekstresi CSV İçe Aktarma</h3>
@@ -235,7 +238,6 @@ export default function BankCsvImportModal({
             {importing ? 'Aktarılıyor...' : `${selectedRows.length} İşlemi Onayla ve Aktar`}
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

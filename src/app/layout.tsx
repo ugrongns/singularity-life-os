@@ -2,7 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {
-  title: 'Singularity Life OS',
+  title: {
+    default: 'Singularity Life OS',
+    template: '%s | Singularity Life OS',
+  },
   description: 'Kişisel & Aile Yaşam İşletim Sistemi — Finans, Sağlık, Araç, Kütüphane & Wellness',
   manifest: '/manifest.json',
   icons: {
@@ -24,8 +27,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
   themeColor: '#111827',
   interactiveWidget: 'resizes-content'

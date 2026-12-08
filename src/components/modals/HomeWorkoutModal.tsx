@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
 interface SetItem {
@@ -384,8 +385,12 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '680px', maxHeight: '92vh', overflowY: 'auto' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Ev Antrenmanı ve Spor Kaydı"
+      contentStyle={{ maxWidth: '680px', maxHeight: '92vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
 
         {/* Modal Başlık Satırı */}
@@ -980,7 +985,6 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
             {submitting ? 'Kaydediliyor...' : '💾 Antrenmanı Günlüğe Kaydet'}
           </button>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

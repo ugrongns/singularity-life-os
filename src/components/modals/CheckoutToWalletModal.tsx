@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { CreditCard, X, ShoppingCart, CheckCircle2, AlertCircle } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface Wallet {
   id: string;
@@ -79,12 +80,13 @@ export default function CheckoutToWalletModal({
     new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v);
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1000 }}>
-      <div 
-        className="bottom-sheet" 
-        onClick={e => e.stopPropagation()} 
-        style={{ maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Harcamayı Cüzdana Aktar"
+      overlayStyle={{ zIndex: 1000 }}
+      contentStyle={{ maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle" />
 
         {/* Modal Başlık Barı */}
@@ -196,7 +198,6 @@ export default function CheckoutToWalletModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

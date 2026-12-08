@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
 import { familyMembers, familyInvites, users, transactions } from '@/db/schema';
 import { getAuthUser } from '@/lib/auth';
-import { eq, desc, and, gt } from 'drizzle-orm';
+import { eq, and, gt, inArray, sql } from 'drizzle-orm';
 import crypto from 'crypto';
 
 function generateInviteCode(): string {
@@ -72,14 +72,42 @@ export async function GET() {
       );
     }
 
-    // Her üyenin toplam harcama adedini ve bağlı davet kodunu hesapla
-    const membersWithStats = await Promise.all((members).map(async (m: any) => {
-      const memberTxs = await db.select().from(transactions).where(eq(transactions.member_id, m.id));
-      
+    // Her üyenin toplam harcama adedini ve tutarını tek bir GROUP BY sorgusuyla hesapla (N+1 önleme)
+    const memberIds = members.map((m: any) => m.id).filter(Boolean);
+    const memberTxStats = new Map<string, { count: number; total: number }>();
+    if (memberIds.length > 0) {
+      const grouped = await db
+        .select({
+          member_id: transactions.member_id,
+          tx_count: sql<number>`count(*)::int`,
+          total_spent: sql<number>`coalesce(sum(${transactions.amount}), 0)::double precision`
+        })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.family_id, familyId),
+            inArray(transactions.member_id, memberIds)
+          )
+        )
+        .groupBy(transactions.member_id);
+
+      for (const row of grouped) {
+        if (row.member_id) {
+          memberTxStats.set(row.member_id, {
+            count: Number(row.tx_count) || 0,
+            total: Number(row.total_spent) || 0
+          });
+        }
+      }
+    }
+
+    const membersWithStats = members.map((m: any) => {
+      const stats = memberTxStats.get(m.id) || { count: 0, total: 0 };
+
       // Bu üyeye ait bekleyen davet kodunu bul (Kayıt olmamışsa)
       let matchingInvite = null;
       if (!m.user_id) {
-        matchingInvite = activeInvites.find((inv: any) => 
+        matchingInvite = activeInvites.find((inv: any) =>
           inv.target_name && inv.target_name.toLowerCase().trim() === m.name.toLowerCase().trim()
         ) || activeInvites.find((inv: any) => inv.relationship_type === (m.relationship_type || m.role));
       }
@@ -90,10 +118,10 @@ export async function GET() {
         invite_expires_at: matchingInvite ? matchingInvite.expires_at : null,
         has_registered: Boolean(m.user_id),
         is_current_user: m.user_id === user.id,
-        transaction_count: memberTxs.length,
-        total_spent: (memberTxs).reduce((sum: number, t: any) => sum + (t.amount || 0), 0)
+        transaction_count: stats.count,
+        total_spent: stats.total
       };
-    }));
+    });
 
     return NextResponse.json({
       success: true,

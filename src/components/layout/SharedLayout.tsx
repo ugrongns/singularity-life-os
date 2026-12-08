@@ -49,6 +49,7 @@ const LockScreenModal = dynamic(() => import('@/components/auth/LockScreenModal'
 interface SharedLayoutProps {
   children: ReactNode;
   notifications?: { notifications: any[]; critical: number; warning: number };
+  skipSessionFetch?: boolean;
 }
 
 // Sayfa geçişlerinde (route navigation) tekrar tekrar beyaz ekran ve oturum/bildirim sorgusu oluşmasını önleyen istemci önbellekleri (60 sn TTL)
@@ -56,6 +57,23 @@ const CLIENT_CACHE_TTL_MS = 60_000;
 let _clientSessionCache: { isInitialized: boolean; isAuthenticated: boolean; user: any; fetchedAt: number } | null = null;
 let _clientNotifCache: { data: { notifications: any[]; critical: number; warning: number }; fetchedAt: number } | null = null;
 let _inFlightNotifPromise: Promise<{ notifications: any[]; critical: number; warning: number } | null> | null = null;
+
+/**
+ * Ana Sayfa composite yanıtından gelen oturum verisiyle SharedLayout istemci önbelleğini besler
+ * (mükerrer /api/auth/session isteğini önler).
+ */
+export function seedClientSessionCache(session: {
+  is_initialized?: boolean;
+  is_authenticated?: boolean;
+  user?: any;
+}) {
+  _clientSessionCache = {
+    isInitialized: session.is_initialized ?? true,
+    isAuthenticated: Boolean(session.is_authenticated),
+    user: session.user || null,
+    fetchedAt: Date.now()
+  };
+}
 
 async function fetchNotificationsCached(): Promise<{ notifications: any[]; critical: number; warning: number } | null> {
   if (_clientNotifCache && Date.now() - _clientNotifCache.fetchedAt < CLIENT_CACHE_TTL_MS) {
@@ -84,7 +102,7 @@ async function fetchNotificationsCached(): Promise<{ notifications: any[]; criti
   return _inFlightNotifPromise;
 }
 
-export default function SharedLayout({ children, notifications }: SharedLayoutProps) {
+export default function SharedLayout({ children, notifications, skipSessionFetch = false }: SharedLayoutProps) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -102,9 +120,9 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
     loading: boolean;
   }>(() => ({
     isInitialized: _clientSessionCache ? _clientSessionCache.isInitialized : true,
-    isAuthenticated: _clientSessionCache ? _clientSessionCache.isAuthenticated : false,
+    isAuthenticated: _clientSessionCache ? _clientSessionCache.isAuthenticated : skipSessionFetch,
     user: _clientSessionCache ? _clientSessionCache.user : null,
-    loading: !_clientSessionCache
+    loading: skipSessionFetch ? false : !_clientSessionCache
   }));
 
   const [isScreenLocked, setIsScreenLocked] = useState(() => {
@@ -185,8 +203,8 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
 
   useEffect(() => {
     setMounted(true);
-    // 60sn içinde doğrulanmış oturum varsa rota geçişlerinde mükerrer /api/auth/session çağrısını atla
-    if (!_clientSessionCache || Date.now() - _clientSessionCache.fetchedAt >= CLIENT_CACHE_TTL_MS) {
+    // 60sn içinde doğrulanmış oturum varsa (veya Ana Sayfa composite oturumu sağlayacaksa) mükerrer /api/auth/session çağrısını atla
+    if (!skipSessionFetch && (!_clientSessionCache || Date.now() - _clientSessionCache.fetchedAt >= CLIENT_CACHE_TTL_MS)) {
       checkSession();
     }
     // Bildirim prop'u verilmediyse arka planda (sayfayı bloklamadan) 60sn önbellekli çek

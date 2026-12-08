@@ -2066,18 +2066,20 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       const schemaSrc = fs.readFileSync(path.resolve(__dirname, '../src/db/schema.ts'), 'utf8');
       const dbSrc = fs.readFileSync(path.resolve(__dirname, '../src/db/index.ts'), 'utf8');
       const tasksClientSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TasksClient.tsx'), 'utf8');
+      const tickerSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/FocusCountdownTicker.tsx'), 'utf8');
 
       for (const col of ['focus_started_at', 'focus_planned_minutes', 'focus_logged_minutes']) {
         expect(schemaSrc).toContain(col);
         expect(dbSrc).toContain(col);
       }
 
-      expect(tasksClientSrc).toContain('Aktif odak seansı zamanlayıcısı');
+      expect(tasksClientSrc).toContain('FocusCountdownTicker');
       expect(tasksClientSrc).toContain('ALLOWED_FOCUS_DURATIONS');
       expect(tasksClientSrc).toContain('handleStartFocus');
       expect(tasksClientSrc).toContain('handlePauseFocus');
       expect(tasksClientSrc).toContain('handleCompleteFocus');
-      expect(tasksClientSrc).toContain('document.title');
+      expect(tickerSrc).toContain('Aktif odak seansı zamanlayıcısı');
+      expect(tickerSrc).toContain('document.title');
     });
   });
 

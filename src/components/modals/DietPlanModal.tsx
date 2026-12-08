@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import {
   FileText,
   Sparkles,
@@ -377,17 +378,18 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div
-        className={viewMode === 'list' ? 'bottom-sheet modal-flush' : 'bottom-sheet modal-2xl modal-flush'}
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxHeight: '92vh',
-          display: 'flex',
-          flexDirection: 'column',
-          transition: 'max-width 0.25s ease-in-out'
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Diyet ve Beslenme Planları"
+      contentClassName={viewMode === 'list' ? 'bottom-sheet modal-flush' : 'bottom-sheet modal-2xl modal-flush'}
+      contentStyle={{
+        maxHeight: '92vh',
+        display: 'flex',
+        flexDirection: 'column',
+        transition: 'max-width 0.25s ease-in-out'
+      }}
+    >
         <div className="sheet-handle" style={{ margin: '10px auto 4px' }} />
 
         {/* Üst Bar */}
@@ -1122,7 +1124,6 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

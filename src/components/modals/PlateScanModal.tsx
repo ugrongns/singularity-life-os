@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { compressImageToDataUrl } from '@/lib/image-compression';
 import {
   Camera,
@@ -207,19 +208,19 @@ export default function PlateScanModal({
   const confidencePct = parsedPlate?.confidence ? Math.round(parsedPlate.confidence * 100) : null;
 
   return (
-    <div className="modal-overlay" onClick={handleClose}>
-      <div
-        className="bottom-sheet"
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxWidth: '520px',
-          maxHeight: '92vh',
-          display: 'flex',
-          flexDirection: 'column',
-          padding: 0,
-          overflow: 'hidden'
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={handleClose}
+      ariaLabel="Tabak ve Yemek Fotoğrafı Analizi"
+      contentStyle={{
+        maxWidth: '520px',
+        maxHeight: '92vh',
+        display: 'flex',
+        flexDirection: 'column',
+        padding: 0,
+        overflow: 'hidden'
+      }}
+    >
         <div className="sheet-handle" style={{ margin: '8px auto 4px' }} />
 
         {/* Modal Üst Barı */}
@@ -707,7 +708,6 @@ export default function PlateScanModal({
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

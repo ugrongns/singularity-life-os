@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface FeatureShowcaseModalProps {
   isOpen: boolean;
@@ -76,8 +77,12 @@ export default function FeatureShowcaseModal({ isOpen, onClose }: FeatureShowcas
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '640px', maxHeight: '88vh', overflowY: 'auto' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Singularity Özellik Rehberi"
+      contentStyle={{ maxWidth: '640px', maxHeight: '88vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
 
         {/* Başlık */}
@@ -141,7 +146,6 @@ export default function FeatureShowcaseModal({ isOpen, onClose }: FeatureShowcas
             </Link>
           ))}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { compressImageIfNeeded } from '@/lib/image-compression';
 import {
   BrowserMultiFormatReader,
@@ -698,8 +699,12 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
   };
 
   return (
-    <div className="modal-overlay" onClick={handleModalClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '580px', maxHeight: '92vh', overflowY: 'auto' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={handleModalClose}
+      ariaLabel="Karekod ve Akıllı Fiş Okuyucu"
+      contentStyle={{ maxWidth: '580px', maxHeight: '92vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
 
         {/* Modal Başlığı */}
@@ -1274,7 +1279,6 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

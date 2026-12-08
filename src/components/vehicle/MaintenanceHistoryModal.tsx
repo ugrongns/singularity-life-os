@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { filterAndCalculateMaintenance } from '@/lib/module3-utils';
 import { Wrench, X, History, TrendingUp, Calendar, AlertCircle, DollarSign, Gauge } from 'lucide-react';
 import { TurkishPlateBadge } from '@/components/vehicle/VehicleFleetCard';
@@ -54,17 +55,18 @@ export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: Ma
   const nextTargetKm = latestRecord ? (Number(latestRecord.km_at_service) || 0) + 15000 : 15000;
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1000 }}>
-      <div 
-        className="bottom-sheet" 
-        onClick={e => e.stopPropagation()} 
-        style={{ 
-          maxWidth: '840px', 
-          maxHeight: '90vh', 
-          overflowY: 'auto',
-          width: '95%'
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Araç Bakım Geçmişi"
+      overlayStyle={{ zIndex: 1000 }}
+      contentStyle={{
+        maxWidth: '840px',
+        maxHeight: '90vh',
+        overflowY: 'auto',
+        width: '95%'
+      }}
+    >
         <div className="sheet-handle" />
 
         {/* Modal Başlık Barı */}
@@ -288,7 +290,6 @@ export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: Ma
             Kapat
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { Car, X, ShieldCheck } from 'lucide-react';
 import { TurkishPlateBadge } from '@/components/vehicle/VehicleFleetCard';
 
@@ -76,12 +77,13 @@ export default function AddVehicleModal({ isOpen, onClose, onSuccess }: Props) {
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1000 }}>
-      <div 
-        className="bottom-sheet" 
-        onClick={e => e.stopPropagation()} 
-        style={{ maxWidth: '480px', maxHeight: '92vh', overflowY: 'auto' }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Yeni Araç Ekle"
+      overlayStyle={{ zIndex: 1000 }}
+      contentStyle={{ maxWidth: '480px', maxHeight: '92vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle" />
 
         {/* Başlık */}
@@ -302,7 +304,6 @@ export default function AddVehicleModal({ isOpen, onClose, onSuccess }: Props) {
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

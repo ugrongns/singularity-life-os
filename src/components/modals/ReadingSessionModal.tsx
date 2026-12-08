@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { validateReadingSessionPages } from '@/lib/module3-utils';
 import PageCalibrationModal from '@/components/modals/PageCalibrationModal';
 import { Clock, Camera, X } from 'lucide-react';
@@ -335,11 +336,13 @@ export default function ReadingSessionModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1000 }}>
-      <div
-        className="bottom-sheet"
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '540px', maxHeight: '92vh', overflowY: 'auto' }}
+    <>
+      <ModalShell
+        isOpen={isOpen}
+        onClose={onClose}
+        ariaLabel="Okuma Seansı Kaydet"
+        overlayStyle={{ zIndex: 1000 }}
+        contentStyle={{ maxWidth: '540px', maxHeight: '92vh', overflowY: 'auto' }}
       >
         <div className="sheet-handle" />
 
@@ -1082,7 +1085,7 @@ export default function ReadingSessionModal({
               : '✓ Seansı Kaydet & Sayfayı İlerlet'}
           </button>
         </form>
-      </div>
+      </ModalShell>
 
       {isCalibrationOpen && activeBook && (
         <PageCalibrationModal
@@ -1100,6 +1103,6 @@ export default function ReadingSessionModal({
           }}
         />
       )}
-    </div>
+    </>
   );
 }

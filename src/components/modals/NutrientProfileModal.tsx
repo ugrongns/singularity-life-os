@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import { Sparkles, Search, Scale, ShieldCheck, Flame, HeartPulse, Activity, Plus, Check } from 'lucide-react';
 
 interface NutrientItem {
@@ -258,8 +259,12 @@ export default function NutrientProfileModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Besin Değerleri ve Mikro Besin Profili"
+      contentStyle={{ maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
 
         {/* Modal Header */}
@@ -648,7 +653,6 @@ export default function NutrientProfileModal({
             )}
           </div>
         ) : null}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

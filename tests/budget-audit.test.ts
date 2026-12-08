@@ -1013,7 +1013,7 @@ describe('💰 Bütçe Modülü (!denetle bütçe) Regresyon & Güvenlik Testler
         [schema.recurringBills, [[]]],
       ])
     );
-    const budRes = await getBudget(new Request(`http://localhost/api/budget?month=${currentMonth}`));
+    const budRes = await getBudget(new Request(`http://localhost/api/budget?month=${currentMonth}&include_duplicates=1`));
     expect(budRes.status).toBe(200);
     const budJson = await budRes.json();
     expect(budJson.data.duplicateCheckTransactions).toHaveLength(2);

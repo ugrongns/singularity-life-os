@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface AddHomeItemModalProps {
   isOpen: boolean;
@@ -124,8 +125,12 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Ev Operasyonu ve Garanti Kaydı"
+      contentStyle={{ maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -342,7 +347,6 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
             {submitting ? 'Kaydediliyor...' : tab === 'maintenance' ? '🏠 Bakım Görevini Ekle' : '📺 Cihaz Kaydını Oluştur'}
           </button>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

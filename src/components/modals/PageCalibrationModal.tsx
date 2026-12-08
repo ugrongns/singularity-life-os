@@ -1,6 +1,7 @@
 'use client';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import ModalShell from '@/components/ui/ModalShell';
 import { compressImageToDataUrl } from '@/lib/image-compression';
 
 interface PageCalibrationModalProps {
@@ -311,10 +312,11 @@ export default function PageCalibrationModal({
 
   // Portal ile doğrudan document.body üzerine render (Ebeveyn modal flex/backdrop-filter çakışmalarını sıfırlar)
   return createPortal(
-    <div
-      className="modal-overlay"
-      onClick={handleCloseModal}
-      style={{
+    <ModalShell
+      isOpen={isOpen}
+      onClose={handleCloseModal}
+      ariaLabel="Sayfa Kelime Yoğunluğu Kalibrasyonu"
+      overlayStyle={{
         position: 'fixed',
         top: 0,
         left: 0,
@@ -334,23 +336,19 @@ export default function PageCalibrationModal({
         margin: 0,
         boxSizing: 'border-box'
       }}
+      contentStyle={{
+        width: '100%',
+        maxWidth: '480px',
+        maxHeight: '92vh',
+        overflowY: 'auto',
+        margin: '0 auto',
+        padding: '16px 16px calc(env(safe-area-inset-bottom, 20px) + 16px) 16px',
+        boxSizing: 'border-box',
+        background: 'var(--surface)',
+        borderRadius: '24px 24px 0 0',
+        boxShadow: '0 -8px 30px rgba(0, 0, 0, 0.3)'
+      }}
     >
-      <div
-        className="bottom-sheet"
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: '480px',
-          maxHeight: '92vh',
-          overflowY: 'auto',
-          margin: '0 auto',
-          padding: '16px 16px calc(env(safe-area-inset-bottom, 20px) + 16px) 16px',
-          boxSizing: 'border-box',
-          background: 'var(--surface)',
-          borderRadius: '24px 24px 0 0',
-          boxShadow: '0 -8px 30px rgba(0, 0, 0, 0.3)'
-        }}
-      >
         <div className="sheet-handle" style={{ marginBottom: '10px' }}></div>
 
         {/* Modal Başlık */}
@@ -1061,8 +1059,7 @@ export default function PageCalibrationModal({
             </div>
           </div>
         )}
-      </div>
-    </div>,
+    </ModalShell>,
     document.body
   );
 }

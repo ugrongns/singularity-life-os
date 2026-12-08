@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { Bookmark, Plus, X, Search, Sparkles, Trash2 } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface Quote {
   id: string;
@@ -159,7 +160,21 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
   });
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1050 }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Alıntılar ve Notlar Çekmecesi"
+      overlayStyle={{ zIndex: 1050 }}
+      contentClassName="bottom-sheet side-drawer-responsive"
+      contentStyle={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '14px',
+        background: 'var(--surface)',
+        padding: '20px',
+        overflowY: 'auto'
+      }}
+    >
       <style>{`
         @keyframes slideInFromRight {
           from { transform: translateX(100%); }
@@ -182,19 +197,6 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
           }
         }
       `}</style>
-
-      <div
-        className="bottom-sheet side-drawer-responsive"
-        onClick={e => e.stopPropagation()}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '14px',
-          background: 'var(--surface)',
-          padding: '20px',
-          overflowY: 'auto'
-        }}
-      >
         <div className="sheet-handle sm:hidden" />
 
         {/* 1. Başlık & Kapat / Yeni Alıntı Butonları */}
@@ -667,7 +669,6 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
             ))}
           </div>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

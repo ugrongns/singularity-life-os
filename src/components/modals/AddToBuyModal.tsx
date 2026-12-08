@@ -1,8 +1,11 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { X, Link2, Barcode, Sparkles, Users, Lock } from 'lucide-react';
-import LiveBarcodeScannerModal from './LiveBarcodeScannerModal';
+import ModalShell from '@/components/ui/ModalShell';
+
+const LiveBarcodeScannerModal = dynamic(() => import('./LiveBarcodeScannerModal'), { ssr: false });
 
 interface AddToBuyModalProps {
   isOpen: boolean;
@@ -213,10 +216,12 @@ export default function AddToBuyModal({
 
   return (
     <>
-      <div
-        className="modal-backdrop"
-        onClick={handleClose}
-        style={{
+      <ModalShell
+        isOpen={isOpen}
+        onClose={handleClose}
+        ariaLabel="Alınacaklara Kitap Ekle"
+        overlayClassName="modal-backdrop"
+        overlayStyle={{
           position: 'fixed',
           inset: 0,
           backgroundColor: 'rgba(15, 23, 42, 0.72)',
@@ -227,22 +232,19 @@ export default function AddToBuyModal({
           padding: '16px',
           zIndex: 1050
         }}
+        contentClassName="card"
+        contentStyle={{
+          width: '100%',
+          maxWidth: '520px',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          padding: '20px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+          border: '1px solid var(--border)'
+        }}
       >
-        <div
-          className="card"
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            width: '100%',
-            maxWidth: '520px',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            padding: '20px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '14px',
-            border: '1px solid var(--border)'
-          }}
-        >
           {/* Başlık */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
             <div>
@@ -625,8 +627,7 @@ export default function AddToBuyModal({
               </div>
             </div>
           </form>
-        </div>
-      </div>
+      </ModalShell>
 
       {isBarcodeScannerOpen && (
         <LiveBarcodeScannerModal

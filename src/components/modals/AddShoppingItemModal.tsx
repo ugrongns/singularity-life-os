@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { ShoppingBag, X, Tag, DollarSign, Layers } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface ShoppingItem {
   id?: string;
@@ -45,17 +46,6 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
     }
   }, [isOpen, item]);
 
-  // ESC tuşuyla kapatma
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -96,12 +86,13 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1000 }}>
-      <div 
-        className="bottom-sheet" 
-        onClick={e => e.stopPropagation()} 
-        style={{ maxWidth: '480px', maxHeight: '92vh', overflowY: 'auto' }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel={isEditing ? 'Ürünü Düzenle' : 'Yeni Ürün Ekle'}
+      overlayStyle={{ zIndex: 1000 }}
+      contentStyle={{ maxWidth: '480px', maxHeight: '92vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle" />
 
         {/* Modal Başlık Barı */}
@@ -260,7 +251,6 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

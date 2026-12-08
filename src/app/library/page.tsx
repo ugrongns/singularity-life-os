@@ -1,18 +1,21 @@
 'use client';
 
 import { useState, useEffect, useMemo, startTransition } from 'react';
+import dynamic from 'next/dynamic';
 import SharedLayout from '@/components/layout/SharedLayout';
 import LibraryHeroCard from '@/components/library/LibraryHeroCard';
 import ReadingProgressTrendCard from '@/components/library/ReadingProgressTrendCard';
 import BookShelfList from '@/components/library/BookShelfList';
-import QuotesDrawer from '@/components/library/QuotesDrawer';
-import ReadingSessionModal from '@/components/modals/ReadingSessionModal';
-import AddBookModal from '@/components/modals/AddBookModal';
-import AddToBuyModal from '@/components/modals/AddToBuyModal';
-import MarkBookPurchasedModal from '@/components/modals/MarkBookPurchasedModal';
-import BookDetailModal from '@/components/modals/BookDetailModal';
-import GoodreadsImportModal from '@/components/modals/GoodreadsImportModal';
 import PageLoadingState from '@/components/ui/PageLoadingState';
+
+// Ağır kütüphane modalları ve barkod tarayıcı zinciri yalnızca açıldığında yüklenir
+const QuotesDrawer = dynamic(() => import('@/components/library/QuotesDrawer'), { ssr: false });
+const ReadingSessionModal = dynamic(() => import('@/components/modals/ReadingSessionModal'), { ssr: false });
+const AddBookModal = dynamic(() => import('@/components/modals/AddBookModal'), { ssr: false });
+const AddToBuyModal = dynamic(() => import('@/components/modals/AddToBuyModal'), { ssr: false });
+const MarkBookPurchasedModal = dynamic(() => import('@/components/modals/MarkBookPurchasedModal'), { ssr: false });
+const BookDetailModal = dynamic(() => import('@/components/modals/BookDetailModal'), { ssr: false });
+const GoodreadsImportModal = dynamic(() => import('@/components/modals/GoodreadsImportModal'), { ssr: false });
 
 export default function LibraryPage() {
   const [data, setData] = useState<any>(null);
@@ -221,59 +224,71 @@ export default function LibraryPage() {
       </div>
 
       {/* Kitap Ekleme Modalı */}
-      <AddBookModal
-        isOpen={isAddBookOpen}
-        onClose={() => setIsAddBookOpen(false)}
-        onSuccess={(msg) => handleUpdate(msg)}
-        onOpenBookDetail={(b) => setSelectedBookDetail(b)}
-        queueRunway={data?.queueRunway}
-      />
+      {isAddBookOpen && (
+        <AddBookModal
+          isOpen={isAddBookOpen}
+          onClose={() => setIsAddBookOpen(false)}
+          onSuccess={(msg) => handleUpdate(msg)}
+          onOpenBookDetail={(b) => setSelectedBookDetail(b)}
+          queueRunway={data?.queueRunway}
+        />
+      )}
 
       {/* Alınacaklara Kitap Ekleme Modalı */}
-      <AddToBuyModal
-        isOpen={isAddToBuyOpen}
-        onClose={() => setIsAddToBuyOpen(false)}
-        onSuccess={(msg) => handleUpdate(msg)}
-        onOpenBookDetail={(b) => setSelectedBookDetail(b)}
-      />
+      {isAddToBuyOpen && (
+        <AddToBuyModal
+          isOpen={isAddToBuyOpen}
+          onClose={() => setIsAddToBuyOpen(false)}
+          onSuccess={(msg) => handleUpdate(msg)}
+          onOpenBookDetail={(b) => setSelectedBookDetail(b)}
+        />
+      )}
 
       {/* Satın Alındı Onay Modalı */}
-      <MarkBookPurchasedModal
-        isOpen={Boolean(markPurchasedBook)}
-        book={markPurchasedBook}
-        onClose={() => setMarkPurchasedBook(null)}
-        onSuccess={(msg) => handleUpdate(msg)}
-        queueRunway={data?.queueRunway}
-      />
+      {Boolean(markPurchasedBook) && (
+        <MarkBookPurchasedModal
+          isOpen={Boolean(markPurchasedBook)}
+          book={markPurchasedBook}
+          onClose={() => setMarkPurchasedBook(null)}
+          onSuccess={(msg) => handleUpdate(msg)}
+          queueRunway={data?.queueRunway}
+        />
+      )}
 
       {/* Okuma Seansı Modalı */}
-      <ReadingSessionModal
-        isOpen={isSessionOpen}
-        onClose={() => {
-          setIsSessionOpen(false);
-          setSessionBookId(undefined);
-        }}
-        books={sessionBooks}
-        preselectedBookId={sessionBookId}
-        onSuccess={(msg) => handleUpdate(msg)}
-      />
+      {isSessionOpen && (
+        <ReadingSessionModal
+          isOpen={isSessionOpen}
+          onClose={() => {
+            setIsSessionOpen(false);
+            setSessionBookId(undefined);
+          }}
+          books={sessionBooks}
+          preselectedBookId={sessionBookId}
+          onSuccess={(msg) => handleUpdate(msg)}
+        />
+      )}
 
       {/* Alıntılar & İkinci Beyin Side Drawer'ı (Masaüstü: Sağdan Açılır 480px, Mobil: Bottom-Sheet) */}
-      <QuotesDrawer
-        isOpen={isQuotesOpen}
-        onClose={() => setIsQuotesOpen(false)}
-        books={ownedBooks}
-        onQuoteAdded={() => handleUpdate('📖 Alıntı deftere eklendi!')}
-        onQuoteDeleted={() => handleUpdate('🗑️ Alıntı defterden silindi.')}
-      />
+      {isQuotesOpen && (
+        <QuotesDrawer
+          isOpen={isQuotesOpen}
+          onClose={() => setIsQuotesOpen(false)}
+          books={ownedBooks}
+          onQuoteAdded={() => handleUpdate('📖 Alıntı deftere eklendi!')}
+          onQuoteDeleted={() => handleUpdate('🗑️ Alıntı defterden silindi.')}
+        />
+      )}
 
       {/* Goodreads CSV İçe Aktarma Modalı */}
-      <GoodreadsImportModal
-        isOpen={isGoodreadsOpen}
-        existingBooks={data?.books || []}
-        onClose={() => setIsGoodreadsOpen(false)}
-        onSuccess={(msg) => handleUpdate(msg)}
-      />
+      {isGoodreadsOpen && (
+        <GoodreadsImportModal
+          isOpen={isGoodreadsOpen}
+          existingBooks={data?.books || []}
+          onClose={() => setIsGoodreadsOpen(false)}
+          onSuccess={(msg) => handleUpdate(msg)}
+        />
+      )}
 
       {/* Kitap Detay Modalı */}
       {activeDetailBook && (

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
+import ModalShell from '@/components/ui/ModalShell';
 import { normalizeTurkishSearch } from '@/lib/date-utils';
 
 interface ExistingBook {
@@ -183,20 +184,22 @@ export default function GoodreadsImportModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
-      <div
-        className="modal-card"
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxWidth: '680px',
-          width: '100%',
-          maxHeight: '86dvh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          padding: 0
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Goodreads CSV İçe Aktarma"
+      overlayStyle={{ zIndex: 1100 }}
+      contentClassName="modal-card"
+      contentStyle={{
+        maxWidth: '680px',
+        width: '100%',
+        maxHeight: '86dvh',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        padding: 0
+      }}
+    >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>📥 Goodreads CSV İçe Aktarma</h3>
@@ -315,7 +318,6 @@ export default function GoodreadsImportModal({
             {importing ? 'Aktarılıyor...' : `${selectedCount} Kitabı Kütüphaneye Aktar`}
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 import {
   FastingHistorySummary,
   DailyFastingMetric,
@@ -100,20 +101,20 @@ export default function FastingHistoryModal({
   const line16Y = getY(16);
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div
-        className="bottom-sheet"
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxWidth: '680px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-          padding: '20px'
-        }}
-      >
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Aralıklı Oruç Geçmişi"
+      contentStyle={{
+        maxWidth: '680px',
+        maxHeight: '90vh',
+        overflowY: 'auto',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        padding: '20px'
+      }}
+    >
         <div className="sheet-handle" />
 
         {/* Modal Başlığı */}
@@ -614,7 +615,6 @@ export default function FastingHistoryModal({
             </div>
           </>
         ) : null}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

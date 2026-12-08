@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface Pet {
   id?: string;
@@ -94,8 +95,12 @@ export default function AddPetModal({ isOpen, item, onClose, onSuccess }: AddPet
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel={isEditing ? 'Evcil Hayvan Karnesini Düzenle' : 'Yeni Evcil Hayvan Karnesi Ekle'}
+      contentStyle={{ maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -207,7 +212,6 @@ export default function AddPetModal({ isOpen, item, onClose, onSuccess }: AddPet
             {submitting ? 'Kaydediliyor...' : isEditing ? '💾 Güncelle' : '➕ Karne Kaydet'}
           </button>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface HealthProfile {
   daily_calorie_target?: number;
@@ -153,8 +154,12 @@ export default function EditHealthProfileModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '520px', maxHeight: '92vh', overflowY: 'auto' }}>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Günlük Kalori, Makro ve Su Hedefleri"
+      contentStyle={{ maxWidth: '520px', maxHeight: '92vh', overflowY: 'auto' }}
+    >
         <div className="sheet-handle"></div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px' }}>
@@ -338,8 +343,7 @@ export default function EditHealthProfileModal({
             {submitting ? 'Kaydediliyor...' : '💾 Hedefleri Güncelle'}
           </button>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
 

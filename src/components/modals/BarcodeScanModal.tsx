@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 import NutrientProfileModal from '@/components/modals/NutrientProfileModal';
 import { compressImageToDataUrl } from '@/lib/image-compression';
@@ -244,8 +245,13 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
   };
 
   return (
-    <div className="modal-overlay" onClick={() => { stopLiveCamera(); onClose(); }}>
-      <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '520px' }}>
+    <>
+      <ModalShell
+        isOpen={isOpen}
+        onClose={() => { stopLiveCamera(); onClose(); }}
+        ariaLabel="Paketli Gıda ve Pestisit Katkı Analizi"
+        contentStyle={{ maxWidth: '520px' }}
+      >
         <div className="sheet-handle"></div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <div style={{ fontSize: '17px', fontWeight: 700 }}>🏷️ Paketli Gıda & Pestisit / Katkı Analizi</div>
@@ -468,7 +474,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
             </div>
           </div>
         )}
-      </div>
+      </ModalShell>
 
       <NutrientProfileModal
         isOpen={isNutrientModalOpen}
@@ -478,6 +484,6 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
         initialProfile={selectedNutrientProfile}
         onSuccess={onSuccess}
       />
-    </div>
+    </>
   );
 }
