@@ -7,10 +7,12 @@ import LibraryHeroCard from '@/components/library/LibraryHeroCard';
 import ReadingProgressTrendCard from '@/components/library/ReadingProgressTrendCard';
 import BookShelfList from '@/components/library/BookShelfList';
 import PageLoadingState from '@/components/ui/PageLoadingState';
+// Okuma seansı modalı ana sayfa ile ortak chunk'ta zaten bulunduğundan statik import edilir;
+// lazy (next/dynamic) sarmalayıcısı mobil PWA'da React #306 (lazy -> object) hatasına yol açıyordu.
+import ReadingSessionModal from '@/components/modals/ReadingSessionModal';
 
 // Ağır kütüphane modalları ve barkod tarayıcı zinciri yalnızca açıldığında yüklenir
 const QuotesDrawer = dynamic(() => import('@/components/library/QuotesDrawer'), { ssr: false });
-const ReadingSessionModal = dynamic(() => import('@/components/modals/ReadingSessionModal'), { ssr: false });
 const AddBookModal = dynamic(() => import('@/components/modals/AddBookModal'), { ssr: false });
 const AddToBuyModal = dynamic(() => import('@/components/modals/AddToBuyModal'), { ssr: false });
 const MarkBookPurchasedModal = dynamic(() => import('@/components/modals/MarkBookPurchasedModal'), { ssr: false });

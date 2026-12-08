@@ -1,5 +1,5 @@
 // Singularity Life OS — Progressive Web App Service Worker (v4.3)
-const CACHE_NAME = 'singularity-cache-v9';
+const CACHE_NAME = 'singularity-cache-v10';
 const PRECACHE_ASSETS = [
   '/',
   '/budget',
