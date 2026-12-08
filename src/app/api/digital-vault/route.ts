@@ -4,6 +4,26 @@ import { digitalVaultItems, importantDates, petRecords } from '@/db/schema';
 import { desc, eq, or, and, sql } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 
+const ALLOWED_VAULT_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp'
+]);
+
+function isValidVaultDocumentUrl(url: unknown): boolean {
+  if (url === null || url === undefined || url === '') return true;
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('data:')) {
+    const match = trimmed.match(/^data:([^;]+);base64,/i);
+    if (!match) return false;
+    return ALLOWED_VAULT_MIME_TYPES.has(match[1].toLowerCase());
+  }
+  return true;
+}
+
 export async function GET() {
   try {
     await initDatabase();
@@ -163,6 +183,12 @@ export async function POST(request: Request) {
     const familyId = user.family_id || `fam-${user.id}`;
 
     if (section === 'vault') {
+      if (!isValidVaultDocumentUrl(data.document_image_url)) {
+        return NextResponse.json({
+          success: false,
+          error: 'Geçersiz belge türü. Yalnızca PDF, JPG, PNG veya WEBP formatları desteklenir.'
+        }, { status: 400 });
+      }
       await db.insert(digitalVaultItems).values({
         id,
         title: data.title,
@@ -256,6 +282,12 @@ export async function PUT(request: Request) {
         updated_at: now
       };
       if (!isUnchangedFileProxy) {
+        if (!isValidVaultDocumentUrl(data.document_image_url)) {
+          return NextResponse.json({
+            success: false,
+            error: 'Geçersiz belge türü. Yalnızca PDF, JPG, PNG veya WEBP formatları desteklenir.'
+          }, { status: 400 });
+        }
         vaultUpdatePayload.document_image_url = data.document_image_url || null;
       }
 

@@ -16,6 +16,14 @@ const ALLOWED_COVER_HOSTS = new Set([
 ]);
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_COVER_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif'
+]);
 
 function isAllowedCoverUrl(rawUrl: string): URL | null {
   try {
@@ -57,8 +65,8 @@ export async function GET(req: Request) {
       return new NextResponse(null, { status: 502 });
     }
 
-    const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
-    if (!contentType.startsWith('image/')) {
+    const contentType = (upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!ALLOWED_COVER_MIME_TYPES.has(contentType)) {
       return new NextResponse(null, { status: 502 });
     }
 
@@ -70,7 +78,8 @@ export async function GET(req: Request) {
     return new NextResponse(arrayBuf, {
       status: 200,
       headers: {
-        'Content-Type': contentType,
+        'Content-Type': contentType === 'image/jpg' ? 'image/jpeg' : contentType,
+        'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, max-age=604800, stale-while-revalidate=86400'
       }
     });

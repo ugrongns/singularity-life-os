@@ -55,3 +55,24 @@ export const SAFE_EXPORT_TABLES = [
   { name: 'okr_key_results', table: schema.okrKeyResults },
   { name: 'okr_check_ins', table: schema.okrCheckIns },
 ];
+
+export interface ChildTableParentRef {
+  fkColumn: string;
+  parentTableName: string;
+}
+
+// Alt tabloların restore sırasında ebeveyn sahiplik doğrulama haritası
+export const CHILD_TABLE_PARENT_REFS: Record<string, ChildTableParentRef> = {
+  vehicle_maintenance_records: { fkColumn: 'vehicle_id', parentTableName: 'vehicles' },
+  vehicle_fuel_logs: { fkColumn: 'vehicle_id', parentTableName: 'vehicles' },
+  vehicle_legal_reminders: { fkColumn: 'vehicle_id', parentTableName: 'vehicles' },
+  nutrition_meal_items: { fkColumn: 'meal_id', parentTableName: 'nutrition_meals' },
+  workout_exercise_logs: { fkColumn: 'workout_id', parentTableName: 'workout_sessions' },
+  okr_key_results: { fkColumn: 'objective_id', parentTableName: 'okr_objectives' },
+  okr_check_ins: { fkColumn: 'key_result_id', parentTableName: 'okr_key_results' },
+  habit_logs: { fkColumn: 'habit_id', parentTableName: 'habits' },
+  supplement_intake_logs: { fkColumn: 'supplement_id', parentTableName: 'supplement_routines' },
+  book_quotes: { fkColumn: 'book_id', parentTableName: 'books' },
+  book_bookmarks: { fkColumn: 'book_id', parentTableName: 'books' },
+  reading_sessions: { fkColumn: 'book_id', parentTableName: 'books' },
+};

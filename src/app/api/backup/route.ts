@@ -5,7 +5,7 @@ import { eq, or, and, inArray, isNull } from 'drizzle-orm';
 import crypto from 'crypto';
 import { getAuthUser } from '@/lib/auth';
 
-import { SAFE_EXPORT_TABLES } from '@/lib/backup-tables';
+import { SAFE_EXPORT_TABLES, CHILD_TABLE_PARENT_REFS } from '@/lib/backup-tables';
 
 
 async function fetchSafeData(userId: string, familyId: string) {
@@ -365,7 +365,80 @@ export async function POST(request: Request) {
       }
 
       let totalRestored = 0;
+      let totalSkippedUnauthorized = 0;
       const restoredSummary: Record<string, number> = {};
+
+      // Güvenlik: Yalnızca bu aileye (family_id = familyId) ait kullanıcı ID'lerini çek
+      const allowedUserIds = new Set<string>([user.id]);
+      try {
+        const familyUsers = await db
+          .select({ id: schema.users.id })
+          .from(schema.users)
+          .where(eq(schema.users.family_id, familyId));
+        if (Array.isArray(familyUsers)) {
+          for (const fu of familyUsers) {
+            if (fu?.id) allowedUserIds.add(fu.id);
+          }
+        }
+      } catch {
+        // Fallback: yalnızca oturum sahibinin ID'sine izin ver
+      }
+      const allowedUserIdList = Array.from(allowedUserIds);
+
+      // Güvenlik: Alt tablo restore işlemlerinde üst kayıtların bu aileye ait olduğunu doğrulamak için mevcut üst ID'leri yükle
+      const trackedParentTables: Record<string, any> = {
+        vehicles: schema.vehicles,
+        nutrition_meals: schema.nutritionMeals,
+        workout_sessions: schema.workoutSessions,
+        okr_objectives: schema.okrObjectives,
+        okr_key_results: schema.okrKeyResults,
+        habits: schema.habits,
+        supplement_routines: schema.supplementRoutines,
+        books: schema.books,
+      };
+      const allowedParentIds: Record<string, Set<string>> = {};
+      for (const parentName of Object.keys(trackedParentTables)) {
+        allowedParentIds[parentName] = new Set<string>();
+      }
+
+      const neededParents = new Set<string>();
+      for (const [childName, ref] of Object.entries(CHILD_TABLE_PARENT_REFS)) {
+        if (Array.isArray(incomingData[childName]) && incomingData[childName].length > 0) {
+          neededParents.add(ref.parentTableName);
+          if (ref.parentTableName === 'okr_key_results') {
+            neededParents.add('okr_objectives');
+          }
+        }
+      }
+
+      for (const parentName of neededParents) {
+        const parentTable = trackedParentTables[parentName];
+        if (!parentTable) continue;
+        try {
+          const whereClause =
+            'family_id' in parentTable && 'user_id' in parentTable
+              ? or(eq(parentTable.family_id, familyId), inArray(parentTable.user_id, allowedUserIdList))
+              : 'family_id' in parentTable
+                ? eq(parentTable.family_id, familyId)
+                : 'user_id' in parentTable
+                  ? inArray(parentTable.user_id, allowedUserIdList)
+                  : undefined;
+
+          if (whereClause) {
+            const existingParents = await db
+              .select({ id: parentTable.id })
+              .from(parentTable)
+              .where(whereClause);
+            if (Array.isArray(existingParents)) {
+              for (const ep of existingParents) {
+                if (ep?.id) allowedParentIds[parentName].add(ep.id);
+              }
+            }
+          }
+        } catch {
+          // Mevcut üst kayıtlar okunamazsa yalnızca bu yedekle gelen doğrulanmış üst kayıtlar kabul edilir
+        }
+      }
 
       // Bulgu 1, 9 & 14: db.transaction() ve toplu (batch) yazma
       await db.transaction(async (tx) => {
@@ -388,16 +461,22 @@ export async function POST(request: Request) {
           if (!Array.isArray(rows) || rows.length === 0) continue;
 
           const t = table as any;
+          const parentRef = CHILD_TABLE_PARENT_REFS[name];
           const preparedRows: any[] = [];
 
           for (const rawRow of rows) {
             if (!rawRow || typeof rawRow !== 'object') continue;
             const row = { ...rawRow };
 
-            // Bulgu 1 & 9: row.user_id = user.id zorlamasını kaldır;
-            // sadece yedekte user_id null ise admin ID'si ata, diğer aile üyelerinin verilerini koru
+            // families tablosunda kiracı sınırını zorla
+            if (name === 'families') {
+              row.id = familyId;
+              row.created_by_user_id = user.id;
+            }
+
+            // Yalnızca bu aileye ait user_id değerlerini koru; yabancı veya boş user_id'yi zorla admin ID'sine çek
             if ('user_id' in t) {
-              if (!row.user_id) {
+              if (!row.user_id || typeof row.user_id !== 'string' || !allowedUserIds.has(row.user_id)) {
                 row.user_id = user.id;
               }
             }
@@ -405,7 +484,25 @@ export async function POST(request: Request) {
               row.family_id = familyId;
             }
 
+            // Alt tablolarda üst kaydın (vehicle_id, meal_id, objective_id vb.) bu aileye ait olduğunu doğrula
+            if (parentRef) {
+              const parentId = row[parentRef.fkColumn];
+              if (
+                typeof parentId !== 'string' ||
+                !parentId.trim() ||
+                !allowedParentIds[parentRef.parentTableName]?.has(parentId)
+              ) {
+                totalSkippedUnauthorized++;
+                continue;
+              }
+            }
+
             preparedRows.push(row);
+
+            // Doğrulanmış üst tablo kayıtlarının ID'lerini aynı yedekteki alt tablolar için kaydet
+            if (allowedParentIds[name] && typeof row.id === 'string' && row.id.trim()) {
+              allowedParentIds[name].add(row.id);
+            }
           }
 
           if (preparedRows.length > 0) {
@@ -440,6 +537,7 @@ export async function POST(request: Request) {
         success: true,
         message: `${totalRestored} kayıt başarıyla içe aktarıldı ve geri yüklendi.`,
         total_restored: totalRestored,
+        skipped_unauthorized: totalSkippedUnauthorized,
         summary: restoredSummary
       });
     }

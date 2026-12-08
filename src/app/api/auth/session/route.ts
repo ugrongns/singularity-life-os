@@ -59,6 +59,7 @@ export async function GET() {
       data: {
         is_initialized: true,
         is_authenticated: true,
+        is_locked: session.is_locked === 1,
         user: {
           id: user.id,
           username: user.username,

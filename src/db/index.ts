@@ -727,6 +727,7 @@ async function _runInit(): Promise<void> {
         user_id TEXT NOT NULL REFERENCES users(id),
         expires_at TEXT NOT NULL,
         device_name TEXT DEFAULT 'web-client',
+        is_locked INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL
       );
 
@@ -1064,6 +1065,7 @@ async function _runInit(): Promise<void> {
     `;
 
     const alterMissingColumnsSQL = `
+      ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS is_locked INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE books ADD COLUMN IF NOT EXISTS purchased_date TEXT;
       ALTER TABLE books ADD COLUMN IF NOT EXISTS purchased_from TEXT;
       ALTER TABLE books ADD COLUMN IF NOT EXISTS purchase_price DOUBLE PRECISION;
@@ -1245,8 +1247,24 @@ async function _runInit(): Promise<void> {
     await pgClient.unsafe(alterMissingColumnsSQL);
     await pgClient.unsafe(migrateGlobalCategoriesSQL);
     await pgClient.unsafe(createIndexesSQL);
+    await pgClient.unsafe(ENABLE_PUBLIC_RLS_SQL);
   } catch (err) {
     _initPromise = null; // Hata durumunda sıfırla, bir sonraki istekte tekrar denensin
     console.warn('initDatabase notice:', err);
   }
 }
+
+// Supabase public şemasındaki tüm tablolar için varsayılan DENY ALL modunda RLS etkinleştirme
+// (Sunucu tarafı Drizzle postgres bağlantısı etkilenmez; PostgREST anon/authenticated erişimi kapanır)
+export const ENABLE_PUBLIC_RLS_SQL = `
+  DO $$
+  DECLARE
+    tbl TEXT;
+  BEGIN
+    FOR tbl IN
+      SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+    LOOP
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl);
+    END LOOP;
+  END $$;
+`;

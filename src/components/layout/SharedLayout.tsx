@@ -153,6 +153,12 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
           fetchedAt: Date.now()
         };
         _clientSessionCache = nextState;
+        if (json.data.is_locked) {
+          setIsScreenLocked(true);
+          if (typeof window !== 'undefined') {
+            sessionStorage.setItem('singularity_locked', 'true');
+          }
+        }
         setAuthSession({
           isInitialized: nextState.isInitialized,
           isAuthenticated: nextState.isAuthenticated,
@@ -198,9 +204,11 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
 
     const onLockScreenEvent = () => {
       setIsScreenLocked(true);
+      _clientSessionCache = null;
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('singularity_locked', 'true');
       }
+      void fetch('/api/auth/lock', { method: 'POST' }).catch(() => {});
     };
 
     const onOpenModalEvent = (e: any) => {
@@ -313,9 +321,11 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
 
   const handleLock = () => {
     setIsScreenLocked(true);
+    _clientSessionCache = null;
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('singularity_locked', 'true');
     }
+    void fetch('/api/auth/lock', { method: 'POST' }).catch(() => {});
     showToast('🔒 Ekran kilitlendi. Açmak için PIN kodunuzu girin.');
   };
 
@@ -1210,8 +1220,10 @@ export default function SharedLayout({ children, notifications }: SharedLayoutPr
           user={authSession.user}
           onSuccess={(user) => {
             setIsScreenLocked(false);
+            _clientSessionCache = null;
             if (typeof window !== 'undefined') {
               sessionStorage.removeItem('singularity_locked');
+              window.dispatchEvent(new CustomEvent('singularity-refresh'));
             }
             if (user) {
               setAuthSession(prev => ({ ...prev, isAuthenticated: true, user }));

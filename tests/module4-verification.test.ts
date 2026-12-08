@@ -183,6 +183,12 @@ describe('🎯 Modül 4 Denetim Raporu Bulguları Doğrulama Testleri (TDD Verif
         full_name: 'Admin User'
       });
 
+      mockSelect.mockImplementation(() => ({
+        from: vi.fn(() => ({
+          where: vi.fn().mockResolvedValue([{ id: 'admin-1' }, { id: 'user-spouse' }])
+        }))
+      }));
+
       const capturedRows: any[] = [];
       mockTransaction.mockImplementation(async (cb: any) => {
         const tx = {

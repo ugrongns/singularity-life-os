@@ -105,8 +105,8 @@ export function sanitizeUser(user: any) {
 }
 
 // Paralel composite çağrılarında aynı token için mükerrer DB sorgularını birleştiren kısa ömürlü (2sn) önbellek
-const _authCache = new Map<string, { user: any; expiresAt: number }>();
-const _inFlightAuth = new Map<string, Promise<any>>();
+const _authCache = new Map<string, { user: any; isLocked: boolean; expiresAt: number }>();
+const _inFlightAuth = new Map<string, Promise<{ user: any; isLocked: boolean } | null>>();
 
 export function clearAuthSessionCache(token?: string) {
   if (token) {
@@ -120,9 +120,10 @@ export function clearAuthSessionCache(token?: string) {
 
 /**
  * Sunucu tarafı API rotalarında aktif oturum açan kullanıcıyı döndürür.
- * Varsayılan olarak parola hash/salt/PIN/token gibi gizli alanları ayıklar.
+ * Varsayılan olarak parola hash/salt/PIN/token gibi gizli alanları ayıklar ve
+ * sunucu tarafında kilitlenmiş (`auth_sessions.is_locked = 1`) oturumları reddeder.
  */
-export async function getAuthUser(options?: { includeSecrets?: boolean }) {
+export async function getAuthUser(options?: { includeSecrets?: boolean; allowLocked?: boolean }) {
   try {
     const { cookies } = await import('next/headers');
     const cookieStore = await cookies();
@@ -132,6 +133,7 @@ export async function getAuthUser(options?: { includeSecrets?: boolean }) {
     const nowMs = Date.now();
     const cached = _authCache.get(sessionToken);
     if (cached && cached.expiresAt > nowMs) {
+      if (cached.isLocked && !options?.allowLocked) return null;
       return options?.includeSecrets ? cached.user : sanitizeUser(cached.user);
     }
 
@@ -143,27 +145,45 @@ export async function getAuthUser(options?: { includeSecrets?: boolean }) {
         const { eq, and, gte } = await import('drizzle-orm');
 
         const nowISO = new Date().toISOString();
-        const joined = (await db
-          .select({ user: users })
-          .from(authSessions)
-          .innerJoin(users, eq(authSessions.user_id, users.id))
-          .where(and(eq(authSessions.token, sessionToken), gte(authSessions.expires_at, nowISO)))
-          .limit(1))[0];
+        let joined: { user: any; isLocked?: number | null } | undefined;
+        try {
+          joined = (await db
+            .select({ user: users, isLocked: authSessions.is_locked })
+            .from(authSessions)
+            .innerJoin(users, eq(authSessions.user_id, users.id))
+            .where(and(eq(authSessions.token, sessionToken), gte(authSessions.expires_at, nowISO)))
+            .limit(1))[0];
+        } catch (queryErr: any) {
+          // Canlı veritabanında is_locked kolonu henüz eklenmediyse (42703) kesintisiz fallback yap
+          if (queryErr?.code === '42703' || String(queryErr?.message || '').includes('is_locked')) {
+            joined = (await db
+              .select({ user: users })
+              .from(authSessions)
+              .innerJoin(users, eq(authSessions.user_id, users.id))
+              .where(and(eq(authSessions.token, sessionToken), gte(authSessions.expires_at, nowISO)))
+              .limit(1))[0];
+          } else {
+            throw queryErr;
+          }
+        }
 
         const user = joined?.user;
+        const isLocked = joined?.isLocked === 1;
         if (user) {
-          _authCache.set(sessionToken, { user, expiresAt: Date.now() + 2000 });
+          _authCache.set(sessionToken, { user, isLocked, expiresAt: Date.now() + 2000 });
+          return { user, isLocked };
         }
-        return user || null;
+        return null;
       })().finally(() => {
         _inFlightAuth.delete(sessionToken);
       });
       _inFlightAuth.set(sessionToken, pending);
     }
 
-    const rawUser = await pending;
-    if (!rawUser) return null;
-    return options?.includeSecrets ? rawUser : sanitizeUser(rawUser);
+    const result = await pending;
+    if (!result?.user) return null;
+    if (result.isLocked && !options?.allowLocked) return null;
+    return options?.includeSecrets ? result.user : sanitizeUser(result.user);
   } catch (err) {
     return null;
   }

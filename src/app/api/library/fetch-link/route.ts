@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
-import { isPublicHttpUrl, detectStoreName } from '@/lib/library-link';
+import { isPublicHttpUrl, detectStoreName, safePublicFetch } from '@/lib/library-link';
 
 function decodeHtmlEntities(input: string): string {
   return input
@@ -111,17 +111,24 @@ export async function POST(req: Request) {
     const storeName = detectStoreName(safeUrl.hostname);
 
     try {
-      const response = await fetch(safeUrl.toString(), {
-        method: 'GET',
+      const fetched = await safePublicFetch(safeUrl.toString(), {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'Accept-Language': 'tr-TR,tr;q=0.9,en;q=0.8'
         },
-        signal: AbortSignal.timeout(5000),
-        redirect: 'follow'
+        timeoutMs: 5000,
+        maxRedirects: 5
       });
 
+      if (!fetched) {
+        return NextResponse.json(
+          { success: false, error: 'Geçersiz, özel ağa yönlendiren veya erişilemeyen bağlantı.' },
+          { status: 400 }
+        );
+      }
+
+      const response = fetched.response;
       if (!response.ok) {
         return NextResponse.json({
           success: true,

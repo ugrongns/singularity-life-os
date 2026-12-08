@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
-import { initDatabase } from '@/db';
+import { db, initDatabase } from '@/db';
+import { books } from '@/db/schema';
+import { and, eq, or } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { saveBinaryCoverToDb } from '@/lib/book-cover-store';
 
@@ -49,6 +51,32 @@ export async function POST(req: Request) {
     const effectiveMime = mimeType || (ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg');
     const familyId = user.family_id || `fam-${user.id}`;
 
+    // 3. OWASP BOLA: book_id gönderildiyse kitabın bu kullanıcıya veya ailesine ait olduğunu doğrula
+    if (bookId) {
+      const ownedBook = (
+        await db
+          .select({ id: books.id })
+          .from(books)
+          .where(
+            and(
+              eq(books.id, bookId),
+              or(
+                eq(books.user_id, user.id),
+                and(eq(books.family_id, familyId), eq(books.is_family_shared, 1))
+              )
+            )
+          )
+          .limit(1)
+      )[0];
+
+      if (!ownedBook) {
+        return NextResponse.json(
+          { success: false, error: 'Kitap bulunamadı veya bu kitabın kapağını güncelleme yetkiniz yok.' },
+          { status: 403 }
+        );
+      }
+    }
+
     // Kapak görselini doğrudan book_covers tablosuna kaydet ve kendi iç sunum adresini döndür
     const internalUrl = await saveBinaryCoverToDb({
       bookId,
@@ -67,6 +95,10 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('Upload Cover Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    const msg = error?.message || 'Kapak yüklenirken hata oluştu.';
+    if (msg.startsWith('FORBIDDEN_COVER_OWNER:')) {
+      return NextResponse.json({ success: false, error: msg.replace('FORBIDDEN_COVER_OWNER:', '').trim() }, { status: 403 });
+    }
+    return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

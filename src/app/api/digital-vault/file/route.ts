@@ -3,6 +3,18 @@ import fs from 'fs';
 import path from 'path';
 import { getAuthUser } from '@/lib/auth';
 
+const ALLOWED_VAULT_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp'
+]);
+
+const VAULT_FILE_SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'; sandbox"
+};
+
 export async function GET(req: Request) {
   try {
     const user = await getAuthUser();
@@ -58,9 +70,15 @@ export async function GET(req: Request) {
     // 3. Kalıcı Depolama (Base64 Data URI) Doğrudan Servis
     const docUrl = vaultRecord.document_image_url;
     if (docUrl && docUrl.startsWith('data:')) {
-      const match = docUrl.match(/^data:([^;]+);base64,(.+)$/);
+      const match = docUrl.match(/^data:([^;]+);base64,(.+)$/i);
       if (match) {
-        const mimeType = match[1];
+        const mimeType = match[1].trim().toLowerCase();
+        if (!ALLOWED_VAULT_MIME_TYPES.has(mimeType)) {
+          return NextResponse.json({
+            success: false,
+            error: 'Desteklenmeyen veya güvensiz belge türü.'
+          }, { status: 400 });
+        }
         const fileBuffer = Buffer.from(match[2], 'base64');
         const ext = mimeType === 'application/pdf' ? '.pdf' :
                     mimeType === 'image/png' ? '.png' :
@@ -73,10 +91,12 @@ export async function GET(req: Request) {
           headers: {
             'Content-Type': mimeType,
             'Content-Disposition': `inline; filename="${safeTitle}${ext}"`,
-            'Cache-Control': 'private, max-age=86400'
+            'Cache-Control': 'private, max-age=86400',
+            ...VAULT_FILE_SECURITY_HEADERS
           }
         });
       }
+      return NextResponse.json({ success: false, error: 'Geçersiz belge formatı.' }, { status: 400 });
     }
 
     // 4. Geriye dönük uyumluluk: Sadece yetkili vaultRecord'a bağlı yerel disk dosyasını servis et
@@ -107,7 +127,8 @@ export async function GET(req: Request) {
             headers: {
               'Content-Type': contentType,
               'Content-Disposition': `inline; filename="${sanitizedFilename}"`,
-              'Cache-Control': 'private, max-age=3600'
+              'Cache-Control': 'private, max-age=3600',
+              ...VAULT_FILE_SECURITY_HEADERS
             }
           });
         }

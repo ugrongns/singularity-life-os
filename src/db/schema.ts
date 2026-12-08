@@ -43,6 +43,7 @@ export const authSessions = pgTable('auth_sessions', {
   user_id: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   expires_at: text('expires_at').notNull(),
   device_name: text('device_name').default('web-client'),
+  is_locked: integer('is_locked').notNull().default(0),
   created_at: text('created_at').notNull()
 }, (table) => [
   index('idx_auth_sessions_user_id').on(table.user_id),

@@ -2,6 +2,14 @@ import { NextResponse } from 'next/server';
 import path from 'path';
 import { getAuthUser } from '@/lib/auth';
 
+const ALLOWED_VAULT_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp'
+]);
+const ALLOWED_VAULT_EXTENSIONS = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp']);
+
 export async function POST(req: Request) {
   try {
     const user = await getAuthUser();
@@ -24,17 +32,42 @@ export async function POST(req: Request) {
       }, { status: 400 });
     }
 
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
+    // Dosya uzantısını ve MIME tipini sıkı beyaz liste ile doğrula (Stored XSS koruması)
+    const ext = path.extname(file.name || '').toLowerCase();
+    const rawMime = (file.type || '').split(';')[0].trim().toLowerCase();
+    const normalizedInputMime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
 
-    // Dosya uzantısını ve MIME tipini belirle
-    const ext = path.extname(file.name).toLowerCase();
-    const mimeType = file.type || (
+    if (ext && !ALLOWED_VAULT_EXTENSIONS.has(ext)) {
+      return NextResponse.json({
+        success: false,
+        error: 'Geçersiz dosya uzantısı. Yalnızca PDF, JPG, PNG veya WEBP yükleyebilirsiniz.'
+      }, { status: 400 });
+    }
+
+    if (normalizedInputMime && !ALLOWED_VAULT_MIME_TYPES.has(normalizedInputMime)) {
+      return NextResponse.json({
+        success: false,
+        error: 'Geçersiz dosya türü. Yalnızca PDF, JPG, PNG veya WEBP yükleyebilirsiniz.'
+      }, { status: 400 });
+    }
+
+    const mimeType = normalizedInputMime || (
       ext === '.pdf' ? 'application/pdf' :
       ext === '.png' ? 'image/png' :
       ext === '.webp' ? 'image/webp' :
-      'image/jpeg'
+      (ext === '.jpg' || ext === '.jpeg') ? 'image/jpeg' :
+      ''
     );
+
+    if (!ALLOWED_VAULT_MIME_TYPES.has(mimeType)) {
+      return NextResponse.json({
+        success: false,
+        error: 'Desteklenmeyen dosya türü. Yalnızca PDF, JPG, PNG veya WEBP yükleyebilirsiniz.'
+      }, { status: 400 });
+    }
+
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
 
     // Kalıcı Depolama: Vercel geçici diski yerine Base64 Data URI olarak PostgreSQL'e saklanır
     // Böylece sunucu cold start veya konteyner sıfırlanmalarında veri kaybı %100 önlenir

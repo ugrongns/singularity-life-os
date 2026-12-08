@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { bookCovers } from '@/db/schema';
 import { and, eq } from 'drizzle-orm';
-import { isPublicHttpUrl } from '@/lib/library-link';
+import { isPublicHttpUrl, safePublicFetch } from '@/lib/library-link';
 
 const MAX_COVER_BYTES = 4.5 * 1024 * 1024; // 4.5 MB
 const ALLOWED_IMAGE_PREFIXES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
@@ -38,13 +38,28 @@ export async function saveBinaryCoverToDb(params: {
 
   const existing = (
     await db
-      .select({ id: bookCovers.id, user_id: bookCovers.user_id })
+      .select({
+        id: bookCovers.id,
+        user_id: bookCovers.user_id,
+        family_id: bookCovers.family_id,
+        is_family_shared: bookCovers.is_family_shared
+      })
       .from(bookCovers)
       .where(eq(bookCovers.id, coverId))
       .limit(1)
   )[0];
 
   if (existing) {
+    const isSameOwner = existing.user_id === params.userId;
+    const isSameSharedFamily = Boolean(
+      params.familyId &&
+      existing.family_id === params.familyId &&
+      existing.is_family_shared === 1
+    );
+    if (!isSameOwner && !isSameSharedFamily) {
+      throw new Error('FORBIDDEN_COVER_OWNER: Bu kapak kaydını güncelleme yetkiniz yok.');
+    }
+
     await db
       .update(bookCovers)
       .set({
@@ -133,20 +148,21 @@ export async function persistBookCoverToDb(params: {
     });
   }
 
-  // 3. Dış HTTPS/HTTP bağlantısı ise güvenli şekilde indirip veritabanına içselleştir
+  // 3. Dış HTTPS/HTTP bağlantısı ise SSRF korumalı (DNS + manuel yönlendirme) şekilde indirip veritabanına içselleştir
   if ((trimmed.startsWith('https://') || trimmed.startsWith('http://')) && isPublicHttpUrl(trimmed)) {
     try {
-      const res = await fetch(trimmed, {
+      const fetched = await safePublicFetch(trimmed, {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
         },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(8000)
+        timeoutMs: 8000,
+        maxRedirects: 5
       });
 
-      if (res.ok && isPublicHttpUrl(res.url || trimmed)) {
+      const res = fetched?.response;
+      if (res && res.ok) {
         const rawCt = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
         const isAllowedImage = ALLOWED_IMAGE_PREFIXES.some((p) => rawCt === p);
         if (isAllowedImage) {
@@ -162,7 +178,7 @@ export async function persistBookCoverToDb(params: {
               bookId: params.bookId,
               mimeType: rawCt,
               buffer: buf,
-              sourceUrl: trimmed,
+              sourceUrl: fetched.finalUrl || trimmed,
               userId: params.userId,
               familyId: params.familyId,
               isFamilyShared: params.isFamilyShared

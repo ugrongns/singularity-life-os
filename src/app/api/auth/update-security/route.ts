@@ -4,6 +4,10 @@ import { users, authSessions } from '@/db/schema';
 import { eq, and, ne } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { hashPassword, hashPin, verifyPassword, verifyPin, getAuthUser } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+
+const PIN_CHANGE_MAX = 5;
+const PIN_CHANGE_WINDOW_MS = 15 * 60 * 1000; // 15 dakika
 
 export async function POST(req: Request) {
   try {
@@ -75,6 +79,27 @@ export async function POST(req: Request) {
 
     // 2. 6 HANELİ HIZLI PIN DEĞİŞTİRME
     if (action === 'change_pin') {
+      const ip = getClientIp(req);
+      const { allowed, retryAfterMs } = checkRateLimit(
+        `pin-change:${user.id}:${ip}`,
+        PIN_CHANGE_MAX,
+        PIN_CHANGE_WINDOW_MS
+      );
+      if (!allowed) {
+        const retryAfterSec = Math.ceil(retryAfterMs / 1000);
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Çok fazla PIN değiştirme denemesi yapıldı. Lütfen ${Math.ceil(retryAfterSec / 60)} dakika sonra tekrar deneyin.`,
+            code: 'RATE_LIMITED'
+          },
+          {
+            status: 429,
+            headers: { 'Retry-After': String(retryAfterSec) }
+          }
+        );
+      }
+
       const { current_pin, new_pin, master_password } = body;
 
       if (!new_pin || new_pin.length !== 6 || !/^\d{6}$/.test(new_pin)) {
