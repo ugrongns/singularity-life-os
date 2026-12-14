@@ -1163,16 +1163,19 @@ export default function NotesClient() {
       const key = e.key.toLowerCase();
       if (key === 'b') {
         e.preventDefault();
+        e.stopPropagation();
         handleWrapSelection('**', '**', 'kalın metin');
         return;
       }
       if (key === 'i') {
         e.preventDefault();
+        e.stopPropagation();
         handleWrapSelection('*', '*', 'italik metin');
         return;
       }
       if (key === 'k') {
         e.preventDefault();
+        e.stopPropagation();
         handleWrapSelection('[', '](https://)', 'bağlantı');
         return;
       }

@@ -283,6 +283,15 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
   // Klavye Ergonomisi: Ctrl+K / Cmd+K Komut Paleti, Ctrl+B / Cmd+B Sol Menü & ESC kapatma
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const target = e.target as HTMLElement | null;
+      const isEditableTarget =
+        Boolean(target) &&
+        (target?.tagName === 'INPUT' ||
+          target?.tagName === 'TEXTAREA' ||
+          target?.tagName === 'SELECT' ||
+          target?.isContentEditable);
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsQuickMenuOpen(false);
@@ -291,6 +300,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        if (isEditableTarget) return;
         e.preventDefault();
         toggleSidebar();
         return;
