@@ -1,8 +1,67 @@
 import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
-import { notes, noteFolders, books, tasks, sinkingFunds } from '@/db/schema';
+import { notes, noteFolders, books, tasks, sinkingFunds, readingSessions } from '@/db/schema';
 import { eq, and, or, desc, asc } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
+import { getTodayTurkeyDate, formatTurkishDisplayDate, toTurkeyDay } from '@/lib/date-utils';
+import {
+  parseTagsJson,
+  buildDailyNoteTemplate,
+  buildDailyDigestSection,
+  cleanChecklistTaskTitle,
+  DailyDigestInput
+} from '@/lib/notes-utils';
+
+async function gatherDailyDigestInput(userId: string, familyId: string): Promise<DailyDigestInput> {
+  const todayIso = getTodayTurkeyDate();
+  const displayDate = formatTurkishDisplayDate(todayIso, false);
+
+  const [userTasks, todayReadings] = await Promise.all([
+    db
+      .select({
+        title: tasks.title,
+        status: tasks.status,
+        due_date: tasks.due_date,
+        is_mit: tasks.is_mit,
+        completed_at: tasks.completed_at
+      })
+      .from(tasks)
+      .where(or(eq(tasks.user_id, userId), and(eq(tasks.family_id, familyId), eq(tasks.is_family_shared, 1))))
+      .orderBy(desc(tasks.is_mit), desc(tasks.created_at))
+      .limit(120),
+    db
+      .select({
+        pages_read: readingSessions.pages_read,
+        duration_minutes: readingSessions.duration_minutes
+      })
+      .from(readingSessions)
+      .where(and(eq(readingSessions.user_id, userId), eq(readingSessions.session_date, todayIso)))
+  ]);
+
+  const pendingTasks = userTasks
+    .filter(t => t.status !== 'completed' && (t.due_date === todayIso || t.is_mit === 1))
+    .map(t => ({ title: t.title, isMit: t.is_mit === 1 }));
+
+  const completedTasksToday = userTasks
+    .filter(t => t.status === 'completed' && toTurkeyDay(t.completed_at) === todayIso)
+    .map(t => ({ title: t.title }));
+
+  let pagesReadToday = 0;
+  let readingMinutesToday = 0;
+  for (const r of todayReadings) {
+    pagesReadToday += Number(r.pages_read || 0);
+    readingMinutesToday += Number(r.duration_minutes || 0);
+  }
+
+  return {
+    todayIso,
+    displayDate,
+    pendingTasks,
+    completedTasksToday,
+    readingMinutesToday,
+    pagesReadToday
+  };
+}
 
 function getVisibleNotesCondition(userId: string, familyId: string) {
   return or(
@@ -198,6 +257,75 @@ export async function POST(req: Request) {
       });
     }
 
+    if (action === 'open_or_create_daily_note') {
+      const todayIso = getTodayTurkeyDate();
+      const userNotes = await db
+        .select()
+        .from(notes)
+        .where(and(eq(notes.user_id, user.id), eq(notes.is_archived, 0)))
+        .orderBy(desc(notes.updated_at));
+
+      const existingDaily = userNotes.find(n => {
+        const tags = parseTagsJson(n.tags_json).map(t => t.toLocaleLowerCase('tr-TR'));
+        const hasDailyTag = tags.includes('gunluk') && tags.includes(todayIso);
+        const hasDailyTitle = n.title.includes(todayIso) && n.title.toLocaleLowerCase('tr-TR').includes('günlük');
+        return hasDailyTag || hasDailyTitle;
+      });
+
+      if (existingDaily) {
+        return NextResponse.json({
+          success: true,
+          created: false,
+          id: existingDaily.id,
+          note: existingDaily,
+          message: `📅 Bugünün notu (${todayIso}) açıldı.`
+        });
+      }
+
+      const digestInput = await gatherDailyDigestInput(user.id, familyId);
+      const dailyTemplate = buildDailyNoteTemplate(digestInput);
+      const id = `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+      const newDailyNote = {
+        id,
+        user_id: user.id,
+        family_id: familyId,
+        folder_id: null,
+        title: dailyTemplate.title,
+        content: dailyTemplate.content,
+        tags_json: JSON.stringify(dailyTemplate.tags),
+        is_pinned: 0,
+        is_archived: 0,
+        is_family_shared: 0,
+        linked_book_id: null,
+        linked_task_id: null,
+        linked_sinking_fund_id: null,
+        created_at: now,
+        updated_at: now
+      };
+
+      await db.insert(notes).values(newDailyNote);
+
+      return NextResponse.json({
+        success: true,
+        created: true,
+        id,
+        note: newDailyNote,
+        message: `📅 Bugünün Günlük Notu (${todayIso}) oluşturuldu!`
+      });
+    }
+
+    if (action === 'get_daily_digest') {
+      const digestInput = await gatherDailyDigestInput(user.id, familyId);
+      const markdownSection = buildDailyDigestSection(digestInput);
+      return NextResponse.json({
+        success: true,
+        markdown: markdownSection,
+        todayIso: digestInput.todayIso,
+        message: '🔄 Bugünün özeti nota eklendi.'
+      });
+    }
+
     const noteId = body.id || body.note_id;
     if (!noteId || typeof noteId !== 'string') {
       return NextResponse.json({ success: false, error: 'Not ID gereklidir.' }, { status: 400 });
@@ -260,6 +388,54 @@ export async function POST(req: Request) {
         .where(eq(notes.id, noteId));
 
       return NextResponse.json({ success: true, message: '✅ Not güncellendi.' });
+    }
+
+    if (action === 'promote_checklist_to_task') {
+      const rawTaskTitle = typeof body.task_title === 'string' ? body.task_title : '';
+      const cleanedTitle = cleanChecklistTaskTitle(rawTaskTitle);
+      if (!cleanedTitle) {
+        return NextResponse.json({ success: false, error: 'Göreve dönüştürülecek madde metni boş olamaz.' }, { status: 400 });
+      }
+
+      const isCompleted = Boolean(body.is_completed);
+      const todayIso = getTodayTurkeyDate();
+      const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+      await db.insert(tasks).values({
+        id: taskId,
+        title: cleanedTitle,
+        description: `Notlar & İkinci Beyin notundan oluşturuldu: ${targetNote.title}`,
+        status: isCompleted ? 'completed' : 'pending',
+        priority: 'medium',
+        pillar: 'general',
+        is_mit: 0,
+        due_date: todayIso,
+        recurrence: 'none',
+        recurrence_count: 1,
+        subtasks_json: '[]',
+        is_family_shared: targetNote.is_family_shared === 1 ? 1 : 0,
+        source_module: 'notes',
+        source_ref_id: targetNote.id,
+        completed_at: isCompleted ? now : null,
+        focus_logged_minutes: 0,
+        user_id: user.id,
+        family_id: familyId,
+        created_at: now,
+        updated_at: now
+      });
+
+      if (!targetNote.linked_task_id) {
+        await db
+          .update(notes)
+          .set({ linked_task_id: taskId, updated_at: now })
+          .where(eq(notes.id, noteId));
+      }
+
+      return NextResponse.json({
+        success: true,
+        task: { id: taskId, title: cleanedTitle },
+        message: `✅ "${cleanedTitle}" Görevler modülüne aktarıldı!`
+      });
     }
 
     if (action === 'delete_note') {
