@@ -35,7 +35,8 @@ import {
   RefreshCw,
   GitBranch,
   PlusCircle,
-  ArrowUpRight
+  ArrowUpRight,
+  X
 } from 'lucide-react';
 import { matchesTurkishQuery, toTurkeyDay } from '@/lib/date-utils';
 import {
@@ -158,9 +159,10 @@ export default function NotesClient() {
   const [wikiState, setWikiState] = useState<{ startIndex: number; query: string } | null>(null);
   const [wikiSelectedIndex, setWikiSelectedIndex] = useState(0);
 
-  // Klasör ekleme & toast
+  // Klasör ekleme / silme & toast
   const [newFolderName, setNewFolderName] = useState('');
   const [showFolderForm, setShowFolderForm] = useState(false);
+  const [pendingDeleteFolder, setPendingDeleteFolder] = useState<FolderItem | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -953,6 +955,37 @@ export default function NotesClient() {
     }
   };
 
+  const handleDeleteFolder = async (folder: FolderItem) => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      await flushSave();
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_folder', folder_id: folder.id })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setPendingDeleteFolder(null);
+        if (selectedFolderFilter === folder.id) {
+          setSelectedFolderFilter('all');
+        }
+        if (draftFolderId === folder.id) {
+          setDraftFolderId('');
+        }
+        showToast(json.message || '🗑️ Klasör silindi (notlar korundu).');
+        await fetchNotes();
+      } else {
+        showToast(json?.error || 'Klasör silinemedi.');
+      }
+    } catch {
+      showToast('Bağlantı hatası: Klasör silinemedi.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const restoreCursor = (start: number, end: number = start) => {
     requestAnimationFrame(() => {
       const el = textareaRef.current;
@@ -1482,27 +1515,58 @@ export default function NotesClient() {
           </button>
         ))}
 
-        {folders.map(folder => (
-          <button
-            key={folder.id}
-            type="button"
-            onClick={() => setSelectedFolderFilter(folder.id)}
-            style={{
-              padding: '5px 11px',
-              borderRadius: '999px',
-              fontSize: '11px',
-              fontWeight: 800,
-              border: `1px solid ${selectedFolderFilter === folder.id ? folder.color : 'var(--border)'}`,
-              background: selectedFolderFilter === folder.id ? 'rgba(99, 102, 241, 0.14)' : 'var(--surface-subtle)',
-              color: selectedFolderFilter === folder.id ? folder.color : 'var(--text-main)',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-              cursor: 'pointer'
-            }}
-          >
-            {folder.icon} {folder.name}
-          </button>
-        ))}
+        {folders.map(folder => {
+          const isSelected = selectedFolderFilter === folder.id;
+          return (
+            <div
+              key={folder.id}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                borderRadius: '999px',
+                border: `1px solid ${isSelected ? folder.color : 'var(--border)'}`,
+                background: isSelected ? 'rgba(99, 102, 241, 0.14)' : 'var(--surface-subtle)',
+                flexShrink: 0,
+                overflow: 'hidden'
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedFolderFilter(folder.id)}
+                style={{
+                  padding: '5px 8px 5px 11px',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  border: 'none',
+                  background: 'transparent',
+                  color: isSelected ? folder.color : 'var(--text-main)',
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer'
+                }}
+              >
+                {folder.icon} {folder.name}
+              </button>
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={() => setPendingDeleteFolder(folder)}
+                aria-label={`${folder.name} klasörünü sil`}
+                title={`"${folder.name}" klasörünü sil (notlar korunur)`}
+                style={{
+                  padding: '4px 7px 4px 2px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--text-muted)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  cursor: 'pointer'
+                }}
+              >
+                <X size={12} />
+              </button>
+            </div>
+          );
+        })}
 
         <button
           type="button"
@@ -1526,6 +1590,59 @@ export default function NotesClient() {
           <FolderPlus size={13} /> Klasör
         </button>
       </div>
+
+      {pendingDeleteFolder && (
+        <div
+          role="alertdialog"
+          aria-label="Klasör silme onayı"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+            padding: '8px 12px',
+            borderRadius: '10px',
+            border: '1px solid rgba(220, 38, 38, 0.4)',
+            background: 'rgba(220, 38, 38, 0.08)',
+            fontSize: '12px',
+            color: 'var(--text-main)'
+          }}
+        >
+          <span>
+            🗑️ <strong>{pendingDeleteFolder.name}</strong> klasörü silinsin mi?{' '}
+            <span style={{ color: 'var(--text-muted)' }}>(İçindeki notlar silinmez, klasörsüz olarak korunur.)</span>
+          </span>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={() => void handleDeleteFolder(pendingDeleteFolder)}
+              style={{
+                padding: '5px 11px',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#DC2626',
+                color: '#FFFFFF',
+                fontSize: '11px',
+                fontWeight: 800,
+                cursor: 'pointer'
+              }}
+            >
+              {actionBusy ? 'Siliniyor...' : 'Klasörü Sil'}
+            </button>
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={() => setPendingDeleteFolder(null)}
+              className="btn-subtle"
+              style={{ padding: '5px 10px', fontSize: '11px', fontWeight: 700 }}
+            >
+              İptal
+            </button>
+          </div>
+        </div>
+      )}
 
       {showFolderForm && (
         <form onSubmit={handleCreateFolder} style={{ display: 'flex', gap: '8px', maxWidth: '360px' }}>
