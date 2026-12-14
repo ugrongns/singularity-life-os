@@ -20,11 +20,18 @@ import {
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
+interface HabitOption {
+  id: string;
+  title: string;
+  color?: string;
+}
+
 interface AddTaskModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (msg?: string, data?: any) => void;
   members?: Array<{ id: string; name: string; avatar: string }>;
+  habits?: HabitOption[];
   initialData?: Partial<TaskItem> | null;
 }
 
@@ -33,6 +40,7 @@ export default function AddTaskModal({
   onClose,
   onSuccess,
   members = [],
+  habits: externalHabits,
   initialData = null
 }: AddTaskModalProps) {
   const [title, setTitle] = useState('');
@@ -49,10 +57,15 @@ export default function AddTaskModal({
   const [recurrenceEndDate, setRecurrenceEndDate] = useState('');
   const [isFamilyShared, setIsFamilyShared] = useState(false);
   const [assignedMemberId, setAssignedMemberId] = useState('');
-  
+  const [linkedHabitId, setLinkedHabitId] = useState('');
+  const [fetchedHabits, setFetchedHabits] = useState<HabitOption[]>([]);
+
   // Alt görevler
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
+  const [newSubtaskHabitId, setNewSubtaskHabitId] = useState('');
+
+  const availableHabits = externalHabits ?? fetchedHabits;
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +103,7 @@ export default function AddTaskModal({
         // Yeni görev taslaklarında (ör. rutin somutlaştırma) pasif/silinmiş üye atamasını temizle;
         // mevcut görevi düzenlerken tarihsel atamayı koru ki dropdown gerçek durumu göstersin.
         setAssignedMemberId(!initialData.id && !isActiveMember ? '' : rawMemberId);
+        setLinkedHabitId(initialData.linked_habit_id || '');
         setSubtasks(initialData.subtasks || []);
       } else {
         // Sıfırdan ekleme
@@ -103,12 +117,32 @@ export default function AddTaskModal({
         setRecurrence('none');
         setIsFamilyShared(false);
         setAssignedMemberId('');
+        setLinkedHabitId('');
         setSubtasks([]);
       }
       setNewSubtaskTitle('');
+      setNewSubtaskHabitId('');
       setError(null);
     }
   }, [isOpen, initialData]);
+
+  useEffect(() => {
+    if (!isOpen || externalHabits !== undefined) return;
+    let cancelled = false;
+    fetch('/api/habits')
+      .then((res) => res.json())
+      .then((json) => {
+        if (cancelled || !json?.success) return;
+        const list = (json.data?.habits || [])
+          .filter((h: any) => h.is_archived !== 1)
+          .map((h: any) => ({ id: h.id, title: h.title, color: h.color }));
+        setFetchedHabits(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, externalHabits]);
 
   if (!isOpen) return null;
 
@@ -117,10 +151,24 @@ export default function AddTaskModal({
     const item: Subtask = {
       id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       title: newSubtaskTitle.trim(),
-      is_completed: false
+      is_completed: false,
+      ...(newSubtaskHabitId ? { linked_habit_id: newSubtaskHabitId } : {})
     };
     setSubtasks([...subtasks, item]);
     setNewSubtaskTitle('');
+    setNewSubtaskHabitId('');
+  };
+
+  const handleUpdateSubtaskHabit = (id: string, habitId: string) => {
+    setSubtasks(
+      subtasks.map((s) => {
+        if (s.id !== id) return s;
+        if (!habitId) {
+          return { id: s.id, title: s.title, is_completed: s.is_completed };
+        }
+        return { ...s, linked_habit_id: habitId };
+      })
+    );
   };
 
   const handleRemoveSubtask = (id: string) => {
@@ -138,19 +186,21 @@ export default function AddTaskModal({
     setError(null);
 
     const trimmedDraftSubtask = newSubtaskTitle.trim();
-    const finalSubtasks: Subtask[] = trimmedDraftSubtask
+        const finalSubtasks: Subtask[] = trimmedDraftSubtask
       ? [
           ...subtasks,
           {
             id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
             title: trimmedDraftSubtask,
-            is_completed: false
+            is_completed: false,
+            ...(newSubtaskHabitId ? { linked_habit_id: newSubtaskHabitId } : {})
           }
         ]
       : subtasks;
     if (trimmedDraftSubtask) {
       setSubtasks(finalSubtasks);
       setNewSubtaskTitle('');
+      setNewSubtaskHabitId('');
     }
 
     try {
@@ -170,6 +220,7 @@ export default function AddTaskModal({
         recurrence_limit: recurrence !== 'none' && recurrenceEndMode === 'count' && recurrenceLimit ? Number(recurrenceLimit) : null,
         is_family_shared: isFamilyShared ? 1 : 0,
         assigned_member_id: isFamilyShared && assignedMemberId ? assignedMemberId : null,
+        linked_habit_id: linkedHabitId || null,
         subtasks: finalSubtasks
       };
 
@@ -577,13 +628,15 @@ export default function AddTaskModal({
             {/* Alt Görev Listesi */}
             {subtasks.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
-                {subtasks.map((st, idx) => (
+                {subtasks.map((st) => (
                   <div
                     key={st.id}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      gap: '8px',
+                      flexWrap: 'wrap',
                       padding: '6px 8px',
                       background: 'var(--surface)',
                       border: '1px solid var(--border)',
@@ -591,22 +644,52 @@ export default function AddTaskModal({
                       fontSize: '12px'
                     }}
                   >
-                    <span style={{ color: 'var(--text-main)' }}>• {st.title}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveSubtask(st.id)}
-                      style={{ background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '2px' }}
-                      title="Alt görevi sil"
-                    >
-                      <Trash2 size={13} />
-                    </button>
+                    <span style={{ color: 'var(--text-main)', flex: '1 1 120px' }}>• {st.title}</span>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      {availableHabits.length > 0 && (
+                        <select
+                          aria-label={`${st.title} bağlı alışkanlık`}
+                          value={st.linked_habit_id || ''}
+                          onChange={(e) => handleUpdateSubtaskHabit(st.id, e.target.value)}
+                          style={{
+                            padding: '3px 6px',
+                            borderRadius: '6px',
+                            border: st.linked_habit_id
+                              ? '1px solid rgba(16, 185, 129, 0.45)'
+                              : '1px solid var(--border)',
+                            background: st.linked_habit_id
+                              ? 'rgba(16, 185, 129, 0.1)'
+                              : 'var(--surface-subtle)',
+                            color: st.linked_habit_id ? '#059669' : 'var(--text-muted)',
+                            fontSize: '11px',
+                            fontWeight: st.linked_habit_id ? 700 : 500,
+                            maxWidth: '140px'
+                          }}
+                        >
+                          <option value="">🔁 Alışkanlık yok</option>
+                          {availableHabits.map((h) => (
+                            <option key={h.id} value={h.id}>
+                              🔁 {h.title}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSubtask(st.id)}
+                        style={{ background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '2px' }}
+                        title="Alt görevi sil"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
 
             {/* Yeni Alt Görev Ekleme Kutusu */}
-            <div style={{ display: 'flex', gap: '6px' }}>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               <input
                 type="text"
                 value={newSubtaskTitle}
@@ -617,9 +700,9 @@ export default function AddTaskModal({
                     handleAddSubtask();
                   }
                 }}
-                placeholder="Alt görev ekle (Örn: Belgeleri tara)..."
+                placeholder="Alt görev ekle (Örn: Esneme)..."
                 style={{
-                  flex: 1,
+                  flex: '1 1 150px',
                   padding: '7px 10px',
                   borderRadius: 'var(--radius-sm)',
                   border: '1px solid var(--border)',
@@ -628,6 +711,32 @@ export default function AddTaskModal({
                   fontSize: '12px'
                 }}
               />
+              {availableHabits.length > 0 && (
+                <select
+                  aria-label="Yeni alt görev bağlı alışkanlığı"
+                  value={newSubtaskHabitId}
+                  onChange={(e) => setNewSubtaskHabitId(e.target.value)}
+                  style={{
+                    padding: '6px 8px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: newSubtaskHabitId
+                      ? '1px solid rgba(16, 185, 129, 0.45)'
+                      : '1px solid var(--border)',
+                    background: 'var(--surface)',
+                    color: newSubtaskHabitId ? '#059669' : 'var(--text-muted)',
+                    fontSize: '11px',
+                    fontWeight: newSubtaskHabitId ? 700 : 500,
+                    maxWidth: '145px'
+                  }}
+                >
+                  <option value="">🔁 Alışkanlık bağla</option>
+                  {availableHabits.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      🔁 {h.title}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 type="button"
                 onClick={handleAddSubtask}
@@ -638,6 +747,42 @@ export default function AddTaskModal({
               </button>
             </div>
           </div>
+
+          {/* Ana Görev → Alışkanlık Bağlantısı */}
+          {availableHabits.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label
+                htmlFor="task-linked-habit-select"
+                style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}
+              >
+                🔁 Bağlı Alışkanlık (Ana Görev Tamamlandığında Otomatik İşaretlenir)
+              </label>
+              <select
+                id="task-linked-habit-select"
+                value={linkedHabitId}
+                onChange={(e) => setLinkedHabitId(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '8px 10px',
+                  borderRadius: 'var(--radius-md)',
+                  border: linkedHabitId
+                    ? '1px solid rgba(16, 185, 129, 0.45)'
+                    : '1px solid var(--border)',
+                  background: 'var(--surface-subtle)',
+                  color: 'var(--text-main)',
+                  fontSize: '12px',
+                  fontWeight: linkedHabitId ? 700 : 500
+                }}
+              >
+                <option value="">Bağlı alışkanlık yok (isteğe bağlı)</option>
+                {availableHabits.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    🔁 {h.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Aile Paylaşımı & Atama */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

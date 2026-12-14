@@ -1196,6 +1196,7 @@ async function _runInit(): Promise<void> {
       ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS map_polyline TEXT;
       ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS member_id TEXT;
       ALTER TABLE packaged_food_scans ADD COLUMN IF NOT EXISTS member_id TEXT;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS linked_habit_id TEXT REFERENCES habits(id) ON DELETE SET NULL;
     `;
 
     const createIndexesSQL = `
@@ -1216,6 +1217,7 @@ async function _runInit(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_tasks_family_id ON tasks (family_id);
       CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks (due_date);
       CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks (status);
+      CREATE INDEX IF NOT EXISTS idx_tasks_linked_habit_id ON tasks (linked_habit_id);
       CREATE INDEX IF NOT EXISTS idx_nutrition_meals_user_id ON nutrition_meals (user_id);
       CREATE INDEX IF NOT EXISTS idx_nutrition_meals_family_id ON nutrition_meals (family_id);
       CREATE INDEX IF NOT EXISTS idx_nutrition_meal_items_meal_id ON nutrition_meal_items (meal_id);

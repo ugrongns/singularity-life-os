@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Check, Flame, Archive, Trash2, X, Award, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Plus, Check, Flame, Archive, Trash2, X, Award, Sparkles, Edit2 } from 'lucide-react';
 import { getTodayTurkeyDate, shiftTurkeyDate, formatTurkishDisplayDate } from '@/lib/date-utils';
 import type { HabitItem, HabitLogItem, HabitStats, HabitBadge } from '@/lib/habits-engine';
 import PageLoadingState from '@/components/ui/PageLoadingState';
@@ -46,6 +46,25 @@ export default function HabitsClient({ embedded = false }: HabitsClientProps) {
 
   // Detay Matris Modalı
   const [detailHabit, setDetailHabit] = useState<HabitItem | null>(null);
+  const [confirmDeleteHabitId, setConfirmDeleteHabitId] = useState<string | null>(null);
+  const [deletingHabit, setDeletingHabit] = useState(false);
+  const suppressSelfRefreshRef = useRef(false);
+
+  useEffect(() => {
+    setConfirmDeleteHabitId(null);
+  }, [detailHabit?.id]);
+
+const HABIT_CATEGORY_PRESETS = [
+  'Genel',
+  'Sağlık & Beden',
+  'Kişisel Bakım',
+  'Maneviyat & Zihin',
+  'Öğrenme & Okuma',
+  'Üretkenlik & İş',
+  'Finans',
+  'Aile & Sosyal',
+  'Ev & Yaşam'
+] as const;
 
 const NUMERIC_UNIT_PRESETS = [
   { value: 'kcal', label: 'Kalori (kcal)' },
@@ -59,10 +78,12 @@ const NUMERIC_UNIT_PRESETS = [
   { value: 'kez', label: 'Kez' }
 ] as const;
 
-  // Yeni Alışkanlık Modalı
+  // Yeni / Düzenle Alışkanlık Modalı
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Sağlık & Beden');
+  const [categoryPreset, setCategoryPreset] = useState<string>('Genel');
+  const [customCategory, setCustomCategory] = useState('');
   const [color, setColor] = useState('#10B981');
   const [icon, setIcon] = useState('check');
   const [targetType, setTargetType] = useState<'boolean' | 'numeric' | 'timer'>('boolean');
@@ -101,10 +122,21 @@ const NUMERIC_UNIT_PRESETS = [
 
   useEffect(() => {
     void fetchHabits();
-    const onRefresh = () => void fetchHabits();
+    const onRefresh = () => {
+      if (suppressSelfRefreshRef.current) {
+        suppressSelfRefreshRef.current = false;
+        return;
+      }
+      void fetchHabits();
+    };
     window.addEventListener('singularity-refresh', onRefresh);
     return () => window.removeEventListener('singularity-refresh', onRefresh);
   }, [fetchHabits]);
+
+  const notifyOtherModules = () => {
+    suppressSelfRefreshRef.current = true;
+    window.dispatchEvent(new CustomEvent('singularity-refresh'));
+  };
 
   const getEmoji = (key: string) => HABIT_ICONS.find(i => i.key === key)?.emoji || '✅';
 
@@ -119,6 +151,7 @@ const NUMERIC_UNIT_PRESETS = [
       if (json.success) {
         showToast(json.message);
         await fetchHabits();
+        notifyOtherModules();
       }
     } catch {
       showToast('İşlem sırasında hata oluştu.');
@@ -136,16 +169,80 @@ const NUMERIC_UNIT_PRESETS = [
       if (json.success) {
         showToast(json.message);
         await fetchHabits();
+        notifyOtherModules();
       }
     } catch {
       showToast('Sayaç güncellenemedi.');
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingHabitId(null);
+    setTitle('');
+    setCategoryPreset('Genel');
+    setCustomCategory('');
+    setColor('#10B981');
+    setIcon('check');
+    setTargetType('boolean');
+    setTargetValue('1');
+    setUnitPreset('sayfa');
+    setCustomUnitLabel('');
+    setFrequencyType('daily');
+    setWeeklyTargetCount('3');
+    setSelectedDays([1, 3, 5]);
+    setTimeOfDay('all_day');
+    setLinkedModule('');
+    setIsCreateOpen(true);
+  };
+
+  const openEditModal = (habit: HabitItem) => {
+    setEditingHabitId(habit.id);
+    setTitle(habit.title || '');
+    const existingCat = (habit.category || '').trim() || 'Genel';
+    if ((HABIT_CATEGORY_PRESETS as readonly string[]).includes(existingCat)) {
+      setCategoryPreset(existingCat);
+      setCustomCategory('');
+    } else {
+      setCategoryPreset('__custom__');
+      setCustomCategory(existingCat);
+    }
+    setColor(habit.color || '#10B981');
+    setIcon(habit.icon || 'check');
+    const tType = (['boolean', 'numeric', 'timer'].includes(habit.target_type) ? habit.target_type : 'boolean') as 'boolean' | 'numeric' | 'timer';
+    setTargetType(tType);
+    setTargetValue(String(habit.target_value || 1));
+    const existingUnit = habit.unit_label || 'kez';
+    if (NUMERIC_UNIT_PRESETS.some((u) => u.value === existingUnit)) {
+      setUnitPreset(existingUnit);
+      setCustomUnitLabel('');
+    } else {
+      setUnitPreset('__custom__');
+      setCustomUnitLabel(existingUnit);
+    }
+    const fType = (['daily', 'flexible_weekly', 'specific_days'].includes(habit.frequency_type) ? habit.frequency_type : 'daily') as 'daily' | 'flexible_weekly' | 'specific_days';
+    setFrequencyType(fType);
+    setWeeklyTargetCount(String(habit.weekly_target_count || 3));
+    try {
+      const parsedDays = JSON.parse(habit.frequency_days_json || '[]');
+      setSelectedDays(Array.isArray(parsedDays) && parsedDays.length > 0 ? parsedDays : [1, 3, 5]);
+    } catch {
+      setSelectedDays([1, 3, 5]);
+    }
+    const tod = (['morning', 'afternoon', 'evening', 'all_day'].includes(habit.time_of_day) ? habit.time_of_day : 'all_day') as 'morning' | 'afternoon' | 'evening' | 'all_day';
+    setTimeOfDay(tod);
+    setLinkedModule(habit.linked_module || '');
+    setDetailHabit(null);
+    setIsCreateOpen(true);
+  };
+
+  const handleSaveHabit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || submitting) return;
     setSubmitting(true);
+    const resolvedCategory =
+      categoryPreset === '__custom__'
+        ? customCategory.trim() || 'Genel'
+        : categoryPreset;
     const resolvedUnitLabel =
       targetType === 'timer'
         ? 'dk'
@@ -155,13 +252,15 @@ const NUMERIC_UNIT_PRESETS = [
           : unitPreset
         : 'kez';
     try {
+      const isEditing = Boolean(editingHabitId);
       const res = await fetch('/api/habits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'create',
+          action: isEditing ? 'update' : 'create',
+          ...(isEditing ? { habit_id: editingHabitId } : {}),
           title: title.trim(),
-          category,
+          category: resolvedCategory,
           color,
           icon,
           target_type: targetType,
@@ -177,13 +276,17 @@ const NUMERIC_UNIT_PRESETS = [
       const json = await res.json();
       if (json.success) {
         setIsCreateOpen(false);
+        setEditingHabitId(null);
         setTitle('');
+        setCategoryPreset('Genel');
+        setCustomCategory('');
         setCustomUnitLabel('');
         setLinkedModule('');
         showToast(json.message);
         await fetchHabits();
+        notifyOtherModules();
       } else {
-        showToast(json.error || 'Alışkanlık eklenemedi.');
+        showToast(json.error || (isEditing ? 'Alışkanlık güncellenemedi.' : 'Alışkanlık eklenemedi.'));
       }
     } finally {
       setSubmitting(false);
@@ -203,18 +306,29 @@ const NUMERIC_UNIT_PRESETS = [
     }
   };
 
-  const handleDelete = async (habitId: string, habitTitle: string) => {
-    if (!confirm(`"${habitTitle}" alışkanlığını ve tüm geçmiş kayıtlarını silmek istediğinize emin misiniz?`)) return;
-    const res = await fetch('/api/habits', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'delete', habit_id: habitId })
-    });
-    const json = await res.json();
-    if (json.success) {
-      setDetailHabit(null);
-      showToast(json.message);
-      await fetchHabits();
+  const handleDelete = async (habitId: string) => {
+    if (deletingHabit) return;
+    setDeletingHabit(true);
+    try {
+      const res = await fetch('/api/habits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', habit_id: habitId })
+      });
+      const json = await res.json();
+      if (json.success) {
+        setConfirmDeleteHabitId(null);
+        setDetailHabit(null);
+        showToast(json.message);
+        await fetchHabits();
+        notifyOtherModules();
+      } else {
+        showToast(json.error || 'Alışkanlık silinemedi.');
+      }
+    } catch {
+      showToast('Alışkanlık silinirken hata oluştu.');
+    } finally {
+      setDeletingHabit(false);
     }
   };
 
@@ -286,7 +400,7 @@ const NUMERIC_UNIT_PRESETS = [
 
           <button
             type="button"
-            onClick={() => setIsCreateOpen(true)}
+            onClick={openCreateModal}
             className="btn-primary"
             style={{ padding: '8px 14px', fontSize: '12px', fontWeight: 800, borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
           >
@@ -532,21 +646,52 @@ const NUMERIC_UNIT_PRESETS = [
         })
       )}
 
-      {/* Yeni Alışkanlık Modalı */}
+      {/* Yeni / Düzenle Alışkanlık Modalı */}
       {isCreateOpen && (
         <div className="modal-overlay" onClick={() => setIsCreateOpen(false)} style={{ zIndex: 1100 }}>
           <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px', width: '100%', padding: '20px', maxHeight: '90dvh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>🔁 Yeni Alışkanlık Oluştur</h3>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>
+                {editingHabitId ? '✏️ Alışkanlığı Düzenle' : '🔁 Yeni Alışkanlık Oluştur'}
+              </h3>
               <button type="button" onClick={() => setIsCreateOpen(false)} className="modal-close-btn" aria-label="Kapat">
                 <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form onSubmit={handleSaveHabit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Alışkanlık Adı *</label>
-                <input type="text" required value={title} onChange={e => setTitle(e.target.value)} placeholder="Örn. Haftada 3 Gün Spor, 20 dk İngilizce" className="input" style={{ width: '100%' }} />
+                <label htmlFor="habit-title-input" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Alışkanlık Adı *</label>
+                <input id="habit-title-input" type="text" required value={title} onChange={e => setTitle(e.target.value)} placeholder="Örn. Haftada 3 Gün Spor, 20 dk İngilizce" className="input" style={{ width: '100%' }} />
+              </div>
+
+              <div>
+                <label htmlFor="habit-category-select" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Kategori / Alan</label>
+                <select
+                  id="habit-category-select"
+                  value={categoryPreset}
+                  onChange={e => setCategoryPreset(e.target.value)}
+                  className="input"
+                  style={{ width: '100%' }}
+                >
+                  {HABIT_CATEGORY_PRESETS.map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                  <option value="__custom__">Diğer (Özel)...</option>
+                </select>
+                {categoryPreset === '__custom__' && (
+                  <input
+                    id="habit-custom-category-input"
+                    type="text"
+                    required
+                    maxLength={40}
+                    value={customCategory}
+                    onChange={e => setCustomCategory(e.target.value)}
+                    placeholder="Örn. İbadet, Dil Pratiği, Hobi"
+                    className="input"
+                    style={{ width: '100%', marginTop: '6px' }}
+                  />
+                )}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
@@ -726,7 +871,11 @@ const NUMERIC_UNIT_PRESETS = [
               </div>
 
               <button type="submit" disabled={submitting} className="btn-primary" style={{ padding: '10px', fontWeight: 800 }}>
-                {submitting ? 'Kaydediliyor...' : 'Alışkanlığı Oluştur'}
+                {submitting
+                  ? 'Kaydediliyor...'
+                  : editingHabitId
+                    ? 'Değişiklikleri Kaydet'
+                    : 'Alışkanlığı Oluştur'}
               </button>
             </form>
           </div>
@@ -779,37 +928,99 @@ const NUMERIC_UNIT_PRESETS = [
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '14px', borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
-              <button
-                type="button"
-                onClick={async () => {
-                  await handleArchive(detailHabit.id);
-                  setDetailHabit(null);
-                }}
-                className="btn-subtle"
-                style={{ padding: '7px 12px', fontSize: '12px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-              >
-                <Archive size={14} /> {detailHabit.is_archived === 1 ? 'Arşivden Çıkar' : 'Arşivle'}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDelete(detailHabit.id, detailHabit.title)}
-                style={{
-                  padding: '7px 12px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  borderRadius: '8px',
-                  border: '1px solid rgba(239, 68, 68, 0.35)',
-                  background: 'rgba(239, 68, 68, 0.08)',
-                  color: '#DC2626',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px'
-                }}
-              >
-                <Trash2 size={14} /> Sil
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '14px', borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
+              {confirmDeleteHabitId === detailHabit.id ? (
+                <div
+                  role="alertdialog"
+                  aria-label="Alışkanlık silme onayı"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                    width: '100%',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(239, 68, 68, 0.35)',
+                    background: 'rgba(239, 68, 68, 0.08)'
+                  }}
+                >
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#DC2626' }}>
+                    &ldquo;{detailHabit.title}&rdquo; ve tüm geçmişi kalıcı silinsin mi?
+                  </span>
+                  <div style={{ display: 'inline-flex', gap: '6px' }}>
+                    <button
+                      type="button"
+                      disabled={deletingHabit}
+                      onClick={() => setConfirmDeleteHabitId(null)}
+                      className="btn-subtle"
+                      style={{ padding: '6px 10px', fontSize: '12px', fontWeight: 700 }}
+                    >
+                      Vazgeç
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingHabit}
+                      onClick={() => void handleDelete(detailHabit.id)}
+                      style={{
+                        padding: '6px 12px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        borderRadius: '8px',
+                        border: 'none',
+                        background: '#DC2626',
+                        color: '#FFFFFF',
+                        cursor: deletingHabit ? 'wait' : 'pointer'
+                      }}
+                    >
+                      {deletingHabit ? 'Siliniyor...' : 'Evet, Kalıcı Sil'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(detailHabit)}
+                    className="btn-subtle"
+                    style={{ padding: '7px 12px', fontSize: '12px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                  >
+                    <Edit2 size={14} /> Düzenle
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleArchive(detailHabit.id);
+                      setConfirmDeleteHabitId(null);
+                      setDetailHabit(null);
+                    }}
+                    className="btn-subtle"
+                    style={{ padding: '7px 12px', fontSize: '12px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                  >
+                    <Archive size={14} /> {detailHabit.is_archived === 1 ? 'Arşivden Çıkar' : 'Arşivle'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteHabitId(detailHabit.id)}
+                    style={{
+                      padding: '7px 12px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      borderRadius: '8px',
+                      border: '1px solid rgba(239, 68, 68, 0.35)',
+                      background: 'rgba(239, 68, 68, 0.08)',
+                      color: '#DC2626',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px'
+                    }}
+                  >
+                    <Trash2 size={14} /> Sil
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

@@ -1,6 +1,6 @@
 # Singularity Life OS — Canlı Proje Durumu (`PROJECT_STATE.md`)
 
-> **Son Güncelleme:** 2026-12-08  
+> **Son Güncelleme:** 2026-12-14  
 > **Aktif Dal:** `main` (Özelleştirilebilir Ana Sayfa Bento Kokpiti + Birleşik 10 Çekirdek Modül)  
 > **Canlı Ortam:** Vercel (`https://singularity-life-os.vercel.app`) + Supabase PostgreSQL (`eu-central-1`)
 
@@ -11,15 +11,19 @@
 - **Veritabanı Şeması:** `src/db/schema.ts` içinde **55 tablo** tanımlı (`sinking_funds`, `habits`, `habit_logs`, `notes`, `note_folders`, `book_bookmarks`, `book_covers`, `workout_routines`, `time_blocks`, `okr_objectives`, `okr_key_results`, `okr_check_ins` ile `packaged_food_scans` ve `workout_sessions` `member_id` kolonlarıyla genişletildi).
 - **Aktif Sayfa Modülleri (`src/app/` — Sol Menüde 10 Çekirdek Modül, Tüm Eski Rotalar Geriye Dönük Uyumlu):**
   - `/` (Ana Akış & Özet), `/tasks` (Birleşik Planlama & İcra: Görevler/MIT/Kanban/Periyodik İşler, Zaman Bloklama & Alışkanlıklar — `/calendar` ve `/habits` geriye dönük uyumlu), `/health` (Birleşik Sağlık & Yaşam: Beslenme, Oruç, Rutin/Takviye, Uyku, Antrenman & Akıllı Tartı — `/wellness` ve `/boost` geriye dönük uyumlu), `/library` (Kütüphane, Canlı Kronometre, Yer İmleri, Goodreads CSV & Alıntılar), `/notes` (Notlar & İkinci Beyin), `/budget` (Bütçe, Birikim Hedefleri, Banka CSV, Kredi İtfa & Borç Simülatörü), `/vehicles` (Araç & Ev), `/shopping` (Alışveriş Listesi), `/vault` (Dijital Kasa), `/analytics` (Birleşik Vizyon & Analitik: 5x20 Holistik Skor, FIRE, Yaşam Takvimi & OKR Hedefleri — `/okr` geriye dönük uyumlu), `/settings`, `/welcome`, `/auth`.
-- **Doğrulama Durumu (`2026-12-08` itibarıyla):**
+- **Doğrulama Durumu (`2026-12-14` itibarıyla):**
   - `npm run typecheck` (`tsc --noEmit`): Geçiyor (`exit 0`).
   - `npm run lint` (`eslint .` — `eslint.config.mjs`): Sıfır hata (`exit 0`, düzenlenen dosyalarda 0 yeni uyarı).
-  - `npm run test` (`vitest run`): Çalışma ağacında `40` dosya / `513` test geçiyor (`exit 0`).
+  - `npm run test` (`vitest run`): Çalışma ağacında `43` dosya / `528` test geçiyor (`exit 0`).
   - `npm run verify` / `npm run verify:full` (`next build` dahil): Geçiyor (`exit 0`).
 
 ---
 
 ## 2. Son Tamamlanan İşler
+- **[2026-12-14]** **Görev ↔ Alışkanlık Çift Yönlü Bağlantısı, Alışkanlık Kategorileri, INP Düzeltmesi & Antrenman Modalı İyileştirmeleri (`src/lib/task-habit-sync.ts`, `tests/task-habit-linking.test.ts`, `tests/home-workout-modal.test.ts`):**
+  - *Görev & Alt Görev ↔ Alışkanlık Senkronu:* `tasks.linked_habit_id` kolonu (canlı Supabase migration + Drizzle) ve `Subtask.linked_habit_id` ile hem ana görev hem alt görevler alışkanlıklara bağlanabilir hale getirildi. Görev/alt görev/odak tamamlandığında bugünün (`Europe/Istanbul`) `habit_logs` ve `time_blocks` kayıtları güncellenir; alışkanlık sekmesinden bugünkü alışkanlık işaretlendiğinde bağlı alt görev/görevler (ve sonraki rutin) çift yönlü senkronlanır. `AddTaskModal`, `TasksClient` (`🔁` rozetleri) ve sekmeler arası `singularity-refresh` senkronu eklendi.
+  - *Alışkanlık Kategori Seçici, Düzenleme & INP (1.387 ms) Çözümü:* `HabitsClient` oluşturma/düzenleme modalına hazır + özel kategori seçici eklendi (varsayılan `"Genel"`), detay modalına `Düzenle` akışı bağlandı ve UI thread bloklayan `window.confirm()` kaldırılıp satır içi React silme onayına geçirildi.
+  - *Antrenman Modalı (`HomeWorkoutModal`):* Mobil alt sayfada spor tipi seçicisinin dikey sıkışması giderildi, dengeli metrik ızgarası, akıllı başlık koruma, bisiklet/pace uyumu, görünür OCR ek telemetri şeridi ve satır içi `role="alert"` hata gösterimi tamamlandı (`43` test dosyası / `528` test, `npm run verify:full` sıfır hata).
 - **[2026-12-08]** **2. Kısım Güvenlik Denetimi & Sertleştirme Düzeltmeleri (`tests/security-hardening-audit.test.ts`, `tests/session-lock-and-rls.test.ts`):**
   - *Backup Restore Sahiplik İzolasyonu:* `api/backup/route.ts` (`restore`) ve `src/lib/backup-tables.ts` (`CHILD_TABLE_PARENT_REFS`) içinde `users` aile üyeliği kontrolü, `families.id/created_by_user_id` zorlaması ve 12 alt tabloda ebeveyn sahiplik doğrulaması eklendi.
   - *Stored XSS & BOLA & SSRF Korumaları:* `api/digital-vault/*` (upload/POST/PUT/file) için sıkı MIME beyaz listesi (`pdf/jpeg/png/webp`) + `nosniff` + `CSP: default-src 'none'; sandbox`, `api/library/cover` SVG engeli, `api/library/upload-cover` & `book-cover-store.ts` kitap/kapak sahiplik kontrolü ve `library-link.ts` (`dns.lookup` IPv4/IPv6/CGNAT/mapped-IPv6 + `redirect: 'manual'` `safePublicFetch`) tamamlandı.

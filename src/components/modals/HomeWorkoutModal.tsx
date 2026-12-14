@@ -36,6 +36,18 @@ const SPORTS: { type: SportType; label: string; icon: string }[] = [
   { type: 'hiit', label: 'Kardiyo / Diğer', icon: '⚡' },
 ];
 
+const DEFAULT_SPORT_TITLES: Record<SportType, string> = {
+  cycling: 'Bisiklet Sürüşü',
+  running: 'Koşu Antrenmanı',
+  walking: 'Açık Hava Yürüyüşü',
+  swimming: 'Havuzda Yüzme',
+  strength: 'Evde Kuvvet Antrenmanı',
+  hiit: 'Kardiyo / HIIT',
+  other: 'Antrenman',
+};
+
+const DEFAULT_SPORT_TITLE_SET = new Set(Object.values(DEFAULT_SPORT_TITLES));
+
 const PRESET_EXERCISES = [
   { name: 'Incline Dumbbell Bench Press', category: 'gogus', equipment: 'bench', icon: '🛋️' },
   { name: 'Flat Dumbbell Bench Press', category: 'gogus', equipment: 'bench', icon: '🛋️' },
@@ -54,7 +66,7 @@ const PRESET_EXERCISES = [
 
 export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess }: HomeWorkoutModalProps) {
   const [sportType, setSportType] = useState<SportType>('cycling');
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(DEFAULT_SPORT_TITLES.cycling);
   const [workoutDate, setWorkoutDate] = useState(() => getTodayTurkeyDate());
   const [durationInput, setDurationInput] = useState('');
   const [distanceKm, setDistanceKm] = useState('');
@@ -86,6 +98,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
   const [submitting, setSubmitting] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -144,7 +157,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
 
   const resetForm = () => {
     setSportType('cycling');
-    setTitle('');
+    setTitle(DEFAULT_SPORT_TITLES.cycling);
     setWorkoutDate(getTodayTurkeyDate());
     setDurationInput('');
     setDistanceKm('');
@@ -169,6 +182,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
     setRunningDynamics(null);
     setNotes('');
     setScanMessage(null);
+    setErrorMessage(null);
     setExerciseEntries([]);
     setRestSeconds(null);
   };
@@ -191,16 +205,18 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
 
   const handleSportChange = (type: SportType) => {
     setSportType(type);
-    const titles: Record<SportType, string> = {
-      cycling: 'Bisiklet Sürüşü',
-      running: 'Koşu Antrenmanı',
-      walking: 'Açık Hava Yürüyüşü',
-      swimming: 'Havuzda Yüzme',
-      strength: 'Evde Kuvvet Antrenmanı',
-      hiit: 'Kardiyo / HIIT',
-      other: 'Antrenman'
-    };
-    setTitle(titles[type] || 'Antrenman');
+    setErrorMessage(null);
+    // Kullanıcının özel yazdığı veya OCR'dan gelen başlığı ezme; yalnızca boş veya varsayılan başlıksa güncelle
+    setTitle((prev) => {
+      const trimmed = prev.trim();
+      if (!trimmed || DEFAULT_SPORT_TITLE_SET.has(trimmed)) {
+        return DEFAULT_SPORT_TITLES[type] || 'Antrenman';
+      }
+      return prev;
+    });
+    if (type === 'strength' && !durationInput.trim()) {
+      setDurationInput('45:00');
+    }
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -209,6 +225,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
 
     setScanning(true);
     setScanMessage(null);
+    setErrorMessage(null);
 
     const formData = new FormData();
     for (let i = 0; i < files.length; i++) {
@@ -261,11 +278,11 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
 
         setScanMessage(`✨ ${d.device_source || 'Akıllı Saat'} ekran görüntüsü başarıyla ayrıştırıldı ve forma aktarıldı!`);
       } else {
-        alert(json.error || 'Görsel analiz edilemedi.');
+        setErrorMessage(json.error || 'Görsel analiz edilemedi.');
       }
     } catch (err) {
       console.error(err);
-      alert('Görsel yükleme ve analiz hatası.');
+      setErrorMessage('Görsel yükleme ve analiz hatası.');
     } finally {
       setScanning(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -276,8 +293,13 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
+    if (!title.trim()) {
+      setErrorMessage('Lütfen bir antrenman başlığı girin.');
+      return;
+    }
     if (sportType === 'strength' && exerciseEntries.length === 0) {
-      alert('Lütfen en az bir egzersiz ekleyin.');
+      setErrorMessage('Lütfen en az bir egzersiz ekleyin.');
       return;
     }
 
@@ -375,10 +397,10 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
         resetForm();
         onClose();
       } else {
-        alert(json.error || 'Kayıt başarısız.');
+        setErrorMessage(json.error || 'Kayıt başarısız.');
       }
     } catch {
-      alert('Kayıt hatası.');
+      setErrorMessage('Kayıt sırasında bağlantı hatası oluştu.');
     } finally {
       setSubmitting(false);
     }
@@ -394,27 +416,22 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
         <div className="sheet-handle"></div>
 
         {/* Modal Başlık Satırı */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexShrink: 0 }}>
           <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>🏅</span> Antrenman Kaydet & Tara
+            <span>🏅</span> Antrenman Kaydet &amp; Tara
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '20px',
-              cursor: 'pointer',
-              color: 'var(--text-muted)'
-            }}
+            className="modal-close-btn"
+            aria-label="Kapat"
           >
             ✕
           </button>
         </div>
 
         {/* AI OCR Hızlı Tarama Butonu */}
-        <div style={{ marginBottom: '14px' }}>
+        <div style={{ marginBottom: '12px', flexShrink: 0 }}>
           <input
             type="file"
             ref={fileInputRef}
@@ -457,28 +474,74 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
               {scanMessage}
             </div>
           )}
+
+          {errorMessage && (
+            <div
+              role="alert"
+              style={{
+                marginTop: '8px',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: 'var(--rose-bg)',
+                border: '1px solid var(--rose)',
+                color: 'var(--rose)',
+                fontSize: '12px',
+                fontWeight: 700,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px'
+              }}
+            >
+              <span>⚠️ {errorMessage}</span>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                aria-label="Hata mesajını kapat"
+                style={{ background: 'none', border: 'none', color: 'var(--rose)', fontWeight: 800, cursor: 'pointer', padding: '2px 4px' }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Spor Türü Tab Bar */}
-        <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '10px', marginBottom: '8px' }}>
+        <div
+          className="no-scrollbar"
+          role="tablist"
+          aria-label="Spor türü seçimi"
+          style={{
+            display: 'flex',
+            gap: '6px',
+            overflowX: 'auto',
+            paddingBottom: '4px',
+            marginBottom: '12px',
+            flexShrink: 0
+          }}
+        >
           {SPORTS.map(s => {
             const isActive = sportType === s.type;
             return (
               <button
                 key={s.type}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => handleSportChange(s.type)}
                 style={{
-                  padding: '7px 12px',
+                  padding: '8px 13px',
+                  minHeight: '36px',
                   borderRadius: '20px',
                   fontSize: '12px',
                   fontWeight: isActive ? 800 : 600,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
+                  flexShrink: 0,
                   border: isActive ? '1px solid var(--primary)' : '1px solid var(--border)',
                   background: isActive ? 'var(--indigo-bg)' : 'var(--surface-subtle)',
                   color: isActive ? 'var(--primary)' : 'var(--text-main)',
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px'
                 }}
@@ -490,49 +553,62 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
           })}
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', flexShrink: 0 }}>
           {/* Antrenman Adı & Tarih */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
             <div>
-              <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Antrenman Başlığı:</label>
+              <label htmlFor="workout-title-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                Antrenman Başlığı:
+              </label>
               <input
+                id="workout-title-input"
                 type="text"
                 value={title}
                 onChange={e => setTitle(e.target.value)}
+                placeholder={DEFAULT_SPORT_TITLES[sportType] || 'Antrenman başlığı'}
+                className="input"
                 required
-                style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontSize: '13px', fontWeight: 700, border: '1px solid var(--border)', borderRadius: '8px', marginTop: '2px', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
+                style={{ width: '100%', fontWeight: 700 }}
               />
             </div>
             <div>
-              <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Tarih:</label>
+              <label htmlFor="workout-date-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                Tarih:
+              </label>
               <input
+                id="workout-date-input"
                 type="date"
                 value={workoutDate}
                 onChange={e => setWorkoutDate(e.target.value)}
+                className="input"
                 required
-                style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '8px', marginTop: '2px', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
+                style={{ width: '100%' }}
               />
             </div>
           </div>
 
           {/* Dinamik Metrik Alanları (Kardiyo / Bisiklet / Koşu / Yürüyüş / Yüzme) */}
           {sportType !== 'strength' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', padding: '12px', borderRadius: '10px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', padding: '12px', borderRadius: '12px' }}>
               <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Performans & Telemetri Metrikleri
+                Performans &amp; Telemetri Metrikleri
               </div>
 
-              {/* Süre, Mesafe, Kalori */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
+              {/* Tekil Dengeli Responsive Grid (Yetim kutu oluşmaz) */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px' }}>
                 <div>
-                  <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>⏱️ Süre (Örn: 46:24):</label>
+                  <label htmlFor="workout-duration-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                    ⏱️ Süre (Örn: 46:24):
+                  </label>
                   <input
+                    id="workout-duration-input"
                     type="text"
                     value={durationInput}
                     onChange={e => setDurationInput(e.target.value)}
                     placeholder="46:24"
+                    className="input"
                     required
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', fontWeight: 800, border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                    style={{ width: '100%', fontWeight: 800, background: 'var(--surface)' }}
                   />
                   {durationInput && (
                     <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -555,18 +631,21 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
                     </div>
                   )}
                 </div>
+
                 <div>
-                  <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>
+                  <label htmlFor="workout-distance-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
                     {sportType === 'swimming' ? '🏊 Mesafe (Metre):' : '📍 Mesafe (Km):'}
                   </label>
                   <input
+                    id="workout-distance-input"
                     type="number"
                     inputMode="decimal"
                     step={sportType === 'swimming' ? '1' : '0.01'}
                     value={distanceKm}
                     onChange={e => setDistanceKm(e.target.value)}
                     placeholder={sportType === 'swimming' ? '425' : '9.70'}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', fontWeight: 800, border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--emerald)' }}
+                    className="input"
+                    style={{ width: '100%', fontWeight: 800, background: 'var(--surface)', color: 'var(--emerald)' }}
                   />
                   {distanceKm && (
                     <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -582,165 +661,344 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
                     </div>
                   )}
                 </div>
+
                 <div>
-                  <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>🔥 Kalori (kcal):</label>
+                  <label htmlFor="workout-calories-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                    🔥 Kalori (kcal):
+                  </label>
                   <input
+                    id="workout-calories-input"
                     type="number"
                     inputMode="numeric"
                     value={calories}
                     onChange={e => setCalories(e.target.value)}
                     placeholder="350"
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', fontWeight: 800, border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--rose)' }}
+                    className="input"
+                    style={{ width: '100%', fontWeight: 800, background: 'var(--surface)', color: 'var(--rose)' }}
                   />
                 </div>
-              </div>
 
-              {/* Hız, Pace, Nabız */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
                 <div>
-                  <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>⚡ Ort. Hız (km/sa):</label>
+                  <label htmlFor="workout-avgspeed-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                    ⚡ Ort. Hız (km/sa):
+                  </label>
                   <input
+                    id="workout-avgspeed-input"
                     type="number"
                     inputMode="decimal"
                     step="0.1"
                     value={avgSpeedKmh}
                     onChange={e => setAvgSpeedKmh(e.target.value)}
                     placeholder="15.2"
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                    className="input"
+                    style={{ width: '100%', background: 'var(--surface)' }}
                   />
                 </div>
+
+                {sportType === 'cycling' && (
+                  <div>
+                    <label htmlFor="workout-maxspeed-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                      🚀 Maks. Hız (km/sa):
+                    </label>
+                    <input
+                      id="workout-maxspeed-input"
+                      type="number"
+                      inputMode="decimal"
+                      step="0.1"
+                      value={maxSpeedKmh}
+                      onChange={e => setMaxSpeedKmh(e.target.value)}
+                      placeholder="38.5"
+                      className="input"
+                      style={{ width: '100%', background: 'var(--surface)' }}
+                    />
+                  </div>
+                )}
+
+                {(sportType === 'running' || sportType === 'walking' || sportType === 'swimming') && (
+                  <div>
+                    <label htmlFor="workout-pace-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                      {sportType === 'swimming' ? '⏱️ Pace (/100m):' : '⏱️ Pace (/km):'}
+                    </label>
+                    <input
+                      id="workout-pace-input"
+                      type="text"
+                      value={avgPace}
+                      onChange={e => setAvgPace(e.target.value)}
+                      placeholder={sportType === 'swimming' ? "05'13\" /100 m" : "04'30\" /km"}
+                      className="input"
+                      style={{ width: '100%', background: 'var(--surface)' }}
+                    />
+                  </div>
+                )}
+
                 <div>
-                  <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>
-                    {sportType === 'swimming' ? '⏱️ Pace (/100m):' : '⏱️ Pace (/km):'}
+                  <label htmlFor="workout-avghr-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                    ❤️ Ort. Nabız (BPM):
                   </label>
                   <input
-                    type="text"
-                    value={avgPace}
-                    onChange={e => setAvgPace(e.target.value)}
-                    placeholder={sportType === 'swimming' ? "05'13\" /100 m" : "04'30\" /km"}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>❤️ Ort. Nabız (BPM):</label>
-                  <input
+                    id="workout-avghr-input"
                     type="number"
                     inputMode="numeric"
                     value={avgHeartRate}
                     onChange={e => setAvgHeartRate(e.target.value)}
                     placeholder="128"
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                    className="input"
+                    style={{ width: '100%', background: 'var(--surface)' }}
                   />
                 </div>
-              </div>
 
-              {/* Yüzmeye Özel Alanlar */}
-              {sportType === 'swimming' && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', borderTop: '1px dashed var(--border)', paddingTop: '8px' }}>
-                  <div>
-                    <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Havuz Boyu:</label>
-                    <select
-                      value={swimPoolLengthM}
-                      onChange={e => setSwimPoolLengthM(e.target.value)}
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
-                    >
-                      <option value="25">25 Metre</option>
-                      <option value="50">50 Metre</option>
-                      <option value="0">Açık Su</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Toplam Tur:</label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={swimTotalLengths}
-                      onChange={e => setSwimTotalLengths(e.target.value)}
-                      placeholder="17"
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Toplam Kulaç:</label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={swimStrokeCount}
-                      onChange={e => setSwimStrokeCount(e.target.value)}
-                      placeholder="464"
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>SWOLF Skoru:</label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={swimAvgSwolf}
-                      onChange={e => setSwimAvgSwolf(e.target.value)}
-                      placeholder="105"
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
-                    />
-                  </div>
+                <div>
+                  <label htmlFor="workout-maxhr-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                    💓 Maks. Nabız (BPM):
+                  </label>
+                  <input
+                    id="workout-maxhr-input"
+                    type="number"
+                    inputMode="numeric"
+                    value={maxHeartRate}
+                    onChange={e => setMaxHeartRate(e.target.value)}
+                    placeholder="168"
+                    className="input"
+                    style={{ width: '100%', background: 'var(--surface)' }}
+                  />
                 </div>
-              )}
 
-              {/* Koşu & Yürüyüşe Özel Alanlar (Adım, Ter Kaybı, VO2 Max) */}
-              {(sportType === 'running' || sportType === 'walking' || sportType === 'cycling') && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', borderTop: '1px dashed var(--border)', paddingTop: '8px' }}>
-                  {(sportType === 'running' || sportType === 'walking') && (
+                {sportType === 'swimming' && (
+                  <>
                     <div>
-                      <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>👟 Adım Sayısı:</label>
+                      <label htmlFor="workout-pool-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                        Havuz Boyu:
+                      </label>
+                      <select
+                        id="workout-pool-input"
+                        value={swimPoolLengthM}
+                        onChange={e => setSwimPoolLengthM(e.target.value)}
+                        className="input"
+                        style={{ width: '100%', background: 'var(--surface)' }}
+                      >
+                        <option value="25">25 Metre</option>
+                        <option value="50">50 Metre</option>
+                        <option value="0">Açık Su</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="workout-lengths-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                        Toplam Tur:
+                      </label>
                       <input
+                        id="workout-lengths-input"
                         type="number"
                         inputMode="numeric"
-                        value={stepCount}
-                        onChange={e => setStepCount(e.target.value)}
-                        placeholder="6476"
-                        style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                        value={swimTotalLengths}
+                        onChange={e => setSwimTotalLengths(e.target.value)}
+                        placeholder="17"
+                        className="input"
+                        style={{ width: '100%', background: 'var(--surface)' }}
                       />
                     </div>
-                  )}
+                    <div>
+                      <label htmlFor="workout-strokes-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                        Toplam Kulaç:
+                      </label>
+                      <input
+                        id="workout-strokes-input"
+                        type="number"
+                        inputMode="numeric"
+                        value={swimStrokeCount}
+                        onChange={e => setSwimStrokeCount(e.target.value)}
+                        placeholder="464"
+                        className="input"
+                        style={{ width: '100%', background: 'var(--surface)' }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="workout-swolf-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                        SWOLF Skoru:
+                      </label>
+                      <input
+                        id="workout-swolf-input"
+                        type="number"
+                        inputMode="numeric"
+                        value={swimAvgSwolf}
+                        onChange={e => setSwimAvgSwolf(e.target.value)}
+                        placeholder="105"
+                        className="input"
+                        style={{ width: '100%', background: 'var(--surface)' }}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {(sportType === 'running' || sportType === 'walking') && (
                   <div>
-                    <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>🫁 VO2 Max:</label>
+                    <label htmlFor="workout-steps-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                      👟 Adım Sayısı:
+                    </label>
                     <input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.1"
-                      value={vo2Max}
-                      onChange={e => setVo2Max(e.target.value)}
-                      placeholder="39.6"
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>💧 Ter Kaybı (ml):</label>
-                    <input
+                      id="workout-steps-input"
                       type="number"
                       inputMode="numeric"
-                      value={sweatLossMl}
-                      onChange={e => setSweatLossMl(e.target.value)}
-                      placeholder="244"
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                      value={stepCount}
+                      onChange={e => setStepCount(e.target.value)}
+                      placeholder="6476"
+                      className="input"
+                      style={{ width: '100%', background: 'var(--surface)' }}
                     />
                   </div>
-                  <div>
-                    <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>⛰️ Tırmanış (m):</label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={elevationGainM}
-                      onChange={e => setElevationGainM(e.target.value)}
-                      placeholder="340"
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
-                    />
-                  </div>
+                )}
+
+                {(sportType === 'running' || sportType === 'walking' || sportType === 'cycling') && (
+                  <>
+                    <div>
+                      <label htmlFor="workout-cadence-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                        {sportType === 'cycling' ? '⚙️ Kadans (RPM):' : '🦶 Kadans (SPM):'}
+                      </label>
+                      <input
+                        id="workout-cadence-input"
+                        type="number"
+                        inputMode="numeric"
+                        value={cadenceSpm}
+                        onChange={e => setCadenceSpm(e.target.value)}
+                        placeholder={sportType === 'cycling' ? '82' : '168'}
+                        className="input"
+                        style={{ width: '100%', background: 'var(--surface)' }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="workout-vo2-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                        🫁 VO2 Max:
+                      </label>
+                      <input
+                        id="workout-vo2-input"
+                        type="number"
+                        inputMode="decimal"
+                        step="0.1"
+                        value={vo2Max}
+                        onChange={e => setVo2Max(e.target.value)}
+                        placeholder="39.6"
+                        className="input"
+                        style={{ width: '100%', background: 'var(--surface)' }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="workout-sweat-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                        💧 Ter Kaybı (ml):
+                      </label>
+                      <input
+                        id="workout-sweat-input"
+                        type="number"
+                        inputMode="numeric"
+                        value={sweatLossMl}
+                        onChange={e => setSweatLossMl(e.target.value)}
+                        placeholder="244"
+                        className="input"
+                        style={{ width: '100%', background: 'var(--surface)' }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="workout-elevation-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                        ⛰️ Tırmanış (m):
+                      </label>
+                      <input
+                        id="workout-elevation-input"
+                        type="number"
+                        inputMode="numeric"
+                        value={elevationGainM}
+                        onChange={e => setElevationGainM(e.target.value)}
+                        placeholder="340"
+                        className="input"
+                        style={{ width: '100%', background: 'var(--surface)' }}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* AI OCR Ek Telemetri Onay/Temizleme Şeridi */}
+              {(heartRateZones || splitsData || runningDynamics) && (
+                <div
+                  style={{
+                    marginTop: '4px',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    background: 'var(--indigo-bg)',
+                    border: '1px solid rgba(99, 102, 241, 0.35)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '8px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: 'var(--indigo)'
+                  }}
+                >
+                  <span>
+                    📊 Ek OCR Telemetrisi:{' '}
+                    {[
+                      heartRateZones ? 'Nabız Bölgeleri' : null,
+                      splitsData ? 'Tur Verileri' : null,
+                      runningDynamics ? 'Koşu Dinamikleri' : null,
+                    ].filter(Boolean).join(', ')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeartRateZones(null);
+                      setSplitsData(null);
+                      setRunningDynamics(null);
+                    }}
+                    style={{
+                      background: 'none',
+                      border: '1px solid rgba(99, 102, 241, 0.45)',
+                      borderRadius: '6px',
+                      padding: '2px 8px',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      color: 'var(--indigo)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    ✕ Kaldır
+                  </button>
                 </div>
               )}
             </div>
           ) : (
             /* Kuvvet / Ağırlık Alanları */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {/* Kuvvet Süre & Kalori */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', padding: '10px 12px', borderRadius: '10px' }}>
+                <div>
+                  <label htmlFor="workout-strength-duration" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                    ⏱️ Süre (Örn: 45:00):
+                  </label>
+                  <input
+                    id="workout-strength-duration"
+                    type="text"
+                    value={durationInput}
+                    onChange={e => setDurationInput(e.target.value)}
+                    placeholder="45:00"
+                    className="input"
+                    style={{ width: '100%', fontWeight: 700, background: 'var(--surface)' }}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="workout-strength-calories" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+                    🔥 Kalori (kcal — Opsiyonel):
+                  </label>
+                  <input
+                    id="workout-strength-calories"
+                    type="number"
+                    inputMode="numeric"
+                    value={calories}
+                    onChange={e => setCalories(e.target.value)}
+                    placeholder="280"
+                    className="input"
+                    style={{ width: '100%', fontWeight: 700, background: 'var(--surface)', color: 'var(--rose)' }}
+                  />
+                </div>
+              </div>
               {/* Kayıtlı Rutin Şablonları Barı */}
               {savedRoutines.length > 0 && (
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', padding: '8px 10px', borderRadius: '10px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
@@ -949,7 +1207,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
                           const listRes = await fetch('/api/health/workout-routines');
                           const listJson = await listRes.json();
                           if (listJson.success) setSavedRoutines(listJson.data || []);
-                          alert(json.message);
+                          setScanMessage(json.message || '💾 Şablon başarıyla kaydedildi!');
                         }
                       } finally {
                         setSavingRoutine(false);
@@ -966,24 +1224,30 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
 
           {/* Notlar */}
           <div>
-            <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Notlar & Değerlendirme:</label>
+            <label htmlFor="workout-notes-input" style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
+              Notlar &amp; Değerlendirme:
+            </label>
             <textarea
+              id="workout-notes-input"
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="Örn: Parkur tempolu tamamlandı. Rüzgar hafifti, nabız aralığı korundu."
               rows={2}
-              style={{ width: '100%', boxSizing: 'border-box', padding: '8px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: '8px', marginTop: '2px', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
+              className="input"
+              style={{ width: '100%', resize: 'vertical' }}
             />
           </div>
 
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={submitting}
-            style={{ padding: '12px', fontSize: '14px', fontWeight: 800, background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', marginTop: '4px' }}
-          >
-            {submitting ? 'Kaydediliyor...' : '💾 Antrenmanı Günlüğe Kaydet'}
-          </button>
+          <div className="modal-sticky-footer">
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={submitting}
+              style={{ padding: '12px', fontSize: '14px', fontWeight: 800, background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', marginTop: 0 }}
+            >
+              {submitting ? 'Kaydediliyor...' : '💾 Antrenmanı Günlüğe Kaydet'}
+            </button>
+          </div>
         </form>
     </ModalShell>
   );

@@ -12,6 +12,7 @@ export interface Subtask {
   id: string;
   title: string;
   is_completed: boolean;
+  linked_habit_id?: string | null;
 }
 
 export interface TaskItem {
@@ -32,6 +33,7 @@ export interface TaskItem {
   subtasks_json?: string | null;
   subtasks?: Subtask[];
   subtasks_progress?: { total: number; completed: number; percent: number };
+  linked_habit_id?: string | null;
   is_family_shared: number; // 0 or 1
   assigned_member_id?: string | null;
   assigned_member_name?: string | null;
@@ -87,11 +89,15 @@ export function parseSubtasks(jsonStr?: string | null): Subtask[] {
   try {
     const parsed = JSON.parse(jsonStr);
     if (!Array.isArray(parsed)) return [];
-    return parsed.map((item, idx) => ({
-      id: String(item.id || `sub-${idx + 1}`),
-      title: String(item.title || ''),
-      is_completed: Boolean(item.is_completed)
-    })).filter(s => s.title.trim().length > 0);
+    return parsed.map((item, idx) => {
+      const rawLinked = typeof item.linked_habit_id === 'string' ? item.linked_habit_id.trim() : '';
+      return {
+        id: String(item.id || `sub-${idx + 1}`),
+        title: String(item.title || ''),
+        is_completed: Boolean(item.is_completed),
+        ...(rawLinked ? { linked_habit_id: rawLinked } : {})
+      };
+    }).filter(s => s.title.trim().length > 0);
   } catch {
     return [];
   }

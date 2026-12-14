@@ -39,6 +39,11 @@ import {
 import { eventBus, EVENTS } from '@/lib/events';
 import { getTodayTurkeyDate, shiftTurkeyDate, diffTurkeyCalendarDays, parseTurkeyCalendarDate } from '@/lib/date-utils';
 import { calculateBillSchedule, calculateCreditCardSchedule } from '@/lib/bill-schedule';
+import {
+  validateOwnedHabitIds,
+  syncHabitFromTaskToggle,
+  type LinkedHabitSyncResult
+} from '@/lib/task-habit-sync';
 
 type TaskRow = typeof tasks.$inferSelect;
 
@@ -113,10 +118,12 @@ function normalizeSubtasksInput(raw: unknown): { error?: string; subtasks?: Subt
       suffix += 1;
     }
     usedIds.add(id);
+    const rawLinkedHabitId = typeof record.linked_habit_id === 'string' ? record.linked_habit_id.trim() : '';
     normalized.push({
       id,
       title,
-      is_completed: Boolean(record.is_completed)
+      is_completed: Boolean(record.is_completed),
+      ...(rawLinkedHabitId ? { linked_habit_id: rawLinkedHabitId } : {})
     });
   }
   return { subtasks: normalized };
@@ -299,6 +306,7 @@ async function spawnNextRecurringTask(
     recurrence_limit: existing.recurrence_limit,
     recurrence_count: spawnCheck.nextCount,
     subtasks_json: JSON.stringify(freshSubtasks),
+    linked_habit_id: existing.linked_habit_id ?? null,
     is_family_shared: existing.is_family_shared,
     assigned_member_id: existing.assigned_member_id,
     source_module: existing.source_module,
@@ -365,6 +373,7 @@ export async function GET(req: Request) {
         subtasks_json: t.subtasks_json,
         subtasks,
         subtasks_progress,
+        linked_habit_id: t.linked_habit_id ?? null,
         is_family_shared: t.is_family_shared ?? 0,
         assigned_member_id: t.assigned_member_id,
         assigned_member_name: memberInfo?.name || null,
@@ -667,8 +676,39 @@ export async function POST(req: Request) {
       }
 
       const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      let normalizedCreateSubtasks: Subtask[] = [];
+      if (Array.isArray(body.subtasks)) {
+        const parsedSubtasks = normalizeSubtasksInput(body.subtasks);
+        if (parsedSubtasks.error || !parsedSubtasks.subtasks) {
+          return NextResponse.json({ success: false, error: parsedSubtasks.error || 'Geçersiz alt görev listesi.' }, { status: 400 });
+        }
+        normalizedCreateSubtasks = parsedSubtasks.subtasks;
+      } else if (typeof body.subtasks_json === 'string') {
+        normalizedCreateSubtasks = parseSubtasks(body.subtasks_json);
+      }
+
+      const requestedLinkedHabitId =
+        typeof body.linked_habit_id === 'string' && body.linked_habit_id.trim()
+          ? body.linked_habit_id.trim()
+          : null;
+      const requestedHabitIds = [
+        requestedLinkedHabitId,
+        ...normalizedCreateSubtasks.map((s) => s.linked_habit_id || null)
+      ].filter((id): id is string => Boolean(id));
+
+      if (requestedHabitIds.length > 0) {
+        const ownedHabits = await validateOwnedHabitIds(userId, requestedHabitIds);
+        const hasInvalidHabit = requestedHabitIds.some((id) => !ownedHabits.has(id));
+        if (hasInvalidHabit) {
+          return NextResponse.json(
+            { success: false, error: 'Seçilen alışkanlık bulunamadı veya yetkiniz yok.' },
+            { status: 400 }
+          );
+        }
+      }
+
       const subtasksJson = Array.isArray(body.subtasks)
-        ? JSON.stringify(body.subtasks)
+        ? JSON.stringify(normalizedCreateSubtasks)
         : (body.subtasks_json || '[]');
       const initialStatus = body.status === 'in_progress' || body.status === 'completed' ? body.status : 'pending';
       const initialCompletedAt = initialStatus === 'completed' ? nowISO : null;
@@ -714,6 +754,7 @@ export async function POST(req: Request) {
         recurrence_limit: validated.recurrence && validated.recurrence !== 'none' ? (validated.recurrenceLimit ?? null) : null,
         recurrence_count: 1,
         subtasks_json: subtasksJson,
+        linked_habit_id: requestedLinkedHabitId,
         is_family_shared: body.is_family_shared ? 1 : 0,
         assigned_member_id: assignedMemberId,
         source_module: body.source_module || 'manual',
@@ -732,6 +773,14 @@ export async function POST(req: Request) {
 
       if (initialStatus === 'completed') {
         await notifyTaskCompleted(newTaskValues as unknown as TaskRow, 0, nowISO, userId, familyId);
+        if (requestedLinkedHabitId) {
+          await syncHabitFromTaskToggle({
+            userId,
+            habitId: requestedLinkedHabitId,
+            completed: true,
+            nowISO
+          });
+        }
       }
 
       return NextResponse.json({
@@ -823,13 +872,43 @@ export async function POST(req: Request) {
           )
         : null;
 
+      // Bağlı Alışkanlık Senkronu (Ana görev + tamamlanmamış alt görevler)
+      const syncedHabits: LinkedHabitSyncResult[] = [];
+      const existingSubtasks = parseSubtasks(existing.subtasks_json);
+      const habitIdsToSync = new Set<string>();
+      if (existing.linked_habit_id) {
+        habitIdsToSync.add(existing.linked_habit_id);
+      }
+      if (!isCompleted) {
+        for (const st of existingSubtasks) {
+          if (st.linked_habit_id && !st.is_completed) {
+            habitIdsToSync.add(st.linked_habit_id);
+          }
+        }
+      }
+      for (const hid of habitIdsToSync) {
+        const synced = await syncHabitFromTaskToggle({
+          userId,
+          habitId: hid,
+          completed: !isCompleted,
+          focusMinutes: focusSettlement.focus_logged_minutes ?? existing.focus_logged_minutes ?? null,
+          nowISO
+        });
+        if (synced) syncedHabits.push(synced);
+      }
+
+      const habitSuffix = syncedHabits.length > 0
+        ? ` (🔁 ${syncedHabits.map((h) => h.title).join(', ')} güncellendi)`
+        : '';
+
       return NextResponse.json({
         success: true,
-        message: isCompleted ? 'Görev yapılmadı olarak işaretlendi.' : 'Tebrikler! Görev tamamlandı 🎉',
+        message: (isCompleted ? 'Görev yapılmadı olarak işaretlendi.' : 'Tebrikler! Görev tamamlandı 🎉') + habitSuffix,
         data: {
           task_id: taskId,
           status: nextStatus,
           spawned_next_task: spawnedNextTask,
+          ...(syncedHabits.length > 0 ? { synced_habits: syncedHabits } : {}),
           ...(followUpAction ? { follow_up_action: followUpAction } : {})
         }
       });
@@ -854,9 +933,12 @@ export async function POST(req: Request) {
       }
 
       const subtasks = parseSubtasks(existing.subtasks_json);
+      let toggledSubtask: Subtask | null = null;
       const updatedSubtasks = subtasks.map(s => {
         if (s.id === subtaskId) {
-          return { ...s, is_completed: !s.is_completed };
+          const next = { ...s, is_completed: !s.is_completed };
+          toggledSubtask = next;
+          return next;
         }
         return s;
       });
@@ -912,13 +994,50 @@ export async function POST(req: Request) {
           )
         : null;
 
+      // Alt görev ve (varsa) ana görev geçişine bağlı alışkanlık senkronu
+      const syncedHabits: LinkedHabitSyncResult[] = [];
+      const syncedHabitIds = new Set<string>();
+      const targetSub = toggledSubtask as Subtask | null;
+      if (targetSub?.linked_habit_id) {
+        const synced = await syncHabitFromTaskToggle({
+          userId,
+          habitId: targetSub.linked_habit_id,
+          completed: targetSub.is_completed,
+          nowISO
+        });
+        if (synced) {
+          syncedHabits.push(synced);
+          syncedHabitIds.add(targetSub.linked_habit_id);
+        }
+      }
+      if (
+        (transition === 'completed' || transition === 'reopened') &&
+        existing.linked_habit_id &&
+        !syncedHabitIds.has(existing.linked_habit_id)
+      ) {
+        const synced = await syncHabitFromTaskToggle({
+          userId,
+          habitId: existing.linked_habit_id,
+          completed: transition === 'completed',
+          nowISO
+        });
+        if (synced) syncedHabits.push(synced);
+      }
+
+      const baseSubMsg = transition === 'completed'
+        ? 'Tüm adımlar tamamlandı, görev kapandı 🎉'
+        : transition === 'reopened'
+          ? 'Adım geri alındı, görev yeniden açıldı.'
+          : undefined;
+      const subHabitMsg = syncedHabits.length > 0
+        ? `🔁 ${syncedHabits.map((h) => h.title).join(', ')} alışkanlığı güncellendi`
+        : undefined;
+
       return NextResponse.json({
         success: true,
-        message: transition === 'completed'
-          ? 'Tüm adımlar tamamlandı, görev kapandı 🎉'
-          : transition === 'reopened'
-            ? 'Adım geri alındı, görev yeniden açıldı.'
-            : undefined,
+        message: baseSubMsg
+          ? (subHabitMsg ? `${baseSubMsg} (${subHabitMsg})` : baseSubMsg)
+          : subHabitMsg,
         data: {
           task_id: taskId,
           subtasks: updatedSubtasks,
@@ -926,6 +1045,7 @@ export async function POST(req: Request) {
           task_status: nextStatus,
           transition,
           spawned_next_task: spawnedNextTask,
+          ...(syncedHabits.length > 0 ? { synced_habits: syncedHabits } : {}),
           ...(followUpAction ? { follow_up_action: followUpAction } : {})
         }
       });
@@ -1380,6 +1500,25 @@ export async function POST(req: Request) {
         ? await notifyTaskCompleted(existing, nextLoggedMinutes, nowISO, userId, familyId)
         : null;
 
+      const syncedHabits: LinkedHabitSyncResult[] = [];
+      if (shouldCompleteTask && existing.status !== 'completed') {
+        const focusHabitIds = new Set<string>();
+        if (existing.linked_habit_id) focusHabitIds.add(existing.linked_habit_id);
+        for (const st of parseSubtasks(existing.subtasks_json)) {
+          if (st.linked_habit_id && !st.is_completed) focusHabitIds.add(st.linked_habit_id);
+        }
+        for (const hid of focusHabitIds) {
+          const synced = await syncHabitFromTaskToggle({
+            userId,
+            habitId: hid,
+            completed: true,
+            focusMinutes: addedMinutes > 0 ? addedMinutes : nextLoggedMinutes,
+            nowISO
+          });
+          if (synced) syncedHabits.push(synced);
+        }
+      }
+
       let message = '⏸️ Odak sayacı duraklatıldı.';
       if (shouldCompleteTask) {
         message = addedMinutes > 0
@@ -1395,13 +1534,16 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message,
+        message: syncedHabits.length > 0
+          ? `${message} (🔁 ${syncedHabits.map((h) => h.title).join(', ')} güncellendi)`
+          : message,
         data: {
           task_id: taskId,
           status: nextStatus,
           added_minutes: addedMinutes,
           focus_logged_minutes: nextLoggedMinutes,
           spawned_next_task: spawnedNextTask,
+          ...(syncedHabits.length > 0 ? { synced_habits: syncedHabits } : {}),
           ...(followUpAction ? { follow_up_action: followUpAction } : {})
         }
       });
@@ -1497,6 +1639,30 @@ export async function POST(req: Request) {
         }
       }
 
+      if (body.linked_habit_id !== undefined) {
+        const nextLinkedHabitId =
+          typeof body.linked_habit_id === 'string' && body.linked_habit_id.trim()
+            ? body.linked_habit_id.trim()
+            : null;
+        updateData.linked_habit_id = nextLinkedHabitId;
+      }
+
+      const updateHabitIdsToValidate = [
+        typeof updateData.linked_habit_id === 'string' ? updateData.linked_habit_id : null,
+        ...(normalizedSubtasks ? normalizedSubtasks.map((s) => s.linked_habit_id || null) : [])
+      ].filter((id): id is string => Boolean(id));
+
+      if (updateHabitIdsToValidate.length > 0) {
+        const ownedHabits = await validateOwnedHabitIds(userId, updateHabitIdsToValidate);
+        const hasInvalidHabit = updateHabitIdsToValidate.some((id) => !ownedHabits.has(id));
+        if (hasInvalidHabit) {
+          return NextResponse.json(
+            { success: false, error: 'Seçilen alışkanlık bulunamadı veya yetkiniz yok.' },
+            { status: 400 }
+          );
+        }
+      }
+
       const effectiveIsMit = body.is_mit !== undefined ? (body.is_mit ? 1 : 0) : Number(existing.is_mit);
       const effectiveDueDate = validated.dueDate !== undefined ? validated.dueDate : existing.due_date;
       const shouldCheckMit = effectiveIsMit === 1 && nextStatus !== 'completed' && (
@@ -1542,6 +1708,15 @@ export async function POST(req: Request) {
             familyId
           )
         : null;
+
+      if ((subtaskTransition === 'completed' || subtaskTransition === 'reopened') && updatedTaskRow.linked_habit_id) {
+        await syncHabitFromTaskToggle({
+          userId,
+          habitId: updatedTaskRow.linked_habit_id,
+          completed: subtaskTransition === 'completed',
+          nowISO
+        });
+      }
 
       let message = 'Görev güncellendi.';
       if (subtaskTransition === 'completed') {

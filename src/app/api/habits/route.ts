@@ -6,6 +6,7 @@ import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
 import { computeHabitStats, computeHabitSummaryAndBadges, HabitItem, HabitLogItem } from '@/lib/habits-engine';
 import { syncLinkedHabitsForDate, AutoLinkedHabitModule } from '@/lib/events';
+import { syncTasksFromHabitToggle, cleanupDeletedHabitFromTasks } from '@/lib/task-habit-sync';
 
 export async function GET(req: Request) {
   try {
@@ -106,6 +107,11 @@ export async function POST(req: Request) {
       const linkedModule = ['reading', 'workout', 'water', 'calorie_limit'].includes(body.linked_module) ? body.linked_module : null;
       const daysJson = Array.isArray(body.frequency_days) ? JSON.stringify(body.frequency_days) : '[]';
 
+      const cleanCategory =
+        typeof body.category === 'string' && body.category.trim()
+          ? body.category.trim().slice(0, 40)
+          : 'Genel';
+
       const id = `hab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       await db.insert(habits).values({
         id,
@@ -113,7 +119,7 @@ export async function POST(req: Request) {
         family_id: familyId,
         title: cleanTitle,
         description: typeof body.description === 'string' ? body.description.trim() : '',
-        category: typeof body.category === 'string' && body.category.trim() ? body.category.trim() : 'Sağlık & Beden',
+        category: cleanCategory,
         color: body.color || '#10B981',
         icon: body.icon || 'check',
         target_type: targetType,
@@ -187,9 +193,32 @@ export async function POST(req: Request) {
           .set({ is_completed: nextCompleted, updated_at: now })
           .where(and(eq(timeBlocks.user_id, user.id), eq(timeBlocks.linked_habit_id, habitId), eq(timeBlocks.date, targetDate)));
 
+        let taskSyncResult: Awaited<ReturnType<typeof syncTasksFromHabitToggle>> | null = null;
+        try {
+          taskSyncResult = await syncTasksFromHabitToggle({
+            userId: user.id,
+            familyId,
+            habitId,
+            completed: nextCompleted === 1,
+            targetDate,
+            todayTr,
+            nowISO: now
+          });
+        } catch (syncErr) {
+          console.error('Habit->Task toggle sync error:', syncErr);
+        }
+
+        const syncedTaskNote =
+          taskSyncResult && taskSyncResult.updatedTaskIds.length > 0
+            ? ` (${taskSyncResult.updatedTaskIds.length} bağlı görev güncellendi)`
+            : '';
+
         return NextResponse.json({
           success: true,
-          message: nextCompleted === 1 ? `✅ "${targetHabit.title}" tamamlandı!` : `↩️ "${targetHabit.title}" geri alındı.`
+          message:
+            (nextCompleted === 1 ? `✅ "${targetHabit.title}" tamamlandı!` : `↩️ "${targetHabit.title}" geri alındı.`) +
+            syncedTaskNote,
+          ...(taskSyncResult && taskSyncResult.updatedTaskIds.length > 0 ? { synced_tasks: taskSyncResult } : {})
         });
       }
 
@@ -225,11 +254,37 @@ export async function POST(req: Request) {
         .set({ is_completed: nextCompleted, updated_at: now })
         .where(and(eq(timeBlocks.user_id, user.id), eq(timeBlocks.linked_habit_id, habitId), eq(timeBlocks.date, targetDate)));
 
+      const prevCompleted = existingLog ? Number(existingLog.is_completed || 0) : 0;
+      let taskSyncResult: Awaited<ReturnType<typeof syncTasksFromHabitToggle>> | null = null;
+      if (nextCompleted !== prevCompleted) {
+        try {
+          taskSyncResult = await syncTasksFromHabitToggle({
+            userId: user.id,
+            familyId,
+            habitId,
+            completed: nextCompleted === 1,
+            targetDate,
+            todayTr,
+            nowISO: now
+          });
+        } catch (syncErr) {
+          console.error('Habit->Task increment sync error:', syncErr);
+        }
+      }
+
+      const syncedTaskNote =
+        taskSyncResult && taskSyncResult.updatedTaskIds.length > 0
+          ? ` (${taskSyncResult.updatedTaskIds.length} bağlı görev güncellendi)`
+          : '';
+
       return NextResponse.json({
         success: true,
-        message: nextCompleted === 1
-          ? `🎯 "${targetHabit.title}" günlük hedefine ulaştı!`
-          : `📈 "${targetHabit.title}": ${nextVal} / ${targetHabit.target_value} ${targetHabit.unit_label}`
+        message:
+          (nextCompleted === 1
+            ? `🎯 "${targetHabit.title}" günlük hedefine ulaştı!`
+            : `📈 "${targetHabit.title}": ${nextVal} / ${targetHabit.target_value} ${targetHabit.unit_label}`) +
+          syncedTaskNote,
+        ...(taskSyncResult && taskSyncResult.updatedTaskIds.length > 0 ? { synced_tasks: taskSyncResult } : {})
       });
     }
 
@@ -244,12 +299,16 @@ export async function POST(req: Request) {
 
     if (action === 'update') {
       const cleanTitle = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : targetHabit.title;
+      const nextCategory =
+        typeof body.category === 'string' && body.category.trim()
+          ? body.category.trim().slice(0, 40)
+          : targetHabit.category;
       await db
         .update(habits)
         .set({
           title: cleanTitle,
           description: body.description !== undefined ? String(body.description) : targetHabit.description,
-          category: body.category || targetHabit.category,
+          category: nextCategory,
           color: body.color || targetHabit.color,
           icon: body.icon || targetHabit.icon,
           target_type: body.target_type || targetHabit.target_type,
@@ -275,6 +334,11 @@ export async function POST(req: Request) {
     if (action === 'delete') {
       await db.delete(habitLogs).where(eq(habitLogs.habit_id, habitId));
       await db.delete(habits).where(eq(habits.id, habitId));
+      try {
+        await cleanupDeletedHabitFromTasks(user.id, habitId, now);
+      } catch (cleanupErr) {
+        console.error('Habit delete task cleanup error:', cleanupErr);
+      }
       return NextResponse.json({ success: true, message: '🗑️ Alışkanlık silindi.' });
     }
 

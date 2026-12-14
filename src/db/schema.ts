@@ -925,6 +925,7 @@ export const tasks = pgTable('tasks', {
   recurrence_limit: integer('recurrence_limit'),
   recurrence_count: integer('recurrence_count').notNull().default(1),
   subtasks_json: text('subtasks_json').default('[]'),
+  linked_habit_id: text('linked_habit_id').references(() => habits.id, { onDelete: 'set null' }),
   is_family_shared: integer('is_family_shared').notNull().default(0),
   assigned_member_id: text('assigned_member_id').references(() => familyMembers.id, { onDelete: 'set null' }),
   source_module: text('source_module').default('manual'),
@@ -941,7 +942,8 @@ export const tasks = pgTable('tasks', {
   index('idx_tasks_user_id').on(table.user_id),
   index('idx_tasks_family_id').on(table.family_id),
   index('idx_tasks_due_date').on(table.due_date),
-  index('idx_tasks_status').on(table.status)
+  index('idx_tasks_status').on(table.status),
+  index('idx_tasks_linked_habit_id').on(table.linked_habit_id)
 ]);
 
 // ==========================================

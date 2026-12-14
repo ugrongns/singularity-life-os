@@ -72,6 +72,7 @@ export default function TasksClient({
   const [tasks, setTasks] = useState<TaskItem[]>(initialData?.tasks || []);
   const [crossModuleActions, setCrossModuleActions] = useState<CrossModuleAction[]>(initialData?.crossModuleActions || []);
   const [members, setMembers] = useState<Array<{ id: string; name: string; avatar: string }>>(initialData?.members || []);
+  const [availableHabits, setAvailableHabits] = useState<Array<{ id: string; title: string; color?: string }>>([]);
   const [importingActionId, setImportingActionId] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<'today' | 'upcoming' | 'backlog' | 'recurring' | 'bridge' | 'completed'>('today');
@@ -197,6 +198,9 @@ export default function TasksClient({
         showToast(json.message);
         captureFollowUp(taskId, json.data?.follow_up_action);
         await syncTasks();
+        if (json.data?.synced_habits?.length > 0) {
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        }
       } else {
         showToast(json.error || 'İşlem başarısız.');
         await syncTasks();
@@ -205,6 +209,33 @@ export default function TasksClient({
       await syncTasks();
     }
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadHabits = () => {
+      fetch('/api/habits')
+        .then((res) => res.json())
+        .then((json) => {
+          if (cancelled || !json?.success) return;
+          const active = (json.data?.habits || [])
+            .filter((h: any) => h.is_archived !== 1)
+            .map((h: any) => ({ id: h.id, title: h.title, color: h.color }));
+          setAvailableHabits(active);
+        })
+        .catch(() => {});
+    };
+    loadHabits();
+    window.addEventListener('singularity-refresh', loadHabits);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('singularity-refresh', loadHabits);
+    };
+  }, []);
+
+  const habitsById = React.useMemo(
+    () => new Map(availableHabits.map((h) => [h.id, h])),
+    [availableHabits]
+  );
 
   const handleToggleMit = async (taskId: string) => {
     try {
@@ -271,6 +302,11 @@ export default function TasksClient({
         if (json.message) showToast(json.message);
         captureFollowUp(taskId, json.data?.follow_up_action);
         await syncTasks();
+      } else if (json.data?.synced_habits?.length > 0 && json.message) {
+        showToast(json.message);
+      }
+      if (json.data?.synced_habits?.length > 0) {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
       }
     } catch {
       await syncTasks();
@@ -2163,6 +2199,27 @@ export default function TasksClient({
                             </span>
                           )}
 
+                          {/* Bağlı Alışkanlık Rozeti */}
+                          {task.linked_habit_id && habitsById.get(task.linked_habit_id) && (
+                            <span
+                              title="Bağlı alışkanlık: görev işaretlendiğinde otomatik senkronlanır"
+                              style={{
+                                fontSize: '10px',
+                                padding: '1px 6px',
+                                borderRadius: '4px',
+                                background: 'rgba(16, 185, 129, 0.12)',
+                                color: '#059669',
+                                border: '1px solid rgba(16, 185, 129, 0.25)',
+                                fontWeight: 700,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px'
+                              }}
+                            >
+                              <Repeat size={10} /> {habitsById.get(task.linked_habit_id)?.title}
+                            </span>
+                          )}
+
                           {/* Alt Görev Sayacı Rozeti */}
                           {task.subtasks_progress && task.subtasks_progress.total > 0 && (
                             <button
@@ -2359,35 +2416,59 @@ export default function TasksClient({
                         </span>
                       </div>
 
-                      {task.subtasks.map(st => (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => handleToggleSubtask(task.id, st.id)}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            cursor: 'pointer',
-                            fontSize: '12px',
-                            color: st.is_completed ? 'var(--text-muted)' : 'var(--text-main)',
-                            textDecoration: st.is_completed ? 'line-through' : 'none',
-                            padding: '6px 0',
-                            minHeight: '36px',
-                            width: '100%',
-                            background: 'transparent',
-                            border: 'none',
-                            textAlign: 'left'
-                          }}
-                        >
-                          {st.is_completed ? (
-                            <CheckCircle2 size={16} color="#10B981" style={{ flexShrink: 0 }} />
-                          ) : (
-                            <Circle size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                          )}
-                          <span>{st.title}</span>
-                        </button>
-                      ))}
+                      {task.subtasks.map(st => {
+                        const linkedHabit = st.linked_habit_id ? habitsById.get(st.linked_habit_id) : undefined;
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => handleToggleSubtask(task.id, st.id)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              cursor: 'pointer',
+                              fontSize: '12px',
+                              color: st.is_completed ? 'var(--text-muted)' : 'var(--text-main)',
+                              textDecoration: st.is_completed ? 'line-through' : 'none',
+                              padding: '6px 0',
+                              minHeight: '36px',
+                              width: '100%',
+                              background: 'transparent',
+                              border: 'none',
+                              textAlign: 'left'
+                            }}
+                          >
+                            {st.is_completed ? (
+                              <CheckCircle2 size={16} color="#10B981" style={{ flexShrink: 0 }} />
+                            ) : (
+                              <Circle size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                            )}
+                            <span>{st.title}</span>
+                            {linkedHabit && (
+                              <span
+                                style={{
+                                  marginLeft: 'auto',
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  padding: '1px 6px',
+                                  borderRadius: '999px',
+                                  background: 'rgba(16, 185, 129, 0.12)',
+                                  color: '#059669',
+                                  border: '1px solid rgba(16, 185, 129, 0.25)',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '3px',
+                                  textDecoration: 'none',
+                                  flexShrink: 0
+                                }}
+                              >
+                                <Repeat size={10} /> {linkedHabit.title}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -2412,6 +2493,7 @@ export default function TasksClient({
           syncTasks();
         }}
         members={members}
+        habits={availableHabits}
         initialData={editingTask}
       />
 
