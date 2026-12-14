@@ -15,6 +15,7 @@ import {
   Users,
   Lock,
   Download,
+  FileDown,
   Upload,
   CheckCircle2,
   Loader2,
@@ -67,6 +68,7 @@ import {
   appendRelatedLinksToNote,
   mergeTagsInput
 } from '@/lib/notes-ai-utils';
+import { exportNoteAsPdf } from '@/lib/notes-pdf-export';
 import MarkdownRenderer from '@/components/notes/MarkdownRenderer';
 import NoteAiAnalysisReviewPanel from '@/components/notes/NoteAiAnalysisReviewPanel';
 import VaultAiSearchPanel from '@/components/notes/VaultAiSearchPanel';
@@ -577,6 +579,36 @@ export default function NotesClient() {
     a.remove();
     URL.revokeObjectURL(url);
     showToast(`⬇️ "${a.download}" indirildi.`);
+  };
+
+  const handleExportPdf = () => {
+    if (!activeNoteId) return;
+    const folderName = folders.find(f => f.id === draftFolderId)?.name || null;
+    const tags = draftTagsInput
+      .split(',')
+      .map(t => t.trim())
+      .filter(Boolean);
+    const activeNoteItem = notesList.find(n => n.id === activeNoteId);
+    const linkedBookTitle = linkableBooks.find(b => b.id === draftLinkedBookId)?.title || null;
+    const linkedTaskTitle = linkableTasks.find(t => t.id === draftLinkedTaskId)?.title || null;
+    const linkedFundName = linkableFunds.find(f => f.id === draftLinkedFundId)?.name || null;
+
+    const ok = exportNoteAsPdf({
+      title: draftTitle,
+      content: draftContent,
+      tags,
+      folderName,
+      updatedAt: activeNoteItem?.updated_at || new Date().toISOString(),
+      linkedBookTitle,
+      linkedTaskTitle,
+      linkedFundName
+    });
+
+    if (ok) {
+      showToast('📄 PDF yazdırma penceresi açılıyor ("PDF olarak kaydet" seçin).');
+    } else {
+      showToast('PDF çıktısı oluşturulamadı.');
+    }
   };
 
   const handleWikiLinkNavigateOrCreate = async (targetTitle: string) => {
@@ -1769,6 +1801,16 @@ export default function NotesClient() {
                   >
                     <Download size={13} />
                     <span>.md</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportPdf}
+                    className="btn-subtle"
+                    style={{ padding: '6px 9px', fontSize: '11px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    title="Aktif notu A4 PDF olarak dışa aktar"
+                  >
+                    <FileDown size={13} />
+                    <span>PDF</span>
                   </button>
                   <button type="button" disabled={actionBusy} onClick={() => void handleTogglePin(activeNote.id)} className="btn-subtle" style={{ padding: '6px 8px' }} title="Sabitle">
                     <Pin size={14} />
