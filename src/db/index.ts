@@ -453,6 +453,9 @@ async function _runInit(): Promise<void> {
         daily_water_target_ml DOUBLE PRECISION NOT NULL DEFAULT 2500,
         consumed_water_ml DOUBLE PRECISION NOT NULL DEFAULT 0,
         active_fasting_protocol TEXT NOT NULL DEFAULT '16:8',
+        gender TEXT,
+        height_cm INTEGER,
+        age_years INTEGER,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         user_id TEXT
@@ -1197,6 +1200,9 @@ async function _runInit(): Promise<void> {
       ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS member_id TEXT;
       ALTER TABLE packaged_food_scans ADD COLUMN IF NOT EXISTS member_id TEXT;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS linked_habit_id TEXT REFERENCES habits(id) ON DELETE SET NULL;
+      ALTER TABLE user_health_profile ADD COLUMN IF NOT EXISTS gender TEXT;
+      ALTER TABLE user_health_profile ADD COLUMN IF NOT EXISTS height_cm INTEGER;
+      ALTER TABLE user_health_profile ADD COLUMN IF NOT EXISTS age_years INTEGER;
     `;
 
     const createIndexesSQL = `

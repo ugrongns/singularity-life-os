@@ -67,6 +67,11 @@ export default function UnifiedHealthHubClient({
 
   // Sekme 3: Antrenman & Vücut (Akıllı Tartı) verileri
   const [scaleLogs, setScaleLogs] = useState<any[]>([]);
+  const [scaleProfile, setScaleProfile] = useState<{
+    gender: 'male' | 'female' | null;
+    height_cm: number | null;
+    age_years: number | null;
+  }>({ gender: null, height_cm: null, age_years: null });
   const [scaleLoadedKey, setScaleLoadedKey] = useState<string | null>(null);
   const [scaleLoading, setScaleLoading] = useState(false);
 
@@ -257,6 +262,13 @@ export default function UnifiedHealthHubClient({
       const json = await res.json();
       if (res.ok && json?.success) {
         setScaleLogs(Array.isArray(json.data) ? json.data : []);
+        if (json.profile && typeof json.profile === 'object') {
+          setScaleProfile({
+            gender: json.profile.gender === 'male' || json.profile.gender === 'female' ? json.profile.gender : null,
+            height_cm: typeof json.profile.height_cm === 'number' ? json.profile.height_cm : null,
+            age_years: typeof json.profile.age_years === 'number' ? json.profile.age_years : null
+          });
+        }
         setScaleLoadedKey(key);
       } else {
         setFetchError(json?.error || 'Akıllı tartı verileri yüklenemedi.');
@@ -471,6 +483,41 @@ export default function UnifiedHealthHubClient({
       showToast('⚠️ Sıfırlama sırasında bağlantı hatası oluştu.');
     } finally {
       setIsResetting(false);
+    }
+  };
+
+  // Biyometrik referans profilini (cinsiyet, boy, yaş) veritabanına kaydet
+  const handleSaveScaleProfile = async (nextProfile: {
+    gender: 'male' | 'female' | null;
+    height_cm: number | null;
+    age_years: number | null;
+  }) => {
+    try {
+      const res = await fetch('/api/wellness/scale-logs', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          member_id: selectedMemberId,
+          gender: nextProfile.gender,
+          height_cm: nextProfile.height_cm,
+          age_years: nextProfile.age_years
+        })
+      });
+      const json = await res.json();
+      if (res.ok && json?.success) {
+        if (json.profile) {
+          setScaleProfile({
+            gender: json.profile.gender === 'male' || json.profile.gender === 'female' ? json.profile.gender : null,
+            height_cm: typeof json.profile.height_cm === 'number' ? json.profile.height_cm : null,
+            age_years: typeof json.profile.age_years === 'number' ? json.profile.age_years : null
+          });
+        }
+        showToast(json.message || 'Biyometrik referans profili kaydedildi.');
+      } else {
+        showToast(`⚠️ ${json?.error || 'Referans profili kaydedilemedi.'}`);
+      }
+    } catch {
+      showToast('⚠️ Referans profili kaydedilirken bağlantı hatası oluştu.');
     }
   };
 
@@ -854,6 +901,8 @@ export default function UnifiedHealthHubClient({
           ) : (
             <SmartScaleTrendDashboard
               logs={scaleLogs}
+              referenceProfile={scaleProfile}
+              onSaveReferenceProfile={handleSaveScaleProfile}
               onOpenScanModal={() => setIsScaleModalOpen(true)}
               onDeleteLog={handleDeleteScaleLog}
             />

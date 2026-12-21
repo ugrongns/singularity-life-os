@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
-import { smartScaleLogs, biometrics } from '@/db/schema';
+import { smartScaleLogs, biometrics, userHealthProfile } from '@/db/schema';
 import { getAuthUser } from '@/lib/auth';
 import { desc, eq, and, or, like } from 'drizzle-orm';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { resolveOptionalHealthMemberScope } from '@/lib/nutrition-memory';
-import { buildHealthMemberFilter } from '@/lib/health-water';
+import {
+  buildHealthMemberFilter,
+  findScopedHealthProfile,
+  resolveProfileEffectiveMemberId
+} from '@/lib/health-water';
 
 function parseOptionalNumber(val: unknown): number | null {
   if (val === null || val === undefined || val === '') return null;
@@ -64,7 +68,27 @@ export async function GET(req: Request) {
     const logs = await db.select().from(smartScaleLogs)
       .where(and(eq(smartScaleLogs.user_id, user.id), memberCondition))
       .orderBy(desc(smartScaleLogs.measurement_date));
-    return NextResponse.json({ success: true, data: logs });
+
+    let profile: { gender: 'male' | 'female' | null; height_cm: number | null; age_years: number | null } = {
+      gender: null,
+      height_cm: null,
+      age_years: null
+    };
+    try {
+      const healthProfile = await findScopedHealthProfile(user.id, scope);
+      if (healthProfile) {
+        const rawGender = healthProfile.gender;
+        profile = {
+          gender: rawGender === 'male' || rawGender === 'female' ? rawGender : null,
+          height_cm: typeof healthProfile.height_cm === 'number' ? healthProfile.height_cm : null,
+          age_years: typeof healthProfile.age_years === 'number' ? healthProfile.age_years : null
+        };
+      }
+    } catch (profileErr) {
+      console.warn('Scale profile fetch notice:', profileErr);
+    }
+
+    return NextResponse.json({ success: true, data: logs, profile });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Tartı verileri alınamadı.';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
@@ -221,6 +245,109 @@ export async function DELETE(req: Request) {
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Ölçüm silinemedi.';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    await initDatabase();
+    const user = await getAuthUser();
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Yetkisiz erişim.' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const familyId = user.family_id || `fam-${user.id}`;
+    const urlMemberId = req.url ? new URL(req.url).searchParams.get('member_id') : null;
+    const scope = await resolveOptionalHealthMemberScope(user.id, familyId, body.member_id ?? urlMemberId);
+    if (!scope.authorized) {
+      return NextResponse.json({ success: false, error: 'Seçilen aile üyesine erişim yetkiniz yok.' }, { status: 403 });
+    }
+
+    const rawGender = body.gender;
+    let normalizedGender: 'male' | 'female' | null | undefined = undefined;
+    if (rawGender === 'male' || rawGender === 'female') {
+      normalizedGender = rawGender;
+    } else if (rawGender === null || rawGender === '') {
+      normalizedGender = null;
+    } else if (rawGender !== undefined) {
+      return NextResponse.json({ success: false, error: 'Geçersiz cinsiyet değeri.' }, { status: 400 });
+    }
+
+    let normalizedHeight: number | null | undefined = undefined;
+    if (body.height_cm !== undefined) {
+      if (body.height_cm === null || body.height_cm === '') {
+        normalizedHeight = null;
+      } else {
+        const h = parseOptionalInteger(body.height_cm);
+        if (h === null || h < 80 || h > 250) {
+          return NextResponse.json({ success: false, error: 'Boy 80 ile 250 cm arasında olmalıdır.' }, { status: 400 });
+        }
+        normalizedHeight = h;
+      }
+    }
+
+    let normalizedAge: number | null | undefined = undefined;
+    if (body.age_years !== undefined) {
+      if (body.age_years === null || body.age_years === '') {
+        normalizedAge = null;
+      } else {
+        const a = parseOptionalInteger(body.age_years);
+        if (a === null || a < 5 || a > 120) {
+          return NextResponse.json({ success: false, error: 'Yaş 5 ile 120 arasında olmalıdır.' }, { status: 400 });
+        }
+        normalizedAge = a;
+      }
+    }
+
+    const now = new Date().toISOString();
+    const effectiveMemberId = resolveProfileEffectiveMemberId(scope);
+    const existing = await findScopedHealthProfile(user.id, scope);
+
+    const nextGender = normalizedGender !== undefined ? normalizedGender : (existing?.gender === 'male' || existing?.gender === 'female' ? existing.gender : null);
+    const nextHeight = normalizedHeight !== undefined ? normalizedHeight : (existing?.height_cm ?? null);
+    const nextAge = normalizedAge !== undefined ? normalizedAge : (existing?.age_years ?? null);
+
+    if (existing) {
+      await db.update(userHealthProfile).set({
+        gender: nextGender,
+        height_cm: nextHeight,
+        age_years: nextAge,
+        updated_at: now
+      }).where(eq(userHealthProfile.id, existing.id));
+    } else {
+      await db.insert(userHealthProfile).values({
+        id: effectiveMemberId ? `hp-${user.id}-${effectiveMemberId}` : `hp-${user.id}`,
+        member_id: effectiveMemberId,
+        daily_calorie_target: 2200,
+        target_protein_g: 140,
+        target_carbs_g: 180,
+        target_fat_g: 65,
+        daily_water_target_ml: 2500,
+        consumed_water_ml: 0,
+        active_fasting_protocol: '16:8',
+        gender: nextGender,
+        height_cm: nextHeight,
+        age_years: nextAge,
+        user_id: user.id,
+        family_id: familyId,
+        created_at: now,
+        updated_at: now
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Biyometrik referans profili güncellendi.',
+      profile: {
+        gender: nextGender,
+        height_cm: nextHeight,
+        age_years: nextAge
+      }
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Referans profili güncellenemedi.';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

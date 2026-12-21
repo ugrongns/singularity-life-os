@@ -1,7 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Trash2, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  BiologicalGender,
+  BiometricReferenceProfile,
+  ScaleTimeRange,
+  ScaleYAxisMode,
+  TIME_RANGE_OPTIONS,
+  computeChartYBounds,
+  computeGaugePositionPercent,
+  evaluateMetricStatus,
+  filterLogsByTimeRange,
+  getMetricThreshold
+} from '@/lib/smart-scale-ranges';
 
 interface ScaleLog {
   id: string;
@@ -23,11 +35,21 @@ interface ScaleLog {
   obesity_degree_percent?: number | null;
   metabolic_age?: number | null;
   fat_free_mass_kg?: number | null;
+  actual_age?: number | null;
+  height_cm?: number | null;
   notes?: string | null;
+}
+
+interface ScaleReferenceProfileProp {
+  gender: BiologicalGender | null;
+  height_cm: number | null;
+  age_years: number | null;
 }
 
 interface SmartScaleTrendDashboardProps {
   logs: ScaleLog[];
+  referenceProfile?: ScaleReferenceProfileProp;
+  onSaveReferenceProfile?: (profile: ScaleReferenceProfileProp) => Promise<void> | void;
   onOpenScanModal: () => void;
   onDeleteLog?: (id: string) => Promise<void> | void;
 }
@@ -70,15 +92,39 @@ function getNumericMetric(log: ScaleLog | undefined, key: string): number | null
   return Number.isFinite(num) && !Number.isNaN(num) ? num : null;
 }
 
-export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }: SmartScaleTrendDashboardProps) {
+export function SmartScaleTrendDashboard({
+  logs,
+  referenceProfile,
+  onSaveReferenceProfile,
+  onOpenScanModal,
+  onDeleteLog
+}: SmartScaleTrendDashboardProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('single');
   const [selectedMetric, setSelectedMetric] = useState('weight_kg');
   const [chartType, setChartType] = useState<ChartType>('line');
-  const [hoveredPoint, setHoveredPoint] = useState<{ idx: number; val: number; date: string } | null>(null);
+  const [timeRange, setTimeRange] = useState<ScaleTimeRange>('all');
+  const [yAxisMode, setYAxisMode] = useState<ScaleYAxisMode>('wide');
+  const [hoveredPoint, setHoveredPoint] = useState<{ idx: number; val: number; date: string; x: number; y: number } | null>(null);
   const [hoveredMulti, setHoveredMulti] = useState<{ label: string; valueText: string; date: string; x: number; y: number; color: string } | null>(null);
   const [isHistoryOpen, setIsHistoryOpen] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [targetFatPct, setTargetFatPct] = useState<number>(15);
+
+  // Biyometrik referans profili yerel state (DB'den gelir, değişiklikte PATCH ile kaydedilir)
+  const [localGender, setLocalGender] = useState<BiologicalGender | null>(referenceProfile?.gender ?? null);
+  const [heightInput, setHeightInput] = useState<string>(
+    referenceProfile?.height_cm ? String(referenceProfile.height_cm) : ''
+  );
+  const [ageInput, setAgeInput] = useState<string>(
+    referenceProfile?.age_years ? String(referenceProfile.age_years) : ''
+  );
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    setLocalGender(referenceProfile?.gender ?? null);
+    setHeightInput(referenceProfile?.height_cm ? String(referenceProfile.height_cm) : '');
+    setAgeInput(referenceProfile?.age_years ? String(referenceProfile.age_years) : '');
+  }, [referenceProfile?.gender, referenceProfile?.height_cm, referenceProfile?.age_years]);
 
   // Çoklu metrik karşılaştırma state'i
   const [selectedMultiMetrics, setSelectedMultiMetrics] = useState<string[]>([
@@ -94,18 +140,75 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
     return a.measurement_date.localeCompare(b.measurement_date);
   });
 
-  const metricValues = sortedLogs
+  // Seçili zaman aralığına göre filtrelenmiş loglar (Grafikler için)
+  const filteredLogs = filterLogsByTimeRange(sortedLogs, timeRange);
+
+  const latestLog = sortedLogs[sortedLogs.length - 1];
+  const prevLog = sortedLogs[sortedLogs.length - 2];
+
+  // Son ölçümden fallback boy/yaş çıkarımı
+  const fallbackHeightFromLogs = [...sortedLogs].reverse().find(l => typeof l.height_cm === 'number' && l.height_cm > 0)?.height_cm ?? null;
+  const fallbackAgeFromLogs = [...sortedLogs].reverse().find(l => typeof l.actual_age === 'number' && l.actual_age > 0)?.actual_age ?? null;
+
+  const parsedHeightInput = Number(heightInput);
+  const parsedAgeInput = Number(ageInput);
+
+  const effectiveProfile: BiometricReferenceProfile = {
+    gender: localGender,
+    heightCm:
+      heightInput.trim() !== '' && Number.isFinite(parsedHeightInput) && parsedHeightInput >= 80 && parsedHeightInput <= 250
+        ? Math.round(parsedHeightInput)
+        : fallbackHeightFromLogs,
+    ageYears:
+      ageInput.trim() !== '' && Number.isFinite(parsedAgeInput) && parsedAgeInput >= 5 && parsedAgeInput <= 120
+        ? Math.round(parsedAgeInput)
+        : fallbackAgeFromLogs
+  };
+
+  const latestWeightKg = getNumericMetric(latestLog, 'weight_kg');
+  const activeThreshold = getMetricThreshold(selectedMetric, effectiveProfile, latestWeightKg);
+
+  const handleSelectGender = async (nextGender: BiologicalGender) => {
+    setLocalGender(nextGender);
+    if (!onSaveReferenceProfile) return;
+    setSavingProfile(true);
+    try {
+      await onSaveReferenceProfile({
+        gender: nextGender,
+        height_cm: effectiveProfile.heightCm,
+        age_years: effectiveProfile.ageYears
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleSaveBiometricInputs = async () => {
+    if (!onSaveReferenceProfile) return;
+    const hVal = heightInput.trim() === '' ? null : Math.round(Number(heightInput));
+    const aVal = ageInput.trim() === '' ? null : Math.round(Number(ageInput));
+    setSavingProfile(true);
+    try {
+      await onSaveReferenceProfile({
+        gender: localGender,
+        height_cm: hVal !== null && Number.isFinite(hVal) ? hVal : null,
+        age_years: aVal !== null && Number.isFinite(aVal) ? aVal : null
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const metricValues = filteredLogs
     .map(l => ({
       date: l.measurement_date,
       value: getNumericMetric(l, selectedMetric)
     }))
     .filter((item): item is { date: string; value: number } => item.value !== null);
 
-  const latestLog = sortedLogs[sortedLogs.length - 1];
-  const prevLog = sortedLogs[sortedLogs.length - 2];
-
   const latestValue = getNumericMetric(latestLog, selectedMetric);
   const prevValue = getNumericMetric(prevLog, selectedMetric);
+  const latestEvaluation = latestValue !== null ? evaluateMetricStatus(latestValue, activeThreshold) : null;
 
   let deltaText = '';
   let deltaColor = 'var(--text-muted)';
@@ -123,37 +226,31 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
     }
   }
 
-  // Y Eksen Skala Hesaplamaları (Tekli Grafik İçin)
+  // Y Eksen Skala Hesaplamaları (Geniş: Eşikler Dahil vs Yakın: Veriye Odaklan)
   const rawNumbers = metricValues.map(m => m.value);
-  const minRaw = rawNumbers.length > 0 ? Math.min(...rawNumbers) : 0;
-  const maxRaw = rawNumbers.length > 0 ? Math.max(...rawNumbers) : 100;
-
-  let deltaRaw = maxRaw - minRaw;
-  if (deltaRaw === 0) {
-    deltaRaw = minRaw === 0 ? 10 : Math.abs(minRaw * 0.1);
-  }
-
-  const yMin = Math.floor((minRaw - deltaRaw * 0.15) * 10) / 10;
-  const yMax = Math.ceil((maxRaw + deltaRaw * 0.15) * 10) / 10;
+  const { yMin, yMax } = computeChartYBounds(rawNumbers, activeThreshold, yAxisMode);
   const yRange = yMax - yMin || 1;
 
-  const ticksCount = 4;
+  const ticksCount = 5;
   const yTicks = Array.from({ length: ticksCount }, (_, i) => {
     const val = yMin + (yRange / (ticksCount - 1)) * i;
     return Math.round(val * 10) / 10;
   });
 
-  const svgWidth = 600;
-  const svgHeight = 232;
-  const paddingLeft = 60;
-  const paddingRight = 28;
-  const paddingTop = 36;
+  const svgWidth = 640;
+  const svgHeight = 256;
+  const paddingLeft = 56;
+  const paddingRight = 72;
+  const paddingTop = 34;
   const paddingBottom = 44;
-  const plotInsetX = 36;
+  const plotInsetX = 28;
 
   const chartWidth = svgWidth - paddingLeft - paddingRight;
   const usableWidth = Math.max(40, chartWidth - plotInsetX * 2);
   const chartHeight = svgHeight - paddingTop - paddingBottom;
+
+  const valToY = (v: number) => paddingTop + chartHeight - ((v - yMin) / yRange) * chartHeight;
+  const clampY = (y: number) => Math.max(paddingTop, Math.min(paddingTop + chartHeight, y));
 
   const getPlotX = (idx: number, total: number) => {
     if (total <= 1) return paddingLeft + chartWidth / 2;
@@ -163,9 +260,37 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
   const points = metricValues.map((m, idx) => {
     const val = m.value;
     const x = getPlotX(idx, metricValues.length);
-    const y = paddingTop + chartHeight - ((val - yMin) / yRange) * chartHeight;
-    return { x, y, val, date: m.date };
+    const y = valToY(val);
+    const status = evaluateMetricStatus(val, activeThreshold);
+    return { x, y, val, date: m.date, status };
   });
+
+  // 5 Bölgeli Yatay Bant Koordinatları (SVG y ekseni yukarıdan aşağı artar)
+  const zoneBands = [
+    { key: 'critical_high', from: activeThreshold.highCritical, to: yMax, fill: 'rgba(239, 68, 68, 0.09)' },
+    { key: 'high', from: activeThreshold.healthyMax, to: activeThreshold.highCritical, fill: 'rgba(245, 158, 11, 0.09)' },
+    { key: 'healthy', from: activeThreshold.healthyMin, to: activeThreshold.healthyMax, fill: 'rgba(16, 185, 129, 0.14)' },
+    { key: 'low', from: activeThreshold.lowCritical, to: activeThreshold.healthyMin, fill: 'rgba(245, 158, 11, 0.09)' },
+    { key: 'critical_low', from: yMin, to: activeThreshold.lowCritical, fill: 'rgba(239, 68, 68, 0.09)' }
+  ]
+    .map(b => {
+      const topVal = Math.min(yMax, b.to);
+      const botVal = Math.max(yMin, b.from);
+      if (topVal <= botVal) return null;
+      const yTop = clampY(valToY(topVal));
+      const yBot = clampY(valToY(botVal));
+      const h = Math.max(0, yBot - yTop);
+      if (h < 0.5) return null;
+      return { ...b, y: yTop, height: h };
+    })
+    .filter((b): b is { key: string; from: number; to: number; fill: string; y: number; height: number } => b !== null);
+
+  const thresholdLines = [
+    { key: 'highCritical', val: activeThreshold.highCritical, label: `Kritik ${activeThreshold.highCritical}`, color: '#EF4444', dash: '3 3' },
+    { key: 'healthyMax', val: activeThreshold.healthyMax, label: `Üst ${activeThreshold.healthyMax}`, color: '#10B981', dash: '5 3' },
+    { key: 'healthyMin', val: activeThreshold.healthyMin, label: `Alt ${activeThreshold.healthyMin}`, color: '#10B981', dash: '5 3' },
+    { key: 'lowCritical', val: activeThreshold.lowCritical, label: `Kritik ${activeThreshold.lowCritical}`, color: '#EF4444', dash: '3 3' }
+  ].filter(line => line.val >= yMin && line.val <= yMax);
 
   const linePathD = points.length > 0
     ? points.reduce((acc, p, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`, '')
@@ -230,10 +355,41 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
     const rawVal = getNumericMetric(latestLog, rm.key);
     const val = rawVal ?? 0;
     const ratio = val / rm.max;
-    return { ...getRadarCoordinates(idx, ratio), val, hasValue: rawVal !== null, rm };
+    const th = getMetricThreshold(rm.key, effectiveProfile, latestWeightKg);
+    const status = rawVal !== null ? evaluateMetricStatus(rawVal, th) : null;
+    return { ...getRadarCoordinates(idx, ratio), val, hasValue: rawVal !== null, rm, status, th };
   });
 
+  const radarHealthyOuterD =
+    latestRadarPoints.reduce((acc, p, i) => {
+      const pt = getRadarCoordinates(i, p.th.healthyMax / p.rm.max);
+      return `${acc} ${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`;
+    }, '') + ' Z';
+
+  const radarHealthyInnerD =
+    latestRadarPoints.reduce((acc, p, i) => {
+      const pt = getRadarCoordinates(i, p.th.healthyMin / p.rm.max);
+      return `${acc} ${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`;
+    }, '') + ' Z';
+
+  const radarHealthyBandD = `${radarHealthyOuterD} ${radarHealthyInnerD}`;
+
   const radarPolygonD = latestRadarPoints.reduce((acc, p, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`, '') + ' Z';
+
+  // Matris üst özet sayacı (16 metrik)
+  const matrixSummaryCounts = METRIC_OPTIONS.reduce(
+    (acc, opt) => {
+      const val = getNumericMetric(latestLog, opt.key);
+      if (val === null) return acc;
+      const th = getMetricThreshold(opt.key, effectiveProfile, latestWeightKg);
+      const ev = evaluateMetricStatus(val, th);
+      if (ev.zone === 'healthy') acc.healthy += 1;
+      else if (ev.zone === 'low' || ev.zone === 'high') acc.borderline += 1;
+      else acc.critical += 1;
+      return acc;
+    },
+    { healthy: 0, borderline: 0, critical: 0 }
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -269,22 +425,146 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
         </button>
       </div>
 
-      {/* Görünüm Modu Sekme Barı (View Mode Tabs) */}
-      <div className="glass-card" style={{ padding: '10px 14px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)' }}>Analiz Görünümü:</span>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+      {/* Biyometrik Referans Profili Şeridi (Sağlıklı Aralık Kişiselleştirme) */}
+      <div
+        className="glass-card"
+        style={{
+          padding: '12px 14px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+          border: '1px solid var(--border)'
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span>🎯 Referans Profili (Sağlıklı Eşik Kalibrasyonu)</span>
+            {!localGender && (
+              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B' }}>
+                Varsayılan: Erkek
+              </span>
+            )}
+          </div>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+            Cinsiyet, boy ve yaş bilgisi sağlıklı aralıkları ve alt/üst risk eşiklerini size göre ayarlar.
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'inline-flex', background: 'var(--surface-subtle)', padding: '2px', borderRadius: '8px', border: '1px solid var(--border)' }}>
+            {([
+              { id: 'male', label: '♂ Erkek' },
+              { id: 'female', label: '♀ Kadın' }
+            ] as const).map(opt => {
+              const active = localGender === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={savingProfile}
+                  onClick={() => void handleSelectGender(opt.id)}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: '6px',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    border: 'none',
+                    cursor: savingProfile ? 'wait' : 'pointer',
+                    background: active ? '#10B981' : 'transparent',
+                    color: active ? '#FFFFFF' : 'var(--text-muted)'
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
+            Boy:
+            <input
+              type="number"
+              min={80}
+              max={250}
+              placeholder={fallbackHeightFromLogs ? String(fallbackHeightFromLogs) : '175'}
+              value={heightInput}
+              onChange={e => setHeightInput(e.target.value)}
+              style={{
+                width: '62px',
+                padding: '4px 6px',
+                borderRadius: '6px',
+                border: '1px solid var(--border)',
+                background: 'var(--surface-subtle)',
+                color: 'var(--text-main)',
+                fontSize: '12px',
+                fontWeight: 700
+              }}
+            />
+            <span>cm</span>
+          </label>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
+            Yaş:
+            <input
+              type="number"
+              min={5}
+              max={120}
+              placeholder={fallbackAgeFromLogs ? String(fallbackAgeFromLogs) : '35'}
+              value={ageInput}
+              onChange={e => setAgeInput(e.target.value)}
+              style={{
+                width: '52px',
+                padding: '4px 6px',
+                borderRadius: '6px',
+                border: '1px solid var(--border)',
+                background: 'var(--surface-subtle)',
+                color: 'var(--text-main)',
+                fontSize: '12px',
+                fontWeight: 700
+              }}
+            />
+          </label>
+
+          {onSaveReferenceProfile && (
+            <button
+              type="button"
+              disabled={savingProfile}
+              onClick={() => void handleSaveBiometricInputs()}
+              style={{
+                padding: '5px 10px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                fontWeight: 800,
+                border: '1px solid rgba(16, 185, 129, 0.4)',
+                background: 'rgba(16, 185, 129, 0.14)',
+                color: '#10B981',
+                cursor: savingProfile ? 'wait' : 'pointer'
+              }}
+            >
+              {savingProfile ? 'Kaydediliyor...' : 'Kaydet'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Görünüm Modu & Zaman Aralığı Sekme Barı */}
+      <div className="glass-card" style={{ padding: '10px 14px', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginRight: '2px' }}>Analiz:</span>
           {[
             { id: 'single', label: '📈 Tekli Metrik Trendi' },
-            { id: 'multi', label: '🔀 Çoklu Çizgi Karşılaştırma' },
-            { id: 'radar', label: '🕸️ Vücut Kompozisyonu Radarı' },
-            { id: 'matrix', label: '📊 Biyo-İmpedans Matrisi' }
+            { id: 'multi', label: '🔀 Çoklu Karşılaştırma' },
+            { id: 'radar', label: '🕸️ Radar' },
+            { id: 'matrix', label: '📊 Metrik Matrisi' }
           ].map(tab => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setViewMode(tab.id as ViewMode)}
               style={{
-                padding: '8px 14px',
+                padding: '7px 12px',
                 borderRadius: '8px',
                 fontSize: '12px',
                 fontWeight: 800,
@@ -300,6 +580,39 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
             </button>
           ))}
         </div>
+
+        {(viewMode === 'single' || viewMode === 'multi') && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)' }}>Zaman Aralığı:</span>
+            <div style={{ display: 'inline-flex', background: 'var(--surface-subtle)', padding: '2px', borderRadius: '8px', border: '1px solid var(--border)', gap: '2px' }}>
+              {TIME_RANGE_OPTIONS.map(opt => {
+                const active = timeRange === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setTimeRange(opt.key)}
+                    style={{
+                      padding: '5px 9px',
+                      borderRadius: '6px',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: active ? '#10B981' : 'transparent',
+                      color: active ? '#FFFFFF' : 'var(--text-muted)'
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
+              ({filteredLogs.length}/{sortedLogs.length})
+            </span>
+          </div>
+        )}
       </div>
 
       {/* ------------------ 🧬 BIA LBM HEDEF KİLO & PROTEİN KOÇ BANDI ------------------ */}
@@ -398,85 +711,185 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
               </select>
             </div>
 
-            {/* Grafik Türü Seçici */}
-            <div>
-              <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
-                Grafik Stili:
-              </label>
-              <div style={{ display: 'flex', background: 'var(--surface-subtle)', padding: '3px', borderRadius: '8px', border: '1px solid var(--border)', gap: '2px' }}>
-                {[
-                  { type: 'line', label: '📈 Çizgi' },
-                  { type: 'area', label: '📉 Alan' },
-                  { type: 'bar', label: '📊 Sütun' },
-                  { type: 'scatter', label: '📍 Nokta' }
-                ].map(item => (
-                  <button
-                    key={item.type}
-                    type="button"
-                    onClick={() => setChartType(item.type as ChartType)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      border: 'none',
-                      cursor: 'pointer',
-                      background: chartType === item.type ? currentOption.color : 'transparent',
-                      color: chartType === item.type ? '#FFFFFF' : 'var(--text-muted)',
-                      transition: 'all 0.2s ease'
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+            {/* Grafik Türü & Y-Ekseni Aralığı Seçici */}
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <div>
+                <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
+                  Grafik Stili:
+                </label>
+                <div style={{ display: 'flex', background: 'var(--surface-subtle)', padding: '3px', borderRadius: '8px', border: '1px solid var(--border)', gap: '2px' }}>
+                  {[
+                    { type: 'line', label: '📈 Çizgi' },
+                    { type: 'area', label: '📉 Alan' },
+                    { type: 'bar', label: '📊 Sütun' },
+                    { type: 'scatter', label: '📍 Nokta' }
+                  ].map(item => (
+                    <button
+                      key={item.type}
+                      type="button"
+                      onClick={() => setChartType(item.type as ChartType)}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '6px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        border: 'none',
+                        cursor: 'pointer',
+                        background: chartType === item.type ? currentOption.color : 'transparent',
+                        color: chartType === item.type ? '#FFFFFF' : 'var(--text-muted)',
+                        transition: 'all 0.2s ease'
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
+                  Dikey Skala:
+                </label>
+                <div style={{ display: 'flex', background: 'var(--surface-subtle)', padding: '3px', borderRadius: '8px', border: '1px solid var(--border)', gap: '2px' }}>
+                  {([
+                    { mode: 'wide', label: '🌐 Geniş (Eşikler)' },
+                    { mode: 'focused', label: '🔍 Yakın (Veri)' }
+                  ] as const).map(item => (
+                    <button
+                      key={item.mode}
+                      type="button"
+                      onClick={() => setYAxisMode(item.mode)}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '6px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        border: 'none',
+                        cursor: 'pointer',
+                        background: yAxisMode === item.mode ? '#10B981' : 'transparent',
+                        color: yAxisMode === item.mode ? '#FFFFFF' : 'var(--text-muted)',
+                        transition: 'all 0.2s ease'
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Anlık Değer Kartı */}
+            {/* Anlık Değer & Durum Kartı */}
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '24px', fontWeight: 900, color: currentOption.color }}>
-                {latestValue !== null ? `${latestValue} ${currentOption.unit}` : 'Veri Yok'}
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end' }}>
+                {latestEvaluation && (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      padding: '3px 8px',
+                      borderRadius: '999px',
+                      background: latestEvaluation.bgColor,
+                      color: latestEvaluation.color,
+                      border: `1px solid ${latestEvaluation.borderColor}`
+                    }}
+                  >
+                    {latestEvaluation.shortLabel}
+                  </span>
+                )}
+                <div style={{ fontSize: '24px', fontWeight: 900, color: latestEvaluation?.color || currentOption.color }}>
+                  {latestValue !== null ? `${latestValue} ${currentOption.unit}` : 'Veri Yok'}
+                </div>
               </div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: deltaColor }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#10B981', marginTop: '2px' }}>
+                Sağlıklı Aralık: {activeThreshold.healthyMin} – {activeThreshold.healthyMax} {currentOption.unit}
+              </div>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: deltaColor }}>
                 {deltaText || (latestValue !== null ? 'Ölçüm Kayıtlı' : 'Ölçüm Bekleniyor')}
               </div>
             </div>
           </div>
 
-          {/* SVG Grafik */}
+          {/* SVG Grafik (İki Yönlü Sağlık Bantları & Eşikler) */}
           {metricValues.length > 0 ? (
             <div style={{ position: 'relative', width: '100%', overflowX: 'auto' }}>
-              <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} style={{ width: '100%', height: 'auto', minHeight: '220px', overflow: 'visible' }}>
+              <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} style={{ width: '100%', height: 'auto', minHeight: '240px', overflow: 'visible' }}>
                 <defs>
                   <linearGradient id={`grad-${selectedMetric}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={currentOption.color} stopOpacity="0.4" />
+                    <stop offset="0%" stopColor={currentOption.color} stopOpacity="0.35" />
                     <stop offset="100%" stopColor={currentOption.color} stopOpacity="0.0" />
                   </linearGradient>
+                  <clipPath id={`clip-${selectedMetric}`}>
+                    <rect x={paddingLeft} y={paddingTop} width={chartWidth} height={chartHeight} />
+                  </clipPath>
                 </defs>
 
+                {/* 5 Bölgeli Yatay Sağlık Bantları */}
+                <g clipPath={`url(#clip-${selectedMetric})`}>
+                  {zoneBands.map(band => (
+                    <rect
+                      key={band.key}
+                      x={paddingLeft}
+                      y={band.y}
+                      width={chartWidth}
+                      height={band.height}
+                      fill={band.fill}
+                    />
+                  ))}
+                </g>
+
+                {/* Yatay Y Ekseni Kılavuz Çizgileri */}
                 {yTicks.map((tick, i) => {
-                  const yPos = paddingTop + chartHeight - ((tick - yMin) / yRange) * chartHeight;
+                  const yPos = valToY(tick);
                   return (
                     <g key={i}>
-                      <line x1={paddingLeft} y1={yPos} x2={svgWidth - paddingRight} y2={yPos} stroke="var(--border)" strokeDasharray="4 4" strokeOpacity="0.6" />
+                      <line x1={paddingLeft} y1={yPos} x2={svgWidth - paddingRight} y2={yPos} stroke="var(--border)" strokeDasharray="4 4" strokeOpacity="0.55" />
                       <text x={paddingLeft - 10} y={yPos + 4} textAnchor="end" fontSize="10" fontWeight="600" fill="var(--text-muted)">{tick}</text>
                     </g>
                   );
                 })}
 
+                {/* Alt / Üst Sağlıklı ve Kritik Eşik Çizgileri */}
+                {thresholdLines.map(line => {
+                  const yPos = valToY(line.val);
+                  return (
+                    <g key={line.key}>
+                      <line
+                        x1={paddingLeft}
+                        y1={yPos}
+                        x2={svgWidth - paddingRight}
+                        y2={yPos}
+                        stroke={line.color}
+                        strokeWidth="1.25"
+                        strokeDasharray={line.dash}
+                        strokeOpacity="0.85"
+                      />
+                      <text
+                        x={svgWidth - paddingRight + 6}
+                        y={yPos + 3}
+                        textAnchor="start"
+                        fontSize="9"
+                        fontWeight="800"
+                        fill={line.color}
+                      >
+                        {line.label}
+                      </text>
+                    </g>
+                  );
+                })}
+
                 {(chartType === 'area' || chartType === 'line') && points.length > 1 && (
-                  <path d={areaPathD} fill={`url(#grad-${selectedMetric})`} opacity={chartType === 'area' ? 1 : 0.4} />
+                  <path d={areaPathD} fill={`url(#grad-${selectedMetric})`} opacity={chartType === 'area' ? 0.9 : 0.3} clipPath={`url(#clip-${selectedMetric})`} />
                 )}
 
                 {(chartType === 'line' || chartType === 'area') && points.length > 1 && (
-                  <path d={linePathD} fill="none" stroke={currentOption.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d={linePathD} fill="none" stroke={currentOption.color} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
                 )}
 
                 {chartType === 'bar' && points.map((p, idx) => {
                   const barWidth = Math.min(32, (usableWidth / Math.max(1, points.length)) * 0.5);
                   const barHeight = paddingTop + chartHeight - p.y;
                   return (
-                    <rect key={idx} x={p.x - barWidth / 2} y={p.y} width={barWidth} height={Math.max(4, barHeight)} rx="4" fill={currentOption.color} opacity={idx === points.length - 1 ? 1 : 0.7} />
+                    <rect key={idx} x={p.x - barWidth / 2} y={p.y} width={barWidth} height={Math.max(4, barHeight)} rx="4" fill={p.status.color} opacity={idx === points.length - 1 ? 0.95 : 0.72} />
                   );
                 })}
 
@@ -487,10 +900,15 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
                   const showLabel = points.length <= 7 || idx === 0 || idx === points.length - 1 || hoveredPoint?.idx === idx || idx % Math.ceil(points.length / 6) === 0;
 
                   return (
-                    <g key={idx} style={{ cursor: 'pointer' }} onMouseEnter={() => setHoveredPoint({ idx, val: p.val, date: p.date })} onMouseLeave={() => setHoveredPoint(null)}>
-                      <circle cx={p.x} cy={p.y} r={hoveredPoint?.idx === idx ? '8' : '6'} fill={currentOption.color} stroke="#FFFFFF" strokeWidth="2" style={{ transition: 'all 0.2s ease' }} />
-                      {showLabel && (
-                        <text x={p.x} y={p.y - 12} textAnchor="middle" fontSize="11" fontWeight="800" fill={currentOption.color}>
+                    <g
+                      key={idx}
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => setHoveredPoint({ idx, val: p.val, date: p.date, x: p.x, y: p.y })}
+                      onMouseLeave={() => setHoveredPoint(null)}
+                    >
+                      <circle cx={p.x} cy={p.y} r={hoveredPoint?.idx === idx ? '7.5' : '5.5'} fill={p.status.color} stroke="#FFFFFF" strokeWidth="2" style={{ transition: 'all 0.2s ease' }} />
+                      {showLabel && hoveredPoint?.idx !== idx && (
+                        <text x={p.x} y={p.y - 11} textAnchor="middle" fontSize="10.5" fontWeight="800" fill={p.status.color}>
                           {p.val} {currentOption.unit}
                         </text>
                       )}
@@ -503,17 +921,78 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
                     </g>
                   );
                 })}
+
+                {/* Hover Durum Tooltip'i */}
+                {hoveredPoint && (() => {
+                  const pt = points[hoveredPoint.idx];
+                  if (!pt) return null;
+                  const boxW = 166;
+                  const boxH = 38;
+                  const bx = Math.min(svgWidth - paddingRight - boxW, Math.max(paddingLeft, pt.x - boxW / 2));
+                  const by = Math.max(4, pt.y - boxH - 12);
+                  return (
+                    <g pointerEvents="none">
+                      <rect x={bx} y={by} width={boxW} height={boxH} rx="7" fill="#0F172A" stroke={pt.status.color} strokeWidth="1.5" />
+                      <text x={bx + boxW / 2} y={by + 15} textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#FFFFFF">
+                        {pt.val} {currentOption.unit} • {pt.date.slice(0, 10)}
+                      </text>
+                      <text x={bx + boxW / 2} y={by + 30} textAnchor="middle" fontSize="9.5" fontWeight="800" fill={pt.status.color}>
+                        {pt.status.label}
+                      </text>
+                    </g>
+                  );
+                })()}
               </svg>
 
+              {/* İki Yönlü Eşik Lejantı */}
+              <div
+                style={{
+                  marginTop: '10px',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'var(--surface-subtle)',
+                  border: '1px solid var(--border)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  fontSize: '11px'
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                  <span style={{ color: '#EF4444', fontWeight: 700 }}>
+                    ● Çok Düşük (&lt;{activeThreshold.lowCritical})
+                  </span>
+                  <span style={{ color: '#F59E0B', fontWeight: 700 }}>
+                    ● Sınır Alt ({activeThreshold.lowCritical}–{activeThreshold.healthyMin})
+                  </span>
+                  <span style={{ color: '#10B981', fontWeight: 800 }}>
+                    ● Sağlıklı ({activeThreshold.healthyMin}–{activeThreshold.healthyMax})
+                  </span>
+                  <span style={{ color: '#F59E0B', fontWeight: 700 }}>
+                    ● Sınır Üst ({activeThreshold.healthyMax}–{activeThreshold.highCritical})
+                  </span>
+                  <span style={{ color: '#EF4444', fontWeight: 700 }}>
+                    ● Çok Yüksek (&gt;{activeThreshold.highCritical})
+                  </span>
+                </div>
+                <span style={{ color: 'var(--text-muted)', fontSize: '10.5px', fontWeight: 600 }}>
+                  {activeThreshold.basisLabel}
+                </span>
+              </div>
+
               {points.length === 1 && (
-                <div style={{ textAlign: 'center', marginTop: '12px', padding: '8px 12px', background: 'var(--surface-subtle)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                  ℹ️ <strong>İlk ölçümünüz kaydedildi ({points[0].val} {currentOption.unit}).</strong> Zaman içindeki değişimi trend çizgisi üzerinde görmek için yeni tartı taraması ekleyin.
+                <div style={{ textAlign: 'center', marginTop: '10px', padding: '8px 12px', background: 'var(--surface-subtle)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                  ℹ️ <strong>Seçili aralıkta 1 ölçüm var ({points[0].val} {currentOption.unit}).</strong> Trend çizgisi için daha geniş bir zaman aralığı seçin veya yeni tartı taraması ekleyin.
                 </div>
               )}
             </div>
           ) : (
             <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)', fontSize: '13px' }}>
-              Bu metrik için henüz ölçüm kaydı bulunmuyor. Tartı ekran görüntünüzü yükleyerek kaydetmeye başlayın!
+              {sortedLogs.length > 0
+                ? 'Seçili zaman aralığında bu metrik için ölçüm bulunmuyor. Üstten daha geniş bir aralık (ör. 6A, 1Y veya Tümü) seçebilirsiniz.'
+                : 'Bu metrik için henüz ölçüm kaydı bulunmuyor. Tartı ekran görüntünüzü yükleyerek kaydetmeye başlayın!'}
             </div>
           )}
         </div>
@@ -554,11 +1033,13 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
           </div>
 
           {/* Seçili Metriklerin Güncel Değer Lejantı (Çakışmasız Okuma) */}
-          {sortedLogs.length > 0 && (
+          {filteredLogs.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '12px', padding: '8px 12px', borderRadius: '8px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
               {selectedMultiMetrics.map(metricKey => {
                 const opt = METRIC_OPTIONS.find(m => m.key === metricKey) || METRIC_OPTIONS[0];
                 const lastVal = getNumericMetric(latestLog, metricKey);
+                const th = getMetricThreshold(metricKey, effectiveProfile, latestWeightKg);
+                const status = lastVal !== null ? evaluateMetricStatus(lastVal, th) : null;
                 return (
                   <div key={metricKey} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 700 }}>
                     <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: opt.color, display: 'inline-block' }} />
@@ -566,6 +1047,11 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
                     <span style={{ color: opt.color, fontWeight: 800 }}>
                       {lastVal !== null ? `${lastVal} ${opt.unit}`.trim() : '—'}
                     </span>
+                    {status && (
+                      <span style={{ fontSize: '10px', fontWeight: 800, color: status.color }}>
+                        ({status.shortLabel})
+                      </span>
+                    )}
                   </div>
                 );
               })}
@@ -573,7 +1059,7 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
           )}
 
           {/* Çoklu Normalize Çizgi Grafiği */}
-          {sortedLogs.length > 0 ? (
+          {filteredLogs.length > 0 ? (
             <div style={{ position: 'relative', width: '100%', overflowX: 'auto' }}>
               <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} style={{ width: '100%', height: 'auto', minHeight: '240px', overflow: 'visible' }}>
                 {/* % Kılavuz Çizgileri */}
@@ -590,7 +1076,7 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
                 {/* Her Seçili Metrik İçin Çizgi Çiz (Yalnızca gerçek veri olan noktalar!) */}
                 {selectedMultiMetrics.map(metricKey => {
                   const opt = METRIC_OPTIONS.find(m => m.key === metricKey) || METRIC_OPTIONS[0];
-                  const validEntries = sortedLogs
+                  const validEntries = filteredLogs
                     .map((l, i) => ({ idx: i, val: getNumericMetric(l, metricKey), date: l.measurement_date }))
                     .filter((entry): entry is { idx: number; val: number; date: string } => entry.val !== null);
 
@@ -603,7 +1089,7 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
 
                   const mPoints = validEntries.map(entry => {
                     const normRatio = rangeV === 0 ? 0.5 : (entry.val - minV) / rangeV;
-                    const x = getPlotX(entry.idx, sortedLogs.length);
+                    const x = getPlotX(entry.idx, filteredLogs.length);
                     const y = paddingTop + chartHeight - (normRatio * 0.8 + 0.1) * chartHeight;
                     return { x, y, rawV: entry.val, date: entry.date };
                   });
@@ -641,10 +1127,10 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
                 })}
 
                 {/* X Eksen Tarihleri */}
-                {sortedLogs.map((l, i) => {
-                  const showDateTick = sortedLogs.length <= 7 || i === 0 || i === sortedLogs.length - 1 || i % Math.ceil(sortedLogs.length / 6) === 0;
+                {filteredLogs.map((l, i) => {
+                  const showDateTick = filteredLogs.length <= 7 || i === 0 || i === filteredLogs.length - 1 || i % Math.ceil(filteredLogs.length / 6) === 0;
                   if (!showDateTick) return null;
-                  const x = getPlotX(i, sortedLogs.length);
+                  const x = getPlotX(i, filteredLogs.length);
                   const dateStr = l.measurement_date.split(' ')[0].split('-').slice(1).join('/');
                   return (
                     <text key={i} x={x} y={paddingTop + chartHeight + 20} textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--text-main)">
@@ -708,6 +1194,16 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
                   );
                 })}
 
+                {/* Sağlıklı Aralık Referans Bandı (Yeşil Halka) */}
+                <path
+                  d={radarHealthyBandD}
+                  fill="rgba(16, 185, 129, 0.16)"
+                  fillRule="evenodd"
+                  stroke="rgba(16, 185, 129, 0.45)"
+                  strokeWidth="1"
+                  strokeDasharray="3 3"
+                />
+
                 {/* Eksen Çizgileri & Değerli Dış Etiketler (Çakışmasız Yerleşim) */}
                 {radarMetrics.map((rm, i) => {
                   const endPos = getRadarCoordinates(i, 1.0);
@@ -726,23 +1222,28 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
                         fill="var(--text-main)"
                       >
                         <tspan x={labelPos.x} dy="0">{rm.label}</tspan>
-                        <tspan x={labelPos.x} dy="13" fill="#10B981" fontSize="10" fontWeight="900">{valLabel}</tspan>
+                        <tspan x={labelPos.x} dy="13" fill={pt.status?.color || '#10B981'} fontSize="10" fontWeight="900">{valLabel}</tspan>
                       </text>
                     </g>
                   );
                 })}
 
                 {/* Son Ölçüm Veri Poligonu */}
-                <path d={radarPolygonD} fill="rgba(16, 185, 129, 0.25)" stroke="#10B981" strokeWidth="3" strokeLinejoin="round" />
+                <path d={radarPolygonD} fill="rgba(59, 130, 246, 0.2)" stroke="#3B82F6" strokeWidth="2.5" strokeLinejoin="round" />
 
-                {/* Veri Noktaları */}
+                {/* Veri Noktaları (Durum Renginde) */}
                 {latestRadarPoints.map((p, i) => (
-                  <circle key={i} cx={p.x} cy={p.y} r="5" fill="#10B981" stroke="#FFFFFF" strokeWidth="2" />
+                  <circle key={i} cx={p.x} cy={p.y} r="5.5" fill={p.status?.color || '#3B82F6'} stroke="#FFFFFF" strokeWidth="2" />
                 ))}
               </svg>
             </div>
           ) : (
             <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>Radar grafiği oluşturmak için henüz ölçüm kaydı yok.</div>
+          )}
+          {latestLog && (
+            <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
+              Yeşil halka: referans sağlıklı aralık • Nokta rengi: <strong style={{ color: '#10B981' }}>Sağlıklı</strong> / <strong style={{ color: '#F59E0B' }}>Sınırda</strong> / <strong style={{ color: '#EF4444' }}>Kritik</strong>
+            </div>
           )}
         </div>
       )}
@@ -750,17 +1251,37 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
       {/* ------------------ GÖRÜNÜM 4: BİYO-İMPEDANS MATRİSİ (All Metrics Cards + Sparklines) ------------------ */}
       {viewMode === 'matrix' && (
         <div className="glass-card" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '15px', fontWeight: 800, marginBottom: '4px', color: 'var(--text-main)' }}>
-            📊 Tüm Biyo-İmpedans Metrik Matrisi
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
+            <div>
+              <div style={{ fontSize: '15px', fontWeight: 800, marginBottom: '2px', color: 'var(--text-main)' }}>
+                📊 Tüm Biyo-İmpedans Metrik Matrisi
+              </div>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                Son ölçümünüzün 16 metriği, sağlıklı eşik ölçekleri ve mini trend çizgileri
+              </p>
+            </div>
+            {latestLog && (
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', fontSize: '11px', fontWeight: 800 }}>
+                <span style={{ padding: '4px 8px', borderRadius: '999px', background: 'rgba(16, 185, 129, 0.14)', color: '#10B981' }}>
+                  ✓ {matrixSummaryCounts.healthy} Sağlıklı
+                </span>
+                <span style={{ padding: '4px 8px', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B' }}>
+                  ! {matrixSummaryCounts.borderline} Sınırda
+                </span>
+                <span style={{ padding: '4px 8px', borderRadius: '999px', background: 'rgba(239, 68, 68, 0.14)', color: '#EF4444' }}>
+                  ✕ {matrixSummaryCounts.critical} Kritik
+                </span>
+              </div>
+            )}
           </div>
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px' }}>
-            Son ölçümünüzün 16 metriği, değişim farkları ve mini trend çizgileri (Sparklines)
-          </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '12px' }}>
             {METRIC_OPTIONS.map(opt => {
               const currentVal = getNumericMetric(latestLog, opt.key);
               const previousVal = getNumericMetric(prevLog, opt.key);
+              const th = getMetricThreshold(opt.key, effectiveProfile, latestWeightKg);
+              const evalStatus = currentVal !== null ? evaluateMetricStatus(currentVal, th) : null;
+              const gaugePct = currentVal !== null ? computeGaugePositionPercent(currentVal, th) : null;
               const allVals = sortedLogs
                 .map(l => getNumericMetric(l, opt.key))
                 .filter((v): v is number => v !== null);
@@ -795,6 +1316,14 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
                 }, '');
               }
 
+              // 5 segmentli ölçek barı genişlikleri
+              const span = Math.max(0.01, th.displayMax - th.displayMin);
+              const seg1 = Math.max(0, ((th.lowCritical - th.displayMin) / span) * 100);
+              const seg2 = Math.max(0, ((th.healthyMin - th.lowCritical) / span) * 100);
+              const seg3 = Math.max(0, ((th.healthyMax - th.healthyMin) / span) * 100);
+              const seg4 = Math.max(0, ((th.highCritical - th.healthyMax) / span) * 100);
+              const seg5 = Math.max(0, 100 - (seg1 + seg2 + seg3 + seg4));
+
               return (
                 <div
                   key={opt.key}
@@ -802,30 +1331,78 @@ export function SmartScaleTrendDashboard({ logs, onOpenScanModal, onDeleteLog }:
                     padding: '14px',
                     borderRadius: '12px',
                     background: 'var(--surface-subtle)',
-                    border: '1px solid var(--border)',
+                    border: `1px solid ${evalStatus ? evalStatus.borderColor : 'var(--border)'}`,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
                     gap: '8px'
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                     <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)' }}>
                       {opt.icon} {opt.label}
                     </span>
                     {sparklineD && (
-                      <svg width="60" height="20" style={{ overflow: 'visible' }}>
-                        <path d={sparklineD} fill="none" stroke={opt.color} strokeWidth="2" strokeLinecap="round" />
+                      <svg width="60" height="20" style={{ overflow: 'visible', flexShrink: 0 }}>
+                        <path d={sparklineD} fill="none" stroke={evalStatus?.color || opt.color} strokeWidth="2" strokeLinecap="round" />
                       </svg>
                     )}
                   </div>
 
-                  <div style={{ fontSize: '20px', fontWeight: 900, color: opt.color }}>
-                    {currentVal !== null ? `${currentVal} ${opt.unit}` : '—'}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '6px' }}>
+                    <div style={{ fontSize: '20px', fontWeight: 900, color: evalStatus?.color || opt.color }}>
+                      {currentVal !== null ? `${currentVal} ${opt.unit}` : '—'}
+                    </div>
+                    {evalStatus && (
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          padding: '2px 7px',
+                          borderRadius: '999px',
+                          background: evalStatus.bgColor,
+                          color: evalStatus.color
+                        }}
+                      >
+                        {evalStatus.shortLabel}
+                      </span>
+                    )}
                   </div>
 
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: diffColor }}>
-                    {diffText}
+                  {/* 5 Segmentli İki Yönlü Sağlık Ölçeği */}
+                  <div style={{ position: 'relative', width: '100%', paddingTop: '4px', paddingBottom: '2px' }}>
+                    <div style={{ display: 'flex', width: '100%', height: '6px', borderRadius: '999px', overflow: 'hidden', background: 'var(--border)' }}>
+                      <div style={{ width: `${seg1}%`, background: '#EF4444', opacity: 0.7 }} />
+                      <div style={{ width: `${seg2}%`, background: '#F59E0B', opacity: 0.75 }} />
+                      <div style={{ width: `${seg3}%`, background: '#10B981', opacity: 0.85 }} />
+                      <div style={{ width: `${seg4}%`, background: '#F59E0B', opacity: 0.75 }} />
+                      <div style={{ width: `${seg5}%`, background: '#EF4444', opacity: 0.7 }} />
+                    </div>
+                    {gaugePct !== null && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: '1px',
+                          left: `${gaugePct}%`,
+                          transform: 'translateX(-50%)',
+                          width: '10px',
+                          height: '12px',
+                          borderRadius: '3px',
+                          background: evalStatus?.color || '#FFFFFF',
+                          border: '2px solid #FFFFFF',
+                          boxShadow: '0 1px 4px rgba(0,0,0,0.4)'
+                        }}
+                      />
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
+                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+                      Sağlıklı: {th.healthyMin}–{th.healthyMax}
+                    </span>
+                    <span style={{ fontWeight: 700, color: diffColor }}>
+                      {diffText}
+                    </span>
                   </div>
                 </div>
               );
