@@ -1,6 +1,6 @@
 # Singularity Life OS — Canlı Proje Durumu (`PROJECT_STATE.md`)
 
-> **Son Güncelleme:** 2026-12-14  
+> **Son Güncelleme:** 2026-12-21  
 > **Aktif Dal:** `main` (Özelleştirilebilir Ana Sayfa Bento Kokpiti + Birleşik 10 Çekirdek Modül)  
 > **Canlı Ortam:** Vercel (`https://singularity-life-os.vercel.app`) + Supabase PostgreSQL (`eu-central-1`)
 
@@ -11,15 +11,19 @@
 - **Veritabanı Şeması:** `src/db/schema.ts` içinde **55 tablo** tanımlı (`sinking_funds`, `habits`, `habit_logs`, `notes`, `note_folders`, `book_bookmarks`, `book_covers`, `workout_routines`, `time_blocks`, `okr_objectives`, `okr_key_results`, `okr_check_ins` ile `packaged_food_scans` ve `workout_sessions` `member_id` kolonlarıyla genişletildi).
 - **Aktif Sayfa Modülleri (`src/app/` — Sol Menüde 10 Çekirdek Modül, Tüm Eski Rotalar Geriye Dönük Uyumlu):**
   - `/` (Ana Akış & Özet), `/tasks` (Birleşik Planlama & İcra: Görevler/MIT/Kanban/Periyodik İşler, Zaman Bloklama & Alışkanlıklar — `/calendar` ve `/habits` geriye dönük uyumlu), `/health` (Birleşik Sağlık & Yaşam: Beslenme, Oruç, Rutin/Takviye, Uyku, Antrenman & Akıllı Tartı — `/wellness` ve `/boost` geriye dönük uyumlu), `/library` (Kütüphane, Canlı Kronometre, Yer İmleri, Goodreads CSV & Alıntılar), `/notes` (Notlar & İkinci Beyin), `/budget` (Bütçe, Birikim Hedefleri, Banka CSV, Kredi İtfa & Borç Simülatörü), `/vehicles` (Araç & Ev), `/shopping` (Alışveriş Listesi), `/vault` (Dijital Kasa), `/analytics` (Birleşik Vizyon & Analitik: 5x20 Holistik Skor, FIRE, Yaşam Takvimi & OKR Hedefleri — `/okr` geriye dönük uyumlu), `/settings`, `/welcome`, `/auth`.
-- **Doğrulama Durumu (`2026-12-14` itibarıyla):**
+- **Doğrulama Durumu (`2026-12-21` itibarıyla):**
   - `npm run typecheck` (`tsc --noEmit`): Geçiyor (`exit 0`).
   - `npm run lint` (`eslint .` — `eslint.config.mjs`): Sıfır hata (`exit 0`, düzenlenen dosyalarda 0 yeni uyarı).
-  - `npm run test` (`vitest run`): Çalışma ağacında `47` dosya / `544` test geçiyor (`exit 0`).
+  - `npm run test` (`vitest run`): Çalışma ağacında `48` dosya / `552` test geçiyor (`exit 0`).
   - `npm run verify` / `npm run verify:full` (`next build` dahil): Geçiyor (`exit 0`).
 
 ---
 
 ## 2. Son Tamamlanan İşler
+- **[2026-12-21]** **Akıllı Tartı & Biyo-İmpedans Analitiği — İki Yönlü Sağlık Eşikleri, DB `gender` Profili & Geniş Grafik Aralıkları (`src/lib/smart-scale-ranges.ts`, `src/app/api/wellness/scale-logs/route.ts`, `src/components/wellness/SmartScaleTrendDashboard.tsx`, `src/components/health/UnifiedHealthHubClient.tsx`, `tests/smart-scale-ranges.test.ts`):**
+  - *Veritabanı & Profil API:* `user_health_profile` tablosuna `gender`, `height_cm` ve `age_years` alanları eklendi ve canlı Supabase PostgreSQL üzerinde doğrulandı; `GET/PATCH /api/wellness/scale-logs` ile BOLA korumalı referans profili okuma/kaydetme devreye alındı.
+  - *5 Bölgeli Eşik Motoru:* 16 biyo-impedans metriğinin tamamı için `Çok Düşük / Sınırda Düşük / Sağlıklı / Sınırda Yüksek / Çok Yüksek` eşikleri (WHO BMI, Gallagher/ACE yağ %, BIA kas/su/kemik, Mifflin-St Jeor BMR ve yaşa göre metabolik yaş) tanımlandı.
+  - *Grafik & UI:* Referans profili şeridi, `7G/30G/90G/6A/1Y/Tümü` zaman aralığı filtresi, `Geniş (Eşikler)` vs `Yakın (Veri)` dikey skala anahtarı, tekli grafikte 5 bölgeli yatay renk bantları/kesikli eşik çizgileri/hover durum tooltip'i, radar sağlıklı referans halkası ve metrik matrisinde özet sayaç + 5 segmentli mini ölçek barları tamamlandı (`48` test dosyası / `552` test, `npm run verify` + `next build` sıfır hata, canlı tarayıcı kontrolü geçti, commit `fb32612`).
 - **[2026-12-14]** **Notlar & İkinci Beyin (`/notes`) — Faz 1, Faz 2 & Faz 3 Büyük Yükseltmesi (`src/lib/notes-utils.ts`, `src/lib/notes-ai-utils.ts`, `src/app/api/notes/route.ts`, `src/app/api/notes/ai/route.ts`, `src/components/notes/NotesClient.tsx`, `MarkdownRenderer.tsx`, `NoteAiAnalysisReviewPanel.tsx`, `VaultAiSearchPanel.tsx`, `tests/notes-phase1.test.ts`, `tests/notes-phase2.test.ts`, `tests/notes-phase3.test.ts`):**
   - *Faz 1 (Editör & Yazım Deneyimi):* 1.2 sn debounced auto-save + canlı kayıt rozeti + `Ctrl/Cmd+S` + not değiştirirken flush koruması, XSS-güvenli zengin Markdown ayrıştırıcısı (`MarkdownRenderer`: kod blokları + kopyala, GFM tablolar, callout kutuları, güvenli linkler, satır içi biçimler), tıklanabilir checklist, 14 komutluk Slash (`/`) menüsü, 3'lü görünüm (`Düzenle` / `Bölünmüş` / `Önizle`), akıllı klavye (`Tab` girinti, `Enter` liste devamı, `Cmd/Ctrl+B/I/K`) ve YAML frontmatter'lı `.md` içe/dışa aktarım eklendi.
   - *Faz 2 (İkinci Beyin Çekirdeği):* Çift yönlü `[[Wiki-Links]]` (`[[` autocomplete popover, tıklanabilir mevcut/oluşturulabilir rozetler) + `Giden Bağlantılar` / `Backlinks` paneli, `Europe/Istanbul` saat dilimine göre mükerrer korumalı otomatik **`Bugünün Notu`** (`open_or_create_daily_note`) & **`Gün Özeti`** (`get_daily_digest`) ve satır içi checklist → `/tasks` **`Göreve Gönder`** (`promote_checklist_to_task`, `source_module: 'notes'`) köprüsü tamamlandı.
