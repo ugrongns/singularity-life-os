@@ -27,6 +27,13 @@ import { GET as getAnalytics } from '@/app/api/analytics/route';
 import { GET as getOkr } from '@/app/api/okr/route';
 import { fetchLiveExchangeRates } from '@/lib/market-data';
 
+export const dynamic = 'force-dynamic';
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'private, no-store, no-cache, must-revalidate',
+  Pragma: 'no-cache'
+};
+
 async function safeInvoke(promise: Promise<Response>): Promise<any> {
   try {
     const res = await promise;
@@ -52,7 +59,7 @@ export async function GET(req: Request) {
         data: {
           session: { is_authenticated: false, is_initialized: true, user: null }
         }
-      }, { status: 200 });
+      }, { status: 200, headers: NO_STORE_HEADERS });
     }
 
     // 1. Kullanıcıya özel Ana Sayfa yerleşimini oku (yoksa varsayılan dengeli düzen)
@@ -162,12 +169,12 @@ export async function GET(req: Request) {
         market_rates: marketRates || budget?.marketRates || null,
         timestamp: new Date().toISOString()
       }
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error: any) {
     console.error('Composite Dashboard API Error:', error);
     return NextResponse.json({
       success: false,
       error: error.message || 'Dashboard verileri derlenirken hata oluştu.'
-    }, { status: 500 });
+    }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

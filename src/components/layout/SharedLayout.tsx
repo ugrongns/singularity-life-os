@@ -161,7 +161,10 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
 
   const checkSession = async () => {
     try {
-      const res = await fetch('/api/auth/session');
+      const res = await fetch('/api/auth/session', {
+        cache: 'no-store',
+        credentials: 'same-origin'
+      });
       const json = await res.json();
       if (json.success && json.data) {
         const nextState = {

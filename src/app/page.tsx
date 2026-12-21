@@ -70,8 +70,22 @@ export default function HomePage() {
   const fetchData = useCallback(async () => {
     try {
       setFetchError(null);
-      const res = await fetch('/api/dashboard/composite');
-      const json = await res.json();
+      const res = await fetch('/api/dashboard/composite', {
+        cache: 'no-store',
+        credentials: 'same-origin'
+      });
+      const json = await res.json().catch(() => null);
+
+      // Sunucuya ulaşılamadığında (ör. 503 ağ/VPN engeli veya 500) kullanıcıyı sessizce
+      // çıkış yapmış gibi LandingPage'e düşürmek yerine bağlantı hatası ekranını göster.
+      if (!res.ok || !json) {
+        setFetchError(
+          json?.error ||
+            'Sunucuya bağlanılamadı. Lütfen internet bağlantınızı ve gerekiyorsa VPN durumunuzu kontrol edin.'
+        );
+        setLoading(false);
+        return;
+      }
 
       if (!json.success || !json.data?.session?.is_authenticated) {
         setSession({

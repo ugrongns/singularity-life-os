@@ -4,6 +4,13 @@ import { users, authSessions } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 
+export const dynamic = 'force-dynamic';
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'private, no-store, no-cache, must-revalidate',
+  Pragma: 'no-cache'
+};
+
 export async function GET() {
   try {
     await initDatabase();
@@ -22,7 +29,7 @@ export async function GET() {
           user: null,
           users_count: firstUser.length
         }
-      });
+      }, { headers: NO_STORE_HEADERS });
     }
 
     const now = new Date().toISOString();
@@ -39,7 +46,7 @@ export async function GET() {
           user: null,
           users_count: firstUser.length
         }
-      });
+      }, { headers: NO_STORE_HEADERS });
     }
 
     const user = (await db.select().from(users).where(eq(users.id, session.user_id)).limit(1))[0];
@@ -51,7 +58,7 @@ export async function GET() {
           is_authenticated: false,
           user: null
         }
-      });
+      }, { headers: NO_STORE_HEADERS });
     }
 
     return NextResponse.json({
@@ -72,9 +79,9 @@ export async function GET() {
           is_master_account: user.is_master_account === 1
         }
       }
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error: any) {
     console.error('Auth Session Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

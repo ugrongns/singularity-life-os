@@ -1,10 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { seedClientSessionCache } from '@/components/layout/SharedLayout';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -24,6 +23,8 @@ export default function LoginPage() {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           identifier: identifier.trim(),
@@ -32,7 +33,12 @@ export default function LoginPage() {
       });
 
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
+        seedClientSessionCache({
+          is_initialized: true,
+          is_authenticated: true,
+          user: json.data?.user || null
+        });
         let target = '/';
         if (typeof window !== 'undefined') {
           const rawRedirect = new URLSearchParams(window.location.search).get('redirect')?.trim() || '';
@@ -45,8 +51,7 @@ export default function LoginPage() {
             target = rawRedirect;
           }
         }
-        router.push(target);
-        setTimeout(() => { window.location.href = target; }, 300);
+        window.location.replace(target);
       } else {
         setErrorMsg('❌ ' + (json.error || 'Giriş başarısız. Lütfen bilgilerinizi kontrol edin.'));
       }

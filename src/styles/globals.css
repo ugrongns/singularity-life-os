@@ -2251,12 +2251,14 @@ body {
 .landing-sticky-auth {
   position: relative;
   width: 100%;
+  order: -1;
 }
 
 @media (min-width: 1024px) {
   .landing-sticky-auth {
     position: sticky;
     top: 32px;
+    order: 0;
   }
 }
 

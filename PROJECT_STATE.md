@@ -20,6 +20,10 @@
 ---
 
 ## 2. Son Tamamlanan İşler
+- **[2026-12-21]** **Mobil Giriş, Oturum Önbellek Koruması & Service Worker 503 Ayrımı (`LandingPage.tsx`, `globals.css`, `login/page.tsx`, `page.tsx`, `SharedLayout.tsx`, `composite/route.ts`, `session/route.ts`, `public/sw.js`):**
+  - *Mobil `LandingPage`:* `< 1024px` ekranlarda giriş/kayıt kartı `order: -1` ile üst sıraya alındı; üst bardaki `Giriş Yap`/`Kayıt Ol` butonları forma kaydırıp (`scrollIntoView`) ilk inputa odaklanıyor.
+  - *Önbellek & Yönlendirme:* `/api/dashboard/composite` ve `/api/auth/session` rotalarına `force-dynamic` + `Cache-Control: private, no-store, no-cache, must-revalidate` eklendi; istemci oturum/giriş isteklerine `cache: 'no-store'` + `credentials: 'same-origin'` zorlandı ve çakışan `router.push` + `setTimeout` yerine `seedClientSessionCache` + `window.location.replace` kullanıldı.
+  - *503 Ayrımı & SW:* `!res.ok` / `503` durumunda sessizce `LandingPage`'e düşmek yerine bağlantı hatası kartı gösteriliyor; `public/sw.js` `singularity-cache-v11` sürümüne yükseltildi (`48` dosya / `552` test, `npm run verify` + `next build` sıfır hata).
 - **[2026-12-21]** **Akıllı Tartı & Biyo-İmpedans Analitiği — İki Yönlü Sağlık Eşikleri, DB `gender` Profili & Geniş Grafik Aralıkları (`src/lib/smart-scale-ranges.ts`, `src/app/api/wellness/scale-logs/route.ts`, `src/components/wellness/SmartScaleTrendDashboard.tsx`, `src/components/health/UnifiedHealthHubClient.tsx`, `tests/smart-scale-ranges.test.ts`):**
   - *Veritabanı & Profil API:* `user_health_profile` tablosuna `gender`, `height_cm` ve `age_years` alanları eklendi ve canlı Supabase PostgreSQL üzerinde doğrulandı; `GET/PATCH /api/wellness/scale-logs` ile BOLA korumalı referans profili okuma/kaydetme devreye alındı.
   - *5 Bölgeli Eşik Motoru:* 16 biyo-impedans metriğinin tamamı için `Çok Düşük / Sınırda Düşük / Sağlıklı / Sınırda Yüksek / Çok Yüksek` eşikleri (WHO BMI, Gallagher/ACE yağ %, BIA kas/su/kemik, Mifflin-St Jeor BMR ve yaşa göre metabolik yaş) tanımlandı.

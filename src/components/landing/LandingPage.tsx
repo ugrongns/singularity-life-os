@@ -1,7 +1,6 @@
 'use client';
-import { useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useState, useRef } from 'react';
+import { seedClientSessionCache } from '@/components/layout/SharedLayout';
 
 const AVATARS = ['👑', '👤', '🚀', '🦁', '🦉', '⚡', '🌟', '🧘‍♂️', '💻', '🏎️', '💎', '🛡️'];
 
@@ -91,8 +90,23 @@ const FAQS = [
 ];
 
 export default function LandingPage() {
-  const router = useRouter();
+  const authCardRef = useRef<HTMLDivElement>(null);
+  const loginInputRef = useRef<HTMLInputElement>(null);
+  const registerInputRef = useRef<HTMLInputElement>(null);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+
+  const focusAuthCard = (mode: 'login' | 'register') => {
+    setAuthMode(mode);
+    setErrorMsg(null);
+    authCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => {
+      if (mode === 'login') {
+        loginInputRef.current?.focus();
+      } else {
+        registerInputRef.current?.focus();
+      }
+    }, 180);
+  };
 
   // Giriş Formu State
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -125,6 +139,8 @@ export default function LandingPage() {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           identifier: loginIdentifier.trim(),
@@ -132,8 +148,13 @@ export default function LandingPage() {
         })
       });
       const json = await res.json();
-      if (json.success) {
-        window.location.href = '/';
+      if (res.ok && json.success) {
+        seedClientSessionCache({
+          is_initialized: true,
+          is_authenticated: true,
+          user: json.data?.user || null
+        });
+        window.location.replace('/');
       } else {
         setErrorMsg('❌ ' + (json.error || 'Giriş başarısız. Bilgilerinizi kontrol edin.'));
       }
@@ -174,6 +195,8 @@ export default function LandingPage() {
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           full_name: fullName.trim(),
@@ -185,8 +208,13 @@ export default function LandingPage() {
         })
       });
       const json = await res.json();
-      if (json.success) {
-        window.location.href = '/';
+      if (res.ok && json.success) {
+        seedClientSessionCache({
+          is_initialized: true,
+          is_authenticated: true,
+          user: json.data?.user || null
+        });
+        window.location.replace('/');
       } else {
         setErrorMsg('❌ ' + (json.error || 'Kayıt sırasında bir hata oluştu.'));
       }
@@ -236,7 +264,8 @@ export default function LandingPage() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button
-            onClick={() => setAuthMode('login')}
+            type="button"
+            onClick={() => focusAuthCard('login')}
             style={{
               padding: '8px 14px', borderRadius: '10px', fontSize: '12px', fontWeight: 700,
               color: authMode === 'login' ? '#FFFFFF' : '#94A3B8',
@@ -248,7 +277,8 @@ export default function LandingPage() {
             Giriş Yap
           </button>
           <button
-            onClick={() => setAuthMode('register')}
+            type="button"
+            onClick={() => focusAuthCard('register')}
             style={{
               padding: '8px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 800,
               color: 'white', background: 'linear-gradient(135deg, #10B981, #059669)',
@@ -422,7 +452,7 @@ export default function LandingPage() {
         </div>
 
         {/* SAĞ PANEL: SABİT (STICKY) CAM EFEKTLİ GİRİŞ / KAYIT KARTI */}
-        <div className="landing-sticky-auth">
+        <div ref={authCardRef} id="landing-auth-card" className="landing-sticky-auth" style={{ scrollMarginTop: '84px' }}>
           <div style={{
             background: 'rgba(255, 255, 255, 0.04)',
             border: '1px solid rgba(255, 255, 255, 0.12)',
@@ -479,6 +509,7 @@ export default function LandingPage() {
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8' }}>E-POSTA VEYA KULLANICI ADI</label>
                   <input
+                    ref={loginInputRef}
                     type="text"
                     required
                     value={loginIdentifier}
@@ -538,6 +569,7 @@ export default function LandingPage() {
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8' }}>AD SOYAD *</label>
                   <input
+                    ref={registerInputRef}
                     type="text"
                     required
                     value={fullName}
