@@ -16,7 +16,10 @@ import {
   TaskRecurrence,
   Subtask,
   PILLAR_CONFIGS,
-  PRIORITY_CONFIGS
+  PRIORITY_CONFIGS,
+  TASK_DURATION_PRESETS,
+  formatPlannedDurationLabel,
+  parseOptionalPlannedMinutes
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
@@ -51,6 +54,7 @@ export default function AddTaskModal({
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [dueTime, setDueTime] = useState('');
+  const [plannedMinutes, setPlannedMinutes] = useState('');
   const [recurrence, setRecurrence] = useState<TaskRecurrence>('none');
   const [recurrenceEndMode, setRecurrenceEndMode] = useState<'forever' | 'count' | 'date'>('forever');
   const [recurrenceLimit, setRecurrenceLimit] = useState('');
@@ -83,6 +87,11 @@ export default function AddTaskModal({
         setStartDate(initialData.start_date || '');
         setDueDate(initialData.due_date || '');
         setDueTime(initialData.due_time || '');
+        setPlannedMinutes(
+          initialData.focus_planned_minutes != null && Number(initialData.focus_planned_minutes) > 0
+            ? String(initialData.focus_planned_minutes)
+            : ''
+        );
         setRecurrence((initialData.recurrence as TaskRecurrence) || 'none');
         if (initialData.recurrence_limit) {
           setRecurrenceEndMode('count');
@@ -112,9 +121,14 @@ export default function AddTaskModal({
         setPillar('general');
         setPriority('medium');
         setIsMit(false);
+        setStartDate('');
         setDueDate(getTodayTurkeyDate()); // Bugün (Europe/Istanbul)
         setDueTime('');
+        setPlannedMinutes('');
         setRecurrence('none');
+        setRecurrenceEndMode('forever');
+        setRecurrenceLimit('');
+        setRecurrenceEndDate('');
         setIsFamilyShared(false);
         setAssignedMemberId('');
         setLinkedHabitId('');
@@ -182,6 +196,22 @@ export default function AddTaskModal({
       return;
     }
 
+    if (recurrence === 'none' && startDate && dueDate && startDate > dueDate) {
+      setError('Başlangıç tarihi, vade / bitiş tarihinden sonra olamaz.');
+      return;
+    }
+
+    if (recurrence !== 'none' && recurrenceEndMode === 'date' && dueDate && recurrenceEndDate && dueDate > recurrenceEndDate) {
+      setError('Rutin bitiş tarihi, ilk görev tarihinden önce olamaz.');
+      return;
+    }
+
+    const parsedDuration = parseOptionalPlannedMinutes(plannedMinutes);
+    if (!parsedDuration.valid) {
+      setError('Tahmini görev süresi 5 ile 480 dakika arasında bir tam sayı olmalıdır.');
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -215,6 +245,7 @@ export default function AddTaskModal({
         start_date: recurrence === 'none' ? (startDate || null) : null,
         due_date: dueDate || null,
         due_time: dueTime || null,
+        focus_planned_minutes: parsedDuration.minutes,
         recurrence,
         recurrence_end_date: recurrence !== 'none' && recurrenceEndMode === 'date' ? (recurrenceEndDate || null) : null,
         recurrence_limit: recurrence !== 'none' && recurrenceEndMode === 'count' && recurrenceLimit ? Number(recurrenceLimit) : null,
@@ -453,8 +484,17 @@ export default function AddTaskModal({
                 }}
               >
                 <Flame size={15} color={isMit ? '#F59E0B' : 'currentColor'} />
-                <span>{isMit ? '🔥 Günün Odağı (MIT)' : 'Normal Görev'}</span>
+                <span>
+                  {isMit
+                    ? (dueDate && dueDate > getTodayTurkeyDate() ? 'Seçili Günün Odağı (MIT)' : 'Günün Odağı (MIT)')
+                    : 'Normal Görev'}
+                </span>
               </button>
+              {isMit && dueDate && dueDate > getTodayTurkeyDate() && (
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '3px', lineHeight: 1.3 }}>
+                  {dueDate} tarihinin 3 MIT kotasına yazılır; günü gelince vitrinde görünür.
+                </div>
+              )}
             </div>
           </div>
 
@@ -468,6 +508,7 @@ export default function AddTaskModal({
                 <input
                   type="date"
                   value={startDate}
+                  max={dueDate || undefined}
                   onChange={e => setStartDate(e.target.value)}
                   style={{
                     width: '100%',
@@ -489,6 +530,7 @@ export default function AddTaskModal({
               <input
                 type="date"
                 value={dueDate}
+                min={recurrence === 'none' && startDate ? startDate : undefined}
                 onChange={e => setDueDate(e.target.value)}
                 style={{
                   width: '100%',
@@ -544,6 +586,73 @@ export default function AddTaskModal({
                 <option value="weekly">Her Hafta</option>
                 <option value="monthly">Her Ay</option>
               </select>
+            </div>
+          </div>
+
+          {/* Tahmini Süre Seçici (Opsiyonel — focus_planned_minutes) */}
+          <div>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '4px' }}>
+              TAHMİNİ SÜRE (OPSİYONEL)
+            </label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setPlannedMinutes('')}
+                style={{
+                  padding: '5px 9px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: `1px solid ${plannedMinutes === '' ? 'var(--text-main)' : 'var(--border)'}`,
+                  background: plannedMinutes === '' ? 'var(--surface)' : 'var(--surface-subtle)',
+                  color: plannedMinutes === '' ? 'var(--text-main)' : 'var(--text-muted)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                Yok
+              </button>
+              {TASK_DURATION_PRESETS.map(mins => {
+                const isSelected = plannedMinutes === String(mins);
+                return (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => setPlannedMinutes(String(mins))}
+                    style={{
+                      padding: '5px 9px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: `1px solid ${isSelected ? '#3B82F6' : 'var(--border)'}`,
+                      background: isSelected ? 'rgba(59, 130, 246, 0.16)' : 'var(--surface-subtle)',
+                      color: isSelected ? '#3B82F6' : 'var(--text-muted)',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {formatPlannedDurationLabel(mins)}
+                  </button>
+                );
+              })}
+              <input
+                type="number"
+                min={5}
+                max={480}
+                step={5}
+                value={plannedMinutes}
+                onChange={e => setPlannedMinutes(e.target.value)}
+                placeholder="dk"
+                aria-label="Özel görev süresi (dakika)"
+                style={{
+                  width: '68px',
+                  padding: '5px 8px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface-subtle)',
+                  color: 'var(--text-main)',
+                  fontSize: '11px',
+                  fontWeight: 700
+                }}
+              />
             </div>
           </div>
 

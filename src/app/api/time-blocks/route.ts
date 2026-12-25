@@ -7,6 +7,7 @@ import { getAuthUser } from '@/lib/auth';
 import { diffTurkeyCalendarDays, getTodayTurkeyDate } from '@/lib/date-utils';
 import {
   findNextAvailableSlot,
+  formatMinutesToTime,
   getTimeBlockCategoryMeta,
   parseTimeToMinutes,
 } from '@/lib/time-blocks-engine';
@@ -138,6 +139,8 @@ export async function GET(req: NextRequest) {
             title: tasks.title,
             priority: tasks.priority,
             due_date: tasks.due_date,
+            due_time: tasks.due_time,
+            focus_planned_minutes: tasks.focus_planned_minutes,
           })
           .from(tasks)
           .where(
@@ -549,8 +552,8 @@ export async function POST(req: NextRequest) {
     if (action === 'schedule_from_task') {
       const taskId = String(body.task_id || '').trim();
       const date = String(body.date || getTodayTurkeyDate()).trim();
-      const startTime = String(body.start_time || '10:00').trim();
-      const endTime = String(body.end_time || '11:00').trim();
+      const hasExplicitStart = typeof body.start_time === 'string' && body.start_time.trim().length > 0;
+      const hasExplicitEnd = typeof body.end_time === 'string' && body.end_time.trim().length > 0;
       const autoSlot = body.auto_slot !== false;
 
       if (!taskId) {
@@ -559,13 +562,15 @@ export async function POST(req: NextRequest) {
       if (!isValidTurkeyDateStr(date)) {
         return NextResponse.json({ success: false, error: 'Geçersiz tarih formatı.' }, { status: 400 });
       }
-      const startMin = parseTimeToMinutes(startTime);
-      const endMin = parseTimeToMinutes(endTime);
-      if (startMin < 0 || endMin <= startMin) {
-        return NextResponse.json(
-          { success: false, error: 'Bitiş saati başlangıç saatinden sonra olmalıdır.' },
-          { status: 400 }
-        );
+      if (hasExplicitStart && hasExplicitEnd) {
+        const expStartMin = parseTimeToMinutes(String(body.start_time).trim());
+        const expEndMin = parseTimeToMinutes(String(body.end_time).trim());
+        if (expStartMin < 0 || expEndMin <= expStartMin) {
+          return NextResponse.json(
+            { success: false, error: 'Bitiş saati başlangıç saatinden sonra olmalıdır.' },
+            { status: 400 }
+          );
+        }
       }
 
       const [task] = await db
@@ -575,6 +580,29 @@ export async function POST(req: NextRequest) {
 
       if (!task) {
         return NextResponse.json({ success: false, error: 'Görev bulunamadı.' }, { status: 404 });
+      }
+
+      const taskDueTime =
+        typeof task.due_time === 'string' && /^\d{2}:\d{2}$/.test(task.due_time.trim())
+          ? task.due_time.trim()
+          : '10:00';
+      const taskPlannedRaw = Number(task.focus_planned_minutes);
+      const defaultDurationMinutes =
+        Number.isFinite(taskPlannedRaw) && taskPlannedRaw > 0
+          ? Math.min(480, Math.max(15, Math.round(taskPlannedRaw)))
+          : 60;
+
+      const startTime = hasExplicitStart ? String(body.start_time).trim() : taskDueTime;
+      const startMin = parseTimeToMinutes(startTime);
+      const endTime = hasExplicitEnd
+        ? String(body.end_time).trim()
+        : formatMinutesToTime(Math.min(24 * 60 - 1, Math.max(0, startMin) + defaultDurationMinutes));
+      const endMin = parseTimeToMinutes(endTime);
+      if (startMin < 0 || endMin <= startMin) {
+        return NextResponse.json(
+          { success: false, error: 'Bitiş saati başlangıç saatinden sonra olmalıdır.' },
+          { status: 400 }
+        );
       }
 
       const slot = await resolveQuickScheduleSlot(

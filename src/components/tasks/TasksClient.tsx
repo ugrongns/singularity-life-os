@@ -48,6 +48,7 @@ import {
   getOverdueTasks,
   buildMaterializedRecurrenceDraft,
   formatFocusDurationSummary,
+  formatPlannedDurationLabel,
   resolveCrossModuleFollowUp
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate, shiftTurkeyDate, formatTurkishDisplayDate } from '@/lib/date-utils';
@@ -719,7 +720,7 @@ export default function TasksClient({
   );
   const tabCounts = computeTaskTabCounts(scopedTasks, scopedCrossModuleActions, todayStr);
   const rawViewTasks = selectedDate
-    ? filterTasksByDate(scopedTasks, selectedDate)
+    ? sortTasksForDisplay(filterTasksByDate(scopedTasks, selectedDate), activeTab)
     : sortTasksForDisplay(
         filterTasksByView(scopedTasks, activeTab === 'bridge' ? 'today' : activeTab, todayStr),
         activeTab
@@ -1176,9 +1177,21 @@ export default function TasksClient({
                             ⏱️ <FocusCountdownTicker task={task} variant="inline" />
                           </span>
                         )}
+                        {task.due_time?.trim() && (
+                          <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.14)', color: 'var(--amber)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                            🕐 {task.due_time.trim()}
+                          </span>
+                        )}
+                        {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0 && !focusSummary && (
+                          <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.12)', color: '#3B82F6', fontWeight: 700 }}>
+                            ⏳ {formatPlannedDurationLabel(task.focus_planned_minutes)}
+                          </span>
+                        )}
                         {focusSummary && (
                           <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 700 }}>
-                            {focusSummary}
+                            {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0
+                              ? `${task.focus_logged_minutes ?? 0} / ${formatPlannedDurationLabel(task.focus_planned_minutes)} odak`
+                              : focusSummary}
                           </span>
                         )}
                         {task.subtasks_progress && task.subtasks_progress.total > 0 && (
@@ -1195,7 +1208,7 @@ export default function TasksClient({
                       <button
                         type="button"
                         disabled={focusSubmittingId !== null}
-                        onClick={() => (isInFocus ? handlePauseFocus(task.id) : handleStartFocus(task.id, focusDurationMinutes))}
+                        onClick={() => (isInFocus ? handlePauseFocus(task.id) : handleStartFocus(task.id, task.focus_planned_minutes ?? focusDurationMinutes))}
                         style={{
                           background: isInFocus ? 'rgba(16, 185, 129, 0.16)' : 'transparent',
                           border: isInFocus ? '1px solid rgba(16, 185, 129, 0.35)' : 'none',
@@ -1210,7 +1223,7 @@ export default function TasksClient({
                           justifyContent: 'center',
                           flexShrink: 0
                         }}
-                        title={isInFocus ? 'Odak sayacını duraklat' : `${focusDurationMinutes} dk odak başlat`}
+                        title={isInFocus ? 'Odak sayacını duraklat' : `${task.focus_planned_minutes ?? focusDurationMinutes} dk odak başlat`}
                         aria-label={isInFocus ? `${task.title} odağını duraklat` : `${task.title} için ${focusDurationMinutes} dk odak başlat`}
                       >
                         {isInFocus ? <Pause size={15} /> : <Play size={15} />}
@@ -2066,9 +2079,16 @@ export default function TasksClient({
                               <Timer size={10} /> Devam Ediyor
                             </span>
                           )}
+                          {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0 && !focusSummary && (
+                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.12)', color: '#3B82F6', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                              <Clock size={10} /> {formatPlannedDurationLabel(task.focus_planned_minutes)}
+                            </span>
+                          )}
                           {focusSummary && (
                             <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Timer size={10} /> {focusSummary}
+                              <Timer size={10} /> {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0
+                                ? `${task.focus_logged_minutes ?? 0} / ${formatPlannedDurationLabel(task.focus_planned_minutes)} odak`
+                                : focusSummary}
                             </span>
                           )}
 
@@ -2340,13 +2360,13 @@ export default function TasksClient({
                         <button
                           type="button"
                           disabled={focusSubmittingId !== null}
-                          onClick={() => (isInFocus ? handlePauseFocus(task.id) : handleStartFocus(task.id, focusDurationMinutes))}
+                          onClick={() => (isInFocus ? handlePauseFocus(task.id) : handleStartFocus(task.id, task.focus_planned_minutes ?? focusDurationMinutes))}
                           style={{
                             ...actionIconBtnStyle(false, isInFocus ? '#10B981' : 'var(--text-muted)'),
                             background: isInFocus ? 'rgba(16, 185, 129, 0.15)' : 'var(--surface-subtle)',
                             border: `1px solid ${isInFocus ? 'rgba(16, 185, 129, 0.45)' : 'var(--border)'}`
                           }}
-                          title={isInFocus ? 'Odak sayacını duraklat' : `Odaklan (${focusDurationMinutes} dk)`}
+                          title={isInFocus ? 'Odak sayacını duraklat' : `Odaklan (${task.focus_planned_minutes ?? focusDurationMinutes} dk)`}
                           aria-label={isInFocus ? `${task.title} odağını duraklat` : `${task.title} için odak başlat`}
                         >
                           {isInFocus ? <Pause size={15} /> : <Play size={15} />}

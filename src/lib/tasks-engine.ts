@@ -217,8 +217,13 @@ export function canSpawnNextRecurrence(params: {
 export interface TodayMitCandidate {
   is_mit?: number | null;
   status?: string | null;
+  start_date?: string | null;
   due_date?: string | null;
+  due_time?: string | null;
+  priority?: string | null;
   completed_at?: string | null;
+  updated_at?: string | null;
+  created_at?: string | null;
 }
 
 export function isTodayMitTask(
@@ -231,6 +236,7 @@ export function isTodayMitTask(
     if (completedDay) return completedDay === todayStr;
     return task.due_date === todayStr;
   }
+  if (task.start_date && task.start_date > todayStr) return false;
   return !task.due_date || task.due_date === todayStr;
 }
 
@@ -246,7 +252,33 @@ export function summarizeTodayMit<T extends TodayMitCandidate>(
   completedMitCount: number;
   maxMit: number;
 } {
-  const todayMitTasks = tasks.filter(t => isTodayMitTask(t, todayStr));
+  const todayMitTasks = [...tasks.filter(t => isTodayMitTask(t, todayStr))].sort((a, b) => {
+    const aDone = a.status === 'completed' ? 1 : 0;
+    const bDone = b.status === 'completed' ? 1 : 0;
+    if (aDone !== bDone) return aDone - bDone;
+
+    if (aDone === 1) {
+      const aStamp = a.completed_at || a.updated_at || a.created_at || '';
+      const bStamp = b.completed_at || b.updated_at || b.created_at || '';
+      if (aStamp !== bStamp) return bStamp.localeCompare(aStamp);
+    } else {
+      const aActive = a.status === 'in_progress' ? 1 : 0;
+      const bActive = b.status === 'in_progress' ? 1 : 0;
+      if (aActive !== bActive) return bActive - aActive;
+    }
+
+    const dateCmp = compareOptionalAsc(a.due_date, b.due_date);
+    if (dateCmp !== 0) return dateCmp;
+
+    const timeCmp = compareOptionalAsc(a.due_time, b.due_time);
+    if (timeCmp !== 0) return timeCmp;
+
+    const aPrio = a.priority && a.priority in PRIORITY_SORT_WEIGHT ? PRIORITY_SORT_WEIGHT[a.priority as TaskPriority] : 99;
+    const bPrio = b.priority && b.priority in PRIORITY_SORT_WEIGHT ? PRIORITY_SORT_WEIGHT[b.priority as TaskPriority] : 99;
+    if (aPrio !== bPrio) return aPrio - bPrio;
+
+    return (b.created_at || '').localeCompare(a.created_at || '');
+  });
   const completedMitCount = todayMitTasks.filter(t => t.status === 'completed').length;
   const activeMitCount = todayMitTasks.length - completedMitCount;
   return {
@@ -406,7 +438,7 @@ export function getOverdueTasks<T extends Pick<TaskItem, 'status' | 'due_date'>>
  */
 export function buildMaterializedRecurrenceDraft(
   vr: VirtualRecurrenceItem,
-  templateTask?: Pick<TaskItem, 'description' | 'subtasks' | 'subtasks_json' | 'is_family_shared' | 'assigned_member_id'> | null
+  templateTask?: Pick<TaskItem, 'description' | 'subtasks' | 'subtasks_json' | 'is_family_shared' | 'assigned_member_id' | 'focus_planned_minutes'> | null
 ): Partial<TaskItem> {
   const base: Partial<TaskItem> = {
     title: vr.title,
@@ -424,6 +456,7 @@ export function buildMaterializedRecurrenceDraft(
   return {
     ...base,
     ...(templateTask.description ? { description: templateTask.description } : {}),
+    ...(templateTask.focus_planned_minutes != null ? { focus_planned_minutes: templateTask.focus_planned_minutes } : {}),
     ...(sourceSubtasks.length > 0
       ? { subtasks: sourceSubtasks.map(s => ({ ...s, is_completed: false })) }
       : {}),
@@ -511,12 +544,13 @@ function compareOptionalAsc(aVal?: string | null, bVal?: string | null): number 
 }
 
 /**
- * Görev listesini deterministik kullanıcı önceliğine göre sıralar:
- * - Tamamlanmamışlar üstte, tamamlananlar (en yeni tamamlanan üstte) altta
- * - `upcoming` görünümünde vade tarihi kronolojik olarak önce gelir
- * - Diğer görünümlerde MIT odak > öncelik > vade tarihi > saat > oluşturulma zamanı
+ * Görev listesini kronolojik tarih ve saat önceliğine göre deterministik sıralar:
+ * - Tamamlanmamışlar üstte (`in_progress` odaktaki görev en üstte), tamamlananlar (en yeni tamamlanan üstte) altta
+ * - Tüm görünümlerde: vade tarihi (artan) > saat (artan) > MIT odak > öncelik > oluşturulma zamanı
+ * - Tarihsiz/saatsiz görevler tarihli/saatli görevlerden sonra gelir
  */
 export function sortTasksForDisplay(tasks: TaskItem[], view?: string): TaskItem[] {
+  void view;
   return [...tasks].sort((a, b) => {
     const aDone = a.status === 'completed' ? 1 : 0;
     const bDone = b.status === 'completed' ? 1 : 0;
@@ -532,24 +566,17 @@ export function sortTasksForDisplay(tasks: TaskItem[], view?: string): TaskItem[
       if (aActive !== bActive) return bActive - aActive;
     }
 
-    if (view === 'upcoming') {
-      const dateCmp = compareOptionalAsc(a.due_date, b.due_date);
-      if (dateCmp !== 0) return dateCmp;
-    }
+    const dateCmp = compareOptionalAsc(a.due_date, b.due_date);
+    if (dateCmp !== 0) return dateCmp;
+
+    const timeCmp = compareOptionalAsc(a.due_time, b.due_time);
+    if (timeCmp !== 0) return timeCmp;
 
     const mitDiff = Number(b.is_mit ?? 0) - Number(a.is_mit ?? 0);
     if (mitDiff !== 0) return mitDiff;
 
     const prioDiff = (PRIORITY_SORT_WEIGHT[a.priority] ?? 99) - (PRIORITY_SORT_WEIGHT[b.priority] ?? 99);
     if (prioDiff !== 0) return prioDiff;
-
-    if (view !== 'upcoming') {
-      const dateCmp = compareOptionalAsc(a.due_date, b.due_date);
-      if (dateCmp !== 0) return dateCmp;
-    }
-
-    const timeCmp = compareOptionalAsc(a.due_time, b.due_time);
-    if (timeCmp !== 0) return timeCmp;
 
     return (b.created_at || '').localeCompare(a.created_at || '');
   });
@@ -633,14 +660,45 @@ export function describeMitFeedItem(
 }
 
 export const ALLOWED_FOCUS_DURATIONS = [15, 25, 50] as const;
+export const TASK_DURATION_PRESETS = [15, 30, 45, 60, 90, 120] as const;
 
 /**
- * Odak (Pomodoro) süresini dakika olarak normalize eder (1..180 arası, varsayılan 25 dk).
+ * Opsiyonel tahmini görev süresini doğrular (5..480 dk arası tam sayı veya null).
+ */
+export function parseOptionalPlannedMinutes(raw?: unknown): { valid: boolean; minutes: number | null } {
+  if (raw === null || raw === undefined || raw === '') {
+    return { valid: true, minutes: null };
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num) || !Number.isInteger(num) || num < 5 || num > 480) {
+    return { valid: false, minutes: null };
+  }
+  return { valid: true, minutes: num };
+}
+
+/**
+ * Planlanan tahmini görev süresini kısa Türkçe etikete çevirir ('45 dk', '1 sa', '1s 30dk').
+ */
+export function formatPlannedDurationLabel(minutes?: number | null): string | null {
+  if (minutes === null || minutes === undefined) return null;
+  const mins = Number(minutes);
+  if (!Number.isFinite(mins) || mins <= 0) return null;
+  const rounded = Math.round(mins);
+  if (rounded >= 60) {
+    const h = Math.floor(rounded / 60);
+    const rem = rounded % 60;
+    return rem > 0 ? `${h}s ${rem}dk` : `${h} sa`;
+  }
+  return `${rounded} dk`;
+}
+
+/**
+ * Odak (Pomodoro) süresini dakika olarak normalize eder (1..480 arası, varsayılan 25 dk).
  */
 export function normalizeFocusDurationMinutes(raw?: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return 25;
-  return Math.min(180, Math.max(1, Math.round(num)));
+  return Math.min(480, Math.max(1, Math.round(num)));
 }
 
 /**

@@ -34,6 +34,8 @@ import {
   getOverdueTasks,
   buildMaterializedRecurrenceDraft,
   normalizeFocusDurationMinutes,
+  parseOptionalPlannedMinutes,
+  formatPlannedDurationLabel,
   computeFocusElapsedMinutes,
   computeFocusCountdown,
   formatFocusDurationSummary,
@@ -947,9 +949,9 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
 
       const summary = summarizeTodayMit(list, todayStr);
       expect(summary.todayMitTasks.map(t => t.id)).toEqual([
-        'today-tr-night-done',
+        'active-today',
         'active-undated',
-        'active-today'
+        'today-tr-night-done'
       ]);
       expect(summary.activeMitCount).toBe(2);
       expect(summary.completedMitCount).toBe(1);
@@ -1501,7 +1503,7 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       });
     });
 
-    it('sortTasksForDisplay aktif görevlerde MIT/öncelik/tarih/saat sırasını, Yaklaşan sekmesinde ise kronolojik tarihi önceliklendirmelidir', () => {
+    it('sortTasksForDisplay aktif görevlerde tüm görünümlerde tarih ve saati (artan), eşitlikte MIT/önceliği sıralamalıdır', () => {
       const unsortedToday = [
         baseTask({ id: 'done-early', status: 'completed', priority: 'critical', is_mit: 1, completed_at: '2026-11-18T09:00:00Z' }),
         baseTask({ id: 'low-no-time', priority: 'low', due_date: '2026-11-18', due_time: null }),
@@ -1512,9 +1514,9 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       ];
 
       expect(sortTasksForDisplay(unsortedToday, 'today').map(t => t.id)).toEqual([
-        'mit-med',
         'high-09',
         'high-14',
+        'mit-med',
         'low-no-time',
         'done-late',
         'done-early'
@@ -1838,7 +1840,7 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
   describe('12. Paket 2 — in_progress Durumu & Kalıcı Odak Zamanlayıcısı (Pomodoro)', () => {
     it('Odak hesaplama yardımcıları süre normalizasyonu, geçen dakika sınırı, geri sayım ve in_progress sıralamasını doğru üretmelidir', () => {
       expect(normalizeFocusDurationMinutes(undefined)).toBe(25);
-      expect(normalizeFocusDurationMinutes(500)).toBe(180);
+      expect(normalizeFocusDurationMinutes(500)).toBe(480);
       expect(normalizeFocusDurationMinutes(-5)).toBe(25);
 
       // 30 sn altı kazara başlatma -> 0 dk; 12m 20s -> 12 dk; gece boyu açık unutulsa bile plannedMinutes ile tavanlanır
@@ -3356,6 +3358,97 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       const counts = computeTaskTabCounts(sample, [], '2026-12-04');
       expect(counts.recurring).toBe(1);
       expect(counts.completed).toBe(2);
+    });
+  });
+
+  describe('17. Görev Süresi, Tarih Sırası Doğrulaması & İleri Tarihli MIT Koruması', () => {
+    it('parseOptionalPlannedMinutes ve formatPlannedDurationLabel sınır değerlerini doğru işlemelidir', () => {
+      expect(parseOptionalPlannedMinutes(null)).toEqual({ valid: true, minutes: null });
+      expect(parseOptionalPlannedMinutes('')).toEqual({ valid: true, minutes: null });
+      expect(parseOptionalPlannedMinutes(45)).toEqual({ valid: true, minutes: 45 });
+      expect(parseOptionalPlannedMinutes(480)).toEqual({ valid: true, minutes: 480 });
+      expect(parseOptionalPlannedMinutes(4).valid).toBe(false);
+      expect(parseOptionalPlannedMinutes(481).valid).toBe(false);
+      expect(parseOptionalPlannedMinutes(25.5).valid).toBe(false);
+
+      expect(formatPlannedDurationLabel(null)).toBeNull();
+      expect(formatPlannedDurationLabel(45)).toBe('45 dk');
+      expect(formatPlannedDurationLabel(60)).toBe('1 sa');
+      expect(formatPlannedDurationLabel(90)).toBe('1s 30dk');
+    });
+
+    it('isTodayMitTask ileri start_date değerine sahip MIT görevlerini bugünden hariç tutmalıdır', () => {
+      const todayStr = '2026-12-25';
+      const list = [
+        { id: 'future-start-mit', is_mit: 1, status: 'pending', start_date: '2026-12-26', due_date: null, due_time: '09:00' },
+        { id: 'today-mit-late', is_mit: 1, status: 'pending', start_date: '2026-12-25', due_date: '2026-12-25', due_time: '22:30' },
+        { id: 'today-mit-early', is_mit: 1, status: 'pending', start_date: null, due_date: '2026-12-25', due_time: '09:00' }
+      ];
+      const summary = summarizeTodayMit(list, todayStr);
+      expect(summary.todayMitTasks.map(t => t.id)).toEqual(['today-mit-early', 'today-mit-late']);
+    });
+
+    it('POST /api/tasks create ve update: start_date > due_date ile due_date > recurrence_end_date durumlarını 400 ile reddetmelidir', async () => {
+      vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', family_id: 'fam-1' } as any);
+
+      // create: start_date > due_date
+      const resCreate = await postTasks(new Request('http://localhost/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'create',
+          title: 'Hatalı Tarih',
+          start_date: '2026-12-25',
+          due_date: '2026-12-24'
+        })
+      }));
+      expect(resCreate.status).toBe(400);
+      expect((await resCreate.json()).error).toMatch(/Başlangıç tarihi/i);
+
+      // create: recurrence bitişi < ilk gün
+      const resRec = await postTasks(new Request('http://localhost/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'create',
+          title: 'Hatalı Rutin',
+          recurrence: 'daily',
+          due_date: '2026-12-25',
+          recurrence_end_date: '2026-12-20'
+        })
+      }));
+      expect(resRec.status).toBe(400);
+      expect((await resRec.json()).error).toMatch(/Rutin bitiş/i);
+
+      // create: geçersiz focus_planned_minutes
+      const resDur = await postTasks(new Request('http://localhost/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'create',
+          title: 'Hatalı Süre',
+          focus_planned_minutes: 3
+        })
+      }));
+      expect(resDur.status).toBe(400);
+
+      // update: mevcut due_date ile çakışan yeni start_date
+      mockSelect.mockReturnValueOnce(createSelectChain([{
+        id: 't-upd',
+        user_id: 'user-1',
+        family_id: 'fam-1',
+        status: 'pending',
+        recurrence: 'none',
+        start_date: '2026-12-20',
+        due_date: '2026-12-24'
+      }]));
+      const resUpdate = await postTasks(new Request('http://localhost/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'update',
+          task_id: 't-upd',
+          start_date: '2026-12-25'
+        })
+      }));
+      expect(resUpdate.status).toBe(400);
+      expect((await resUpdate.json()).error).toMatch(/Başlangıç tarihi/i);
     });
   });
 });

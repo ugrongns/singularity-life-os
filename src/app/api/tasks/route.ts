@@ -32,6 +32,7 @@ import {
   sortTasksForDisplay,
   computeFocusElapsedMinutes,
   normalizeFocusDurationMinutes,
+  parseOptionalPlannedMinutes,
   resolveCrossModuleFollowUp,
   CrossModuleFollowUp,
   generateCrossModuleActionItems
@@ -139,6 +140,7 @@ function normalizeValidatedTaskFields(body: any): {
   dueTime?: string | null;
   recurrenceEndDate?: string | null;
   recurrenceLimit?: number | null;
+  focusPlannedMinutes?: number | null;
 } {
   let priority: string | undefined;
   if (body.priority !== undefined) {
@@ -216,7 +218,17 @@ function normalizeValidatedTaskFields(body: any): {
     dueTime = tm || null;
   }
 
-  return { priority, pillar, recurrence, startDate, dueDate, dueTime, recurrenceEndDate, recurrenceLimit };
+  let focusPlannedMinutes: number | null | undefined;
+  if (body.focus_planned_minutes !== undefined || body.duration_minutes !== undefined) {
+    const rawDuration = body.focus_planned_minutes !== undefined ? body.focus_planned_minutes : body.duration_minutes;
+    const parsedDuration = parseOptionalPlannedMinutes(rawDuration);
+    if (!parsedDuration.valid) {
+      return { error: 'Tahmini görev süresi 5 ile 480 dakika arasında bir tam sayı olmalıdır.' };
+    }
+    focusPlannedMinutes = parsedDuration.minutes;
+  }
+
+  return { priority, pillar, recurrence, startDate, dueDate, dueTime, recurrenceEndDate, recurrenceLimit, focusPlannedMinutes };
 }
 
 function resolveRescheduleTargetDate(rawDueDate: unknown, todayStr: string): { valid: boolean; dueDate: string | null } {
@@ -313,7 +325,7 @@ async function spawnNextRecurringTask(
     source_ref_id: existing.source_ref_id,
     completed_at: null,
     focus_started_at: null,
-    focus_planned_minutes: existing.focus_planned_minutes ?? 25,
+    focus_planned_minutes: existing.focus_planned_minutes ?? null,
     focus_logged_minutes: 0,
     user_id: ownerId,
     family_id: familyId,
@@ -367,9 +379,13 @@ export async function GET(req: Request) {
         priority: (t.priority as any) || 'medium',
         pillar: (t.pillar as any) || 'general',
         is_mit: t.is_mit ?? 0,
+        start_date: t.start_date ?? null,
         due_date: t.due_date,
         due_time: t.due_time,
         recurrence: (t.recurrence as any) || 'none',
+        recurrence_end_date: t.recurrence_end_date ?? null,
+        recurrence_limit: t.recurrence_limit ?? null,
+        recurrence_count: t.recurrence_count ?? 1,
         subtasks_json: t.subtasks_json,
         subtasks,
         subtasks_progress,
@@ -382,7 +398,7 @@ export async function GET(req: Request) {
         source_ref_id: t.source_ref_id,
         completed_at: t.completed_at,
         focus_started_at: t.focus_started_at || null,
-        focus_planned_minutes: t.focus_planned_minutes ?? 25,
+        focus_planned_minutes: t.focus_planned_minutes ?? null,
         focus_logged_minutes: t.focus_logged_minutes ?? 0,
         user_id: t.user_id,
         family_id: t.family_id,
@@ -407,6 +423,8 @@ export async function GET(req: Request) {
     if (memberParam && memberParam !== 'all') {
       filteredList = filteredList.filter(t => t.assigned_member_id === memberParam);
     }
+
+    filteredList = sortTasksForDisplay(filteredList, view);
 
     // 5. Günlük MIT Özeti Hesapla (Tek kaynak: tasks-engine)
     const { activeMitCount, completedMitCount, maxMit } = summarizeTodayMit(enrichedTasks, todayStr);
@@ -656,6 +674,22 @@ export async function POST(req: Request) {
 
       const isMit = body.is_mit ? 1 : 0;
       const dueDate = validated.dueDate ?? null;
+      const createRecurrence = validated.recurrence || 'none';
+      const createStartDate = createRecurrence === 'none' ? (validated.startDate ?? null) : null;
+      const createRecurrenceEndDate = createRecurrence !== 'none' ? (validated.recurrenceEndDate ?? null) : null;
+
+      if (createRecurrence === 'none' && createStartDate && dueDate && createStartDate > dueDate) {
+        return NextResponse.json({
+          success: false,
+          error: 'Başlangıç tarihi, vade / bitiş tarihinden sonra olamaz.'
+        }, { status: 400 });
+      }
+      if (createRecurrence !== 'none' && dueDate && createRecurrenceEndDate && dueDate > createRecurrenceEndDate) {
+        return NextResponse.json({
+          success: false,
+          error: 'Rutin bitiş tarihi, ilk görev tarihinden önce olamaz.'
+        }, { status: 400 });
+      }
 
       // MIT Kalkanı: Aynı günde en fazla 3 aktif odak görevi olabilir
       if (isMit === 1) {
@@ -713,9 +747,12 @@ export async function POST(req: Request) {
       const initialStatus = body.status === 'in_progress' || body.status === 'completed' ? body.status : 'pending';
       const initialCompletedAt = initialStatus === 'completed' ? nowISO : null;
       const initialFocusStartedAt = initialStatus === 'in_progress' ? nowISO : null;
-      const initialPlannedMinutes = normalizeFocusDurationMinutes(
-        body.focus_planned_minutes ?? body.duration_minutes ?? 25
-      );
+      const initialPlannedMinutes =
+        validated.focusPlannedMinutes !== undefined
+          ? validated.focusPlannedMinutes
+          : initialStatus === 'in_progress'
+            ? 25
+            : null;
 
       // Yeni görev doğrudan odakta (in_progress) başlatılıyorsa diğer açık odakları kısmi süresiyle beklemeye al
       if (initialStatus === 'in_progress') {
@@ -746,12 +783,12 @@ export async function POST(req: Request) {
         priority: validated.priority || 'medium',
         pillar: validated.pillar || 'general',
         is_mit: isMit,
-        start_date: validated.startDate ?? null,
+        start_date: createStartDate,
         due_date: dueDate,
         due_time: validated.dueTime ?? null,
-        recurrence: validated.recurrence || 'none',
-        recurrence_end_date: validated.recurrence && validated.recurrence !== 'none' ? (validated.recurrenceEndDate ?? null) : null,
-        recurrence_limit: validated.recurrence && validated.recurrence !== 'none' ? (validated.recurrenceLimit ?? null) : null,
+        recurrence: createRecurrence,
+        recurrence_end_date: createRecurrenceEndDate,
+        recurrence_limit: createRecurrence !== 'none' ? (validated.recurrenceLimit ?? null) : null,
         recurrence_count: 1,
         subtasks_json: subtasksJson,
         linked_habit_id: requestedLinkedHabitId,
@@ -1148,8 +1185,14 @@ export async function POST(req: Request) {
         }
       }
 
+      const nextStartDate =
+        existing.start_date && targetDueDate && existing.start_date > targetDueDate
+          ? targetDueDate
+          : existing.start_date;
+
       await db.update(tasks).set({
         due_date: targetDueDate,
+        ...(nextStartDate !== existing.start_date ? { start_date: nextStartDate } : {}),
         is_mit: nextIsMit,
         updated_at: nowISO
       }).where(and(eq(tasks.id, taskId), getVisibleTasksWhere(userId, familyId)));
@@ -1590,6 +1633,32 @@ export async function POST(req: Request) {
       if (validated.recurrence !== undefined) updateData.recurrence = validated.recurrence;
       if (validated.recurrenceEndDate !== undefined) updateData.recurrence_end_date = validated.recurrenceEndDate;
       if (validated.recurrenceLimit !== undefined) updateData.recurrence_limit = validated.recurrenceLimit;
+      if (validated.focusPlannedMinutes !== undefined) updateData.focus_planned_minutes = validated.focusPlannedMinutes;
+
+      const effectiveRecurrence = validated.recurrence !== undefined
+        ? validated.recurrence
+        : (existing.recurrence || 'none');
+      const effectiveDueDateForCheck = validated.dueDate !== undefined ? validated.dueDate : existing.due_date;
+      if (effectiveRecurrence !== 'none') {
+        updateData.start_date = null;
+        const effectiveRecEnd = validated.recurrenceEndDate !== undefined
+          ? validated.recurrenceEndDate
+          : existing.recurrence_end_date;
+        if (effectiveDueDateForCheck && effectiveRecEnd && effectiveDueDateForCheck > effectiveRecEnd) {
+          return NextResponse.json({
+            success: false,
+            error: 'Rutin bitiş tarihi, ilk görev tarihinden önce olamaz.'
+          }, { status: 400 });
+        }
+      } else {
+        const effectiveStartDate = validated.startDate !== undefined ? validated.startDate : existing.start_date;
+        if (effectiveStartDate && effectiveDueDateForCheck && effectiveStartDate > effectiveDueDateForCheck) {
+          return NextResponse.json({
+            success: false,
+            error: 'Başlangıç tarihi, vade / bitiş tarihinden sonra olamaz.'
+          }, { status: 400 });
+        }
+      }
       if (body.is_family_shared !== undefined) {
         const nextShared = body.is_family_shared ? 1 : 0;
         if (nextShared === 0 && existing.user_id && existing.user_id !== userId) {
