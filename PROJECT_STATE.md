@@ -54,7 +54,6 @@
 - **[2026-12-07]** **Birleşik Sağlık & Yaşam Merkezi (`/health`, `UnifiedHealthHubClient.tsx`, `HealthSubNav.tsx`, `tests/unified-health-hub.test.ts`) & Kullanılabilirlik Raporları:**
   - *Modül Birleştirme & Sıfır Tekrar:* `/health` ve `/wellness` (`boost`) ayrı sayfaları tek `Sağlık & Yaşam` (`/health`) merkezinde birleştirildi; üye seçimi sekmeler arasında korunuyor (`?tab=nutrition|wellness|body`), yalnızca aktif sekmenin verisi yükleniyor ve mükerrer `HomeWorkoutTrackerCard`, su barı ve `/api/notifications` çağrıları tekilleştirildi.
   - *Üst Su Kokpiti & Katlanabilir Lab:* `HealthSubNav` içine 3'lü sekme geçişi ve tüm sekmelerden erişilebilir `-250/+250/+500 ml` su kontrolü eklendi; `FoodQualityScoreCard` ve `NutrientProfileCard` açılır/kapanır çekmeceye alındı (`35` test dosyası / `476` test, `npm run verify:full` sıfır hata).
-  - *Yol Haritası Raporları:* `UX_FRICTION_AND_IMPROVEMENT_REPORT.md` ve `DASHBOARD_AND_HEALTH_CONSOLIDATION_REPORT.md` sonraki fazlar için eklendi.
 - **[2026-12-01]** **Telegram Otomatik Sabah Özeti (08:00 TR) & Bildirim Cron Motoru (`src/lib/notifications-engine.ts`, `src/lib/telegram-digest.ts`, `/api/cron/telegram-notifications`, `vercel.json`, `TelegramBotCard.tsx`, `tests/telegram-notifications.test.ts`):**
   - *Ortak Bildirim Motoru:* `/api/notifications` mantığı `Europe/Istanbul` takvim günü standardıyla `src/lib/notifications-engine.ts` servisine taşındı; hem uygulama içi çan hem Telegram bildirimleri aynı kaynağı kullanıyor.
   - *Zamanlanmış Sabah Özeti & Güvenlik:* `vercel.json` içine `0 5 * * *` (08:00 TR) Vercel Cron eklendi; `/api/cron/telegram-notifications` `CRON_SECRET` (`timingSafeEqual`) doğrulaması ve `app_settings` günlük idempotensi kilidiyle mükerrer gönderimi engelliyor.
@@ -104,8 +103,5 @@
 
 ---
 
-## 3. Bilinen Açıklar & Sonraki Öncelikli Adımlar
-1. **ESLint Uyarıları & Tip Sıkılaştırma:** Mevcut legacy uyarılarda (`no-unused-vars`, `exhaustive-deps`, `no-img-element`) hata yok; ileride ayrı küçük adımlarla temizlenip `@typescript-eslint/no-explicit-any` kademeli açılabilir.
-2. **Test Kapsamı Gerçekliği:** Mevcut test dosyaları `@/db` katmanını bellek içi mock'larla çalıştırıyor; kritik kullanıcı akışları için canlı UI/E2E smoke kontrolleri artırılmalı.
-3. **Büyük Dosyaların Bölünmesi:** `src/components/tasks/TasksClient.tsx`, `src/app/api/tasks/route.ts` ve `src/lib/tasks-engine.ts` sonraki görevlerde küçük parçalara ayrılabilir.
-4. **Vercel Serverless Kütüphane ISBN Sorunu:** Bazı ISBN'lerde (ör. `9786254416170`) canlı Vercel ortamında dış kaynak timeout/IP kısıtı yaşanabiliyor.
+## 3. Yapılacaklar & Bilinen Açıklar
+Tüm bekleyen işler ve teknik açıklar tek kaynak olarak [BACKLOG.md](./BACKLOG.md) dosyasında takip edilmektedir.
