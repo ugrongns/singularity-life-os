@@ -9,7 +9,7 @@ describe('🧬 Birleşik Sağlık & Yaşam Merkezi (Health + Wellness Consolidat
     const sharedLayout = fs.readFileSync(path.join(root, 'src/components/layout/SharedLayout.tsx'), 'utf8');
     expect(sharedLayout).toContain("label: 'Sağlık & Yaşam'");
     expect(sharedLayout).not.toContain("label: 'Wellness & Rutin'");
-    expect(sharedLayout).toContain("page.href === '/health' && (pathname === '/wellness' || pathname === '/boost')");
+    expect(sharedLayout).toContain("href === '/health' && (pathname === '/wellness' || pathname === '/boost')");
   });
 
   it('UnifiedHealthHubClient içinde HomeWorkoutTrackerCard yalnızca 1 kez (body sekmesinde) render edilmeli ve mükerrer su/bildirim çağrısı olmamalıdır', () => {

@@ -13,8 +13,8 @@ describe('🎯 Birleşik Planlama & İcra + Vizyon & Analitik Merkezleri (Seçen
     expect(sharedLayout).not.toContain("label: 'Zaman Bloklama'");
     expect(sharedLayout).not.toContain("label: 'Alışkanlıklar'");
     expect(sharedLayout).not.toContain("label: 'OKR & Vizyon'");
-    expect(sharedLayout).toContain("page.href === '/tasks' && (pathname === '/calendar' || pathname === '/habits')");
-    expect(sharedLayout).toContain("page.href === '/analytics' && pathname === '/okr'");
+    expect(sharedLayout).toContain("href === '/tasks' && (pathname === '/calendar' || pathname === '/habits')");
+    expect(sharedLayout).toContain("href === '/analytics' && pathname === '/okr'");
   });
 
   it('UnifiedPlanningHubClient 3 sekmeyi ve sekmeler üstü sabit Aktif Odak (Pomodoro) şeridini içermelidir', () => {

@@ -28,8 +28,25 @@ import {
   Search,
   FileText,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Pin,
+  PinOff,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronRight,
+  RotateCcw
 } from 'lucide-react';
+import {
+  ALWAYS_PINNED_HREF,
+  DEFAULT_PINNED_HREFS,
+  type SidebarModuleHref,
+  loadOtherModulesOpen,
+  loadPinnedSidebarHrefs,
+  partitionSidebarPages,
+  saveOtherModulesOpen,
+  savePinnedSidebarHrefs,
+  togglePinnedSidebarHref
+} from '@/lib/sidebar-preferences';
 import NotificationHub from './NotificationHub';
 import PwaManager from './PwaManager';
 import LandingPage from '@/components/landing/LandingPage';
@@ -106,6 +123,9 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [pinnedHrefs, setPinnedHrefs] = useState<SidebarModuleHref[]>([...DEFAULT_PINNED_HREFS]);
+  const [isOtherModulesOpen, setIsOtherModulesOpen] = useState(false);
+  const [isEditingSidebar, setIsEditingSidebar] = useState(false);
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -255,6 +275,14 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
     };
   }, []);
 
+  // Kullanıcı bazlı sol menü sabitleme ve katlanabilir grup tercihlerini yükle
+  useEffect(() => {
+    if (!mounted) return;
+    const userId = authSession.user?.id || null;
+    setPinnedHrefs(loadPinnedSidebarHrefs(userId));
+    setIsOtherModulesOpen(loadOtherModulesOpen(userId));
+  }, [mounted, authSession.user?.id]);
+
   // Dışarıdan (ör. Ana Sayfa composite) gelen bildirimleri istemci önbelleğiyle senkronize tut
   useEffect(() => {
     if (notifications && (notifications.notifications.length > 0 || notifications.critical > 0 || notifications.warning > 0)) {
@@ -279,6 +307,31 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
     setIsSidebarCollapsed(prev => {
       const next = !prev;
       localStorage.setItem('singularity_sidebar_collapsed', String(next));
+      if (next) setIsEditingSidebar(false);
+      return next;
+    });
+  };
+
+  const handleTogglePin = (href: string) => {
+    const userId = authSession.user?.id || null;
+    setPinnedHrefs((prev) => {
+      const next = togglePinnedSidebarHref(prev, href);
+      return savePinnedSidebarHrefs(userId, next);
+    });
+  };
+
+  const handleResetPinned = () => {
+    const userId = authSession.user?.id || null;
+    const saved = savePinnedSidebarHrefs(userId, DEFAULT_PINNED_HREFS);
+    setPinnedHrefs(saved);
+    showToast('📌 Sol menü varsayılan sıraya döndürüldü.');
+  };
+
+  const handleToggleOtherModules = () => {
+    const userId = authSession.user?.id || null;
+    setIsOtherModulesOpen((prev) => {
+      const next = !prev;
+      saveOtherModulesOpen(userId, next);
       return next;
     });
   };
@@ -377,6 +430,18 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
     { href: '/vault',     icon: FolderLock,   color: 'indigo',  label: 'Dijital Kasa' },
     { href: '/analytics', icon: BarChart3,    color: 'purple',  label: 'Vizyon & Analitik' },
   ];
+
+  const isRouteActiveForPage = (href: string) =>
+    pathname === href ||
+    (href !== '/' && pathname.startsWith(href)) ||
+    (href === '/health' && (pathname === '/wellness' || pathname === '/boost')) ||
+    (href === '/tasks' && (pathname === '/calendar' || pathname === '/habits')) ||
+    (href === '/analytics' && pathname === '/okr');
+
+  const { pinnedPages, otherPages } = partitionSidebarPages(sidebarPages, pinnedHrefs);
+  const isOtherRouteActive = otherPages.some((p) => isRouteActiveForPage(p.href));
+  const showOtherExpanded = isOtherModulesOpen || isOtherRouteActive || isEditingSidebar;
+  const pinnedHrefSet = new Set<string>(pinnedPages.map((p) => p.href));
 
   if (!mounted || authSession.loading) {
     return null;
@@ -485,27 +550,143 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
           {!isSidebarCollapsed && <span>Hızlı İşlem / Tara</span>}
         </button>
 
-        {/* Modül Linkleri */}
+        {/* Modül Linkleri (Sabitlenenler + Katlanabilir Diğer Modüller) */}
         <div className="sidebar-menu-list">
-          {sidebarPages.map(page => {
-            const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/health' && (pathname === '/wellness' || pathname === '/boost')) || (page.href === '/tasks' && (pathname === '/calendar' || pathname === '/habits')) || (page.href === '/analytics' && pathname === '/okr');
+          {!isSidebarCollapsed && (
+            <div className="sidebar-section-header">
+              <span>Modüller</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                {isEditingSidebar && (
+                  <button
+                    type="button"
+                    className="sidebar-reset-btn"
+                    onClick={handleResetPinned}
+                    title="Varsayılan düzene sıfırla"
+                    aria-label="Sol menüyü varsayılan düzene sıfırla"
+                  >
+                    <RotateCcw size={12} strokeWidth={2} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`sidebar-edit-btn ${isEditingSidebar ? 'editing' : ''}`}
+                  onClick={() => setIsEditingSidebar((prev) => !prev)}
+                  aria-pressed={isEditingSidebar}
+                  title={isEditingSidebar ? 'Düzenlemeyi bitir' : 'Sabitlenen modülleri düzenle'}
+                >
+                  <SlidersHorizontal size={12} strokeWidth={2} />
+                  <span>{isEditingSidebar ? 'Bitti' : 'Düzenle'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {pinnedPages.map((page) => {
+            const isActive = isRouteActiveForPage(page.href);
             const IconComponent = page.icon;
+            const isLockedHome = page.href === ALWAYS_PINNED_HREF;
             return (
-              <Link
-                key={page.href}
-                href={page.href}
-                className={`sidebar-item ${isActive ? 'active' : ''}`}
-                title={isSidebarCollapsed ? page.label : undefined}
-                aria-label={isSidebarCollapsed ? page.label : undefined}
-                aria-current={isActive ? 'page' : undefined}
-              >
-                <div className={`icon-badge icon-badge-${page.color}`}>
-                  <IconComponent size={18} strokeWidth={1.75} />
-                </div>
-                {!isSidebarCollapsed && <span>{page.label}</span>}
-              </Link>
+              <div key={page.href} className={`sidebar-item-row ${isEditingSidebar && !isSidebarCollapsed ? 'editing' : ''}`}>
+                <Link
+                  href={page.href}
+                  className={`sidebar-item ${isActive ? 'active' : ''}`}
+                  title={isSidebarCollapsed ? page.label : undefined}
+                  aria-label={isSidebarCollapsed ? page.label : undefined}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  <div className={`icon-badge icon-badge-${page.color}`}>
+                    <IconComponent size={18} strokeWidth={1.75} />
+                  </div>
+                  {!isSidebarCollapsed && <span className="sidebar-item-label">{page.label}</span>}
+                </Link>
+                {isEditingSidebar && !isSidebarCollapsed && !isLockedHome && (
+                  <button
+                    type="button"
+                    className="sidebar-pin-btn pinned"
+                    onClick={() => handleTogglePin(page.href)}
+                    title={`${page.label} modülünü "Diğer Modüller"e taşı`}
+                    aria-label={`${page.label} sabitlemesini kaldır`}
+                  >
+                    <PinOff size={14} strokeWidth={2} />
+                  </button>
+                )}
+              </div>
             );
           })}
+
+          {otherPages.length > 0 && (
+            isSidebarCollapsed ? (
+              <>
+                <div className="sidebar-collapsed-divider" role="separator" aria-label="Diğer Modüller" />
+                {otherPages.map((page) => {
+                  const isActive = isRouteActiveForPage(page.href);
+                  const IconComponent = page.icon;
+                  return (
+                    <Link
+                      key={page.href}
+                      href={page.href}
+                      className={`sidebar-item ${isActive ? 'active' : ''}`}
+                      title={page.label}
+                      aria-label={page.label}
+                      aria-current={isActive ? 'page' : undefined}
+                    >
+                      <div className={`icon-badge icon-badge-${page.color}`}>
+                        <IconComponent size={18} strokeWidth={1.75} />
+                      </div>
+                    </Link>
+                  );
+                })}
+              </>
+            ) : (
+              <div className="sidebar-other-group">
+                <button
+                  type="button"
+                  className={`sidebar-other-toggle ${isOtherRouteActive ? 'has-active' : ''}`}
+                  onClick={handleToggleOtherModules}
+                  aria-expanded={showOtherExpanded}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    {showOtherExpanded ? <ChevronDown size={14} strokeWidth={2.2} /> : <ChevronRight size={14} strokeWidth={2.2} />}
+                    <span>Diğer Modüller</span>
+                  </span>
+                  <span className="sidebar-other-count">{otherPages.length}</span>
+                </button>
+                {showOtherExpanded && (
+                  <div className="sidebar-other-list">
+                    {otherPages.map((page) => {
+                      const isActive = isRouteActiveForPage(page.href);
+                      const IconComponent = page.icon;
+                      return (
+                        <div key={page.href} className={`sidebar-item-row ${isEditingSidebar ? 'editing' : ''}`}>
+                          <Link
+                            href={page.href}
+                            className={`sidebar-item ${isActive ? 'active' : ''}`}
+                            aria-current={isActive ? 'page' : undefined}
+                          >
+                            <div className={`icon-badge icon-badge-${page.color}`}>
+                              <IconComponent size={18} strokeWidth={1.75} />
+                            </div>
+                            <span className="sidebar-item-label">{page.label}</span>
+                          </Link>
+                          {isEditingSidebar && (
+                            <button
+                              type="button"
+                              className="sidebar-pin-btn"
+                              onClick={() => handleTogglePin(page.href)}
+                              title={`${page.label} modülünü üste sabitle`}
+                              aria-label={`${page.label} modülünü sabitle`}
+                            >
+                              <Pin size={14} strokeWidth={2} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          )}
         </div>
 
         {/* Sidebar Alt Butonlar */}
@@ -1079,36 +1260,119 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
               </button>
             </div>
 
-            {/* Modül Linkleri Listesi */}
+            {/* Modül Linkleri Listesi (Sabitlenenler + Katlanabilir Diğer Modüller) */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
-              {sidebarPages.map(page => {
-                const isActive = pathname === page.href || (page.href !== '/' && pathname.startsWith(page.href)) || (page.href === '/health' && (pathname === '/wellness' || pathname === '/boost')) || (page.href === '/tasks' && (pathname === '/calendar' || pathname === '/habits')) || (page.href === '/analytics' && pathname === '/okr');
-                const IconComponent = page.icon;
-                return (
-                  <Link
-                    key={page.href}
-                    href={page.href}
-                    onClick={() => setIsMobileDrawerOpen(false)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '10px 12px',
-                      borderRadius: 'var(--radius-md)',
-                      textDecoration: 'none',
-                      fontWeight: isActive ? 700 : 500,
-                      color: isActive ? 'var(--emerald)' : 'var(--text-main)',
-                      background: isActive ? 'var(--emerald-bg)' : 'transparent',
-                      transition: 'all 0.15s'
-                    }}
+              <div className="sidebar-section-header" style={{ paddingTop: 0 }}>
+                <span>Modüller</span>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  {isEditingSidebar && (
+                    <button
+                      type="button"
+                      className="sidebar-reset-btn"
+                      onClick={handleResetPinned}
+                      title="Varsayılan düzene sıfırla"
+                      aria-label="Sol menüyü varsayılan düzene sıfırla"
+                    >
+                      <RotateCcw size={12} strokeWidth={2} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={`sidebar-edit-btn ${isEditingSidebar ? 'editing' : ''}`}
+                    onClick={() => setIsEditingSidebar((prev) => !prev)}
+                    aria-pressed={isEditingSidebar}
                   >
-                    <div className={`icon-badge icon-badge-${page.color}`}>
-                      <IconComponent size={18} strokeWidth={1.75} />
-                    </div>
-                    <span style={{ fontSize: '13px' }}>{page.label}</span>
-                  </Link>
+                    <SlidersHorizontal size={12} strokeWidth={2} />
+                    <span>{isEditingSidebar ? 'Bitti' : 'Düzenle'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {pinnedPages.map((page) => {
+                const isActive = isRouteActiveForPage(page.href);
+                const IconComponent = page.icon;
+                const isLockedHome = page.href === ALWAYS_PINNED_HREF;
+                return (
+                  <div key={page.href} className={`sidebar-item-row ${isEditingSidebar ? 'editing' : ''}`}>
+                    <Link
+                      href={page.href}
+                      onClick={() => setIsMobileDrawerOpen(false)}
+                      className={`sidebar-item ${isActive ? 'active' : ''}`}
+                      style={{ flex: 1, minWidth: 0 }}
+                      aria-current={isActive ? 'page' : undefined}
+                    >
+                      <div className={`icon-badge icon-badge-${page.color}`}>
+                        <IconComponent size={18} strokeWidth={1.75} />
+                      </div>
+                      <span className="sidebar-item-label">{page.label}</span>
+                    </Link>
+                    {isEditingSidebar && !isLockedHome && (
+                      <button
+                        type="button"
+                        className="sidebar-pin-btn pinned"
+                        onClick={() => handleTogglePin(page.href)}
+                        title={`${page.label} sabitlemesini kaldır`}
+                        aria-label={`${page.label} sabitlemesini kaldır`}
+                      >
+                        <PinOff size={14} strokeWidth={2} />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
+
+              {otherPages.length > 0 && (
+                <div className="sidebar-other-group">
+                  <button
+                    type="button"
+                    className={`sidebar-other-toggle ${isOtherRouteActive ? 'has-active' : ''}`}
+                    onClick={handleToggleOtherModules}
+                    aria-expanded={showOtherExpanded}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      {showOtherExpanded ? <ChevronDown size={14} strokeWidth={2.2} /> : <ChevronRight size={14} strokeWidth={2.2} />}
+                      <span>Diğer Modüller</span>
+                    </span>
+                    <span className="sidebar-other-count">{otherPages.length}</span>
+                  </button>
+                  {showOtherExpanded && (
+                    <div className="sidebar-other-list">
+                      {otherPages.map((page) => {
+                        const isActive = isRouteActiveForPage(page.href);
+                        const IconComponent = page.icon;
+                        const isPinned = pinnedHrefSet.has(page.href);
+                        return (
+                          <div key={page.href} className={`sidebar-item-row ${isEditingSidebar ? 'editing' : ''}`}>
+                            <Link
+                              href={page.href}
+                              onClick={() => setIsMobileDrawerOpen(false)}
+                              className={`sidebar-item ${isActive ? 'active' : ''}`}
+                              style={{ flex: 1, minWidth: 0 }}
+                              aria-current={isActive ? 'page' : undefined}
+                            >
+                              <div className={`icon-badge icon-badge-${page.color}`}>
+                                <IconComponent size={18} strokeWidth={1.75} />
+                              </div>
+                              <span className="sidebar-item-label">{page.label}</span>
+                            </Link>
+                            {isEditingSidebar && (
+                              <button
+                                type="button"
+                                className={`sidebar-pin-btn ${isPinned ? 'pinned' : ''}`}
+                                onClick={() => handleTogglePin(page.href)}
+                                title={`${page.label} modülünü üste sabitle`}
+                                aria-label={`${page.label} modülünü sabitle`}
+                              >
+                                {isPinned ? <PinOff size={14} strokeWidth={2} /> : <Pin size={14} strokeWidth={2} />}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Drawer Alt İşlemler (Ayarlar & Kilit) */}
