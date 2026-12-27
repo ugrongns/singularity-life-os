@@ -1,6 +1,5 @@
 import { db, initDatabase } from '@/db';
-import { appSettings, workoutSessions } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { appSettings } from '@/db/schema';
 
 export interface StravaTokens {
   accessToken: string;
@@ -109,7 +108,29 @@ export async function getValidStravaAccessToken(userId?: string): Promise<string
 /**
  * Strava Aktivitesini Singularity WorkoutSessions modeline dönüştürür.
  */
-export function mapStravaActivityToWorkout(act: any, userId?: string | null) {
+export interface StravaActivityInput {
+  id: string | number;
+  name?: string | null;
+  sport_type?: string | null;
+  type?: string | null;
+  moving_time?: number | null;
+  elapsed_time?: number | null;
+  distance?: number | null;
+  average_speed?: number | null;
+  max_speed?: number | null;
+  start_date_local?: string | null;
+  start_date?: string | null;
+  calories?: number | null;
+  average_heartrate?: number | null;
+  max_heartrate?: number | null;
+  total_elevation_gain?: number | null;
+  average_cadence?: number | null;
+  map?: { summary_polyline?: string | null } | null;
+  description?: string | null;
+  kudos_count?: number | null;
+}
+
+export function mapStravaActivityToWorkout(act: StravaActivityInput, userId?: string | null) {
   const typeMap: Record<string, string> = {
     'Run': 'running',
     'Ride': 'cycling',
@@ -121,7 +142,7 @@ export function mapStravaActivityToWorkout(act: any, userId?: string | null) {
     'Workout': 'hiit'
   };
 
-  const sportType = typeMap[act.sport_type || act.type] || 'other';
+  const sportType = typeMap[act.sport_type || act.type || ''] || 'other';
   const durationMinutes = Math.round((act.moving_time || act.elapsed_time || 0) / 60);
   const distanceKm = Number(((act.distance || 0) / 1000).toFixed(2));
   const avgSpeedKmh = act.average_speed ? Number((act.average_speed * 3.6).toFixed(1)) : undefined;

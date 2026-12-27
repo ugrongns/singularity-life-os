@@ -576,6 +576,7 @@ export default function DigitalVaultCard({
                         </div>
                       ) : (
                         <>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- Dinamik belge görseli (storage/signed URL) */}
                           <img src={item.document_image_url} alt={item.title} />
                           <div style={{
                             position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.3)',
@@ -1003,6 +1004,7 @@ export default function DigitalVaultCard({
                   </div>
                 </div>
               ) : (
+                /* eslint-disable-next-line @next/next/no-img-element -- Lightbox dinamik belge görseli */
                 <img
                   src={activeLightboxItem.document_image_url}
                   alt={activeLightboxItem.title}

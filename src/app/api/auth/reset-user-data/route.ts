@@ -143,7 +143,7 @@ export async function POST(req: Request) {
           created_at: now,
           updated_at: now
         });
-      } catch (e) {}
+      } catch {}
 
       try {
         await tx.insert(userReadingProfile).values({
@@ -156,7 +156,7 @@ export async function POST(req: Request) {
           created_at: now,
           updated_at: now
         });
-      } catch (e) {}
+      } catch {}
 
       // 2. ORTAK AİLE VERİLERİNİN SIFIRLANMASI (Sadece Aile Admini ve scope === 'family' ise çalışır)
       if (scope === 'family' && user.role === 'admin') {
@@ -213,7 +213,7 @@ export async function POST(req: Request) {
             created_at: now,
             updated_at: now
           });
-        } catch (e) {}
+        } catch {}
       } else {
         // Normal kullanıcı sadece kendi kişisel işlemlerini, faturalarını ve cüzdanlarını temizler
         await tx.delete(transactions).where(eq(transactions.user_id, userId));

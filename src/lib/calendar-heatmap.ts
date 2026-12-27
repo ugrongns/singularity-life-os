@@ -125,7 +125,15 @@ export function calculateHeatmapMatrix(
   // 3. Harcama işlemlerini gün bazında indeksle (Gelir ve transferler hariç)
   const spendingByDate = new Map<string, number>();
   for (const tx of data.transactions || []) {
-    if (isTransferTransaction(tx as any) || isIncomeTransaction(tx as any)) continue;
+    const txInput = {
+      id: '',
+      amount: tx.amount,
+      transaction_date: tx.transaction_date,
+      merchant: tx.merchant,
+      notes: tx.notes,
+      category_type: tx.category_type,
+    };
+    if (isTransferTransaction(txInput) || isIncomeTransaction(txInput)) continue;
     const dStr = tx.transaction_date?.slice(0, 10);
     if (!dStr) continue;
 

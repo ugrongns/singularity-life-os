@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Home, Wrench, ShieldCheck, Trash2, FileText, PhoneCall, Plus, RefreshCw, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Home, Wrench, ShieldCheck, Trash2, FileText, PhoneCall, Plus, RefreshCw } from 'lucide-react';
 
 interface HomeMaintenanceRecord {
   id: string;

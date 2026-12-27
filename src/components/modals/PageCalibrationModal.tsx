@@ -714,6 +714,7 @@ export default function PageCalibrationModal({
               }}
             />
             {previewUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element -- Yerel tarama önizlemesi (blob/data URL) */
               <img
                 src={previewUrl}
                 alt="Taranan sayfa"
@@ -754,6 +755,7 @@ export default function PageCalibrationModal({
               }}
             >
               {previewUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element -- Yerel tarama önizlemesi (blob/data URL) */
                 <img
                   src={previewUrl}
                   alt="Önizleme"

@@ -1,5 +1,8 @@
 import crypto from 'crypto';
 import util from 'util';
+import type { users as usersTable } from '@/db/schema';
+
+export type AuthUserRow = typeof usersTable.$inferSelect;
 
 const pbkdf2Async = util.promisify(crypto.pbkdf2);
 
@@ -90,7 +93,22 @@ export function generateSessionToken(): string {
 /**
  * Hassas sütunları (parola hash/salt, PIN hash/salt, bot token) nesneden ayıklar (OWASP BOPLA koruması)
  */
-export function sanitizeUser(user: any) {
+type SensitiveUserField =
+  | 'password_hash'
+  | 'password_salt'
+  | 'pin_salt'
+  | 'quick_pin_hash'
+  | 'telegram_bot_token'
+  | 'telegram_secret_token';
+
+export type SanitizedUser<T extends Record<string, unknown>> = Omit<T, SensitiveUserField> &
+  Partial<Record<SensitiveUserField, undefined>>;
+
+export type SanitizedAuthUser = SanitizedUser<AuthUserRow>;
+
+export function sanitizeUser<T extends Record<string, unknown>>(user: T): SanitizedUser<T>;
+export function sanitizeUser(user: null | undefined): null;
+export function sanitizeUser<T extends Record<string, unknown>>(user: T | null | undefined): SanitizedUser<T> | null {
   if (!user) return null;
   const {
     password_hash,
@@ -101,12 +119,12 @@ export function sanitizeUser(user: any) {
     telegram_secret_token,
     ...safeUser
   } = user;
-  return safeUser;
+  return safeUser as SanitizedUser<T>;
 }
 
 // Paralel composite çağrılarında aynı token için mükerrer DB sorgularını birleştiren kısa ömürlü (2sn) önbellek
-const _authCache = new Map<string, { user: any; isLocked: boolean; expiresAt: number }>();
-const _inFlightAuth = new Map<string, Promise<{ user: any; isLocked: boolean } | null>>();
+const _authCache = new Map<string, { user: AuthUserRow; isLocked: boolean; expiresAt: number }>();
+const _inFlightAuth = new Map<string, Promise<{ user: AuthUserRow; isLocked: boolean } | null>>();
 
 export function clearAuthSessionCache(token?: string) {
   if (token) {
@@ -123,7 +141,9 @@ export function clearAuthSessionCache(token?: string) {
  * Varsayılan olarak parola hash/salt/PIN/token gibi gizli alanları ayıklar ve
  * sunucu tarafında kilitlenmiş (`auth_sessions.is_locked = 1`) oturumları reddeder.
  */
-export async function getAuthUser(options?: { includeSecrets?: boolean; allowLocked?: boolean }) {
+export async function getAuthUser(options: { includeSecrets: true; allowLocked?: boolean }): Promise<AuthUserRow | null>;
+export async function getAuthUser(options?: { includeSecrets?: false; allowLocked?: boolean }): Promise<SanitizedAuthUser | null>;
+export async function getAuthUser(options?: { includeSecrets?: boolean; allowLocked?: boolean }): Promise<AuthUserRow | SanitizedAuthUser | null> {
   try {
     const { cookies } = await import('next/headers');
     const cookieStore = await cookies();
@@ -145,7 +165,7 @@ export async function getAuthUser(options?: { includeSecrets?: boolean; allowLoc
         const { eq, and, gte } = await import('drizzle-orm');
 
         const nowISO = new Date().toISOString();
-        let joined: { user: any; isLocked?: number | null } | undefined;
+        let joined: { user: AuthUserRow; isLocked?: number | null } | undefined;
         try {
           joined = (await db
             .select({ user: users, isLocked: authSessions.is_locked })
@@ -153,9 +173,10 @@ export async function getAuthUser(options?: { includeSecrets?: boolean; allowLoc
             .innerJoin(users, eq(authSessions.user_id, users.id))
             .where(and(eq(authSessions.token, sessionToken), gte(authSessions.expires_at, nowISO)))
             .limit(1))[0];
-        } catch (queryErr: any) {
+        } catch (queryErr: unknown) {
+          const errObj = queryErr as { code?: string; message?: string } | null;
           // Canlı veritabanında is_locked kolonu henüz eklenmediyse (42703) kesintisiz fallback yap
-          if (queryErr?.code === '42703' || String(queryErr?.message || '').includes('is_locked')) {
+          if (errObj?.code === '42703' || String(errObj?.message || '').includes('is_locked')) {
             joined = (await db
               .select({ user: users })
               .from(authSessions)
@@ -184,7 +205,7 @@ export async function getAuthUser(options?: { includeSecrets?: boolean; allowLoc
     if (!result?.user) return null;
     if (result.isLocked && !options?.allowLocked) return null;
     return options?.includeSecrets ? result.user : sanitizeUser(result.user);
-  } catch (err) {
+  } catch {
     return null;
   }
 }

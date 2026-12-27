@@ -159,7 +159,7 @@ export default function LandingPage() {
       } else {
         setErrorMsg('❌ ' + (json.error || 'Giriş başarısız. Bilgilerinizi kontrol edin.'));
       }
-    } catch (err: any) {
+    } catch {
       setErrorMsg('Bağlantı hatası.');
     } finally {
       setLoading(false);
@@ -220,7 +220,7 @@ export default function LandingPage() {
       } else {
         setErrorMsg('❌ ' + (json.error || 'Kayıt sırasında bir hata oluştu.'));
       }
-    } catch (err: any) {
+    } catch {
       setErrorMsg('Bağlantı hatası.');
     } finally {
       setLoading(false);

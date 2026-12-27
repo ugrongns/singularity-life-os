@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  Utensils,
   Camera,
   FileText,
   Plus,
@@ -10,9 +9,7 @@ import {
   Droplets,
   ChevronDown,
   ChevronUp,
-  Sparkles,
   Flame,
-  CheckCircle2,
   Trash2
 } from 'lucide-react';
 

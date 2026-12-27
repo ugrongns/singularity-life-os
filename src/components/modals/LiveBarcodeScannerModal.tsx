@@ -75,7 +75,7 @@ export default function LiveBarcodeScannerModal({
           ctx.close().catch(() => {});
         }
       }, 250);
-    } catch (e) {
+    } catch {
       // Audio context fallthrough
     }
   };
@@ -88,7 +88,7 @@ export default function LiveBarcodeScannerModal({
     if (readerRef.current) {
       try {
         readerRef.current.reset();
-      } catch (e) {}
+      } catch {}
       readerRef.current = null;
     }
     if (streamRef.current) {
@@ -98,7 +98,7 @@ export default function LiveBarcodeScannerModal({
     if (videoRef.current) {
       try {
         videoRef.current.pause();
-      } catch (e) {}
+      } catch {}
       videoRef.current.srcObject = null;
     }
     setIsScanning(false);
@@ -139,7 +139,7 @@ export default function LiveBarcodeScannerModal({
                   return;
                 }
               }
-            } catch (e) {}
+            } catch {}
           }
 
           // 2. ZXing MultiFormat Reader
@@ -176,7 +176,7 @@ export default function LiveBarcodeScannerModal({
         }
       };
       img.src = objUrl;
-    } catch (err) {
+    } catch {
       URL.revokeObjectURL(objUrl);
       setIsProcessingImage(false);
       setErrorMsg('Görsel işlenirken bir sorun oluştu.');
@@ -256,14 +256,14 @@ export default function LiveBarcodeScannerModal({
                     setNonIsbnCandidate(fallbackVal.trim());
                   }
                 }
-              } catch (e) {}
+              } catch {}
               if (mountedRef.current && !isCancelledRef.current) {
                 animFrameRef.current = requestAnimationFrame(scanFrame);
               }
             };
             animFrameRef.current = requestAnimationFrame(scanFrame);
             return;
-          } catch (e) {
+          } catch {
             // Fallback to ZXing
           }
         }
@@ -325,6 +325,7 @@ export default function LiveBarcodeScannerModal({
       window.removeEventListener('keydown', handleKeyDown);
       stopCamera();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Kamera tarayıcısı yalnızca modal açılışında başlatılır
   }, [isOpen, onClose]);
 
   const dialogRef = useRef<HTMLDivElement>(null);

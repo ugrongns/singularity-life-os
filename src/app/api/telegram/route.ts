@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
-import { users, transactions, userHealthProfile, books, walletsAccounts, importantDates, digitalVaultItems, tasks } from '@/db/schema';
-import { eq, sql, or, and, ne } from 'drizzle-orm';
+import { users, transactions, userHealthProfile, books, walletsAccounts, tasks } from '@/db/schema';
+import { eq, or, and, ne } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { summarizeTodayMit } from '@/lib/tasks-engine';

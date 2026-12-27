@@ -9,7 +9,7 @@ export interface CSVColumn<T> {
 }
 
 export function generateCSVContent<T>(columns: CSVColumn<T>[], items: T[]): string {
-  const sanitizeCell = (val: any): string => {
+  const sanitizeCell = (val: unknown): string => {
     if (val === null || val === undefined) return '';
     if (typeof val === 'number') return String(val);
 
@@ -23,7 +23,7 @@ export function generateCSVContent<T>(columns: CSVColumn<T>[], items: T[]): stri
     return str;
   };
 
-  const escapeCell = (cell: any) => {
+  const escapeCell = (cell: unknown) => {
     const sanitized = sanitizeCell(cell);
     const str = sanitized.replace(/"/g, '""');
     return `"${str}"`;

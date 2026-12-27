@@ -1,4 +1,4 @@
-import { pgTable, text, integer, real, boolean, doublePrecision, index } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, doublePrecision, index } from 'drizzle-orm/pg-core';
 
 // ==========================================
 // 0. ÇEKİRDEK KİMLİK & HANE OMURGASI (MULTI-TENANT HOUSEHOLD)

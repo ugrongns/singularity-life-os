@@ -50,7 +50,16 @@ export function addMonthsSafe(baseDate: Date, monthsToAdd: number, targetDay?: n
  * Fatura / Abonelik için bir sonraki ilk denk gelen vade ve tebliğ tarihlerini hesaplar.
  * Yeni tanımlanan faturalar geçmiş tarihler için asla 'gecikmede / ödenmemiş' olarak işaretlenmez.
  */
-export function calculateBillSchedule(bill: any, today: Date) {
+export interface BillScheduleInput {
+  due_day?: number | string | null;
+  billing_day?: number | string | null;
+  period?: string | null;
+  due_month?: number | string | null;
+  created_at?: string | Date | null;
+  last_paid_month?: string | null;
+}
+
+export function calculateBillSchedule(bill: BillScheduleInput, today: Date) {
   const currYear = today.getFullYear();
   const currMonth = today.getMonth(); // 0-11
   const currDate = today.getDate();

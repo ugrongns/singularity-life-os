@@ -35,7 +35,6 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
   const [activeTab, setActiveTab] = useState<'camera' | 'upload'>('camera');
   const [step, setStep] = useState<'scan' | 'processing' | 'confirm'>('scan');
   const [scanType, setScanType] = useState<'market' | 'fuel' | 'service'>('market');
-  const [capturedImages, setCapturedImages] = useState<string[]>([]);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isTorchOn, setIsTorchOn] = useState(false);
@@ -97,7 +96,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
     if (selectedAccount && selectedAccount.type !== 'credit_card' && selectedInstallments > 1) {
       setSelectedInstallments(1);
     }
-  }, [selectedWalletId, selectedAccount]);
+  }, [selectedWalletId, selectedAccount, selectedInstallments]);
 
   const [parsedData, setParsedData] = useState<{
     merchant: string;
@@ -152,7 +151,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.15);
-    } catch (e) {
+    } catch {
       // Audio context fallthrough
     }
   };
@@ -193,7 +192,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
           await (track as any).applyConstraints({
             advanced: [{ focusMode: 'continuous' }]
           });
-        } catch (e) {}
+        } catch {}
       }
 
       if (videoRef.current) {
@@ -253,7 +252,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
         nativeDetector = new (window as any).BarcodeDetector({
           formats: ['qr_code', 'data_matrix']
         });
-      } catch (e) {
+      } catch {
         nativeDetector = null;
       }
     }
@@ -293,7 +292,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
               handleDetectedQr(barcodes[0].rawValue);
               return;
             }
-          } catch (e) {}
+          } catch {}
         }
 
         // B. KATMAN: Native BarcodeDetector (Yeşil Vizör Merkez Kırpma / 2x Zoom)
@@ -315,7 +314,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
               handleDetectedQr(barcodes[0].rawValue);
               return;
             }
-          } catch (e) {}
+          } catch {}
         }
 
         // C. KATMAN: ZXing Motoru (Tam Video Karesi)
@@ -325,7 +324,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
             handleDetectedQr(zResult.getText());
             return;
           }
-        } catch (e) {}
+        } catch {}
 
         // D. KATMAN: ZXing Motoru (Yeşil Vizör Merkez Kırpma / 2x Zoom)
         if (offscreenCanvas && offscreenCtx) {
@@ -347,7 +346,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
               handleDetectedQr(zResult.getText());
               return;
             }
-          } catch (e) {}
+          } catch {}
         }
       } finally {
         isProcessing = false;
@@ -379,7 +378,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
     if (zxingReaderRef.current) {
       try {
         zxingReaderRef.current.reset();
-      } catch (e) {}
+      } catch {}
       zxingReaderRef.current = null;
     }
     if (mediaStreamRef.current) {
@@ -406,6 +405,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
     return () => {
       stopCamera();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Kamera yaşam döngüsü yalnızca modal/sekme/adım değişiminde yönetilir
   }, [isOpen, activeTab, step]);
 
   useEffect(() => {
@@ -432,32 +432,12 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       const base64 = canvas.toDataURL('image/jpeg', 0.85);
 
       stopCamera();
-      setCapturedImages([base64]);
       await processReceiptImage([base64]);
     } catch (err: any) {
       console.error('Instant shutter error:', err);
       alert('Fotoğraf yakalanırken hata oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
       setStep('scan');
     }
-  };
-
-  // Fotoğraf Çek (Snap Frame)
-  const handleCaptureSnapshot = () => {
-    if (!videoRef.current) return;
-    const canvas = canvasRef.current || document.createElement('canvas');
-    canvas.width = videoRef.current.videoWidth || 640;
-    canvas.height = videoRef.current.videoHeight || 480;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-    const base64 = canvas.toDataURL('image/jpeg', 0.85);
-    setCapturedImages(prev => [...prev, base64]);
-  };
-
-  const handleProcessAll = () => {
-    if (capturedImages.length === 0) return;
-    stopCamera();
-    processReceiptImage(capturedImages);
   };
 
   // QR Kod Metnini / Linkini Sunucuya Gönderip Çözümle
@@ -502,7 +482,6 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       });
 
       const base64Images = await Promise.all(base64Promises);
-      setCapturedImages(base64Images);
 
       // İstemci tarafında görselde QR kod var mı tara
       let detectedQr: string | undefined;
@@ -528,7 +507,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
             detectedQr = res.getText();
           }
         }
-      } catch (qrErr) {
+      } catch {
         // QR bulunamadıysa normal AI Vision ile devam edilir
       }
 
@@ -692,7 +671,6 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
   const handleModalClose = () => {
     stopCamera();
     setStep('scan');
-    setCapturedImages([]);
     setShowManualQrInput(false);
     setManualQrUrl('');
     onClose();
@@ -1263,7 +1241,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
             <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
               <button
                 className="btn-subtle"
-                onClick={() => { setStep('scan'); setCapturedImages([]); }}
+                onClick={() => { setStep('scan'); }}
                 style={{ padding: '10px 16px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}
               >
                 ← Yeniden Tara

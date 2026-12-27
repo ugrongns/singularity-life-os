@@ -15,8 +15,6 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
-  TrendingUp,
-  ShieldCheck,
   Calendar
 } from 'lucide-react';
 

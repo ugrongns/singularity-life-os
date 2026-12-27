@@ -37,10 +37,10 @@ const {
 
 vi.mock('@/db', () => ({
   db: {
-    select: (...args: any[]) => mockSelect(...args),
-    update: (...args: any[]) => mockUpdate(...args),
-    delete: (...args: any[]) => mockDelete(...args),
-    insert: (...args: any[]) => mockInsert(...args),
+    select: (...args: unknown[]) => mockSelect(...args),
+    update: (...args: unknown[]) => mockUpdate(...args),
+    delete: (...args: unknown[]) => mockDelete(...args),
+    insert: (...args: unknown[]) => mockInsert(...args),
   },
   initDatabase: vi.fn().mockResolvedValue(undefined),
 }));
@@ -51,20 +51,29 @@ vi.mock('@/lib/auth', () => ({
 
 import { GET as getTimeBlocks, POST as postTimeBlocks } from '@/app/api/time-blocks/route';
 
-function createSelectChain(data: any[]) {
-  const obj: any = {};
-  obj.from = vi.fn(() => obj);
-  obj.where = vi.fn(() => obj);
-  obj.orderBy = vi.fn(() => obj);
-  obj.limit = vi.fn(() => Promise.resolve(data));
-  obj.then = (onFulfilled: any, onRejected?: any) =>
-    Promise.resolve(data).then(onFulfilled, onRejected);
+function createSelectChain<T>(data: T[]) {
+  const obj = {
+    from: vi.fn(),
+    where: vi.fn(),
+    orderBy: vi.fn(),
+    limit: vi.fn(() => Promise.resolve(data)),
+    then: <TResult1 = T[], TResult2 = never>(
+      onFulfilled?: ((value: T[]) => TResult1 | PromiseLike<TResult1>) | null,
+      onRejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null
+    ) => Promise.resolve(data).then(onFulfilled, onRejected),
+  };
+  obj.from.mockReturnValue(obj);
+  obj.where.mockReturnValue(obj);
+  obj.orderBy.mockReturnValue(obj);
   return obj;
 }
 
 function createInsertChain() {
-  const obj: any = { lastValues: null };
-  obj.values = vi.fn((vals: any) => {
+  const obj: { lastValues: unknown; values: ReturnType<typeof vi.fn> } = {
+    lastValues: null,
+    values: vi.fn(),
+  };
+  obj.values.mockImplementation((vals: unknown) => {
     obj.lastValues = vals;
     return Promise.resolve([vals]);
   });
@@ -72,12 +81,15 @@ function createInsertChain() {
 }
 
 function createUpdateChain() {
-  const obj: any = { lastSet: null };
-  obj.set = vi.fn((vals: any) => {
+  const obj: { lastSet: unknown; set: ReturnType<typeof vi.fn>; where: ReturnType<typeof vi.fn> } = {
+    lastSet: null,
+    set: vi.fn(),
+    where: vi.fn(() => Promise.resolve([])),
+  };
+  obj.set.mockImplementation((vals: unknown) => {
     obj.lastSet = vals;
     return obj;
   });
-  obj.where = vi.fn(() => Promise.resolve([]));
   return obj;
 }
 

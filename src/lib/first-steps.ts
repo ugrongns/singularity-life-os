@@ -10,15 +10,21 @@ export function getFirstStepsDismissedKey(userId?: string | null): string {
   return `singularity_first_steps_dismissed_v1_${safeUser}`;
 }
 
-export function evaluateFirstSteps(params: {
-  budgetData?: any;
-  tasksData?: any;
-  habitsData?: any;
-  libraryData?: any;
-  waterData?: any;
-  wellnessData?: any;
-}): FirstStepItem[] {
-  const accounts: any[] = Array.isArray(params.budgetData?.accounts) ? params.budgetData.accounts : [];
+export interface FirstStepsInput {
+  budgetData?: {
+    accounts?: Array<{ balance?: number | string | null }>;
+    monthlySummary?: { totalIncome?: number | string | null; totalExpense?: number | string | null };
+    transactions?: unknown[];
+  } | null;
+  tasksData?: { tasks?: unknown[] } | null;
+  habitsData?: { habits?: unknown[] } | unknown[] | null;
+  libraryData?: { books?: unknown[] } | null;
+  waterData?: { consumed_ml?: number | string | null } | null;
+  wellnessData?: { todayWater?: { amount_ml?: number | string | null } | null } | null;
+}
+
+export function evaluateFirstSteps(params: FirstStepsInput): FirstStepItem[] {
+  const accounts = Array.isArray(params.budgetData?.accounts) ? params.budgetData.accounts : [];
   const hasBalance = accounts.some((a) => Number(a?.balance) > 0 || Number(a?.balance) < 0);
 
   const summary = params.budgetData?.monthlySummary;
@@ -26,17 +32,17 @@ export function evaluateFirstSteps(params: {
     Boolean(Number(summary?.totalIncome) > 0 || Number(summary?.totalExpense) > 0) ||
     (Array.isArray(params.budgetData?.transactions) && params.budgetData.transactions.length > 0);
 
-  const tasks: any[] = Array.isArray(params.tasksData?.tasks) ? params.tasksData.tasks : [];
+  const tasks = Array.isArray(params.tasksData?.tasks) ? params.tasksData.tasks : [];
   const hasTask = tasks.length > 0;
 
-  const habits: any[] = Array.isArray(params.habitsData?.habits)
-    ? params.habitsData.habits
-    : Array.isArray(params.habitsData)
-      ? params.habitsData
+  const habits = Array.isArray(params.habitsData)
+    ? params.habitsData
+    : Array.isArray(params.habitsData?.habits)
+      ? params.habitsData.habits
       : [];
   const hasHabit = habits.length > 0;
 
-  const books: any[] = Array.isArray(params.libraryData?.books) ? params.libraryData.books : [];
+  const books = Array.isArray(params.libraryData?.books) ? params.libraryData.books : [];
   const waterConsumed = Number(
     params.waterData?.consumed_ml ?? params.wellnessData?.todayWater?.amount_ml ?? 0
   );

@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
-import { Car, X, ShieldCheck } from 'lucide-react';
+import { Car, X } from 'lucide-react';
 import { TurkishPlateBadge } from '@/components/vehicle/VehicleFleetCard';
 
 interface Props {

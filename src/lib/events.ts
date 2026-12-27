@@ -1,8 +1,8 @@
 // Singularity Modüler Monolit Internal Event Bus
 import { db, initDatabase } from '@/db';
 import { 
-  transactions, categories, walletsAccounts, 
-  vehicles, vehicleMaintenanceRecords, 
+  transactions, categories,
+  vehicles,
   nutritionMeals, userHealthProfile,
   habits, habitLogs,
   readingSessions, workoutSessions, waterIntakeLogs
@@ -80,17 +80,17 @@ export type DomainEvent =
     }
   | {
       type: string;
-      payload?: any;
+      payload?: unknown;
     };
 
-type EventCallback<T = any> = (data: T) => void | Promise<void>;
+type EventCallback<T = unknown> = (data: T) => void | Promise<void>;
 
 export class EventBus {
-  private listeners: Map<string, Set<EventCallback>> = new Map();
+  private listeners: Map<string, Set<EventCallback<unknown>>> = new Map();
   private maxListeners = 50;
 
   // Olay Dinleyici Ekleme
-  subscribe<T = any>(event: string, callback: EventCallback<T>): () => void {
+  subscribe<T = unknown>(event: string, callback: EventCallback<T>): () => void {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, new Set());
     }
@@ -98,11 +98,12 @@ export class EventBus {
     if (set.size >= this.maxListeners) {
       console.warn(`[EventBus Warning] "${event}" olayı için maksimum dinleyici sınırına (${this.maxListeners}) ulaşıldı.`);
     }
-    set.add(callback);
+    const wrapped = callback as EventCallback<unknown>;
+    set.add(wrapped);
 
     // Unsubscribe fonksiyonu
     return () => {
-      set.delete(callback);
+      set.delete(wrapped);
     };
   }
 
@@ -123,7 +124,7 @@ export class EventBus {
   }
 
   // DomainEvent dispatch uyumluluğu
-  async dispatch<T extends { type: string; payload?: any }>(event: T): Promise<void> {
+  async dispatch<T extends { type: string; payload?: unknown }>(event: T): Promise<void> {
     const handlers = this.listeners.get(event.type);
     if (!handlers || handlers.size === 0) return;
 
@@ -176,8 +177,49 @@ export const EVENTS = {
 // 🚀 Modüler Monolit Domain Dinleyicileri (Gerçek İş Yükü & Cross-Domain Logic)
 // =========================================================================
 
+interface TransactionCreatedEventData {
+  category_id?: string | null;
+  amount?: number | string | null;
+  user_id?: string | null;
+  userId?: string | null;
+  family_id?: string | null;
+  familyId?: string | null;
+}
+
+interface VehicleMaintenanceEventData {
+  vehicle_id?: string | null;
+  user_id?: string | null;
+  userId?: string | null;
+  family_id?: string | null;
+  familyId?: string | null;
+  km?: number | string | null;
+  km_at_service?: number | string | null;
+}
+
+interface DietMealEventData {
+  user_id?: string | null;
+  userId?: string | null;
+  family_id?: string | null;
+  familyId?: string | null;
+  date?: string | null;
+}
+
+interface TaskCompletedEventData {
+  title?: string | null;
+  sourceModule?: string | null;
+  source_module?: string | null;
+  focusLoggedMinutes?: number | string | null;
+  focus_logged_minutes?: number | string | null;
+}
+
+interface LinkedHabitEventData {
+  userId?: string | null;
+  user_id?: string | null;
+  date?: string | null;
+}
+
 // 1. Harcama Oluştuğunda: Bütçe Limiti Kontrolü & Kategori Tavan Uyarısı
-eventBus.subscribe(EVENTS.TRANSACTION_CREATED, async (data: any) => {
+eventBus.subscribe<TransactionCreatedEventData>(EVENTS.TRANSACTION_CREATED, async (data) => {
   try {
     await initDatabase();
     if (!data.category_id || !data.amount) return;
@@ -234,7 +276,7 @@ eventBus.subscribe(EVENTS.TRANSACTION_CREATED, async (data: any) => {
 });
 
 // 2. Araç Bakımı Yapıldığında: Kilometre Senkronizasyonu & Servis Döngüsü
-eventBus.subscribe(EVENTS.VEHICLE_MAINTENANCE_RECORDED, async (data: any) => {
+eventBus.subscribe<VehicleMaintenanceEventData>(EVENTS.VEHICLE_MAINTENANCE_RECORDED, async (data) => {
   try {
     await initDatabase();
     if (!data.vehicle_id) return;
@@ -267,7 +309,7 @@ eventBus.subscribe(EVENTS.VEHICLE_MAINTENANCE_RECORDED, async (data: any) => {
 });
 
 // 3. Beslenme Öğünü Kaydedildiğinde: Günlük Kalori & Makro Hedef Takibi
-eventBus.subscribe(EVENTS.DIET_MEAL_RECORDED, async (data: any) => {
+eventBus.subscribe<DietMealEventData>(EVENTS.DIET_MEAL_RECORDED, async (data) => {
   try {
     await initDatabase();
     const userId = data.user_id || data.userId;
@@ -299,14 +341,14 @@ eventBus.subscribe(EVENTS.DIET_MEAL_RECORDED, async (data: any) => {
     const calPercent = Math.round((totalCal / targetCal) * 100);
 
     console.log(`[EventBus] 🥗 Günlük beslenme güncellendi: ${totalCal}/${targetCal} kcal (%${calPercent}) - Protein: ${totalPro}g`);
-    await syncCalorieLimitHabits(userId, targetDate, totalCal, todayMeals.length, targetCal);
+    await syncCalorieLimitHabits(userId || undefined, targetDate, totalCal, todayMeals.length, targetCal);
   } catch (err) {
     console.error('[EventBus Error - DIET_MEAL_RECORDED]:', err);
   }
 });
 
 // 4. Görev Tamamlandığında: Çift Yönlü Sistem Köprüsü Takibi & Odak Özeti (Onaysız mali/bakım yazımı yapmaz)
-eventBus.subscribe(EVENTS.TASK_COMPLETED, async (data: any) => {
+eventBus.subscribe<TaskCompletedEventData>(EVENTS.TASK_COMPLETED, async (data) => {
   try {
     const title = String(data?.title || '').trim();
     if (!title) return;
@@ -569,14 +611,14 @@ async function syncCalorieLimitHabits(
   }
 }
 
-eventBus.subscribe(EVENTS.READING_SESSION_COMPLETED, async (data: any) => {
-  await syncLinkedHabitsForDate(data?.userId || data?.user_id, 'reading', data?.date);
+eventBus.subscribe<LinkedHabitEventData>(EVENTS.READING_SESSION_COMPLETED, async (data) => {
+  await syncLinkedHabitsForDate(data?.userId || data?.user_id || undefined, 'reading', data?.date || undefined);
 });
 
-eventBus.subscribe(EVENTS.WORKOUT_COMPLETED, async (data: any) => {
-  await syncLinkedHabitsForDate(data?.userId || data?.user_id, 'workout', data?.date);
+eventBus.subscribe<LinkedHabitEventData>(EVENTS.WORKOUT_COMPLETED, async (data) => {
+  await syncLinkedHabitsForDate(data?.userId || data?.user_id || undefined, 'workout', data?.date || undefined);
 });
 
-eventBus.subscribe(EVENTS.WATER_GOAL_REACHED, async (data: any) => {
-  await syncLinkedHabitsForDate(data?.userId || data?.user_id, 'water', data?.date);
+eventBus.subscribe<LinkedHabitEventData>(EVENTS.WATER_GOAL_REACHED, async (data) => {
+  await syncLinkedHabitsForDate(data?.userId || data?.user_id || undefined, 'water', data?.date || undefined);
 });

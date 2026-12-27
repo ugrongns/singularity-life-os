@@ -88,6 +88,7 @@ export default function TimeDepositCloseModal({
           setLoading(false);
         });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Vadeli mevduat detayı yalnızca modal ve hesap değişiminde yüklenir
   }, [isOpen, accountId]);
 
   if (!isOpen) return null;

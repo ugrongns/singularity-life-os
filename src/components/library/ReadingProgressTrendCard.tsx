@@ -3,16 +3,13 @@
 import React, { useState, useEffect } from 'react';
 import {
   ReadingAnalyticsSummary,
-  EnrichedReadingSession,
-  CategoryWpmMetric
+  EnrichedReadingSession
 } from '@/lib/reading-analytics';
 import {
   TrendingUp,
   Zap,
   BookOpen,
-  Calendar,
   Layers,
-  Sparkles,
   ArrowUpRight,
   ArrowDownRight,
   Clock,
@@ -80,6 +77,7 @@ export default function ReadingProgressTrendCard({
     const handleRefresh = () => fetchAnalytics();
     window.addEventListener('singularity-refresh', handleRefresh);
     return () => window.removeEventListener('singularity-refresh', handleRefresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bookId değişiminde ve refresh olayında tetiklenir
   }, [bookId]);
 
   if (loading) {
@@ -397,7 +395,7 @@ export default function ReadingProgressTrendCard({
             )}
 
             {/* Veri Noktaları (Nokta + Tooltip) */}
-            {points.map((p, idx) => (
+            {points.map((p) => (
               <g key={p.session.sessionId}>
                 <title>{`${p.session.bookTitle}\n${p.session.sessionDate}\n${p.session.wpm} WPM (${p.session.pagesRead} sayfa / ${p.session.durationMinutes} dk)`}</title>
                 <circle

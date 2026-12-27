@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
 import { parseReceiptImage } from '@/lib/ai-vision';
-import { fetchAndParseEBelge, parseGibKarekodText, parseUblTrXml, isEBelgeOrQRUrl } from '@/lib/ebelge-parser';
+import { fetchAndParseEBelge, parseGibKarekodText, parseUblTrXml } from '@/lib/ebelge-parser';
 import { getAuthUser } from '@/lib/auth';
 
 const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.pdf', '.xml'];

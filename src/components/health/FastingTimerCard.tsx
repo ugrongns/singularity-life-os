@@ -5,10 +5,6 @@ import FastingHistoryModal from './FastingHistoryModal';
 import {
   Clock,
   Zap,
-  Shield,
-  Activity,
-  CheckCircle,
-  AlertCircle,
   Sparkles,
   Play,
   Square

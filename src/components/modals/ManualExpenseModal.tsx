@@ -69,7 +69,7 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
   const activeAccounts = accounts.length > 0 ? accounts : fetchedAccounts;
 
   useEffect(() => {
-    if (activeAccounts.length > 0 && !walletId) setWalletId(activeAccounts[0].id);
+    if (activeAccounts.length > 0) setWalletId(prev => prev || activeAccounts[0].id);
     setServerError(null);
   }, [activeAccounts, isOpen]);
 
@@ -98,6 +98,7 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
     } else if (filteredCategories.length > 0 && !filteredCategories.some(c => c.id === categoryId)) {
       setCategoryId(filteredCategories[0].id);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Yalnızca işlem tipi veya modal taslağı değiştiğinde varsayılan kategori seçilir
   }, [txType, isOpen, initialCategoryId, initialDraft]);
 
   const handleClose = () => {
@@ -173,7 +174,7 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
       } else {
         setServerError(json.error || 'İşlem kaydedilemedi.');
       }
-    } catch (err) {
+    } catch {
       setServerError('Sunucu hatası.');
     } finally {
       setLoading(false);

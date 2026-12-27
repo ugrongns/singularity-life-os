@@ -729,20 +729,36 @@ export function normalizeTo100g(macros: MacroValues, grams: number): MacroValues
 /**
  * `food_nutrient_profiles.categories_data` JSON alanından 100g makro değerlerini okur.
  */
+interface CategoriesMacroData {
+  base_per_100g?: {
+    calories?: number | string | null;
+    protein_g?: number | string | null;
+    carbs_g?: number | string | null;
+    fat_g?: number | string | null;
+  };
+  macros?: Array<{ label?: string; value?: string }>;
+  categories?: {
+    macros?: Array<{ label?: string; value?: string }>;
+    [key: string]: unknown;
+  };
+  portion_g?: number | string | null;
+  [key: string]: unknown;
+}
+
 export function extractMacrosFromCategoriesData(
-  raw: string | Record<string, any> | null | undefined,
+  raw: string | Record<string, unknown> | null | undefined,
   portionG = 100
 ): MacroValues | null {
   if (!raw) return null;
-  let parsed: Record<string, any>;
+  let parsed: CategoriesMacroData;
   if (typeof raw === 'string') {
     try {
-      parsed = JSON.parse(raw);
+      parsed = JSON.parse(raw) as CategoriesMacroData;
     } catch {
       return null;
     }
   } else {
-    parsed = raw;
+    parsed = raw as CategoriesMacroData;
   }
 
   if (parsed?.base_per_100g && typeof parsed.base_per_100g === 'object') {
@@ -814,7 +830,7 @@ export function buildCategoriesDataJson(
   foodName: string,
   basePer100g: MacroValues,
   badge: string,
-  preservedData?: Record<string, any> | null
+  preservedData?: Record<string, unknown> | null
 ): string {
   const calories = reconcileAtwaterCalories(
     basePer100g.calories,
@@ -955,7 +971,7 @@ async function loadUserMemoryContext(userId: string, familyId?: string | null): 
   if (!userId) return result;
 
   // 1. Kullanıcının / ailenin geçmiş öğünlerini getir
-  let rawMeals: any[] = [];
+  let rawMeals: Array<typeof nutritionMeals.$inferSelect> = [];
   try {
     const fetchedMeals = await db
       .select()
@@ -1038,7 +1054,7 @@ async function loadUserMemoryContext(userId: string, familyId?: string | null): 
     const rawProfiles = Array.isArray(fetchedProfiles) ? [...fetchedProfiles] : [];
 
     // Kendi kullanıcı profillerini öncele
-    rawProfiles.sort((a: any, b: any) => {
+    rawProfiles.sort((a, b) => {
       const aOwn = a.user_id === userId ? 1 : 0;
       const bOwn = b.user_id === userId ? 1 : 0;
       if (aOwn !== bOwn) return bOwn - aOwn;
@@ -1210,10 +1226,10 @@ async function upsertLearnedProfile(
       .limit(500);
 
     const matched = (Array.isArray(existingProfiles) ? existingProfiles : []).find(
-      (p: any) => normalizeFoodKey(p.food_name) === targetKey
+      (p) => normalizeFoodKey(p.food_name) === targetKey
     );
 
-    let preservedData: Record<string, any> | null = null;
+    let preservedData: Record<string, unknown> | null = null;
     if (matched?.categories_data) {
       try {
         preservedData = JSON.parse(matched.categories_data);
@@ -1250,7 +1266,17 @@ async function upsertLearnedProfile(
   }
 }
 
-function toGeminiResolvedEntry(aiItem: any) {
+interface GeminiMacroItem {
+  input_name?: string;
+  display_name?: string;
+  estimated_grams?: number | string | null;
+  per_100g_calories?: number | string | null;
+  per_100g_protein_g?: number | string | null;
+  per_100g_carbs_g?: number | string | null;
+  per_100g_fat_g?: number | string | null;
+}
+
+function toGeminiResolvedEntry(aiItem: GeminiMacroItem) {
   const protein = Math.max(0, Number(aiItem?.per_100g_protein_g) || 0);
   const carbs = Math.max(0, Number(aiItem?.per_100g_carbs_g) || 0);
   const fat = Math.max(0, Number(aiItem?.per_100g_fat_g) || 0);
@@ -1351,8 +1377,8 @@ SADECE aşağıdaki JSON formatında yanıt ver:
       if (!textOutput) continue;
 
       const cleanJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
-      const parsed = JSON.parse(cleanJson);
-      const aiItems: any[] = Array.isArray(parsed?.items) ? parsed.items : [];
+      const parsed = JSON.parse(cleanJson) as { items?: GeminiMacroItem[] };
+      const aiItems: GeminiMacroItem[] = Array.isArray(parsed?.items) ? parsed.items : [];
 
       for (const aiItem of aiItems) {
         const key = normalizeFoodKey(aiItem.input_name || aiItem.display_name || '');

@@ -28,10 +28,18 @@ const eslintConfig = [
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
   {
     rules: {
-      // Mevcut kod tabanında yaygın legacy any kullanımları ayrı tip sıkılaştırma adımına bırakıldı.
+      // Mevcut kod tabanında yaygın legacy any kullanımları kademeli tip sıkılaştırma ile azaltılmaktadır (src/lib sıkılaştırıldı).
       '@typescript-eslint/no-explicit-any': 'off',
+      // Rest destructuring ile hassas/geçici alan çıkarma desenlerine izin ver (örn. sanitizeUser).
+      '@typescript-eslint/no-unused-vars': ['warn', { ignoreRestSiblings: true }],
       // Türkçe UI metinlerindeki kesme/tırnak işaretlerinde gereksiz uyarı üretmesini önler.
       'react/no-unescaped-entities': 'off',
+    },
+  },
+  {
+    files: ['src/lib/**/*.ts', 'src/lib/**/*.tsx'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
     },
   },
 ];

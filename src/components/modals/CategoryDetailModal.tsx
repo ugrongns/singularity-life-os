@@ -1,8 +1,8 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Tag, X, Trash2, Calendar, CreditCard, Wallet, User, Plus, Edit3, Check, ChevronDown, ChevronUp, Image as ImageIcon } from 'lucide-react';
+import { X, Trash2, Calendar, CreditCard, Wallet, Plus, Edit3, Check, ChevronDown, ChevronUp, Image as ImageIcon } from 'lucide-react';
 import ModalShell from '@/components/ui/ModalShell';
-import { parseFinancialAmount, formatDateSafe } from '@/lib/financial-utils';
+import { parseFinancialAmount } from '@/lib/financial-utils';
 
 interface CategoryDetailModalProps {
   isOpen: boolean;
@@ -66,6 +66,7 @@ export default function CategoryDetailModal({
       setLimitError(null);
       setPreviewImage(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Modal/kategori/ay değişiminde detayları yeniden yükler
   }, [isOpen, categoryId, monthStr]);
 
   // ESC Tuşuyla Kapatma

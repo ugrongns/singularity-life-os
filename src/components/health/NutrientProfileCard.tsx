@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Sparkles, ChevronRight, Search, ShieldCheck, Microscope } from 'lucide-react';
+import { ChevronRight, Search, Microscope } from 'lucide-react';
 import NutrientProfileModal from '@/components/modals/NutrientProfileModal';
 
 interface NutrientProfileCardProps {

@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
-import { ShieldCheck, X, Calendar, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { ShieldCheck, X } from 'lucide-react';
 import { TurkishPlateBadge } from '@/components/vehicle/VehicleFleetCard';
 import { diffTurkeyCalendarDays } from '@/lib/date-utils';
 

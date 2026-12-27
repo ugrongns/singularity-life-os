@@ -125,13 +125,6 @@ function createUpdateChain(returningData: any[] = []) {
   return obj;
 }
 
-function createDeleteChain() {
-  const obj: any = {};
-  obj.where = vi.fn(() => obj);
-  obj.then = (onFulfilled: any, onRejected?: any) => Promise.resolve({ rowCount: 1 }).then(onFulfilled, onRejected);
-  return obj;
-}
-
 describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -2175,7 +2168,7 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
         vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', family_id: 'fam-1' } as any);
 
         // İlk 16 sorgu diğer modüller (boş dönsün), son sorgu (tasks) 20/20 odak verisi dönsün
-        mockSelect.mockImplementation((..._args: any[]) => createSelectChain([]));
+        mockSelect.mockImplementation(() => createSelectChain([]));
         const analyticsTasksChain = createSelectChain([
           {
             id: 't-a1',
@@ -2197,9 +2190,7 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
           }
         ]);
         // analytics/route.ts içindeki select çağrılarından sadece tasks tablosuna denk gelene tasks listesi döndür
-        let selectIdx = 0;
         mockSelect.mockImplementation(() => {
-          selectIdx += 1;
           // analytics/route.ts: tasks sorgusu 16. veya son select sırasında from(tasks) alır -> from yakalayalım
           const obj: any = {
             from: vi.fn((tbl: any) => (tbl === tasks ? analyticsTasksChain : createSelectChain([])))
@@ -2464,7 +2455,6 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
         fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TaskCardItem.tsx'), 'utf8')
       ].join('\n');
       const homePageSrc = fs.readFileSync(path.resolve(__dirname, '../src/app/page.tsx'), 'utf8');
-      const analyticsPageSrc = fs.readFileSync(path.resolve(__dirname, '../src/app/analytics/page.tsx'), 'utf8');
 
       expect(tasksClientSrc).toContain('focus_started_at: null');
       expect(tasksClientSrc).toContain('buildMaterializedRecurrenceDraft(vr, templateTask)');

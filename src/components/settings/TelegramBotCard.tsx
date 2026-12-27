@@ -306,7 +306,7 @@ export default function TelegramBotCard() {
       const json = await res.json();
       const botReply = json.replied || 'İşleminiz kaydedildi.';
       setSimMessages(prev => [...prev, { sender: 'bot', text: botReply, time: nowTime }]);
-    } catch (err) {
+    } catch {
       setSimMessages(prev => [...prev, { sender: 'bot', text: 'İşlem işlenirken hata oluştu.', time: nowTime }]);
     } finally {
       setSimulating(false);

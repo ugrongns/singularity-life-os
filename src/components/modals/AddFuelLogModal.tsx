@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Fuel, X, CreditCard, Calendar, Navigation } from 'lucide-react';
+import { Fuel, X } from 'lucide-react';
 import ModalShell from '@/components/ui/ModalShell';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 

@@ -10,8 +10,7 @@ import {
   X,
   Sliders,
   Sparkles,
-  ArrowLeft,
-  Flame
+  ArrowLeft
 } from 'lucide-react';
 
 interface PlateScanModalProps {
@@ -55,6 +54,7 @@ export default function PlateScanModal({
       setErrorMsg(null);
       setMultiplier(1.0);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Modal kapandığında mevcut önizlemeyi temizleyip sıfırlar
   }, [isOpen]);
 
   useEffect(() => {
@@ -205,7 +205,6 @@ export default function PlateScanModal({
   const currentProtein = parsedPlate ? Math.round(parsedPlate.base_protein * multiplier) : 0;
   const currentCarbs = parsedPlate ? Math.round(parsedPlate.base_carbs * multiplier) : 0;
   const currentFat = parsedPlate ? Math.round(parsedPlate.base_fat * multiplier) : 0;
-  const confidencePct = parsedPlate?.confidence ? Math.round(parsedPlate.confidence * 100) : null;
 
   return (
     <ModalShell
@@ -376,6 +375,7 @@ export default function PlateScanModal({
             >
               {previewUrl && (
                 <div style={{ position: 'relative', width: '160px', height: '120px', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border)' }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Yerel tabak fotoğrafı önizlemesi */}
                   <img
                     src={previewUrl}
                     alt="Tabak önizleme"
@@ -453,6 +453,7 @@ export default function PlateScanModal({
                 }}
               >
                 {previewUrl && (
+                  /* eslint-disable-next-line @next/next/no-img-element -- Yerel tabak fotoğrafı önizlemesi */
                   <img
                     src={previewUrl}
                     alt="Taranan tabak"

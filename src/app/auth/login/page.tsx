@@ -55,7 +55,7 @@ export default function LoginPage() {
       } else {
         setErrorMsg('❌ ' + (json.error || 'Giriş başarısız. Lütfen bilgilerinizi kontrol edin.'));
       }
-    } catch (err: any) {
+    } catch {
       setErrorMsg('Bağlantı hatası.');
     } finally {
       setLoading(false);

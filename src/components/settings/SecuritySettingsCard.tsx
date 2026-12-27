@@ -1,11 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 
 const AVATAR_LIST = ['👑', '👤', '🚀', '🦁', '🦉', '⚡', '🌟', '🧘‍♂️', '💻', '🏎️', '💎', '🛡️'];
 
 export default function SecuritySettingsCard() {
-  const router = useRouter();
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'profile' | 'password' | 'pin'>('profile');
@@ -84,7 +82,7 @@ export default function SecuritySettingsCard() {
       } else {
         setStatusMsg({ text: '❌ ' + json.error, type: 'error' });
       }
-    } catch (err: any) {
+    } catch {
       setStatusMsg({ text: '❌ Bağlantı hatası.', type: 'error' });
     } finally {
       setSaving(false);
@@ -126,7 +124,7 @@ export default function SecuritySettingsCard() {
       } else {
         setStatusMsg({ text: '❌ ' + json.error, type: 'error' });
       }
-    } catch (err: any) {
+    } catch {
       setStatusMsg({ text: '❌ Bağlantı hatası.', type: 'error' });
     } finally {
       setSaving(false);
@@ -165,7 +163,7 @@ export default function SecuritySettingsCard() {
       } else {
         setStatusMsg({ text: '❌ ' + json.error, type: 'error' });
       }
-    } catch (err: any) {
+    } catch {
       setStatusMsg({ text: '❌ Bağlantı hatası.', type: 'error' });
     } finally {
       setSaving(false);
@@ -208,7 +206,7 @@ export default function SecuritySettingsCard() {
         } else {
           alert('❌ Hata: ' + (json.error || 'Sıfırlama başarısız.'));
         }
-      } catch (err) {
+      } catch {
         alert('❌ Bağlantı hatası.');
       } finally {
         setSaving(false);
@@ -239,7 +237,7 @@ export default function SecuritySettingsCard() {
       } else {
         alert('❌ ' + (json.error || 'Hesap silinemedi.'));
       }
-    } catch (err) {
+    } catch {
       alert('❌ Bağlantı hatası.');
     } finally {
       setDeletingAccount(false);

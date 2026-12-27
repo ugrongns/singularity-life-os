@@ -11,11 +11,8 @@ import {
   TrendingUp,
   Calendar,
   AlertTriangle,
-  Wallet,
   PiggyBank,
-  CheckCircle2,
-  Sparkles,
-  ArrowRight
+  Sparkles
 } from 'lucide-react';
 
 export default function SpendingHabitsCard() {

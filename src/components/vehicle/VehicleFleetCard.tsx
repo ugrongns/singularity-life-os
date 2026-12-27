@@ -8,12 +8,9 @@ import {
   Wrench, 
   Gauge, 
   ShieldCheck, 
-  ShieldAlert, 
-  Clock, 
   History, 
   Plus, 
   TrendingUp, 
-  ChevronRight,
   Edit3
 } from 'lucide-react';
 
@@ -86,7 +83,6 @@ export function TurkishPlateBadge({ plate }: { plate: string }) {
 
 export default function VehicleFleetCard({
   data,
-  selectedVehicleId,
   onSelectVehicle,
   onOpenHistory,
   onOpenFuelModal,

@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import * as schema from '../src/db/schema';
 
 const {
   mockGetAuthUser,
@@ -34,7 +33,7 @@ vi.mock('@/db', () => ({
 }));
 
 import { GET as getVehicles, POST as postVehicles } from '../src/app/api/vehicles/route';
-import { GET as getVehicleMaintenance, POST as postVehicleMaintenance } from '../src/app/api/vehicles/maintenance/route';
+import { GET as getVehicleMaintenance } from '../src/app/api/vehicles/maintenance/route';
 import { GET as getHomeOperations, POST as postHomeOperations } from '../src/app/api/home-operations/route';
 import { GET as getNotifications } from '../src/app/api/notifications/route';
 import { calculateVehicleMaintenanceCycle, calculateFuelConsumption } from '../src/lib/vehicle-legal';
@@ -75,15 +74,6 @@ function createUpdateChain(recorded: any[]) {
     where: vi.fn(() => Promise.resolve([])),
   };
   return chain;
-}
-
-function createDeleteChain(recorded: any[]) {
-  return {
-    where: vi.fn((expr: any) => {
-      recorded.push(expr);
-      return Promise.resolve([]);
-    }),
-  };
 }
 
 describe('🚗 Araç ve Ev Operasyonları (/vehicles) Denetim Testleri', () => {

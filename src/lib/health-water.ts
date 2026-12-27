@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, isNull, or, type AnyColumn } from 'drizzle-orm';
 import { db } from '@/db';
 import { userHealthProfile, waterIntakeLogs } from '@/db/schema';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
@@ -16,7 +16,7 @@ const DEFAULT_SCOPE: HealthMemberScope = {
  * - `isPrimarySelf === true`: Hesap sahibinin kendi kayıtları (`member_id = id` veya `member_id IS NULL`)
  * - `isPrimarySelf === false`: Yalnızca seçili diğer aile üyesinin kayıtları
  */
-export function buildHealthMemberFilter(column: any, scope: HealthMemberScope) {
+export function buildHealthMemberFilter(column: AnyColumn, scope: HealthMemberScope) {
   if (!scope.memberId) return undefined;
   if (scope.isPrimarySelf) {
     return or(eq(column, scope.memberId), isNull(column));

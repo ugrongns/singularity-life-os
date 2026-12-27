@@ -29,7 +29,14 @@ export function validateReadingSessionPages(
  * 2. Çoklu Araç Bakım Defteri İzolasyonu & KPI Hesaplaması (Bulgu 3)
  * Çok araçlı ailelerde servis kayıtlarının birbirine karışmasını engeller.
  */
-export function filterAndCalculateMaintenance(records: any[], vehicleId?: string) {
+export interface MaintenanceRecordInput {
+  vehicle_id?: string | null;
+  cost?: number | string | null;
+  km_at_service?: number | string | null;
+  [key: string]: unknown;
+}
+
+export function filterAndCalculateMaintenance<T extends MaintenanceRecordInput>(records: T[], vehicleId?: string) {
   const filtered = vehicleId
     ? records.filter((r) => r.vehicle_id === vehicleId)
     : records;

@@ -55,8 +55,8 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
     return () => {
       try {
         recognitionRef.current?.abort();
-      } catch (e) {
-        try { recognitionRef.current?.stop(); } catch (_) {}
+      } catch {
+        try { recognitionRef.current?.stop(); } catch {}
       }
     };
   }, []);
@@ -65,8 +65,8 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
     if (!isOpen) {
       try {
         recognitionRef.current?.abort();
-      } catch (e) {
-        try { recognitionRef.current?.stop(); } catch (_) {}
+      } catch {
+        try { recognitionRef.current?.stop(); } catch {}
       }
       setIsRecording(false);
     }

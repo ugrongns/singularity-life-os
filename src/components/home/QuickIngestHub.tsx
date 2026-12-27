@@ -17,7 +17,6 @@ export default function QuickIngestHub({
   onOpenFoodScan,
   onOpenVoiceCommand,
   onOpenBarcodeScan,
-  onOpenReadingSession,
   onQuickAddWater,
   onQuickTakeSupplements
 }: QuickIngestHubProps) {

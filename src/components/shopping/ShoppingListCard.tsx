@@ -11,10 +11,7 @@ import {
   Camera, 
   ChevronDown, 
   ChevronUp, 
-  RotateCcw,
-  Sparkles,
-  ShoppingBag,
-  TrendingDown
+  ShoppingBag
 } from 'lucide-react';
 import {
   SHOPPING_AISLE_ICONS,

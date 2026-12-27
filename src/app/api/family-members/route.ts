@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db, initDatabase } from '@/db';
-import { familyMembers, familyInvites, users, transactions } from '@/db/schema';
+import { familyMembers, familyInvites, transactions } from '@/db/schema';
 import { getAuthUser } from '@/lib/auth';
 import { eq, and, gt, inArray, sql } from 'drizzle-orm';
 import crypto from 'crypto';

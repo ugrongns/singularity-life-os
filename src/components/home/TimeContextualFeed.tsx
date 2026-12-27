@@ -6,16 +6,13 @@ import { describeMitFeedItem } from '@/lib/tasks-engine';
 import { isHabitScheduledOnDate } from '@/lib/habits-engine';
 import {
   Sun,
-  Sunset,
   Moon,
-  AlertCircle,
   Clock,
   CheckCircle2,
   BookOpen,
   Pill,
   CreditCard,
   Droplets,
-  Calendar,
   Sparkles,
   ArrowRight
 } from 'lucide-react';

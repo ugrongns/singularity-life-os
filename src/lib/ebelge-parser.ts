@@ -476,8 +476,9 @@ export async function fetchAndParseEBelge(url: string): Promise<EBelgeParseResul
     }
 
     return parseEBelgeHtml(text, url);
-  } catch (err: any) {
-    console.warn(`[eBelge Parser] Fetch error for ${url}:`, err.message || err);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[eBelge Parser] Fetch error for ${url}:`, msg);
     return null;
   }
 }

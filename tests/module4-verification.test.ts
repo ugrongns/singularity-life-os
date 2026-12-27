@@ -9,13 +9,11 @@ import { SAFE_EXPORT_TABLES } from '../src/lib/backup-tables';
 import { POST as handleBackupPost, GET as handleBackupGet } from '../src/app/api/backup/route';
 import { POST as handleTelegramPost, GET as handleTelegramGet } from '../src/app/api/telegram/route';
 import { POST as handleVoiceCommandPost } from '../src/app/api/voice-command/route';
-import { POST as handleScanReceiptPost } from '../src/app/api/scan-receipt/route';
 import { POST as handleScanInvoicePost } from '../src/app/api/home-operations/scan-invoice/route';
 import { POST as handleHomeOperationsPost } from '../src/app/api/home-operations/route';
-import { POST as handleShoppingListScanReceipt } from '../src/app/api/shopping-list/scan-receipt/route';
 import { RESILIENT_GEMINI_MODELS, parseReceiptImage, parseVaultDocumentImage } from '../src/lib/ai-vision';
-import { parseTimeToCentiseconds, parseTimeToSeconds } from '../src/lib/workout-ocr';
-import { getStravaConfig, mapStravaActivityToWorkout } from '../src/lib/strava';
+import { parseTimeToCentiseconds } from '../src/lib/workout-ocr';
+import { getStravaConfig } from '../src/lib/strava';
 import { getAuthUser } from '../src/lib/auth';
 
 // Mocks

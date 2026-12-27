@@ -79,7 +79,7 @@ export async function POST(req: Request) {
         and(
           eq(categories.name, 'Bakiye Mutabakatı'),
           eq(categories.type, targetType),
-          eq(categories.family_id, familyId)
+          familyId ? eq(categories.family_id, familyId) : undefined
         )
       ).limit(1))[0];
 

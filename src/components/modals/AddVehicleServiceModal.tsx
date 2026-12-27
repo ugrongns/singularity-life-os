@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
-import { Wrench, X, ShieldCheck, DollarSign, Calendar } from 'lucide-react';
+import { Wrench, X } from 'lucide-react';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
 interface Wallet {

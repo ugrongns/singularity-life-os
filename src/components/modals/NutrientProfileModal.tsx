@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
-import { Sparkles, Search, Scale, ShieldCheck, Flame, HeartPulse, Activity, Plus, Check } from 'lucide-react';
+import { Sparkles, Scale, ShieldCheck, Flame, HeartPulse, Activity, Plus, Check } from 'lucide-react';
 
 interface NutrientItem {
   label: string;
@@ -157,7 +157,7 @@ export default function NutrientProfileModal({
       } else {
         setError(result.error || 'İçerik bilgisi oluşturuluyor...');
       }
-    } catch (err: any) {
+    } catch {
       setError('Bağlantı hatası oluştu.');
     } finally {
       setLoading(false);
@@ -170,6 +170,7 @@ export default function NutrientProfileModal({
       setGrams(initialGrams);
       fetchProfile(initialFoodName, initialGrams);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Modal açılışında veya başlangıç besini değiştiğinde profil yüklenir
   }, [isOpen, initialFoodName, initialGrams]);
 
   if (!isOpen) return null;

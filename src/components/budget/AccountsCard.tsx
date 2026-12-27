@@ -128,14 +128,12 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   useEffect(() => {
-    if (!firstInstallmentDate) {
-      const today = new Date();
-      const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 15);
-      setFirstInstallmentDate(localDateStr(nextMonth));
-    }
+    const today = new Date();
+    const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 15);
+    setFirstInstallmentDate(prev => prev || localDateStr(nextMonth));
     const bankAccounts = accounts.filter(a => a.type === 'bank' || a.type === 'cash');
-    if (bankAccounts.length > 0 && !depositedAccId) {
-      setDepositedAccId(bankAccounts[0].id);
+    if (bankAccounts.length > 0) {
+      setDepositedAccId(prev => prev || bankAccounts[0].id);
     }
   }, [accounts, isModalOpen]);
 
@@ -336,7 +334,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
       } else {
         setErrorMsg(json.error || 'İşlem başarısız.');
       }
-    } catch (err: any) {
+    } catch {
       setErrorMsg('Sunucu hatası.');
     } finally {
       setSaving(false);
@@ -358,7 +356,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
           setErrorMsg(json.error || 'Silme işlemi başarısız.');
         }
       }
-    } catch (err) {
+    } catch {
       if (onUpdate) {
         onUpdate('❌ Sunucu hatası oluştu.');
       } else {

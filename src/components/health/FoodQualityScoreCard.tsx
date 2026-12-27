@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Trash2, ShieldCheck, AlertTriangle, Leaf, Plus, Sparkles, Tag, ShieldAlert } from 'lucide-react';
+import { Trash2, Leaf, Plus, Sparkles, Tag } from 'lucide-react';
 import NutrientProfileModal from '@/components/modals/NutrientProfileModal';
 
 interface FoodScan {

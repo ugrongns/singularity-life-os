@@ -111,6 +111,7 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Klavye kısayolları yalnızca modal/durum değişiminde bağlanır
   }, [isOpen, usePasswordMode, pin, loading, cooldown]);
 
   if (!isOpen) return null;
@@ -149,7 +150,7 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
           setPin('');
         }, 550);
       }
-    } catch (err: any) {
+    } catch {
       setIsShaking(true);
       setErrorMsg('Bağlantı hatası.');
       setTimeout(() => {
@@ -187,7 +188,7 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
       } else {
         setErrorMsg('❌ Hatalı Master Parola.');
       }
-    } catch (err: any) {
+    } catch {
       setErrorMsg('Bağlantı hatası.');
     } finally {
       setLoading(false);

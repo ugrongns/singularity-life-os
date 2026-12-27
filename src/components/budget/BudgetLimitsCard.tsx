@@ -179,7 +179,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
       } else {
         setErrorMsg(json.error || 'İşlem başarısız.');
       }
-    } catch (err) {
+    } catch {
       setErrorMsg('Sunucu hatası.');
     } finally {
       setSaving(false);
@@ -205,7 +205,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
       } else {
         setErrorMsg(json.error || 'Silme işlemi başarısız.');
       }
-    } catch (err) {
+    } catch {
       setErrorMsg('Sunucu hatası.');
     } finally {
       setDeleting(false);

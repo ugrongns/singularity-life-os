@@ -46,9 +46,7 @@ export default function ReconcileModal({ isOpen, account, onClose, onSuccess }: 
   // Kredi kartlarında balance = borç. Borç arttıysa gider, azaldıysa gelir.
   // Normal hesaplarda bakiye arttıysa gelir, azaldıysa gider.
   const rawDiff = Math.round((targetNum - currentBalance) * 100) / 100;
-  const diff = isCreditCard ? rawDiff : rawDiff;
   const isIncome = isCreditCard ? rawDiff < 0 : rawDiff > 0;
-  const isExpense = isCreditCard ? rawDiff > 0 : rawDiff < 0;
   const isExactMatch = rawDiff === 0;
 
   const formatMoney = (val: number) => {

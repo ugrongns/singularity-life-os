@@ -60,7 +60,8 @@ describe('Faz 2 — Habit OS, Notes OS, Banka CSV & Isı Haritası 5. Kriter Tes
 
     const blocks = parseSafeMarkdownBlocks('# Ana Başlık\n> Bir alıntı\n- [x] Tamamlandı\n- Madde');
     expect(blocks.map(b => b.type)).toEqual(['h1', 'quote', 'checklist', 'bullet']);
-    expect((blocks[2] as any).checked).toBe(true);
+    const checklistBlock = blocks[2];
+    expect(checklistBlock.type === 'checklist' && checklistBlock.checked).toBe(true);
   });
 
   it('TR Banka CSV ayrıştırıcısı ; ayracını, Türkçe tutarı ve mükerrer kayıtları tespit eder', () => {

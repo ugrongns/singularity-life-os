@@ -5,19 +5,7 @@ import {
   Trophy,
   RefreshCw,
   Plus,
-  Camera,
-  Activity,
-  Zap,
-  Flame,
-  Timer,
-  Compass,
-  Heart,
-  Waves,
-  Dumbbell,
-  ChevronRight,
-  Trash2,
-  CheckCircle,
-  ExternalLink
+  Trash2
 } from 'lucide-react';
 import HomeWorkoutModal from '@/components/modals/HomeWorkoutModal';
 
@@ -343,7 +331,6 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
             const sportInfo = SPORT_CONFIGS[wk.sport_type || 'other'] || SPORT_CONFIGS.other;
             const isStrength = wk.sport_type === 'strength';
             const isSwim = wk.sport_type === 'swimming';
-            const isRunOrRide = wk.sport_type === 'running' || wk.sport_type === 'cycling' || wk.sport_type === 'walking';
 
             return (
               <div

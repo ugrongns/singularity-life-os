@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { parseApplianceInvoiceImage } from '@/lib/ai-vision';
-import fs from 'fs';
 import path from 'path';
 import { getAuthUser } from '@/lib/auth';
 

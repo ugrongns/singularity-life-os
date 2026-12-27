@@ -20,13 +20,11 @@ import {
   localYYYYMM, 
   localYYYYMMDD, 
   parseLocalYYYYMMDD,
-  daysInMonth, 
-  addMonthsDate, 
   addMonthsSafe 
 } from '../src/lib/bill-schedule';
 import { generateCrossModuleActionItems } from '../src/lib/tasks-engine';
 import { sanitizeUser } from '../src/lib/auth';
-import { eventBus, EVENTS } from '../src/lib/events';
+import { eventBus } from '../src/lib/events';
 import { domainEventBus } from '../src/lib/events';
 import path from 'path';
 
@@ -630,7 +628,7 @@ describe('Financial Schedule, Installment & Security Calculations', () => {
       const countBefore = eventBus.listenerCount(testEvent);
 
       const unsub1 = eventBus.subscribe(testEvent, handler);
-      const unsub2 = eventBus.subscribe(testEvent, handler); // duplicate subscription of same fn
+      eventBus.subscribe(testEvent, handler); // duplicate subscription of same fn
 
       const countAfter = eventBus.listenerCount(testEvent);
       // Because Set is used internally, count increases only by 1
@@ -643,7 +641,7 @@ describe('Financial Schedule, Installment & Security Calculations', () => {
     it('domainEventBus handles concurrent dispatches with Promise.allSettled and exception isolation', async () => {
       let executed = false;
 
-      const unsub = domainEventBus.subscribe('READING_SESSION_COMPLETED', (event) => {
+      const unsub = domainEventBus.subscribe<{ payload: { bookId?: string } }>('READING_SESSION_COMPLETED', (event) => {
         if (event.payload.bookId === 'bad-book') {
           throw new Error('Crash in domain handler');
         }

@@ -102,11 +102,11 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
                         osc.connect(ctx.destination);
                         osc.start();
                         osc.stop(ctx.currentTime + 0.15);
-                      } catch (e) {}
+                      } catch {}
                       handleManualScan(code);
                     }
                   }
-                } catch (e) {}
+                } catch {}
               }
             }, 250);
           } else {
@@ -116,7 +116,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
           }
         }
       }, 300);
-    } catch (err) {
+    } catch {
       alert('Kameraya erişilemedi. Lütfen fotoğraf yükleme veya manuel barkod girişini kullanın.');
       setStep('upload');
     }
@@ -151,7 +151,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
         alert(json.error || 'Görsel analizi başarısız.');
         setStep('upload');
       }
-    } catch (err) {
+    } catch {
       alert('Görsel analizi başarısız.');
       setStep('upload');
     }
@@ -185,7 +185,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
         alert(json.error || 'Barkod analizi başarısız.');
         setStep('upload');
       }
-    } catch (err) {
+    } catch {
       alert('Barkod analizi başarısız.');
       setStep('upload');
     }

@@ -358,7 +358,8 @@ export async function sendTelegramHtmlMessage(
       return { ok: false, error: json?.description || `HTTP ${res.status}` };
     }
     return { ok: true };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'Telegram bağlantı hatası' };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Telegram bağlantı hatası';
+    return { ok: false, error: msg };
   }
 }

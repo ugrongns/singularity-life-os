@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
-import { CreditCard, X, Download, Calendar, Search } from 'lucide-react';
+import { CreditCard, X, Download, Search } from 'lucide-react';
 import ModalShell from '@/components/ui/ModalShell';
 import { generateCSVContent, downloadCSV, CSVColumn } from '@/lib/export-csv';
 import { formatDateSafe } from '@/lib/financial-utils';

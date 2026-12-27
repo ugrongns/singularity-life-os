@@ -13,7 +13,7 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
   
   // Maintenance Form State
   const [title, setTitle] = useState('');
-  const [itemType, setItemType] = useState('water_filter');
+  const [itemType] = useState('water_filter');
   const [intervalMonths, setIntervalMonths] = useState('6');
   const [costEstimate, setCostEstimate] = useState('');
 

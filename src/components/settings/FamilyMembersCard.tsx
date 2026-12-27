@@ -136,7 +136,7 @@ export default function FamilyMembersCard() {
       } else {
         alert(json.error || 'İşlem başarısız.');
       }
-    } catch (err) {
+    } catch {
       alert('Sunucu hatası.');
     } finally {
       setSubmitting(false);
@@ -158,7 +158,7 @@ export default function FamilyMembersCard() {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         showToast('✅ Aile üyesi silindi.');
       }
-    } catch (err) {
+    } catch {
       alert('Silme işlemi başarısız.');
     } finally {
       setDeletingId(null);

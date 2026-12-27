@@ -8,15 +8,9 @@ import {
   Plus,
   ArrowLeft,
   X,
-  Check,
   Edit2,
   Trash2,
-  ShoppingCart,
-  Send,
-  Flame,
-  CheckSquare,
-  Square,
-  Copy
+  ShoppingCart
 } from 'lucide-react';
 
 type MealCategory = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -197,7 +191,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
       } else {
         alert(json.error || 'Menü işlenemedi.');
       }
-    } catch (err) {
+    } catch {
       alert('Menü işlenemedi.');
     } finally {
       setIsSubmitting(false);
@@ -248,7 +242,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
       } else {
         alert(json.error || 'Menü silinemedi.');
       }
-    } catch (err) {
+    } catch {
       alert('Silme işlemi başarısız.');
     }
   };
@@ -294,7 +288,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
       } else {
         setAiError(json.error || 'Metin çözümlenemedi.');
       }
-    } catch (err: any) {
+    } catch {
       setAiError('AI servisine bağlanılamadı. Lütfen tekrar deneyin.');
     } finally {
       setIsParsingAI(false);
@@ -370,7 +364,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
           alert(json.error || 'Güncelleme başarısız.');
         }
       }
-    } catch (err) {
+    } catch {
       alert('Kaydetme hatası.');
     } finally {
       setIsSubmitting(false);

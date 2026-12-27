@@ -484,6 +484,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- Dinamik dış/proxy kitap kapak görseli */}
                 <img
                   src={coverUrl}
                   alt={title || "Kapak Önizleme"}

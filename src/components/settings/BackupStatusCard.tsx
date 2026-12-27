@@ -15,9 +15,8 @@ interface Props {
   db_size_kb: number;
 }
 
-export default function BackupStatusCard({ last_backup, backup_count, backups, db_size_kb }: Props) {
+export default function BackupStatusCard({ db_size_kb }: Props) {
   const [backing, setBacking] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const [encrypting, setEncrypting] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [passphrase, setPassphrase] = useState('');

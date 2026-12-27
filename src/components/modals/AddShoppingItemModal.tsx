@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { ShoppingBag, X, Tag, DollarSign, Layers } from 'lucide-react';
+import { ShoppingBag, X } from 'lucide-react';
 import ModalShell from '@/components/ui/ModalShell';
 
 interface ShoppingItem {

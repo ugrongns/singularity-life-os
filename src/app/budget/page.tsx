@@ -90,6 +90,7 @@ export default function BudgetPage() {
     };
     window.addEventListener('singularity-refresh', handleRefresh);
     return () => window.removeEventListener('singularity-refresh', handleRefresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selectedMonth değişiminde ve refresh olayında tetiklenir
   }, [selectedMonth]);
 
   const handleMonthChange = (mStr: string) => {

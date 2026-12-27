@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
-import { users, families, authSessions, appSettings, userHealthProfile, userReadingProfile, walletsAccounts, familyInvites, familyMembers } from '@/db/schema';
+import { users, families, authSessions, userHealthProfile, userReadingProfile, walletsAccounts, familyInvites, familyMembers } from '@/db/schema';
 import { hashPassword, hashPin, generateSessionToken } from '@/lib/auth';
 import { ensureFamilyCategories } from '@/lib/budget-categories';
 import { eq, and, gt } from 'drizzle-orm';
@@ -196,7 +196,7 @@ export async function POST(req: Request) {
         created_at: now,
         updated_at: now
       });
-    } catch (e) {}
+    } catch {}
 
     // Reading Profile başlangıç kaydı (Kişiye Özel)
     try {
@@ -209,7 +209,7 @@ export async function POST(req: Request) {
         created_at: now,
         updated_at: now
       });
-    } catch (e) {}
+    } catch {}
 
     // Başlangıç Cüzdanları (Ana Banka Hesabı + Nakit Cüzdan, 0 ₺)
     try {

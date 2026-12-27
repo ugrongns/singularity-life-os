@@ -1,8 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
-import { filterAndCalculateMaintenance } from '@/lib/module3-utils';
-import { Wrench, X, History, TrendingUp, Calendar, AlertCircle, DollarSign, Gauge } from 'lucide-react';
+import { X, History } from 'lucide-react';
 import { TurkishPlateBadge } from '@/components/vehicle/VehicleFleetCard';
 
 interface MaintenanceHistoryModalProps {

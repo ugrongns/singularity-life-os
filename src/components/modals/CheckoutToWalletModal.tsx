@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { CreditCard, X, ShoppingCart, CheckCircle2, AlertCircle } from 'lucide-react';
+import { CreditCard, X } from 'lucide-react';
 import ModalShell from '@/components/ui/ModalShell';
 
 interface Wallet {

@@ -34,11 +34,22 @@ export const RESILIENT_GEMINI_MODELS = [
 /**
  * Modele uygun thinkingConfig + generationConfig üretir (gereksiz düşünme gecikmesini önler)
  */
+export interface GeminiApiResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        text?: string;
+      }>;
+    };
+  }>;
+  [key: string]: unknown;
+}
+
 export function buildGeminiGenerationConfig(
   modelName: string,
-  baseConfig: Record<string, any> = {}
-): Record<string, any> {
-  const config: Record<string, any> = { ...baseConfig };
+  baseConfig: Record<string, unknown> = {}
+): Record<string, unknown> {
+  const config: Record<string, unknown> = { ...baseConfig };
   if (modelName === 'gemini-3-flash-preview') {
     config.thinkingConfig = { thinkingBudget: 0 };
   } else if (
@@ -55,8 +66,8 @@ export function buildGeminiGenerationConfig(
 
 export interface GenerateGeminiOptions {
   apiKey: string;
-  contents: any[];
-  generationConfig?: Record<string, any>;
+  contents: Array<Record<string, unknown>>;
+  generationConfig?: Record<string, unknown>;
   models?: string[];
   timeoutMs?: number;
   maxTotalMs?: number;
@@ -75,7 +86,7 @@ export async function generateGeminiContent({
   timeoutMs = 12000,
   maxTotalMs = 45000,
   logTag = 'AI Vision'
-}: GenerateGeminiOptions): Promise<{ json: any; modelName: string } | null> {
+}: GenerateGeminiOptions): Promise<{ json: GeminiApiResponse; modelName: string } | null> {
   const startedAt = Date.now();
 
   for (const model of models) {
@@ -132,9 +143,9 @@ export async function generateGeminiContent({
  */
 async function callGeminiVision(
   apiKey: string,
-  contents: any[],
-  generationConfig: any = { responseMimeType: 'application/json', temperature: 0.1 }
-): Promise<any> {
+  contents: Array<Record<string, unknown>>,
+  generationConfig: Record<string, unknown> = { responseMimeType: 'application/json', temperature: 0.1 }
+): Promise<GeminiApiResponse | null> {
   const result = await generateGeminiContent({
     apiKey,
     contents,
@@ -610,22 +621,27 @@ export async function parseBookCoverOrISBNImage(
 
         if (textOutput) {
           const cleanJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
-          let parsed: any = {};
-          try { parsed = JSON.parse(cleanJson); } catch {}
-          if (Array.isArray(parsed) && parsed.length > 0) parsed = parsed[0];
+          let rawParsed: unknown = {};
+          try { rawParsed = JSON.parse(cleanJson); } catch {}
+          const parsedObj = (Array.isArray(rawParsed) && rawParsed.length > 0 ? rawParsed[0] : rawParsed) as Record<string, unknown>;
 
-          const detectedTitle = (parsed.title || '').trim();
+          const detectedTitle = String(parsedObj?.title || '').trim();
           if (detectedTitle && detectedTitle !== 'Taranan Kitap' && detectedTitle !== 'Kitap Tam Adı' && detectedTitle.length >= 2) {
-            const resolvedCategory = normalizeBookCategory(parsed.category, detectedTitle, parsed.summary);
+            const summaryStr = typeof parsedObj.summary === 'string' ? parsedObj.summary : undefined;
+            const resolvedCategory = normalizeBookCategory(
+              typeof parsedObj.category === 'string' ? parsedObj.category : undefined,
+              detectedTitle,
+              summaryStr
+            );
             return {
               title: detectedTitle,
-              author: (parsed.author || '').replace(/Yazar Adı Soyadı/i, '').trim(),
-              publisher: (parsed.publisher || '').replace(/Yayınevi Adı/i, '').trim(),
-              isbn: (parsed.isbn || '').replace(/[^0-9X]/gi, '').trim(),
-              total_pages: Number(parsed.total_pages) || 200,
+              author: String(parsedObj.author || '').replace(/Yazar Adı Soyadı/i, '').trim(),
+              publisher: String(parsedObj.publisher || '').replace(/Yayınevi Adı/i, '').trim(),
+              isbn: String(parsedObj.isbn || '').replace(/[^0-9X]/gi, '').trim(),
+              total_pages: Number(parsedObj.total_pages) || 200,
               category: resolvedCategory,
-              summary: parsed.summary || 'Yapay zeka görsel analizi ile taranan kitap.',
-              words_per_page: Number(parsed.words_per_page) || 250,
+              summary: summaryStr || 'Yapay zeka görsel analizi ile taranan kitap.',
+              words_per_page: Number(parsedObj.words_per_page) || 250,
               confidence: 0.95
             };
           }

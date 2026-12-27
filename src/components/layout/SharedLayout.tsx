@@ -273,6 +273,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
       window.removeEventListener('singularity-open-modal', onOpenModalEvent);
       window.removeEventListener('singularity-refresh', onRefreshEvent);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Global olay dinleyicileri yalnızca bileşen mount olduğunda bağlanır
   }, []);
 
   // Kullanıcı bazlı sol menü sabitleme ve katlanabilir grup tercihlerini yükle
@@ -481,6 +482,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             title="Singularity Özellik Vitrini"
           >
             <div className="icon-badge" style={{ width: '36px', height: '36px', borderRadius: '10px' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- Yerel SVG uygulama logosu */}
               <img src="/icon.svg" alt="Singularity" style={{ width: '22px', height: '22px' }} />
             </div>
             {!isSidebarCollapsed && (
@@ -759,6 +761,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                 title="Singularity Özellik Vitrini"
               >
                 <div className="icon-badge header-brand-icon" style={{ width: '36px', height: '36px', borderRadius: '10px', flexShrink: 0 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Yerel SVG uygulama logosu */}
                   <img src="/icon.svg" alt="Singularity" className="header-brand-logo" style={{ width: '22px', height: '22px' }} />
                 </div>
                 <div style={{ minWidth: 0, overflow: 'hidden', flex: '1 1 auto' }}>
@@ -1243,6 +1246,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div className="icon-badge" style={{ width: '36px', height: '36px', borderRadius: '10px' }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Yerel SVG uygulama logosu */}
                   <img src="/icon.svg" alt="Singularity" style={{ width: '22px', height: '22px' }} />
                 </div>
                 <div>

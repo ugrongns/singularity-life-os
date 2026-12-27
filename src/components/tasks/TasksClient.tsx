@@ -150,6 +150,7 @@ export default function TasksClient({
     if (!initialData) {
       fetchTasks();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- İlk yüklemede initialData yoksa görevleri bir kez çeker
   }, []);
 
   const handleToggleComplete = async (taskId: string, options?: { dueDate?: string | null }) => {

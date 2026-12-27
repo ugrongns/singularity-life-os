@@ -52,6 +52,7 @@ export default function TransferModal({
       setNote('');
       setErrorMsg(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Form yalnızca modal açılışında ve hedef hesap değiştiğinde sıfırlanır
   }, [isOpen, defaultToAccountId]);
 
   // ESC tuşuyla kapatma

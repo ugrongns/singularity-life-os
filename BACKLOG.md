@@ -37,4 +37,4 @@ Bu dosya, projede **hiç başlanmamış ve yapılacak olarak tanımlanmış tüm
 
 ## 3. Bilinen Teknik Açıklar & Bakım İşleri
 
-- **[BEKLEMEDE] ESLint Uyarıları & Tip Sıkılaştırma:** Mevcut legacy uyarılar (`no-unused-vars`, `exhaustive-deps`, `no-img-element`) küçük adımlarla temizlenip `@typescript-eslint/no-explicit-any` kademeli olarak açılabilir.
+- **[BEKLEMEDE] Tip Sıkılaştırma — Faz 3 (`src/app/` & `src/components/`):** Mevcut 214 ESLint uyarısı sıfırlandı ve `src/lib/` için `@typescript-eslint/no-explicit-any: 'error'` aktif edildi. Kalan `src/app/api/`, `src/app/`, `src/components/` (ve isteğe bağlı `tests/`) içindeki legacy `any` kullanımları kademeli olarak sıkılaştırılıp kural tüm `src/` geneline yayılabilir.

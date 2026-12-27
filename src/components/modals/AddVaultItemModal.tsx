@@ -118,34 +118,6 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
     }
   };
 
-  const handleManualUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawFile = e.target.files?.[0];
-    if (!rawFile) return;
-
-    setUploading(true);
-    try {
-      const file = await compressImageIfNeeded(rawFile);
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const res = await fetch('/api/digital-vault/upload', {
-        method: 'POST',
-        body: formData
-      });
-      const json = await res.json();
-      if (json.success && json.url) {
-        setDocumentImageUrl(json.url);
-      } else {
-        alert(json.error || 'Dosya yükleme başarısız.');
-      }
-    } catch {
-      alert('Dosya yükleme hatası.');
-    } finally {
-      setUploading(false);
-      e.target.value = '';
-    }
-  };
-
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
@@ -298,6 +270,7 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
                         <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>PDF Belgesi Yüklendi</span>
                       </div>
                     ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element -- Kullanıcı tarafından yüklenen belge önizlemesi */
                       <img
                         src={documentImageUrl}
                         alt="Yüklenen Belge"

@@ -5,7 +5,7 @@ import { getValidStravaAccessToken, mapStravaActivityToWorkout, getStravaConfig 
 import { getAuthUser } from '@/lib/auth';
 import { eq, inArray, and } from 'drizzle-orm';
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
     const user = await getAuthUser();
     if (!user) {
