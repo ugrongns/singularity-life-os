@@ -20,6 +20,8 @@ const eslintConfig = [
       'Yedek/**',
       'scratch/**',
       'public/**',
+      'playwright-report/**',
+      'test-results/**',
       'next-env.d.ts',
     ],
   },

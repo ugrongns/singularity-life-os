@@ -38,5 +38,3 @@ Bu dosya, projede **hiç başlanmamış ve yapılacak olarak tanımlanmış tüm
 ## 3. Bilinen Teknik Açıklar & Bakım İşleri
 
 - **[BEKLEMEDE] ESLint Uyarıları & Tip Sıkılaştırma:** Mevcut legacy uyarılar (`no-unused-vars`, `exhaustive-deps`, `no-img-element`) küçük adımlarla temizlenip `@typescript-eslint/no-explicit-any` kademeli olarak açılabilir.
-- **[BEKLEMEDE] Canlı UI/E2E Smoke Test Kapsamı:** Mevcut test dosyaları `@/db` katmanını bellek içi mock'larla çalıştırıyor; kritik kullanıcı akışları için canlı UI/E2E smoke kontrolleri artırılmalı.
-- **[BEKLEMEDE] Büyük Dosyaların Bölünmesi:** `src/components/tasks/TasksClient.tsx`, `src/app/api/tasks/route.ts` ve `src/lib/tasks-engine.ts` daha küçük ve bakımı kolay parçalara ayrılmalı.

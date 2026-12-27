@@ -1825,7 +1825,10 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
     });
 
     it('TasksClient ve TaskCalendarPanel Paket 1 arama, hızlı erteleme ve rutin somutlaştırma UI kontratlarını içermelidir', () => {
-      const tasksClientSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TasksClient.tsx'), 'utf8');
+      const tasksClientSrc = [
+        fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TasksClient.tsx'), 'utf8'),
+        fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TaskCardItem.tsx'), 'utf8')
+      ].join('\n');
       const calendarPanelSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TaskCalendarPanel.tsx'), 'utf8');
 
       expect(tasksClientSrc).toContain('Görev, not veya alt adım ara...');
@@ -2067,7 +2070,10 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
     it('Veritabanı şeması, göç SQL ve TasksClient odak zamanlayıcı kontratlarını içermelidir', () => {
       const schemaSrc = fs.readFileSync(path.resolve(__dirname, '../src/db/schema.ts'), 'utf8');
       const dbSrc = fs.readFileSync(path.resolve(__dirname, '../src/db/index.ts'), 'utf8');
-      const tasksClientSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TasksClient.tsx'), 'utf8');
+      const tasksClientSrc = [
+        fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TasksClient.tsx'), 'utf8'),
+        fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/MitHeroSection.tsx'), 'utf8')
+      ].join('\n');
       const tickerSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/FocusCountdownTicker.tsx'), 'utf8');
 
       for (const col of ['focus_started_at', 'focus_planned_minutes', 'focus_logged_minutes']) {
@@ -2221,7 +2227,10 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
     });
 
     it('TasksClient ve HolisticScoreCard Paket 3 5-eksenli matris ve geri-yazım kısayolu kontratlarını içermelidir', () => {
-      const tasksClientSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TasksClient.tsx'), 'utf8');
+      const tasksClientSrc = [
+        fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TasksClient.tsx'), 'utf8'),
+        fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TaskCardItem.tsx'), 'utf8')
+      ].join('\n');
       const holisticSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/analytics/HolisticScoreCard.tsx'), 'utf8');
 
       expect(tasksClientSrc).toContain('Bağlı modül onay kısayolu');
@@ -2450,7 +2459,10 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
     });
 
     it('TasksClient, Ana Sayfa ve Analytics UI dosyaları self-audit düzeltmelerini içermelidir', () => {
-      const tasksClientSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TasksClient.tsx'), 'utf8');
+      const tasksClientSrc = [
+        fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TasksClient.tsx'), 'utf8'),
+        fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/TaskCardItem.tsx'), 'utf8')
+      ].join('\n');
       const homePageSrc = fs.readFileSync(path.resolve(__dirname, '../src/app/page.tsx'), 'utf8');
       const analyticsPageSrc = fs.readFileSync(path.resolve(__dirname, '../src/app/analytics/page.tsx'), 'utf8');
 
@@ -3070,7 +3082,8 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       expect(tabBlock).toContain('aria-selected={isSelected}');
       expect(tabBlock).toContain('tabIndex={activeTab === tab.id ? 0 : -1}');
       expect(tabBlock).toContain('scrollIntoView');
-      expect(tasksClientSrc).toContain('role="tabpanel"');
+      const crossModuleBridgeSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/tasks/CrossModuleBridgeList.tsx'), 'utf8');
+      expect(`${tasksClientSrc}\n${crossModuleBridgeSrc}`).toContain('role="tabpanel"');
 
       // globals.css: mobil tek satır yatay kaydırma + masaüstü (>= 640px) kırpmasız wrap
       const cssStart = globalsCssSrc.indexOf('.tasks-view-toolbar');

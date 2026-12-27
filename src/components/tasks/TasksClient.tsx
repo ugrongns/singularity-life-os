@@ -3,39 +3,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
-  Plus,
-  CheckCircle2,
-  Circle,
-  Flame,
-  Calendar,
-  Clock,
-  Repeat,
   Users,
   ChevronDown,
   ChevronUp,
-  Trash2,
-  Edit2,
   ArrowRight,
   Filter,
-  CheckSquare,
   Search,
-  Play,
-  Pause,
-  Timer,
   X,
-  SkipForward,
   RotateCcw
 } from 'lucide-react';
 import {
   TaskItem,
   TaskPillar,
-  TaskPriority,
   CrossModuleAction,
   CrossModuleFollowUp,
   VirtualRecurrenceItem,
   PILLAR_CONFIGS,
-  PRIORITY_CONFIGS,
-  ALLOWED_FOCUS_DURATIONS,
   summarizeTodayMit,
   filterTasksByView,
   filterTasksByDate,
@@ -44,18 +27,18 @@ import {
   computeTaskTabCounts,
   dedupeCompletedRecurringTasks,
   sortTasksForDisplay,
-  formatTaskScheduleLabel,
   partitionTodayViewTasks,
-  buildMaterializedRecurrenceDraft,
-  formatFocusDurationSummary,
-  formatPlannedDurationLabel,
-  resolveCrossModuleFollowUp
+  buildMaterializedRecurrenceDraft
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate, shiftTurkeyDate, formatTurkishDisplayDate } from '@/lib/date-utils';
 import AddTaskModal from '@/components/modals/AddTaskModal';
 import TaskCalendarPanel from '@/components/tasks/TaskCalendarPanel';
 import TaskKanbanBoard, { KanbanColumnId } from '@/components/tasks/TaskKanbanBoard';
 import FocusCountdownTicker from '@/components/tasks/FocusCountdownTicker';
+import MitHeroSection from '@/components/tasks/MitHeroSection';
+import CrossModuleBridgeList from '@/components/tasks/CrossModuleBridgeList';
+import TaskCardItem from '@/components/tasks/TaskCardItem';
+import TaskDeleteModal from '@/components/tasks/TaskDeleteModal';
 
 interface TasksClientProps {
   initialData?: any;
@@ -948,326 +931,30 @@ export default function TasksClient({
       )}
 
       {/* 🎯 1. BENTO ODAK MERKEZİ — GÜNÜN 3 ODAĞI (MIT) */}
-      <div
-        className="card"
-        style={{
-          background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(16, 185, 129, 0.05))',
-          border: '1px solid rgba(245, 158, 11, 0.25)',
-          padding: '18px 20px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '14px'
+      <MitHeroSection
+        todayStr={todayStr}
+        todayMitTasks={todayMitTasks}
+        completedMitCount={completedMitCount}
+        mitTargetCount={mitTargetCount}
+        mitPercent={mitPercent}
+        mitSlots={mitSlots}
+        focusDurationMinutes={focusDurationMinutes}
+        focusSubmittingId={focusSubmittingId}
+        compactPrimaryBtnStyle={compactPrimaryBtnStyle}
+        onSelectFocusDuration={setFocusDurationMinutes}
+        onOpenNewTaskModal={() => {
+          setEditingTask(null);
+          setIsModalOpen(true);
         }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', minWidth: 0, flex: '1 1 240px' }}>
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: 'rgba(245, 158, 11, 0.2)',
-                color: '#F59E0B',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
-            >
-              <Flame size={20} />
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', rowGap: '4px' }}>
-                <h2 style={{ fontSize: '15px', fontWeight: 900, margin: 0, lineHeight: 1.3, color: 'var(--text-main)' }}>
-                  Günün 3 Odak Görevi (MIT)
-                </h2>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 800,
-                    padding: '2px 8px',
-                    borderRadius: '999px',
-                    background: completedMitCount >= mitTargetCount ? 'var(--emerald-bg)' : 'rgba(245, 158, 11, 0.15)',
-                    color: completedMitCount >= mitTargetCount ? 'var(--emerald)' : '#F59E0B',
-                    border: '1px solid rgba(245, 158, 11, 0.3)',
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0
-                  }}
-                >
-                  {completedMitCount} / {mitTargetCount} Tamamlandı
-                </span>
-              </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                Anti-Overwhelm: Gün bitmeden kesinlikle tamamlanması gereken en kritik 3 iş.
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            {/* Pomodoro Süre Seçici */}
-            <div
-              role="group"
-              aria-label="Odak süresi seçimi"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '3px',
-                padding: '3px',
-                borderRadius: '8px',
-                border: '1px solid var(--border)',
-                background: 'var(--surface-subtle)'
-              }}
-            >
-              <Timer size={13} style={{ marginLeft: '5px', marginRight: '2px', color: 'var(--emerald)' }} />
-              {ALLOWED_FOCUS_DURATIONS.map(mins => {
-                const isSelected = focusDurationMinutes === mins;
-                return (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => setFocusDurationMinutes(mins)}
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 800,
-                      padding: '4px 7px',
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: isSelected ? 'var(--emerald)' : 'transparent',
-                      color: isSelected ? '#FFFFFF' : 'var(--text-muted)',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {mins}dk
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditingTask(null);
-                setIsModalOpen(true);
-              }}
-              className="btn-primary"
-              style={{
-                ...compactPrimaryBtnStyle,
-                padding: '9px 14px',
-                fontSize: '12px',
-                fontWeight: 800
-              }}
-            >
-              <Plus size={16} strokeWidth={2.4} />
-              <span>Yeni Görev Ekle</span>
-            </button>
-          </div>
-        </div>
-
-        {/* MIT İlerleme Çubuğu */}
-        <div style={{ width: '100%', height: '6px', background: 'var(--surface-subtle)', borderRadius: '3px', overflow: 'hidden' }}>
-          <div
-            style={{
-              width: `${mitPercent}%`,
-              height: '100%',
-              background: mitPercent === 100 ? '#10B981' : 'linear-gradient(90deg, #F59E0B, #10B981)',
-              transition: 'width 0.3s ease'
-            }}
-          />
-        </div>
-
-        {/* 3'lü MIT Spotları */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '8px'
-          }}
-        >
-          {mitSlots.map(slotIdx => {
-            const task = todayMitTasks[slotIdx];
-            if (!task) {
-              return (
-                <div
-                  key={slotIdx}
-                  onClick={() => {
-                    setEditingTask({ is_mit: 1, due_date: todayStr } as any);
-                    setIsModalOpen(true);
-                  }}
-                  style={{
-                    border: '1px dashed var(--border)',
-                    borderRadius: '10px',
-                    padding: '8px 12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    minHeight: '42px',
-                    background: 'rgba(255, 255, 255, 0.01)',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <Plus size={15} />
-                  <span style={{ fontSize: '12px', fontWeight: 700 }}>{slotIdx + 1}. Odak Görevini Belirle</span>
-                </div>
-              );
-            }
-
-            const isDone = task.status === 'completed';
-            const isInFocus = task.status === 'in_progress' && Boolean(task.focus_started_at);
-            const focusSummary = formatFocusDurationSummary(task.focus_logged_minutes);
-            const pillarCfg = PILLAR_CONFIGS[task.pillar] || PILLAR_CONFIGS.general;
-
-            return (
-              <div
-                key={task.id}
-                style={{
-                  background: isInFocus
-                    ? 'rgba(16, 185, 129, 0.1)'
-                    : isDone
-                      ? 'rgba(16, 185, 129, 0.08)'
-                      : 'var(--surface)',
-                  border: `1px solid ${
-                    isInFocus
-                      ? '#10B981'
-                      : isDone
-                        ? 'rgba(16, 185, 129, 0.3)'
-                        : 'rgba(245, 158, 11, 0.35)'
-                  }`,
-                  borderRadius: 'var(--radius-md)',
-                  padding: '12px 14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                  boxShadow: isInFocus ? '0 0 0 1px rgba(16, 185, 129, 0.25)' : '0 2px 8px rgba(0,0,0,0.04)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', minWidth: 0 }}>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleComplete(task.id)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        cursor: 'pointer',
-                        padding: 0,
-                        width: '44px',
-                        height: '44px',
-                        margin: '-10px -6px -10px -10px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                        color: isDone ? '#10B981' : 'var(--text-muted)'
-                      }}
-                      aria-label={isDone ? 'Görevi geri al' : 'Görevi tamamla'}
-                    >
-                      {isDone ? <CheckCircle2 size={20} color="#10B981" /> : <Circle size={20} />}
-                    </button>
-                    <div style={{ minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: 800,
-                          color: isDone ? 'var(--text-muted)' : 'var(--text-main)',
-                          textDecoration: isDone ? 'line-through' : 'none',
-                          wordBreak: 'break-word'
-                        }}
-                      >
-                        {task.title}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: pillarCfg.bg, color: pillarCfg.color, fontWeight: 700 }}>
-                          {pillarCfg.icon} {pillarCfg.label}
-                        </span>
-                        {isInFocus && (
-                          <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--emerald-bg)', color: '#10B981', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                            ⏱️ <FocusCountdownTicker task={task} variant="inline" />
-                          </span>
-                        )}
-                        {task.due_time?.trim() && (
-                          <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.14)', color: 'var(--amber)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                            🕐 {task.due_time.trim()}
-                          </span>
-                        )}
-                        {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0 && !focusSummary && (
-                          <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.12)', color: '#3B82F6', fontWeight: 700 }}>
-                            ⏳ {formatPlannedDurationLabel(task.focus_planned_minutes)}
-                          </span>
-                        )}
-                        {focusSummary && (
-                          <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 700 }}>
-                            {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0
-                              ? `${task.focus_logged_minutes ?? 0} / ${formatPlannedDurationLabel(task.focus_planned_minutes)} odak`
-                              : focusSummary}
-                          </span>
-                        )}
-                        {task.subtasks_progress && task.subtasks_progress.total > 0 && (
-                          <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                            {task.subtasks_progress.completed}/{task.subtasks_progress.total} Adım
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
-                    {!isDone && (
-                      <button
-                        type="button"
-                        disabled={focusSubmittingId !== null}
-                        onClick={() => (isInFocus ? handlePauseFocus(task.id) : handleStartFocus(task.id, task.focus_planned_minutes ?? focusDurationMinutes))}
-                        style={{
-                          background: isInFocus ? 'rgba(16, 185, 129, 0.16)' : 'transparent',
-                          border: isInFocus ? '1px solid rgba(16, 185, 129, 0.35)' : 'none',
-                          borderRadius: '8px',
-                          cursor: 'pointer',
-                          color: isInFocus ? '#10B981' : 'var(--text-muted)',
-                          minWidth: '44px',
-                          minHeight: '44px',
-                          margin: '-8px 0 0 0',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0
-                        }}
-                        title={isInFocus ? 'Odak sayacını duraklat' : `${task.focus_planned_minutes ?? focusDurationMinutes} dk odak başlat`}
-                        aria-label={isInFocus ? `${task.title} odağını duraklat` : `${task.title} için ${focusDurationMinutes} dk odak başlat`}
-                      >
-                        {isInFocus ? <Pause size={15} /> : <Play size={15} />}
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleMit(task.id)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        cursor: 'pointer',
-                        color: '#F59E0B',
-                        minWidth: '44px',
-                        minHeight: '44px',
-                        margin: '-8px -8px 0 0',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0
-                      }}
-                      title="Odak listesinden çıkar"
-                      aria-label="Odak listesinden çıkar"
-                    >
-                      <Flame size={16} fill="#F59E0B" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+        onOpenSlotModal={() => {
+          setEditingTask({ is_mit: 1, due_date: todayStr } as any);
+          setIsModalOpen(true);
+        }}
+        onToggleComplete={handleToggleComplete}
+        onToggleMit={handleToggleMit}
+        onStartFocus={handleStartFocus}
+        onPauseFocus={handlePauseFocus}
+      />
 
       {/* 1.5 AKTİF ODAK SEANSI BANNER'I (Pomodoro — yalıtılmış 1 sn geri sayım) */}
       {activeFocusTask && (
@@ -1602,111 +1289,15 @@ export default function TasksClient({
       {/* 3. İÇERİK LİSTESİ */}
       {/* A. SİSTEM KÖPRÜSÜ SEKMESİ */}
       {!selectedDate && activeTab === 'bridge' ? (
-        <div
-          role="tabpanel"
-          aria-labelledby="tasks-tab-bridge"
-          style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
-        >
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)', background: 'var(--surface-subtle)', padding: '10px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            🌉 <strong>Modüller Arası Otomatik Görev Köprüsü:</strong> Yaklaşan faturalar, kredi kartı ekstreleri, araç muayene/kasko tarihleri ve dijital kasa evrakları otomatik tespit edilir. Tek tıkla yapılacak görevlerinize aktarabilirsiniz.
-          </div>
-
-          {scopedCrossModuleActions.length === 0 ? (
-            <div className="card" style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
-              <div style={{ fontSize: '32px', marginBottom: '8px' }}>
-                {crossModuleActions.length > 0 ? '🔍' : '🎉'}
-              </div>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>
-                {crossModuleActions.length > 0
-                  ? 'Seçili Filtrelerde Sistem Uyarısı Yok'
-                  : 'Tüm Sistem Hatırlatıcıları Güncel!'}
-              </div>
-              <div style={{ fontSize: '12px', marginTop: '4px' }}>
-                {crossModuleActions.length > 0
-                  ? 'Farklı yaşam alanlarını görmek için kapsam veya alan filtresini sıfırlayabilirsiniz.'
-                  : 'Acil bir fatura, araç muayenesi veya evrak bitişi bulunmuyor.'}
-              </div>
-              {crossModuleActions.length > 0 && (
-                <button
-                  type="button"
-                  onClick={resetAllFilters}
-                  style={{
-                    marginTop: '12px',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border)',
-                    background: 'var(--surface-subtle)',
-                    color: 'var(--text-main)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Filtreleri Sıfırla
-                </button>
-              )}
-            </div>
-          ) : (
-            scopedCrossModuleActions.map(action => (
-              <div
-                key={action.id}
-                className="card"
-                style={{
-                  position: 'relative',
-                  overflow: 'hidden',
-                  padding: '14px 16px 14px 18px',
-                  display: 'flex',
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '12px'
-                }}
-              >
-                {renderLeftAccent(action.priority === 'critical' ? '#EF4444' : '#F59E0B')}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, flex: '1 1 220px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, color: action.priority === 'critical' ? '#EF4444' : '#F59E0B' }}>
-                      {action.priority === 'critical' ? '🚨 ACİL' : '⚠️ YAKLAŞAN'}
-                    </span>
-                    <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)' }}>
-                      {action.title}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    {action.subtitle}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap' }}>
-                  <Link
-                    href={action.action_url}
-                    className="btn-subtle"
-                    style={{ fontSize: '11px', padding: '6px 10px', textDecoration: 'none', whiteSpace: 'nowrap' }}
-                  >
-                    <span>Modüle Git</span>
-                    <ArrowRight size={12} />
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={importingActionId === action.id}
-                    onClick={() => handleImportCrossModule(action)}
-                    className="btn-primary"
-                    style={{
-                      ...compactPrimaryBtnStyle,
-                      fontSize: '11px',
-                      padding: '6px 12px',
-                      fontWeight: 800,
-                      opacity: importingActionId === action.id ? 0.6 : 1
-                    }}
-                  >
-                    <span>{importingActionId === action.id ? '⏳ Aktarılıyor...' : '📥 Göreve Aktar'}</span>
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        <CrossModuleBridgeList
+          crossModuleActions={crossModuleActions}
+          scopedCrossModuleActions={scopedCrossModuleActions}
+          importingActionId={importingActionId}
+          compactPrimaryBtnStyle={compactPrimaryBtnStyle}
+          renderLeftAccent={renderLeftAccent}
+          onResetFilters={resetAllFilters}
+          onImportAction={handleImportCrossModule}
+        />
       ) : (
         /* B. NORMAL GÖREV LİSTESİ */
         <div
@@ -1964,540 +1555,37 @@ export default function TasksClient({
               )}
             </div>
           ) : (() => {
-            const renderTaskCard = (task: TaskItem, missedPreviousCount = 0) => {
-              const isDone = task.status === 'completed';
-              const isInFocus = task.status === 'in_progress' && Boolean(task.focus_started_at);
-              const focusSummary = formatFocusDurationSummary(task.focus_logged_minutes);
-              const isExpanded = expandedTaskIds.has(task.id);
-              const pillarCfg = PILLAR_CONFIGS[task.pillar] || PILLAR_CONFIGS.general;
-              const priorityCfg = PRIORITY_CONFIGS[task.priority] || PRIORITY_CONFIGS.medium;
-
-              const isRoutine = Boolean(task.recurrence && task.recurrence !== 'none');
-              const isOverdue = Boolean(task.due_date && task.due_date < todayStr && !isDone);
-              const isToday = task.due_date === todayStr;
-              const scheduleLabel = formatTaskScheduleLabel(task, todayStr);
-              const completedDayStr = isDone && task.completed_at
-                ? getTodayTurkeyDate(new Date(task.completed_at))
-                : null;
-              const completedLabel = completedDayStr
-                ? completedDayStr === todayStr
-                  ? 'Tamamlandı: Bugün'
-                  : `Tamamlandı: ${completedDayStr.slice(8, 10)}.${completedDayStr.slice(5, 7)}`
-                : null;
-              const repeatCount = (task as TaskItem & { completedRepeatCount?: number }).completedRepeatCount;
-
-              return (
-                <div
-                  key={task.id}
-                  className="card"
-                  style={{
-                    position: 'relative',
-                    overflow: 'hidden',
-                    padding: '12px 16px 12px 18px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px',
-                    borderColor: isInFocus
-                      ? 'rgba(16, 185, 129, 0.55)'
-                      : isRoutine && !isDone
-                        ? 'rgba(6, 182, 212, 0.35)'
-                        : undefined,
-                    background: isInFocus
-                      ? 'rgba(16, 185, 129, 0.05)'
-                      : isDone
-                        ? 'rgba(255, 255, 255, 0.01)'
-                        : isRoutine
-                          ? 'rgba(6, 182, 212, 0.03)'
-                          : 'var(--surface)',
-                    opacity: isDone ? 0.75 : 1,
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  {renderLeftAccent(isDone ? 'var(--border)' : isInFocus ? '#10B981' : isRoutine ? '#06B6D4' : pillarCfg.color)}
-                  {/* Üst Kısım: Checkbox + Başlık + Aksiyonlar */}
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px 12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: '200px', flex: '1 1 200px' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleComplete(task.id)}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          padding: 0,
-                          width: '44px',
-                          height: '44px',
-                          margin: '-9px -4px -9px -9px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: isDone ? '#10B981' : 'var(--text-muted)',
-                          flexShrink: 0
-                        }}
-                        aria-label={isDone ? 'Görevi geri al' : 'Görevi tamamla'}
-                      >
-                        {isDone ? <CheckCircle2 size={22} color="#10B981" /> : <Circle size={22} />}
-                      </button>
-
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div
-                          style={{
-                            fontSize: '14px',
-                            fontWeight: 800,
-                            color: isDone ? 'var(--text-muted)' : 'var(--text-main)',
-                            textDecoration: isDone ? 'line-through' : 'none',
-                            lineHeight: 1.4,
-                            wordBreak: 'break-word'
-                          }}
-                        >
-                          {task.title}
-                        </div>
-
-                        {task.description && (
-                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.4 }}>
-                            {task.description}
-                          </div>
-                        )}
-
-                        {/* Rozet Şeridi */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                          {/* Pillar */}
-                          <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: pillarCfg.bg, color: pillarCfg.color, fontWeight: 700 }}>
-                            {pillarCfg.icon} {pillarCfg.label}
-                          </span>
-
-                          {/* Öncelik */}
-                          <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: priorityCfg.bg, color: priorityCfg.color, fontWeight: 700 }}>
-                            {priorityCfg.badge} {priorityCfg.label}
-                          </span>
-
-                          {/* MIT Rozeti */}
-                          {task.is_mit === 1 && (
-                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Flame size={11} fill="#F59E0B" /> MIT Odak
-                            </span>
-                          )}
-
-                          {/* Aktif Odak / Toplam Pomodoro Rozeti */}
-                          {isInFocus && (
-                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--emerald-bg)', color: '#10B981', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px', fontVariantNumeric: 'tabular-nums' }}>
-                              <Timer size={10} /> Odakta • <FocusCountdownTicker task={task} variant="inline" />
-                            </span>
-                          )}
-                          {!isInFocus && task.status === 'in_progress' && (
-                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Timer size={10} /> Devam Ediyor
-                            </span>
-                          )}
-                          {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0 && !focusSummary && (
-                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.12)', color: '#3B82F6', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Clock size={10} /> {formatPlannedDurationLabel(task.focus_planned_minutes)}
-                            </span>
-                          )}
-                          {focusSummary && (
-                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Timer size={10} /> {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0
-                                ? `${task.focus_logged_minutes ?? 0} / ${formatPlannedDurationLabel(task.focus_planned_minutes)} odak`
-                                : focusSummary}
-                            </span>
-                          )}
-
-                          {/* Tamamlanma Tarihi (Tamamlananlar) veya Vade Tarihi & Saat */}
-                          {isDone && completedLabel ? (
-                            <span
-                              style={{
-                                fontSize: '10px',
-                                padding: '1px 6px',
-                                borderRadius: '4px',
-                                background: 'rgba(16, 185, 129, 0.14)',
-                                color: 'var(--emerald)',
-                                fontWeight: 700,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '3px'
-                              }}
-                            >
-                              <CheckCircle2 size={10} />
-                              {completedLabel}
-                            </span>
-                          ) : scheduleLabel && (
-                            <span
-                              style={{
-                                fontSize: '10px',
-                                padding: '1px 6px',
-                                borderRadius: '4px',
-                                background: isOverdue ? 'var(--rose-bg)' : isToday ? 'var(--amber-bg)' : 'var(--surface-subtle)',
-                                color: isOverdue ? 'var(--rose)' : isToday ? 'var(--amber)' : 'var(--text-muted)',
-                                fontWeight: 700,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '3px'
-                              }}
-                            >
-                              {task.due_date ? <Calendar size={10} /> : <Clock size={10} />}
-                              {scheduleLabel}
-                            </span>
-                          )}
-
-                          {/* Tekrarlama */}
-                          {task.recurrence && task.recurrence !== 'none' && (
-                            <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '4px', background: 'rgba(6, 182, 212, 0.14)', color: '#22D3EE', border: '1px solid rgba(6, 182, 212, 0.32)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Repeat size={10} /> {task.recurrence === 'daily' ? 'Günlük Rutin' : task.recurrence === 'weekly' ? 'Haftalık Rutin' : 'Aylık Rutin'}
-                              {task.recurrence_limit ? ` (${task.recurrence_count ?? 1}/${task.recurrence_limit})` : ''}
-                              {!task.recurrence_limit && task.recurrence_end_date ? ` · Bitiş: ${formatTurkishDisplayDate(task.recurrence_end_date)}` : ''}
-                            </span>
-                          )}
-
-                          {/* Tamamlananlar sekmesinde tekilleştirilen rutin tekrar sayısı */}
-                          {isDone && repeatCount && repeatCount > 1 && (
-                            <span
-                              title={`Bu rutin toplam ${repeatCount} kez tamamlandı`}
-                              style={{
-                                fontSize: '10px',
-                                padding: '1px 6px',
-                                borderRadius: '4px',
-                                background: 'rgba(16, 185, 129, 0.14)',
-                                color: 'var(--emerald)',
-                                border: '1px solid rgba(16, 185, 129, 0.3)',
-                                fontWeight: 800,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '2px'
-                              }}
-                            >
-                              ✓ {repeatCount}x
-                            </span>
-                          )}
-
-                          {/* Başlangıç Tarihi (Uzun süren tek seferlik işler) */}
-                          {task.recurrence === 'none' && task.start_date && (
-                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Calendar size={10} /> Başlangıç: {formatTurkishDisplayDate(task.start_date)}
-                            </span>
-                          )}
-
-                          {/* Önceki günlerden tekilleştirilmiş günlük rutin bilgisi */}
-                          {missedPreviousCount > 0 && (
-                            <span
-                              title="Bu günlük rutinin önceki günlerden tamamlanmamış kopyası bugünkü satırda tekilleştirildi"
-                              style={{
-                                fontSize: '10px',
-                                padding: '1px 6px',
-                                borderRadius: '4px',
-                                background: 'rgba(245, 158, 11, 0.14)',
-                                color: '#D97706',
-                                border: '1px solid rgba(245, 158, 11, 0.3)',
-                                fontWeight: 700
-                              }}
-                            >
-                              ⚠️ {missedPreviousCount > 1 ? `${missedPreviousCount} önceki gün atlandı` : 'Dün atlandı'}
-                            </span>
-                          )}
-
-                          {/* Aile Paylaşımı / Üye */}
-                          {task.is_family_shared === 1 && (
-                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(236, 72, 153, 0.12)', color: '#EC4899', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Users size={10} /> {task.assigned_member_name ? `${task.assigned_member_avatar || '👤'} ${task.assigned_member_name}` : 'Aile'}
-                            </span>
-                          )}
-
-                          {/* Bağlı Alışkanlık Rozeti */}
-                          {task.linked_habit_id && habitsById.get(task.linked_habit_id) && (
-                            <span
-                              title="Bağlı alışkanlık: görev işaretlendiğinde otomatik senkronlanır"
-                              style={{
-                                fontSize: '10px',
-                                padding: '1px 6px',
-                                borderRadius: '4px',
-                                background: 'rgba(16, 185, 129, 0.12)',
-                                color: '#059669',
-                                border: '1px solid rgba(16, 185, 129, 0.25)',
-                                fontWeight: 700,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '3px'
-                              }}
-                            >
-                              <Repeat size={10} /> {habitsById.get(task.linked_habit_id)?.title}
-                            </span>
-                          )}
-
-                          {/* Alt Görev Sayacı Rozeti */}
-                          {task.subtasks_progress && task.subtasks_progress.total > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => toggleExpand(task.id)}
-                              style={{
-                                border: '1px solid var(--border)',
-                                background: 'var(--surface-subtle)',
-                                color: task.subtasks_progress.percent === 100 ? '#10B981' : 'var(--text-main)',
-                                fontSize: '10px',
-                                fontWeight: 700,
-                                padding: '1px 6px',
-                                borderRadius: '4px',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '3px'
-                              }}
-                            >
-                              <CheckSquare size={10} />
-                              <span>{task.subtasks_progress.completed}/{task.subtasks_progress.total} Adım</span>
-                              {isExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-                            </button>
-                          )}
-
-                          {/* Tamamlanmış Köprü Görevinde Kaynak Modüle Geri-Yazım Kısayolu */}
-                          {isDone && (() => {
-                            const followUp = resolveCrossModuleFollowUp(task);
-                            if (!followUp) return null;
-                            return (
-                              <Link
-                                href={followUp.href}
-                                style={{
-                                  fontSize: '10px',
-                                  fontWeight: 800,
-                                  padding: '2px 7px',
-                                  borderRadius: '4px',
-                                  border: '1px solid rgba(236, 72, 153, 0.35)',
-                                  background: 'rgba(236, 72, 153, 0.1)',
-                                  color: '#EC4899',
-                                  textDecoration: 'none',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '3px'
-                                }}
-                              >
-                                <span>{followUp.label}</span>
-                                <ArrowRight size={10} />
-                              </Link>
-                            );
-                          })()}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Sağ Aksiyon Butonları (Tek Aksiyon Grubu) */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: 'auto', flexWrap: 'wrap' }}>
-                      {/* Gecikmiş günlük rutinde tek tıkla dünü atla */}
-                      {!isDone && isOverdue && task.recurrence === 'daily' && (
-                        <button
-                          type="button"
-                          disabled={deleteActionLoading || reschedulingId !== null}
-                          onClick={() => void handleSkipOccurrence(task)}
-                          style={{
-                            ...actionIconBtnStyle(false, '#06B6D4'),
-                            width: 'auto',
-                            padding: '0 8px',
-                            fontSize: '10px',
-                            fontWeight: 800,
-                            background: 'rgba(6, 182, 212, 0.12)',
-                            border: '1px solid rgba(6, 182, 212, 0.35)'
-                          }}
-                          title="Önceki günü atla ve sonraki periyoda geç"
-                        >
-                          ⏭ Dünü Atla
-                        </button>
-                      )}
-                      {/* Tek Tıkla Erteleme / Bugüne Al */}
-                      {!isDone && isOverdue && (
-                        <button
-                          type="button"
-                          disabled={reschedulingId !== null}
-                          onClick={() => handleRescheduleTask(task.id, todayStr)}
-                          aria-label={`${task.title} görevini bugüne al`}
-                          style={{
-                            ...actionIconBtnStyle(false, '#F59E0B'),
-                            width: 'auto',
-                            padding: '0 8px',
-                            fontSize: '10px',
-                            fontWeight: 800,
-                            background: 'rgba(245, 158, 11, 0.12)',
-                            border: '1px solid rgba(245, 158, 11, 0.35)'
-                          }}
-                          title="Bugüne al"
-                        >
-                          ☀️ Bugüne Al
-                        </button>
-                      )}
-                      {!isDone && task.due_date !== shiftTurkeyDate(todayStr, 1) && (
-                        <button
-                          type="button"
-                          disabled={reschedulingId !== null}
-                          onClick={() => handleRescheduleTask(task.id, shiftTurkeyDate(todayStr, 1))}
-                          aria-label={`${task.title} görevini yarına ertele`}
-                          style={{
-                            ...actionIconBtnStyle(false, isOverdue ? '#3B82F6' : 'var(--text-muted)'),
-                            width: 'auto',
-                            padding: '0 8px',
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            background: isOverdue ? 'rgba(59, 130, 246, 0.1)' : 'var(--surface-subtle)',
-                            border: isOverdue ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid var(--border)'
-                          }}
-                          title="Yarına ertele"
-                        >
-                          {isOverdue ? '📅 Yarına Ertele' : '⏭ Yarına'}
-                        </button>
-                      )}
-
-                      {/* Bugüne Tek Tıkla Saate Blokla Butonu */}
-                      {!isDone && (
-                        <button
-                          type="button"
-                          disabled={schedulingTaskId === task.id}
-                          onClick={() => void handleQuickScheduleToday(task)}
-                          style={{
-                            ...actionIconBtnStyle(false, '#6366F1'),
-                            background: 'rgba(99, 102, 241, 0.08)',
-                            border: '1px solid rgba(99, 102, 241, 0.28)'
-                          }}
-                          title={task.due_date ? `${task.due_date} için zaman bloğuna yerleştir` : 'Bugün zaman bloğuna yerleştir'}
-                          aria-label={`${task.title} görevini zaman bloğuna yerleştir`}
-                        >
-                          <Clock size={15} />
-                        </button>
-                      )}
-
-                      {/* Odaklan / Duraklat (Pomodoro) Butonu */}
-                      {!isDone && (
-                        <button
-                          type="button"
-                          disabled={focusSubmittingId !== null}
-                          onClick={() => (isInFocus ? handlePauseFocus(task.id) : handleStartFocus(task.id, task.focus_planned_minutes ?? focusDurationMinutes))}
-                          style={{
-                            ...actionIconBtnStyle(false, isInFocus ? '#10B981' : 'var(--text-muted)'),
-                            background: isInFocus ? 'rgba(16, 185, 129, 0.15)' : 'var(--surface-subtle)',
-                            border: `1px solid ${isInFocus ? 'rgba(16, 185, 129, 0.45)' : 'var(--border)'}`
-                          }}
-                          title={isInFocus ? 'Odak sayacını duraklat' : `Odaklan (${task.focus_planned_minutes ?? focusDurationMinutes} dk)`}
-                          aria-label={isInFocus ? `${task.title} odağını duraklat` : `${task.title} için odak başlat`}
-                        >
-                          {isInFocus ? <Pause size={15} /> : <Play size={15} />}
-                        </button>
-                      )}
-
-                      {/* MIT Toggle Butonu */}
-                      {!isDone && (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleMit(task.id)}
-                          style={actionIconBtnStyle(task.is_mit === 1, task.is_mit === 1 ? '#F59E0B' : 'var(--text-muted)')}
-                          title={task.is_mit === 1 ? 'Odak listesinden çıkar' : 'Günün odağına (MIT) al'}
-                          aria-label={task.is_mit === 1 ? 'Odak listesinden çıkar' : 'Günün odağına al'}
-                        >
-                          <Flame size={15} fill={task.is_mit === 1 ? '#F59E0B' : 'none'} />
-                        </button>
-                      )}
-
-                      {/* Düzenle */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingTask(task);
-                          setIsModalOpen(true);
-                        }}
-                        style={actionIconBtnStyle(false, 'var(--text-muted)')}
-                        title="Görevi Düzenle"
-                        aria-label="Görevi Düzenle"
-                      >
-                        <Edit2 size={15} />
-                      </button>
-
-                      {/* Sil */}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteTask(task.id)}
-                        style={actionIconBtnStyle(false, 'var(--rose)')}
-                        title={isRoutine ? 'Rutini Sil veya Bu Seferi Atla' : 'Görevi Sil'}
-                        aria-label={isRoutine ? 'Rutini Sil veya Bu Seferi Atla' : 'Görevi Sil'}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Açılır Alt Görevler (Micro-Checklist) */}
-                  {isExpanded && task.subtasks && task.subtasks.length > 0 && (
-                    <div
-                      style={{
-                        marginTop: '4px',
-                        padding: '10px 12px',
-                        background: 'var(--surface-subtle)',
-                        borderRadius: 'var(--radius-md)',
-                        border: '1px solid var(--border)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '4px'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)' }}>
-                          ALT ADIMLAR ({task.subtasks_progress?.completed}/{task.subtasks_progress?.total})
-                        </span>
-                        <span style={{ fontSize: '10px', color: 'var(--emerald)', fontWeight: 700 }}>
-                          %{task.subtasks_progress?.percent} Tamamlandı
-                        </span>
-                      </div>
-
-                      {task.subtasks.map(st => {
-                        const linkedHabit = st.linked_habit_id ? habitsById.get(st.linked_habit_id) : undefined;
-                        return (
-                          <button
-                            key={st.id}
-                            type="button"
-                            onClick={() => handleToggleSubtask(task.id, st.id)}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              cursor: 'pointer',
-                              fontSize: '12px',
-                              color: st.is_completed ? 'var(--text-muted)' : 'var(--text-main)',
-                              textDecoration: st.is_completed ? 'line-through' : 'none',
-                              padding: '6px 0',
-                              minHeight: '36px',
-                              width: '100%',
-                              background: 'transparent',
-                              border: 'none',
-                              textAlign: 'left'
-                            }}
-                          >
-                            {st.is_completed ? (
-                              <CheckCircle2 size={16} color="#10B981" style={{ flexShrink: 0 }} />
-                            ) : (
-                              <Circle size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                            )}
-                            <span>{st.title}</span>
-                            {linkedHabit && (
-                              <span
-                                style={{
-                                  marginLeft: 'auto',
-                                  fontSize: '10px',
-                                  fontWeight: 700,
-                                  padding: '1px 6px',
-                                  borderRadius: '999px',
-                                  background: 'rgba(16, 185, 129, 0.12)',
-                                  color: '#059669',
-                                  border: '1px solid rgba(16, 185, 129, 0.25)',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '3px',
-                                  textDecoration: 'none',
-                                  flexShrink: 0
-                                }}
-                              >
-                                <Repeat size={10} /> {linkedHabit.title}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            };
+            const renderTaskCard = (task: TaskItem, missedPreviousCount = 0) => (
+              <TaskCardItem
+                key={task.id}
+                task={task}
+                todayStr={todayStr}
+                missedPreviousCount={missedPreviousCount}
+                isExpanded={expandedTaskIds.has(task.id)}
+                habitsById={habitsById}
+                reschedulingId={reschedulingId}
+                deleteActionLoading={deleteActionLoading}
+                schedulingTaskId={schedulingTaskId}
+                focusSubmittingId={focusSubmittingId}
+                focusDurationMinutes={focusDurationMinutes}
+                renderLeftAccent={renderLeftAccent}
+                actionIconBtnStyle={actionIconBtnStyle}
+                onToggleComplete={handleToggleComplete}
+                onToggleExpand={toggleExpand}
+                onToggleSubtask={handleToggleSubtask}
+                onSkipOccurrence={(t) => void handleSkipOccurrence(t)}
+                onRescheduleTask={handleRescheduleTask}
+                onQuickScheduleToday={(t) => void handleQuickScheduleToday(t)}
+                onStartFocus={handleStartFocus}
+                onPauseFocus={handlePauseFocus}
+                onToggleMit={handleToggleMit}
+                onEditTask={(t) => {
+                  setEditingTask(t);
+                  setIsModalOpen(true);
+                }}
+                onDeleteTask={handleDeleteTask}
+              />
+            );
 
             if (todayPartition && todayPartition.overdue.length > 0) {
               return (
@@ -2644,186 +1732,16 @@ export default function TasksClient({
       />
 
       {/* Rutine Özel Silme / Atlama Onay Modalı */}
-      {deleteTargetTask && (() => {
-        const targetIsRoutine = Boolean(deleteTargetTask.recurrence && deleteTargetTask.recurrence !== 'none');
-        const recurrenceLabel =
-          deleteTargetTask.recurrence === 'daily'
-            ? 'Günlük'
-            : deleteTargetTask.recurrence === 'weekly'
-              ? 'Haftalık'
-              : 'Aylık';
-        const canSkip = targetIsRoutine && deleteTargetTask.status !== 'completed';
-
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-task-dialog-title"
-            onClick={() => {
-              if (!deleteActionLoading) setDeleteTargetTask(null);
-            }}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 100,
-              background: 'rgba(0, 0, 0, 0.72)',
-              backdropFilter: 'blur(4px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '16px'
-            }}
-          >
-            <div
-              className="card"
-              onClick={e => e.stopPropagation()}
-              style={{
-                width: '100%',
-                maxWidth: '440px',
-                padding: '20px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '14px',
-                borderColor: targetIsRoutine ? 'rgba(6, 182, 212, 0.45)' : 'var(--border)'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <div
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: 'var(--radius-md)',
-                      background: targetIsRoutine ? 'rgba(6, 182, 212, 0.14)' : 'var(--rose-bg)',
-                      color: targetIsRoutine ? '#22D3EE' : 'var(--rose)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}
-                  >
-                    {targetIsRoutine ? <Repeat size={18} /> : <Trash2 size={18} />}
-                  </div>
-                  <div>
-                    <h3
-                      id="delete-task-dialog-title"
-                      style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: 'var(--text-main)' }}
-                    >
-                      {targetIsRoutine ? 'Rutini Kaldır veya Atla' : 'Görevi Sil'}
-                    </h3>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      {deleteTargetTask.title}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={deleteActionLoading}
-                  onClick={() => setDeleteTargetTask(null)}
-                  aria-label="Kapat"
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px'
-                  }}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {targetIsRoutine ? (
-                <div
-                  style={{
-                    padding: '12px',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'rgba(6, 182, 212, 0.08)',
-                    border: '1px solid rgba(6, 182, 212, 0.3)',
-                    fontSize: '12.5px',
-                    lineHeight: 1.5,
-                    color: 'var(--text-main)'
-                  }}
-                >
-                  <strong style={{ color: '#22D3EE' }}>Dikkat:</strong> Bu bir seferlik görev değil,{' '}
-                  <strong>{recurrenceLabel}</strong> yinelenen bir rutindir. Kalıcı olarak silerseniz gelecekteki tüm tekrarları da durur.
-                </div>
-              ) : (
-                <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.5, color: 'var(--text-muted)' }}>
-                  Bu görevi silmek istediğinize emin misiniz? Sildikten sonra 8 saniye içinde geri alabilirsiniz.
-                </p>
-              )}
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
-                {canSkip && (
-                  <button
-                    type="button"
-                    disabled={deleteActionLoading}
-                    onClick={() => void handleSkipOccurrence(deleteTargetTask)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      width: '100%',
-                      padding: '10px 14px',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid rgba(6, 182, 212, 0.45)',
-                      background: 'rgba(6, 182, 212, 0.16)',
-                      color: '#22D3EE',
-                      fontSize: '13px',
-                      fontWeight: 800,
-                      cursor: deleteActionLoading ? 'wait' : 'pointer'
-                    }}
-                  >
-                    <SkipForward size={15} />
-                    {deleteActionLoading ? 'Atlanıyor...' : 'Sadece Bu Seferi Atla (Sonraki Periyoda Geç)'}
-                  </button>
-                )}
-
-                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    disabled={deleteActionLoading}
-                    onClick={() => setDeleteTargetTask(null)}
-                    className="btn-secondary"
-                    style={{ flex: 1, padding: '10px 14px', fontSize: '13px', fontWeight: 700 }}
-                  >
-                    Vazgeç
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deleteActionLoading}
-                    onClick={() => {
-                      const target = deleteTargetTask;
-                      setDeleteTargetTask(null);
-                      queueTaskDeletion(target);
-                    }}
-                    style={{
-                      flex: 1,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                      padding: '10px 14px',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid rgba(244, 63, 94, 0.45)',
-                      background: 'var(--rose-bg)',
-                      color: 'var(--rose)',
-                      fontSize: '13px',
-                      fontWeight: 800,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Trash2 size={14} />
-                    {targetIsRoutine ? 'Rutini Tamamen Sil' : 'Görevi Sil'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      <TaskDeleteModal
+        task={deleteTargetTask}
+        loading={deleteActionLoading}
+        onClose={() => setDeleteTargetTask(null)}
+        onSkipOccurrence={(t) => void handleSkipOccurrence(t)}
+        onConfirmDelete={(target) => {
+          setDeleteTargetTask(null);
+          queueTaskDeletion(target);
+        }}
+      />
     </div>
   );
 }

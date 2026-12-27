@@ -1,0 +1,613 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import {
+  CheckCircle2,
+  Circle,
+  Flame,
+  Timer,
+  Clock,
+  Calendar,
+  Repeat,
+  Users,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
+  ArrowRight,
+  Pause,
+  Play,
+  Edit2,
+  Trash2
+} from 'lucide-react';
+import {
+  TaskItem,
+  PILLAR_CONFIGS,
+  PRIORITY_CONFIGS,
+  formatTaskScheduleLabel,
+  formatFocusDurationSummary,
+  formatPlannedDurationLabel,
+  resolveCrossModuleFollowUp
+} from '@/lib/tasks-engine';
+import { getTodayTurkeyDate, shiftTurkeyDate, formatTurkishDisplayDate } from '@/lib/date-utils';
+import FocusCountdownTicker from '@/components/tasks/FocusCountdownTicker';
+
+export interface TaskCardItemProps {
+  task: TaskItem;
+  todayStr: string;
+  missedPreviousCount?: number;
+  isExpanded: boolean;
+  habitsById: Map<string, { id: string; title: string; color?: string }>;
+  reschedulingId: string | null;
+  deleteActionLoading: boolean;
+  schedulingTaskId: string | null;
+  focusSubmittingId: string | null;
+  focusDurationMinutes: number;
+  renderLeftAccent: (color: string) => React.ReactNode;
+  actionIconBtnStyle: (highlight?: boolean, color?: string) => React.CSSProperties;
+  onToggleComplete: (taskId: string) => void;
+  onToggleExpand: (taskId: string) => void;
+  onToggleSubtask: (taskId: string, subtaskId: string) => void;
+  onSkipOccurrence: (task: TaskItem) => void;
+  onRescheduleTask: (taskId: string, targetDate: string) => void;
+  onQuickScheduleToday: (task: TaskItem) => void;
+  onStartFocus: (taskId: string, durationMinutes?: number) => void;
+  onPauseFocus: (taskId: string) => void;
+  onToggleMit: (taskId: string) => void;
+  onEditTask: (task: TaskItem) => void;
+  onDeleteTask: (taskId: string) => void;
+}
+
+export default function TaskCardItem({
+  task,
+  todayStr,
+  missedPreviousCount = 0,
+  isExpanded,
+  habitsById,
+  reschedulingId,
+  deleteActionLoading,
+  schedulingTaskId,
+  focusSubmittingId,
+  focusDurationMinutes,
+  renderLeftAccent,
+  actionIconBtnStyle,
+  onToggleComplete,
+  onToggleExpand,
+  onToggleSubtask,
+  onSkipOccurrence,
+  onRescheduleTask,
+  onQuickScheduleToday,
+  onStartFocus,
+  onPauseFocus,
+  onToggleMit,
+  onEditTask,
+  onDeleteTask
+}: TaskCardItemProps) {
+  const isDone = task.status === 'completed';
+  const isInFocus = task.status === 'in_progress' && Boolean(task.focus_started_at);
+  const focusSummary = formatFocusDurationSummary(task.focus_logged_minutes);
+  const pillarCfg = PILLAR_CONFIGS[task.pillar] || PILLAR_CONFIGS.general;
+  const priorityCfg = PRIORITY_CONFIGS[task.priority] || PRIORITY_CONFIGS.medium;
+
+  const isRoutine = Boolean(task.recurrence && task.recurrence !== 'none');
+  const isOverdue = Boolean(task.due_date && task.due_date < todayStr && !isDone);
+  const isToday = task.due_date === todayStr;
+  const scheduleLabel = formatTaskScheduleLabel(task, todayStr);
+  const completedDayStr = isDone && task.completed_at
+    ? getTodayTurkeyDate(new Date(task.completed_at))
+    : null;
+  const completedLabel = completedDayStr
+    ? completedDayStr === todayStr
+      ? 'Tamamlandı: Bugün'
+      : `Tamamlandı: ${completedDayStr.slice(8, 10)}.${completedDayStr.slice(5, 7)}`
+    : null;
+  const repeatCount = (task as TaskItem & { completedRepeatCount?: number }).completedRepeatCount;
+
+  return (
+    <div
+      className="card"
+      style={{
+        position: 'relative',
+        overflow: 'hidden',
+        padding: '12px 16px 12px 18px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        borderColor: isInFocus
+          ? 'rgba(16, 185, 129, 0.55)'
+          : isRoutine && !isDone
+            ? 'rgba(6, 182, 212, 0.35)'
+            : undefined,
+        background: isInFocus
+          ? 'rgba(16, 185, 129, 0.05)'
+          : isDone
+            ? 'rgba(255, 255, 255, 0.01)'
+            : isRoutine
+              ? 'rgba(6, 182, 212, 0.03)'
+              : 'var(--surface)',
+        opacity: isDone ? 0.75 : 1,
+        transition: 'all 0.15s ease'
+      }}
+    >
+      {renderLeftAccent(isDone ? 'var(--border)' : isInFocus ? '#10B981' : isRoutine ? '#06B6D4' : pillarCfg.color)}
+      {/* Üst Kısım: Checkbox + Başlık + Aksiyonlar */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px 12px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: '200px', flex: '1 1 200px' }}>
+          <button
+            type="button"
+            onClick={() => onToggleComplete(task.id)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              padding: 0,
+              width: '44px',
+              height: '44px',
+              margin: '-9px -4px -9px -9px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: isDone ? '#10B981' : 'var(--text-muted)',
+              flexShrink: 0
+            }}
+            aria-label={isDone ? 'Görevi geri al' : 'Görevi tamamla'}
+          >
+            {isDone ? <CheckCircle2 size={22} color="#10B981" /> : <Circle size={22} />}
+          </button>
+
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              style={{
+                fontSize: '14px',
+                fontWeight: 800,
+                color: isDone ? 'var(--text-muted)' : 'var(--text-main)',
+                textDecoration: isDone ? 'line-through' : 'none',
+                lineHeight: 1.4,
+                wordBreak: 'break-word'
+              }}
+            >
+              {task.title}
+            </div>
+
+            {task.description && (
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.4 }}>
+                {task.description}
+              </div>
+            )}
+
+            {/* Rozet Şeridi */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+              {/* Pillar */}
+              <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: pillarCfg.bg, color: pillarCfg.color, fontWeight: 700 }}>
+                {pillarCfg.icon} {pillarCfg.label}
+              </span>
+
+              {/* Öncelik */}
+              <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: priorityCfg.bg, color: priorityCfg.color, fontWeight: 700 }}>
+                {priorityCfg.badge} {priorityCfg.label}
+              </span>
+
+              {/* MIT Rozeti */}
+              {task.is_mit === 1 && (
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Flame size={11} fill="#F59E0B" /> MIT Odak
+                </span>
+              )}
+
+              {/* Aktif Odak / Toplam Pomodoro Rozeti */}
+              {isInFocus && (
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--emerald-bg)', color: '#10B981', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px', fontVariantNumeric: 'tabular-nums' }}>
+                  <Timer size={10} /> Odakta • <FocusCountdownTicker task={task} variant="inline" />
+                </span>
+              )}
+              {!isInFocus && task.status === 'in_progress' && (
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Timer size={10} /> Devam Ediyor
+                </span>
+              )}
+              {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0 && !focusSummary && (
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.12)', color: '#3B82F6', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Clock size={10} /> {formatPlannedDurationLabel(task.focus_planned_minutes)}
+                </span>
+              )}
+              {focusSummary && (
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Timer size={10} /> {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0
+                    ? `${task.focus_logged_minutes ?? 0} / ${formatPlannedDurationLabel(task.focus_planned_minutes)} odak`
+                    : focusSummary}
+                </span>
+              )}
+
+              {/* Tamamlanma Tarihi (Tamamlananlar) veya Vade Tarihi & Saat */}
+              {isDone && completedLabel ? (
+                <span
+                  style={{
+                    fontSize: '10px',
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    color: 'var(--emerald)',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px'
+                  }}
+                >
+                  <CheckCircle2 size={10} />
+                  {completedLabel}
+                </span>
+              ) : scheduleLabel && (
+                <span
+                  style={{
+                    fontSize: '10px',
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    background: isOverdue ? 'var(--rose-bg)' : isToday ? 'var(--amber-bg)' : 'var(--surface-subtle)',
+                    color: isOverdue ? 'var(--rose)' : isToday ? 'var(--amber)' : 'var(--text-muted)',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px'
+                  }}
+                >
+                  {task.due_date ? <Calendar size={10} /> : <Clock size={10} />}
+                  {scheduleLabel}
+                </span>
+              )}
+
+              {/* Tekrarlama */}
+              {task.recurrence && task.recurrence !== 'none' && (
+                <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '4px', background: 'rgba(6, 182, 212, 0.14)', color: '#22D3EE', border: '1px solid rgba(6, 182, 212, 0.32)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Repeat size={10} /> {task.recurrence === 'daily' ? 'Günlük Rutin' : task.recurrence === 'weekly' ? 'Haftalık Rutin' : 'Aylık Rutin'}
+                  {task.recurrence_limit ? ` (${task.recurrence_count ?? 1}/${task.recurrence_limit})` : ''}
+                  {!task.recurrence_limit && task.recurrence_end_date ? ` · Bitiş: ${formatTurkishDisplayDate(task.recurrence_end_date)}` : ''}
+                </span>
+              )}
+
+              {/* Tamamlananlar sekmesinde tekilleştirilen rutin tekrar sayısı */}
+              {isDone && repeatCount && repeatCount > 1 && (
+                <span
+                  title={`Bu rutin toplam ${repeatCount} kez tamamlandı`}
+                  style={{
+                    fontSize: '10px',
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    color: 'var(--emerald)',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '2px'
+                  }}
+                >
+                  ✓ {repeatCount}x
+                </span>
+              )}
+
+              {/* Başlangıç Tarihi (Uzun süren tek seferlik işler) */}
+              {task.recurrence === 'none' && task.start_date && (
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Calendar size={10} /> Başlangıç: {formatTurkishDisplayDate(task.start_date)}
+                </span>
+              )}
+
+              {/* Önceki günlerden tekilleştirilmiş günlük rutin bilgisi */}
+              {missedPreviousCount > 0 && (
+                <span
+                  title="Bu günlük rutinin önceki günlerden tamamlanmamış kopyası bugünkü satırda tekilleştirildi"
+                  style={{
+                    fontSize: '10px',
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    background: 'rgba(245, 158, 11, 0.14)',
+                    color: '#D97706',
+                    border: '1px solid rgba(245, 158, 11, 0.3)',
+                    fontWeight: 700
+                  }}
+                >
+                  ⚠️ {missedPreviousCount > 1 ? `${missedPreviousCount} önceki gün atlandı` : 'Dün atlandı'}
+                </span>
+              )}
+
+              {/* Aile Paylaşımı / Üye */}
+              {task.is_family_shared === 1 && (
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(236, 72, 153, 0.12)', color: '#EC4899', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Users size={10} /> {task.assigned_member_name ? `${task.assigned_member_avatar || '👤'} ${task.assigned_member_name}` : 'Aile'}
+                </span>
+              )}
+
+              {/* Bağlı Alışkanlık Rozeti */}
+              {task.linked_habit_id && habitsById.get(task.linked_habit_id) && (
+                <span
+                  title="Bağlı alışkanlık: görev işaretlendiğinde otomatik senkronlanır"
+                  style={{
+                    fontSize: '10px',
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    background: 'rgba(16, 185, 129, 0.12)',
+                    color: '#059669',
+                    border: '1px solid rgba(16, 185, 129, 0.25)',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px'
+                  }}
+                >
+                  <Repeat size={10} /> {habitsById.get(task.linked_habit_id)?.title}
+                </span>
+              )}
+
+              {/* Alt Görev Sayacı Rozeti */}
+              {task.subtasks_progress && task.subtasks_progress.total > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onToggleExpand(task.id)}
+                  style={{
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)',
+                    color: task.subtasks_progress.percent === 100 ? '#10B981' : 'var(--text-main)',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px'
+                  }}
+                >
+                  <CheckSquare size={10} />
+                  <span>{task.subtasks_progress.completed}/{task.subtasks_progress.total} Adım</span>
+                  {isExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                </button>
+              )}
+
+              {/* Tamamlanmış Köprü Görevinde Kaynak Modüle Geri-Yazım Kısayolu */}
+              {isDone && (() => {
+                const followUp = resolveCrossModuleFollowUp(task);
+                if (!followUp) return null;
+                return (
+                  <Link
+                    href={followUp.href}
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 800,
+                      padding: '2px 7px',
+                      borderRadius: '4px',
+                      border: '1px solid rgba(236, 72, 153, 0.35)',
+                      background: 'rgba(236, 72, 153, 0.1)',
+                      color: '#EC4899',
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px'
+                    }}
+                  >
+                    <span>{followUp.label}</span>
+                    <ArrowRight size={10} />
+                  </Link>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+
+        {/* Sağ Aksiyon Butonları (Tek Aksiyon Grubu) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: 'auto', flexWrap: 'wrap' }}>
+          {/* Gecikmiş günlük rutinde tek tıkla dünü atla */}
+          {!isDone && isOverdue && task.recurrence === 'daily' && (
+            <button
+              type="button"
+              disabled={deleteActionLoading || reschedulingId !== null}
+              onClick={() => onSkipOccurrence(task)}
+              style={{
+                ...actionIconBtnStyle(false, '#06B6D4'),
+                width: 'auto',
+                padding: '0 8px',
+                fontSize: '10px',
+                fontWeight: 800,
+                background: 'rgba(6, 182, 212, 0.12)',
+                border: '1px solid rgba(6, 182, 212, 0.35)'
+              }}
+              title="Önceki günü atla ve sonraki periyoda geç"
+            >
+              ⏭ Dünü Atla
+            </button>
+          )}
+          {/* Tek Tıkla Erteleme / Bugüne Al */}
+          {!isDone && isOverdue && (
+            <button
+              type="button"
+              disabled={reschedulingId !== null}
+              onClick={() => onRescheduleTask(task.id, todayStr)}
+              aria-label={`${task.title} görevini bugüne al`}
+              style={{
+                ...actionIconBtnStyle(false, '#F59E0B'),
+                width: 'auto',
+                padding: '0 8px',
+                fontSize: '10px',
+                fontWeight: 800,
+                background: 'rgba(245, 158, 11, 0.12)',
+                border: '1px solid rgba(245, 158, 11, 0.35)'
+              }}
+              title="Bugüne al"
+            >
+              ☀️ Bugüne Al
+            </button>
+          )}
+          {!isDone && task.due_date !== shiftTurkeyDate(todayStr, 1) && (
+            <button
+              type="button"
+              disabled={reschedulingId !== null}
+              onClick={() => onRescheduleTask(task.id, shiftTurkeyDate(todayStr, 1))}
+              aria-label={`${task.title} görevini yarına ertele`}
+              style={{
+                ...actionIconBtnStyle(false, isOverdue ? '#3B82F6' : 'var(--text-muted)'),
+                width: 'auto',
+                padding: '0 8px',
+                fontSize: '10px',
+                fontWeight: 700,
+                background: isOverdue ? 'rgba(59, 130, 246, 0.1)' : 'var(--surface-subtle)',
+                border: isOverdue ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid var(--border)'
+              }}
+              title="Yarına ertele"
+            >
+              {isOverdue ? '📅 Yarına Ertele' : '⏭ Yarına'}
+            </button>
+          )}
+
+          {/* Bugüne Tek Tıkla Saate Blokla Butonu */}
+          {!isDone && (
+            <button
+              type="button"
+              disabled={schedulingTaskId === task.id}
+              onClick={() => onQuickScheduleToday(task)}
+              style={{
+                ...actionIconBtnStyle(false, '#6366F1'),
+                background: 'rgba(99, 102, 241, 0.08)',
+                border: '1px solid rgba(99, 102, 241, 0.28)'
+              }}
+              title={task.due_date ? `${task.due_date} için zaman bloğuna yerleştir` : 'Bugün zaman bloğuna yerleştir'}
+              aria-label={`${task.title} görevini zaman bloğuna yerleştir`}
+            >
+              <Clock size={15} />
+            </button>
+          )}
+
+          {/* Odaklan / Duraklat (Pomodoro) Butonu */}
+          {!isDone && (
+            <button
+              type="button"
+              disabled={focusSubmittingId !== null}
+              onClick={() => (isInFocus ? onPauseFocus(task.id) : onStartFocus(task.id, task.focus_planned_minutes ?? focusDurationMinutes))}
+              style={{
+                ...actionIconBtnStyle(false, isInFocus ? '#10B981' : 'var(--text-muted)'),
+                background: isInFocus ? 'rgba(16, 185, 129, 0.15)' : 'var(--surface-subtle)',
+                border: `1px solid ${isInFocus ? 'rgba(16, 185, 129, 0.45)' : 'var(--border)'}`
+              }}
+              title={isInFocus ? 'Odak sayacını duraklat' : `Odaklan (${task.focus_planned_minutes ?? focusDurationMinutes} dk)`}
+              aria-label={isInFocus ? `${task.title} odağını duraklat` : `${task.title} için odak başlat`}
+            >
+              {isInFocus ? <Pause size={15} /> : <Play size={15} />}
+            </button>
+          )}
+
+          {/* MIT Toggle Butonu */}
+          {!isDone && (
+            <button
+              type="button"
+              onClick={() => onToggleMit(task.id)}
+              style={actionIconBtnStyle(task.is_mit === 1, task.is_mit === 1 ? '#F59E0B' : 'var(--text-muted)')}
+              title={task.is_mit === 1 ? 'Odak listesinden çıkar' : 'Günün odağına (MIT) al'}
+              aria-label={task.is_mit === 1 ? 'Odak listesinden çıkar' : 'Günün odağına al'}
+            >
+              <Flame size={15} fill={task.is_mit === 1 ? '#F59E0B' : 'none'} />
+            </button>
+          )}
+
+          {/* Düzenle */}
+          <button
+            type="button"
+            onClick={() => onEditTask(task)}
+            style={actionIconBtnStyle(false, 'var(--text-muted)')}
+            title="Görevi Düzenle"
+            aria-label="Görevi Düzenle"
+          >
+            <Edit2 size={15} />
+          </button>
+
+          {/* Sil */}
+          <button
+            type="button"
+            onClick={() => onDeleteTask(task.id)}
+            style={actionIconBtnStyle(false, 'var(--rose)')}
+            title={isRoutine ? 'Rutini Sil veya Bu Seferi Atla' : 'Görevi Sil'}
+            aria-label={isRoutine ? 'Rutini Sil veya Bu Seferi Atla' : 'Görevi Sil'}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      </div>
+
+      {/* Açılır Alt Görevler (Micro-Checklist) */}
+      {isExpanded && task.subtasks && task.subtasks.length > 0 && (
+        <div
+          style={{
+            marginTop: '4px',
+            padding: '10px 12px',
+            background: 'var(--surface-subtle)',
+            borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '4px'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)' }}>
+              ALT ADIMLAR ({task.subtasks_progress?.completed}/{task.subtasks_progress?.total})
+            </span>
+            <span style={{ fontSize: '10px', color: 'var(--emerald)', fontWeight: 700 }}>
+              %{task.subtasks_progress?.percent} Tamamlandı
+            </span>
+          </div>
+
+          {task.subtasks.map(st => {
+            const linkedHabit = st.linked_habit_id ? habitsById.get(st.linked_habit_id) : undefined;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => onToggleSubtask(task.id, st.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  color: st.is_completed ? 'var(--text-muted)' : 'var(--text-main)',
+                  textDecoration: st.is_completed ? 'line-through' : 'none',
+                  padding: '6px 0',
+                  minHeight: '36px',
+                  width: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  textAlign: 'left'
+                }}
+              >
+                {st.is_completed ? (
+                  <CheckCircle2 size={16} color="#10B981" style={{ flexShrink: 0 }} />
+                ) : (
+                  <Circle size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                )}
+                <span>{st.title}</span>
+                {linkedHabit && (
+                  <span
+                    style={{
+                      marginLeft: 'auto',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      padding: '1px 6px',
+                      borderRadius: '999px',
+                      background: 'rgba(16, 185, 129, 0.12)',
+                      color: '#059669',
+                      border: '1px solid rgba(16, 185, 129, 0.25)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      textDecoration: 'none',
+                      flexShrink: 0
+                    }}
+                  >
+                    <Repeat size={10} /> {linkedHabit.title}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

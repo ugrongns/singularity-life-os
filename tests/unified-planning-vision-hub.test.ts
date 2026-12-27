@@ -34,7 +34,10 @@ describe('🎯 Birleşik Planlama & İcra + Vizyon & Analitik Merkezleri (Seçen
   });
 
   it('TasksClient içinde Periyodik İşler isimlendirmesi ve tek tık Bugüne Blokla aksiyonu bulunmalıdır', () => {
-    const tasksClient = fs.readFileSync(path.join(root, 'src/components/tasks/TasksClient.tsx'), 'utf8');
+    const tasksClient = [
+      fs.readFileSync(path.join(root, 'src/components/tasks/TasksClient.tsx'), 'utf8'),
+      fs.readFileSync(path.join(root, 'src/components/tasks/TaskCardItem.tsx'), 'utf8')
+    ].join('\n');
     expect(tasksClient).toContain('Periyodik İşler');
     expect(tasksClient).not.toContain("label: '🔄 Rutinler'");
     expect(tasksClient).toContain("action: 'schedule_from_task'");

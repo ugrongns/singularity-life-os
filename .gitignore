@@ -37,3 +37,5 @@ Thumbs.db
 certificates
 Yedek/
 test-pooler-users.js
+playwright-report/
+test-results/
