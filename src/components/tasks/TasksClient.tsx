@@ -45,7 +45,7 @@ import {
   dedupeCompletedRecurringTasks,
   sortTasksForDisplay,
   formatTaskScheduleLabel,
-  getOverdueTasks,
+  partitionTodayViewTasks,
   buildMaterializedRecurrenceDraft,
   formatFocusDurationSummary,
   formatPlannedDurationLabel,
@@ -111,8 +111,9 @@ export default function TasksClient({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
 
-  // Açık alt görev kutuları
+  // Açık alt görev kutuları ve gecikmiş bölüm katlama durumu
   const [expandedTaskIds, setExpandedTaskIds] = useState<Set<string>>(new Set());
+  const [overdueCollapsed, setOverdueCollapsed] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -525,6 +526,7 @@ export default function TasksClient({
   const handleQuickScheduleToday = async (task: TaskItem) => {
     if (schedulingTaskId) return;
     setSchedulingTaskId(task.id);
+    const targetDate = task.due_date || todayStr;
     try {
       const res = await fetch('/api/time-blocks', {
         method: 'POST',
@@ -532,7 +534,7 @@ export default function TasksClient({
         body: JSON.stringify({
           action: 'schedule_from_task',
           task_id: task.id,
-          date: todayStr,
+          date: targetDate,
           auto_slot: true
         })
       });
@@ -541,8 +543,13 @@ export default function TasksClient({
         const slotText =
           json.data?.start_time && json.data?.end_time
             ? `${json.data.start_time}–${json.data.end_time}`
-            : 'bugün';
-        showToast(`🕒 "${task.title}" ${slotText} aralığına bloklandı!`);
+            : 'seçilen güne';
+        const datePrefix = targetDate !== todayStr ? `${targetDate} ` : '';
+        showToast(
+          json.updated
+            ? `🕒 "${task.title}" zaman bloğu ${datePrefix}${slotText} olarak güncellendi!`
+            : `🕒 "${task.title}" ${datePrefix}${slotText} aralığına bloklandı!`
+        );
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
       } else {
         showToast(json.error || 'Zaman bloğu oluşturulamadı.');
@@ -728,8 +735,11 @@ export default function TasksClient({
   const displayedTasks = !selectedDate && activeTab === 'completed'
     ? dedupeCompletedRecurringTasks(rawViewTasks)
     : rawViewTasks;
-  const overdueTasksInView = !selectedDate && activeTab === 'today'
-    ? getOverdueTasks(displayedTasks, todayStr)
+  const todayPartition = !selectedDate && activeTab === 'today'
+    ? partitionTodayViewTasks(displayedTasks, todayStr)
+    : null;
+  const overdueTasksInView = todayPartition
+    ? todayPartition.overdue.map(entry => entry.task)
     : [];
   const hasActiveFilters = filterType !== 'all' || selectedPillar !== 'all' || effectiveSelectedMember !== 'all' || searchQuery.trim().length > 0;
 
@@ -1767,7 +1777,7 @@ export default function TasksClient({
             </div>
           )}
 
-          {overdueTasksInView.length > 0 && (
+          {viewMode === 'kanban' && overdueTasksInView.length > 0 && (
             <div
               style={{
                 display: 'flex',
@@ -1808,7 +1818,7 @@ export default function TasksClient({
           )}
 
           {/* Tek Satır Hızlı Görev Ekleme Barı */}
-          <form
+          <form autoComplete="off"
             onSubmit={handleQuickCreateTask}
             className="card"
             style={{
@@ -1953,8 +1963,8 @@ export default function TasksClient({
                 </button>
               )}
             </div>
-          ) : (
-            displayedTasks.map(task => {
+          ) : (() => {
+            const renderTaskCard = (task: TaskItem, missedPreviousCount = 0) => {
               const isDone = task.status === 'completed';
               const isInFocus = task.status === 'in_progress' && Boolean(task.focus_started_at);
               const focusSummary = formatFocusDurationSummary(task.focus_logged_minutes);
@@ -2166,50 +2176,22 @@ export default function TasksClient({
                             </span>
                           )}
 
-                          {/* Geciken görevlere hızlı erteleme */}
-                          {isOverdue && (
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-                              <button
-                                type="button"
-                                disabled={reschedulingId !== null}
-                                onClick={() => handleRescheduleTask(task.id, todayStr)}
-                                aria-label={`${task.title} görevini bugüne al`}
-                                style={{
-                                  fontSize: '10px',
-                                  fontWeight: 800,
-                                  padding: '2px 7px',
-                                  minHeight: '26px',
-                                  borderRadius: '4px',
-                                  border: '1px solid rgba(245, 158, 11, 0.35)',
-                                  background: 'rgba(245, 158, 11, 0.12)',
-                                  color: '#F59E0B',
-                                  cursor: 'pointer',
-                                  opacity: reschedulingId === task.id ? 0.6 : 1
-                                }}
-                              >
-                                ☀️ Bugüne Al
-                              </button>
-                              <button
-                                type="button"
-                                disabled={reschedulingId !== null}
-                                onClick={() => handleRescheduleTask(task.id, shiftTurkeyDate(todayStr, 1))}
-                                aria-label={`${task.title} görevini yarına ertele`}
-                                style={{
-                                  fontSize: '10px',
-                                  fontWeight: 800,
-                                  padding: '2px 7px',
-                                  minHeight: '26px',
-                                  borderRadius: '4px',
-                                  border: '1px solid rgba(59, 130, 246, 0.35)',
-                                  background: 'rgba(59, 130, 246, 0.1)',
-                                  color: '#3B82F6',
-                                  cursor: 'pointer',
-                                  opacity: reschedulingId === task.id ? 0.6 : 1
-                                }}
-                              >
-                                📅 Yarına Ertele
-                              </button>
-                            </div>
+                          {/* Önceki günlerden tekilleştirilmiş günlük rutin bilgisi */}
+                          {missedPreviousCount > 0 && (
+                            <span
+                              title="Bu günlük rutinin önceki günlerden tamamlanmamış kopyası bugünkü satırda tekilleştirildi"
+                              style={{
+                                fontSize: '10px',
+                                padding: '1px 6px',
+                                borderRadius: '4px',
+                                background: 'rgba(245, 158, 11, 0.14)',
+                                color: '#D97706',
+                                border: '1px solid rgba(245, 158, 11, 0.3)',
+                                fontWeight: 700
+                              }}
+                            >
+                              ⚠️ {missedPreviousCount > 1 ? `${missedPreviousCount} önceki gün atlandı` : 'Dün atlandı'}
+                            </span>
                           )}
 
                           {/* Aile Paylaşımı / Üye */}
@@ -2295,14 +2277,35 @@ export default function TasksClient({
                       </div>
                     </div>
 
-                    {/* Sağ Aksiyon Butonları */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: 'auto' }}>
+                    {/* Sağ Aksiyon Butonları (Tek Aksiyon Grubu) */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: 'auto', flexWrap: 'wrap' }}>
+                      {/* Gecikmiş günlük rutinde tek tıkla dünü atla */}
+                      {!isDone && isOverdue && task.recurrence === 'daily' && (
+                        <button
+                          type="button"
+                          disabled={deleteActionLoading || reschedulingId !== null}
+                          onClick={() => void handleSkipOccurrence(task)}
+                          style={{
+                            ...actionIconBtnStyle(false, '#06B6D4'),
+                            width: 'auto',
+                            padding: '0 8px',
+                            fontSize: '10px',
+                            fontWeight: 800,
+                            background: 'rgba(6, 182, 212, 0.12)',
+                            border: '1px solid rgba(6, 182, 212, 0.35)'
+                          }}
+                          title="Önceki günü atla ve sonraki periyoda geç"
+                        >
+                          ⏭ Dünü Atla
+                        </button>
+                      )}
                       {/* Tek Tıkla Erteleme / Bugüne Al */}
                       {!isDone && isOverdue && (
                         <button
                           type="button"
                           disabled={reschedulingId !== null}
                           onClick={() => handleRescheduleTask(task.id, todayStr)}
+                          aria-label={`${task.title} görevini bugüne al`}
                           style={{
                             ...actionIconBtnStyle(false, '#F59E0B'),
                             width: 'auto',
@@ -2314,7 +2317,7 @@ export default function TasksClient({
                           }}
                           title="Bugüne al"
                         >
-                          📅 Bugüne
+                          ☀️ Bugüne Al
                         </button>
                       )}
                       {!isDone && task.due_date !== shiftTurkeyDate(todayStr, 1) && (
@@ -2322,18 +2325,19 @@ export default function TasksClient({
                           type="button"
                           disabled={reschedulingId !== null}
                           onClick={() => handleRescheduleTask(task.id, shiftTurkeyDate(todayStr, 1))}
+                          aria-label={`${task.title} görevini yarına ertele`}
                           style={{
-                            ...actionIconBtnStyle(false, 'var(--text-muted)'),
+                            ...actionIconBtnStyle(false, isOverdue ? '#3B82F6' : 'var(--text-muted)'),
                             width: 'auto',
                             padding: '0 8px',
                             fontSize: '10px',
                             fontWeight: 700,
-                            background: 'var(--surface-subtle)',
-                            border: '1px solid var(--border)'
+                            background: isOverdue ? 'rgba(59, 130, 246, 0.1)' : 'var(--surface-subtle)',
+                            border: isOverdue ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid var(--border)'
                           }}
                           title="Yarına ertele"
                         >
-                          ⏭ Yarına
+                          {isOverdue ? '📅 Yarına Ertele' : '⏭ Yarına'}
                         </button>
                       )}
 
@@ -2348,8 +2352,8 @@ export default function TasksClient({
                             background: 'rgba(99, 102, 241, 0.08)',
                             border: '1px solid rgba(99, 102, 241, 0.28)'
                           }}
-                          title="Bugün ilk boş saate blokla"
-                          aria-label={`${task.title} görevini bugüne blokla`}
+                          title={task.due_date ? `${task.due_date} için zaman bloğuna yerleştir` : 'Bugün zaman bloğuna yerleştir'}
+                          aria-label={`${task.title} görevini zaman bloğuna yerleştir`}
                         >
                           <Clock size={15} />
                         </button>
@@ -2493,8 +2497,129 @@ export default function TasksClient({
                   )}
                 </div>
               );
-            })
-          )}
+            };
+
+            if (todayPartition && todayPartition.overdue.length > 0) {
+              return (
+                <>
+                  {/* Bölüm 1: Katlanabilir Önceki Günlerden Kalanlar */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-lg)',
+                      border: '1px solid rgba(244, 63, 94, 0.3)',
+                      background: 'rgba(244, 63, 94, 0.04)'
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '8px'
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setOverdueCollapsed(prev => !prev)}
+                        aria-expanded={!overdueCollapsed}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          background: 'transparent',
+                          border: 'none',
+                          padding: '2px 0',
+                          cursor: 'pointer',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          color: 'var(--rose)'
+                        }}
+                      >
+                        {overdueCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+                        <span>⚠️ Önceki Günlerden Kalan ({todayPartition.overdue.length})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={reschedulingId !== null}
+                        onClick={() => handleRescheduleAllOverdue(todayPartition.overdue.map(e => e.task.id))}
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: 800,
+                          padding: '5px 10px',
+                          minHeight: '32px',
+                          borderRadius: '6px',
+                          border: '1px solid rgba(245, 158, 11, 0.4)',
+                          background: 'var(--surface)',
+                          color: '#F59E0B',
+                          cursor: 'pointer',
+                          opacity: reschedulingId !== null ? 0.6 : 1
+                        }}
+                      >
+                        {reschedulingId === 'all' ? '⏳ Aktarılıyor...' : '☀️ Tümünü Bugüne Al'}
+                      </button>
+                    </div>
+
+                    {!overdueCollapsed && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {todayPartition.overdue.map(entry =>
+                          renderTaskCard(entry.task, entry.missedPreviousCount)
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bölüm 2: Bugünün Planı */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '2px 4px',
+                        fontSize: '12px',
+                        fontWeight: 800,
+                        color: 'var(--text-main)'
+                      }}
+                    >
+                      <span>☀️ Bugünün Planı ({todayPartition.today.length})</span>
+                    </div>
+
+                    {todayPartition.today.length === 0 ? (
+                      <div
+                        className="card"
+                        style={{
+                          padding: '20px 16px',
+                          textAlign: 'center',
+                          fontSize: '12px',
+                          color: 'var(--text-muted)'
+                        }}
+                      >
+                        Bugün için planlanmış başka görev yok. Yukarıdan yeni görev ekleyebilir veya gecikmiş görevleri bugüne alabilirsiniz.
+                      </div>
+                    ) : (
+                      todayPartition.today.map(entry =>
+                        renderTaskCard(entry.task, entry.missedPreviousCount)
+                      )
+                    )}
+                  </div>
+                </>
+              );
+            }
+
+            if (todayPartition) {
+              return todayPartition.today.map(entry =>
+                renderTaskCard(entry.task, entry.missedPreviousCount)
+              );
+            }
+
+            return displayedTasks.map(task => renderTaskCard(task));
+          })()}
         </div>
       )}
 
@@ -2511,6 +2636,7 @@ export default function TasksClient({
             captureFollowUp(data.task_id, data.follow_up_action);
           }
           syncTasks();
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
         }}
         members={members}
         habits={availableHabits}

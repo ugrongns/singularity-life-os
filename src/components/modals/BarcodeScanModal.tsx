@@ -303,7 +303,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
             <div style={{ display: 'flex', gap: '8px' }}>
               <input
                 type="text"
-                placeholder="Barkod No (Örn: 8690...)"
+                placeholder="Barkod numarası"
                 value={barcodeInput}
                 onChange={e => setBarcodeInput(e.target.value)}
                 style={{ flex: 1, minWidth: 0, padding: '10px', fontSize: '14px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontWeight: 700 }}

@@ -432,6 +432,115 @@ export function getOverdueTasks<T extends Pick<TaskItem, 'status' | 'due_date'>>
   return tasks.filter(t => t.status !== 'completed' && Boolean(t.due_date && t.due_date < todayStr));
 }
 
+export interface PartitionedTodayTask<T extends TaskItem = TaskItem> {
+  task: T;
+  missedPreviousCount: number;
+  supersededOverdueIds: string[];
+}
+
+export interface PartitionedTodayView<T extends TaskItem = TaskItem> {
+  overdue: Array<PartitionedTodayTask<T>>;
+  today: Array<PartitionedTodayTask<T>>;
+  hiddenDuplicateDailyCount: number;
+}
+
+/**
+ * "Bugün" sekmesindeki görevleri iki net bölüme ayırır:
+ * 1) Önceki günlerden kalan (gecikmiş) görevler
+ * 2) Bugünün planı
+ *
+ * Günlük rutin tekilleştirme kuralı:
+ * - Aynı başlıklı bir günlük rutinin (`recurrence === 'daily'`) bugünde zaten bir kopyası varsa,
+ *   önceki günlerden kalan kopya(lar) listede mükerrer gösterilmez; bugünkü karta `missedPreviousCount`
+ *   ("Dün atlandı") olarak işlenir.
+ * - Bugünde kopyası yoksa ve aynı günlük rutinin birden fazla eski kopyası birikmişse,
+ *   gecikmiş bölümde yalnızca en güncel eski kopya bırakılır.
+ */
+export function partitionTodayViewTasks<T extends TaskItem>(
+  tasks: T[],
+  todayStr: string
+): PartitionedTodayView<T> {
+  const dailyKey = (t: T) => (t.title || '').trim().toLocaleLowerCase('tr-TR');
+
+  const rawOverdue: T[] = [];
+  const rawToday: T[] = [];
+
+  for (const t of tasks) {
+    const isOverdue = t.status !== 'completed' && Boolean(t.due_date && t.due_date < todayStr);
+    if (isOverdue) {
+      rawOverdue.push(t);
+    } else {
+      rawToday.push(t);
+    }
+  }
+
+  const todayDailyMap = new Map<string, PartitionedTodayTask<T>>();
+  const todayEntries: Array<PartitionedTodayTask<T>> = rawToday.map((task) => {
+    const entry: PartitionedTodayTask<T> = {
+      task,
+      missedPreviousCount: 0,
+      supersededOverdueIds: []
+    };
+    if (task.recurrence === 'daily') {
+      const key = dailyKey(task);
+      if (key && !todayDailyMap.has(key)) {
+        todayDailyMap.set(key, entry);
+      }
+    }
+    return entry;
+  });
+
+  const overdueEntries: Array<PartitionedTodayTask<T>> = [];
+  const overdueDailyMap = new Map<string, PartitionedTodayTask<T>>();
+  let hiddenDuplicateDailyCount = 0;
+
+  for (const task of rawOverdue) {
+    if (task.recurrence === 'daily') {
+      const key = dailyKey(task);
+      if (key && todayDailyMap.has(key)) {
+        const todayEntry = todayDailyMap.get(key)!;
+        todayEntry.missedPreviousCount += 1;
+        todayEntry.supersededOverdueIds.push(task.id);
+        hiddenDuplicateDailyCount += 1;
+        continue;
+      }
+      if (key && overdueDailyMap.has(key)) {
+        const existingEntry = overdueDailyMap.get(key)!;
+        const currentDate = task.due_date || '';
+        const existingDate = existingEntry.task.due_date || '';
+        if (currentDate > existingDate) {
+          existingEntry.supersededOverdueIds.push(existingEntry.task.id);
+          existingEntry.task = task;
+        } else {
+          existingEntry.supersededOverdueIds.push(task.id);
+        }
+        existingEntry.missedPreviousCount += 1;
+        hiddenDuplicateDailyCount += 1;
+        continue;
+      }
+      const newEntry: PartitionedTodayTask<T> = {
+        task,
+        missedPreviousCount: 0,
+        supersededOverdueIds: []
+      };
+      if (key) overdueDailyMap.set(key, newEntry);
+      overdueEntries.push(newEntry);
+    } else {
+      overdueEntries.push({
+        task,
+        missedPreviousCount: 0,
+        supersededOverdueIds: []
+      });
+    }
+  }
+
+  return {
+    overdue: overdueEntries,
+    today: todayEntries,
+    hiddenDuplicateDailyCount
+  };
+}
+
 /**
  * Sanal tekrarlayan rutin önizlemesini tekil görev taslağına dönüştürür (AddTaskModal ön-dolumu için).
  * Kaynak şablon görev verilirse açıklama, sıfırlanmış alt adımlar ve aile paylaşımı bilgilerini de kalıtır.

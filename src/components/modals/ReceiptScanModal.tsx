@@ -1121,7 +1121,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
                     <input
                       type="number"
                       value={parsedData.vehicle_km || ''}
-                      placeholder="Örn: 65500"
+                      placeholder="0"
                       onChange={e => setParsedData({ ...parsedData, vehicle_km: parseFloat(e.target.value) || 0 })}
                       style={{ width: '100%', padding: '6px 8px', fontSize: '13px', fontWeight: 700, border: '1px solid var(--border)', borderRadius: '6px', marginTop: '2px', background: 'var(--surface)', color: 'var(--text-main)' }}
                     />

@@ -406,7 +406,7 @@ export default function ReadingSessionModal({
           </button>
         </div>
 
-        <form
+        <form autoComplete="off"
           onSubmit={handleSubmit}
           style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
         >
@@ -687,7 +687,7 @@ export default function ReadingSessionModal({
                 inputMode="decimal"
                 min="1"
                 max="100"
-                placeholder="Örn. 42"
+                placeholder="0"
                 value={percentInput}
                 onChange={(e) => handlePercentInput(e.target.value)}
                 required
@@ -734,7 +734,7 @@ export default function ReadingSessionModal({
                   type="number"
                   inputMode="numeric"
                   min="1"
-                  placeholder="Ör. 18"
+                  placeholder="0"
                   value={pagesReadInput}
                   onChange={(e) => handlePagesReadInput(e.target.value)}
                   required
@@ -908,7 +908,7 @@ export default function ReadingSessionModal({
                 inputMode="decimal"
                 step="0.5"
                 min="0.5"
-                placeholder="Ör. 25"
+                placeholder="0"
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(e.target.value)}
                 required

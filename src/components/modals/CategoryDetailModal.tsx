@@ -448,7 +448,7 @@ export default function CategoryDetailModal({
                         inputMode="numeric"
                         value={limitInput}
                         onChange={e => setLimitInput(e.target.value)}
-                        placeholder="Örn: 2500"
+                        placeholder="0"
                         style={{
                           flex: 1,
                           padding: '8px 12px',

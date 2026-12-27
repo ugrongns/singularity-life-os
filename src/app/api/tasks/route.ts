@@ -45,6 +45,10 @@ import {
   syncHabitFromTaskToggle,
   type LinkedHabitSyncResult
 } from '@/lib/task-habit-sync';
+import {
+  syncTimeBlocksFromTaskToggle,
+  upsertTimeBlockForTask
+} from '@/lib/task-timeblock-sync';
 
 type TaskRow = typeof tasks.$inferSelect;
 
@@ -808,6 +812,19 @@ export async function POST(req: Request) {
 
       await db.insert(tasks).values(newTaskValues);
 
+      const syncedTimeBlock = await upsertTimeBlockForTask({
+        userId,
+        familyId,
+        taskId,
+        title: newTaskValues.title,
+        dueDate: newTaskValues.due_date,
+        dueTime: newTaskValues.due_time,
+        plannedMinutes: newTaskValues.focus_planned_minutes,
+        isCompleted: initialStatus === 'completed',
+        isFamilyShared: newTaskValues.is_family_shared,
+        nowISO
+      });
+
       if (initialStatus === 'completed') {
         await notifyTaskCompleted(newTaskValues as unknown as TaskRow, 0, nowISO, userId, familyId);
         if (requestedLinkedHabitId) {
@@ -820,10 +837,17 @@ export async function POST(req: Request) {
         }
       }
 
+      const blockSuffix = syncedTimeBlock
+        ? ` (🕒 ${syncedTimeBlock.start_time}–${syncedTimeBlock.end_time} zaman bloğuna yerleştirildi)`
+        : '';
+
       return NextResponse.json({
         success: true,
-        message: 'Görev başarıyla oluşturuldu.',
-        data: { id: taskId }
+        message: 'Görev başarıyla oluşturuldu.' + blockSuffix,
+        data: {
+          id: taskId,
+          ...(syncedTimeBlock ? { synced_time_block: syncedTimeBlock } : {})
+        }
       });
     }
 
@@ -934,6 +958,14 @@ export async function POST(req: Request) {
         if (synced) syncedHabits.push(synced);
       }
 
+      const syncedTimeBlocks = await syncTimeBlocksFromTaskToggle({
+        userId,
+        familyId,
+        taskId,
+        completed: !isCompleted,
+        nowISO
+      });
+
       const habitSuffix = syncedHabits.length > 0
         ? ` (🔁 ${syncedHabits.map((h) => h.title).join(', ')} güncellendi)`
         : '';
@@ -946,6 +978,7 @@ export async function POST(req: Request) {
           status: nextStatus,
           spawned_next_task: spawnedNextTask,
           ...(syncedHabits.length > 0 ? { synced_habits: syncedHabits } : {}),
+          ...(syncedTimeBlocks.syncedCount > 0 ? { synced_time_blocks: syncedTimeBlocks.updatedBlockIds } : {}),
           ...(followUpAction ? { follow_up_action: followUpAction } : {})
         }
       });
@@ -1061,6 +1094,17 @@ export async function POST(req: Request) {
         if (synced) syncedHabits.push(synced);
       }
 
+      const syncedTimeBlocks =
+        transition === 'completed' || transition === 'reopened'
+          ? await syncTimeBlocksFromTaskToggle({
+              userId,
+              familyId,
+              taskId,
+              completed: transition === 'completed',
+              nowISO
+            })
+          : { syncedCount: 0, updatedBlockIds: [] as string[] };
+
       const baseSubMsg = transition === 'completed'
         ? 'Tüm adımlar tamamlandı, görev kapandı 🎉'
         : transition === 'reopened'
@@ -1083,6 +1127,7 @@ export async function POST(req: Request) {
           transition,
           spawned_next_task: spawnedNextTask,
           ...(syncedHabits.length > 0 ? { synced_habits: syncedHabits } : {}),
+          ...(syncedTimeBlocks.syncedCount > 0 ? { synced_time_blocks: syncedTimeBlocks.updatedBlockIds } : {}),
           ...(followUpAction ? { follow_up_action: followUpAction } : {})
         }
       });
@@ -1562,6 +1607,17 @@ export async function POST(req: Request) {
         }
       }
 
+      const syncedTimeBlocks =
+        shouldCompleteTask && existing.status !== 'completed'
+          ? await syncTimeBlocksFromTaskToggle({
+              userId,
+              familyId,
+              taskId,
+              completed: true,
+              nowISO
+            })
+          : { syncedCount: 0, updatedBlockIds: [] as string[] };
+
       let message = '⏸️ Odak sayacı duraklatıldı.';
       if (shouldCompleteTask) {
         message = addedMinutes > 0
@@ -1583,6 +1639,7 @@ export async function POST(req: Request) {
         data: {
           task_id: taskId,
           status: nextStatus,
+          ...(syncedTimeBlocks.syncedCount > 0 ? { synced_time_blocks: syncedTimeBlocks.updatedBlockIds } : {}),
           added_minutes: addedMinutes,
           focus_logged_minutes: nextLoggedMinutes,
           spawned_next_task: spawnedNextTask,
@@ -1787,11 +1844,37 @@ export async function POST(req: Request) {
         });
       }
 
+      const syncedTimeBlocks =
+        subtaskTransition === 'completed' || subtaskTransition === 'reopened'
+          ? await syncTimeBlocksFromTaskToggle({
+              userId,
+              familyId,
+              taskId,
+              completed: subtaskTransition === 'completed',
+              nowISO
+            })
+          : { syncedCount: 0, updatedBlockIds: [] as string[] };
+
+      const upsertedTimeBlock = await upsertTimeBlockForTask({
+        userId,
+        familyId,
+        taskId,
+        title: updatedTaskRow.title,
+        dueDate: updatedTaskRow.due_date,
+        dueTime: updatedTaskRow.due_time,
+        plannedMinutes: updatedTaskRow.focus_planned_minutes,
+        isCompleted: nextStatus === 'completed',
+        isFamilyShared: updatedTaskRow.is_family_shared,
+        nowISO
+      });
+
       let message = 'Görev güncellendi.';
       if (subtaskTransition === 'completed') {
         message = 'Tüm adımlar tamamlandı, görev kapandı 🎉';
       } else if (subtaskTransition === 'reopened') {
         message = 'Adım geri alındı, görev yeniden açıldı.';
+      } else if (upsertedTimeBlock) {
+        message = `Görev ve zaman bloğu (${upsertedTimeBlock.start_time}–${upsertedTimeBlock.end_time}) güncellendi.`;
       }
 
       return NextResponse.json({
@@ -1808,6 +1891,8 @@ export async function POST(req: Request) {
               }
             : {}),
           ...(spawnedNextTask ? { spawned_next_task: spawnedNextTask } : {}),
+          ...(syncedTimeBlocks.syncedCount > 0 ? { synced_time_blocks: syncedTimeBlocks.updatedBlockIds } : {}),
+          ...(upsertedTimeBlock ? { synced_time_block: upsertedTimeBlock } : {}),
           ...(followUpAction ? { follow_up_action: followUpAction } : {})
         }
       });

@@ -7,12 +7,18 @@ interface LiveBarcodeScannerModalProps {
   isOpen: boolean;
   onClose: () => void;
   onDetected: (isbn: string) => void;
+  onSearchByTitle?: (query: string) => void;
+  onFetchStoreLink?: (url: string) => void;
+  onCaptureCoverAI?: () => void;
 }
 
 export default function LiveBarcodeScannerModal({
   isOpen,
   onClose,
-  onDetected
+  onDetected,
+  onSearchByTitle,
+  onFetchStoreLink,
+  onCaptureCoverAI
 }: LiveBarcodeScannerModalProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const readerRef = useRef<BrowserMultiFormatReader | null>(null);
@@ -26,7 +32,9 @@ export default function LiveBarcodeScannerModal({
   const [isScanning, setIsScanning] = useState(false);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [manualIsbn, setManualIsbn] = useState('');
-  const [showManualInput, setShowManualInput] = useState(false);
+  const [titleQuery, setTitleQuery] = useState('');
+  const [storeLinkUrl, setStoreLinkUrl] = useState('');
+  const [activeFallbackPanel, setActiveFallbackPanel] = useState<'none' | 'manual' | 'title' | 'link'>('none');
   const [nonIsbnCandidate, setNonIsbnCandidate] = useState<string | null>(null);
 
   const isBookIsbnCode = (raw: string): boolean => {
@@ -293,7 +301,9 @@ export default function LiveBarcodeScannerModal({
       isCancelledRef.current = true;
       stopCamera();
       setErrorMsg(null);
-      setShowManualInput(false);
+      setActiveFallbackPanel('none');
+      setTitleQuery('');
+      setStoreLinkUrl('');
       setManualIsbn('');
       return;
     }
@@ -506,44 +516,96 @@ export default function LiveBarcodeScannerModal({
           </p>
         ) : null}
 
-        {/* İkincil Seçenekler (Fotoğraf / Kapak Yükleme & Elle Giriş) */}
-        <div style={{ display: 'flex', gap: '10px', width: '100%', justifyContent: 'center' }}>
+        {/* İkincil Seçenekler & Kesintisiz Geçiş Şeridi */}
+        <div style={{ display: 'flex', gap: '8px', width: '100%', justifyContent: 'center', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             style={{
               background: 'rgba(255, 255, 255, 0.08)', color: '#CBD5E1',
-              border: '1px solid rgba(255, 255, 255, 0.15)', padding: '9px 16px',
-              borderRadius: '12px', fontSize: '13px', fontWeight: 500,
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+              border: '1px solid rgba(255, 255, 255, 0.15)', padding: '8px 12px',
+              borderRadius: '10px', fontSize: '12px', fontWeight: 600,
+              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'
             }}
           >
-            🖼️ Kapak / Fotoğraf Yükle
+            🖼️ Fotoğraftan Barkod
           </button>
 
           <button
             type="button"
-            onClick={() => setShowManualInput(!showManualInput)}
+            onClick={() => setActiveFallbackPanel(prev => prev === 'manual' ? 'none' : 'manual')}
             style={{
-              background: 'rgba(255, 255, 255, 0.08)', color: '#CBD5E1',
-              border: '1px solid rgba(255, 255, 255, 0.15)', padding: '9px 16px',
-              borderRadius: '12px', fontSize: '13px', fontWeight: 500,
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+              background: activeFallbackPanel === 'manual' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+              color: activeFallbackPanel === 'manual' ? '#34D399' : '#CBD5E1',
+              border: activeFallbackPanel === 'manual' ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(255, 255, 255, 0.15)',
+              padding: '8px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: 600,
+              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'
             }}
           >
-            ✍️ Elle ISBN Gir
+            ✍️ Elle ISBN
           </button>
+
+          {onSearchByTitle && (
+            <button
+              type="button"
+              onClick={() => setActiveFallbackPanel(prev => prev === 'title' ? 'none' : 'title')}
+              style={{
+                background: activeFallbackPanel === 'title' ? 'rgba(99, 102, 241, 0.25)' : 'rgba(255, 255, 255, 0.08)',
+                color: activeFallbackPanel === 'title' ? '#A5B4FC' : '#CBD5E1',
+                border: activeFallbackPanel === 'title' ? '1px solid rgba(99, 102, 241, 0.5)' : '1px solid rgba(255, 255, 255, 0.15)',
+                padding: '8px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: 600,
+                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'
+              }}
+            >
+              🔍 Başlık / Yazar Ara
+            </button>
+          )}
+
+          {onFetchStoreLink && (
+            <button
+              type="button"
+              onClick={() => setActiveFallbackPanel(prev => prev === 'link' ? 'none' : 'link')}
+              style={{
+                background: activeFallbackPanel === 'link' ? 'rgba(14, 165, 233, 0.22)' : 'rgba(255, 255, 255, 0.08)',
+                color: activeFallbackPanel === 'link' ? '#7DD3FC' : '#CBD5E1',
+                border: activeFallbackPanel === 'link' ? '1px solid rgba(14, 165, 233, 0.5)' : '1px solid rgba(255, 255, 255, 0.15)',
+                padding: '8px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: 600,
+                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'
+              }}
+            >
+              🔗 Mağaza Linki
+            </button>
+          )}
+
+          {onCaptureCoverAI && (
+            <button
+              type="button"
+              onClick={() => {
+                stopCamera();
+                onCaptureCoverAI();
+              }}
+              style={{
+                background: 'rgba(139, 92, 246, 0.18)', color: '#DDD6FE',
+                border: '1px solid rgba(139, 92, 246, 0.45)', padding: '8px 12px',
+                borderRadius: '10px', fontSize: '12px', fontWeight: 600,
+                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'
+              }}
+            >
+              📸 Kapaktan AI Oku
+            </button>
+          )}
         </div>
 
-        {/* Elle ISBN Giriş Kutusu (Açıldığında) */}
-        {showManualInput && (
+        {/* Elle ISBN Giriş Kutusu */}
+        {activeFallbackPanel === 'manual' && (
           <div style={{
             width: '100%', background: '#1E293B', padding: '10px', borderRadius: '14px',
             border: '1px solid rgba(255, 255, 255, 0.1)', display: 'flex', gap: '8px'
           }}>
             <input
               type="text"
-              placeholder="978605..."
+              autoComplete="off"
+              placeholder="ISBN numarası"
               value={manualIsbn}
               onChange={(e) => setManualIsbn(e.target.value)}
               style={{
@@ -571,6 +633,96 @@ export default function LiveBarcodeScannerModal({
               }}
             >
               Sorgula
+            </button>
+          </div>
+        )}
+
+        {/* Başlık / Yazar Arama Kutusu (Kesintisiz Geçiş) */}
+        {activeFallbackPanel === 'title' && onSearchByTitle && (
+          <div style={{
+            width: '100%', background: '#1E293B', padding: '10px', borderRadius: '14px',
+            border: '1px solid rgba(99, 102, 241, 0.35)', display: 'flex', gap: '8px'
+          }}>
+            <input
+              type="text"
+              autoComplete="off"
+              placeholder="Kitap adı veya yazar yazın"
+              value={titleQuery}
+              onChange={(e) => setTitleQuery(e.target.value)}
+              style={{
+                flex: 1, background: '#0F172A', border: '1px solid #334155',
+                color: '#FFFFFF', borderRadius: '8px', padding: '8px 12px',
+                fontSize: '14px', outline: 'none'
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && titleQuery.trim().length >= 2) {
+                  stopCamera();
+                  onSearchByTitle(titleQuery.trim());
+                }
+              }}
+            />
+            <button
+              type="button"
+              disabled={titleQuery.trim().length < 2}
+              onClick={() => {
+                if (titleQuery.trim().length >= 2) {
+                  stopCamera();
+                  onSearchByTitle(titleQuery.trim());
+                }
+              }}
+              style={{
+                background: titleQuery.trim().length >= 2 ? '#6366F1' : '#475569',
+                color: '#FFFFFF', border: 'none', borderRadius: '8px',
+                padding: '8px 14px', fontWeight: 600, fontSize: '13px',
+                cursor: titleQuery.trim().length >= 2 ? 'pointer' : 'not-allowed'
+              }}
+            >
+              Ara
+            </button>
+          </div>
+        )}
+
+        {/* Mağaza Linki Yapıştırma Kutusu (Kesintisiz Geçiş) */}
+        {activeFallbackPanel === 'link' && onFetchStoreLink && (
+          <div style={{
+            width: '100%', background: '#1E293B', padding: '10px', borderRadius: '14px',
+            border: '1px solid rgba(14, 165, 233, 0.35)', display: 'flex', gap: '8px'
+          }}>
+            <input
+              type="url"
+              autoComplete="off"
+              placeholder="https://..."
+              value={storeLinkUrl}
+              onChange={(e) => setStoreLinkUrl(e.target.value)}
+              style={{
+                flex: 1, background: '#0F172A', border: '1px solid #334155',
+                color: '#FFFFFF', borderRadius: '8px', padding: '8px 12px',
+                fontSize: '14px', outline: 'none'
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && storeLinkUrl.trim()) {
+                  stopCamera();
+                  onFetchStoreLink(storeLinkUrl.trim());
+                }
+              }}
+            />
+            <button
+              type="button"
+              disabled={!storeLinkUrl.trim()}
+              onClick={() => {
+                if (storeLinkUrl.trim()) {
+                  stopCamera();
+                  onFetchStoreLink(storeLinkUrl.trim());
+                }
+              }}
+              style={{
+                background: storeLinkUrl.trim() ? '#0EA5E9' : '#475569',
+                color: '#FFFFFF', border: 'none', borderRadius: '8px',
+                padding: '8px 14px', fontWeight: 600, fontSize: '13px',
+                cursor: storeLinkUrl.trim() ? 'pointer' : 'not-allowed'
+              }}
+            >
+              Getir
             </button>
           </div>
         )}

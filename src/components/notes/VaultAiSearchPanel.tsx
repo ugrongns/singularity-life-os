@@ -103,7 +103,7 @@ export default function VaultAiSearchPanel({
         </button>
       </div>
 
-      <form onSubmit={e => void handleAsk(e)} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+      <form autoComplete="off" onSubmit={e => void handleAsk(e)} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <input
           type="text"
           value={question}

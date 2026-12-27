@@ -415,7 +415,7 @@ export default function SecuritySettingsCard() {
 
       {/* TAB 1: PROFİL BİLGİLERİ */}
       {activeTab === 'profile' && (
-        <form onSubmit={handleUpdateProfile} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleUpdateProfile} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>AD SOYAD</label>
             <input
@@ -471,7 +471,7 @@ export default function SecuritySettingsCard() {
 
       {/* TAB 2: MASTER PAROLA DEĞİŞTİRME */}
       {activeTab === 'password' && (
-        <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>MEVCUT MASTER PAROLA *</label>
             <input
@@ -521,7 +521,7 @@ export default function SecuritySettingsCard() {
 
       {/* TAB 3: 6 HANELİ PIN DEĞİŞTİRME */}
       {activeTab === 'pin' && (
-        <form onSubmit={handleChangePin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleChangePin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>MEVCUT 6 HANELİ PIN (VEYA MASTER PAROLA) *</label>
             <input
@@ -588,7 +588,7 @@ export default function SecuritySettingsCard() {
               </div>
             </div>
 
-            <form onSubmit={handleDeleteAccount} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <form autoComplete="off" onSubmit={handleDeleteAccount} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)' }}>
                   ONAYLAMAK İÇİN MASTER PAROLANIZI GİRİN:

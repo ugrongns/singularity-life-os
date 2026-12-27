@@ -659,10 +659,10 @@ const NUMERIC_UNIT_PRESETS = [
               </button>
             </div>
 
-            <form onSubmit={handleSaveHabit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSaveHabit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label htmlFor="habit-title-input" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Alışkanlık Adı *</label>
-                <input id="habit-title-input" type="text" required value={title} onChange={e => setTitle(e.target.value)} placeholder="Örn. Haftada 3 Gün Spor, 20 dk İngilizce" className="input" style={{ width: '100%' }} />
+                <input id="habit-title-input" type="text" required value={title} onChange={e => setTitle(e.target.value)} placeholder="Alışkanlık adı" className="input" style={{ width: '100%' }} />
               </div>
 
               <div>
@@ -687,7 +687,7 @@ const NUMERIC_UNIT_PRESETS = [
                     maxLength={40}
                     value={customCategory}
                     onChange={e => setCustomCategory(e.target.value)}
-                    placeholder="Örn. İbadet, Dil Pratiği, Hobi"
+                    placeholder="Kategori adı"
                     className="input"
                     style={{ width: '100%', marginTop: '6px' }}
                   />
@@ -783,7 +783,7 @@ const NUMERIC_UNIT_PRESETS = [
                         required
                         value={customUnitLabel}
                         onChange={e => setCustomUnitLabel(e.target.value)}
-                        placeholder="Örn. kelime, soru, litre"
+                        placeholder="Birim"
                         className="input"
                         style={{ width: '100%' }}
                       />

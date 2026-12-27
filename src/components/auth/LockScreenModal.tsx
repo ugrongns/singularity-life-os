@@ -333,7 +333,7 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
             </div>
           </div>
         ) : (
-          <form onSubmit={handlePasswordLogin} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <form autoComplete="off" onSubmit={handlePasswordLogin} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <input
               type="password"
               placeholder="Master Parolanız"

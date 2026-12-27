@@ -16,6 +16,12 @@ import {
   ShoppingBag,
   TrendingDown
 } from 'lucide-react';
+import {
+  SHOPPING_AISLE_ICONS,
+  SHOPPING_AISLE_OPTIONS,
+  normalizeTurkishText,
+  parseQuickShoppingItem
+} from '@/lib/shopping-utils';
 
 interface ShoppingItem {
   id: string;
@@ -48,18 +54,7 @@ interface Props {
   onToast?: (msg: string) => void;
 }
 
-const CAT_ICONS: Record<string, string> = {
-  Manav: '🥦', 
-  Kasap: '🥩', 
-  Fırın: '🥖', 
-  'Süt & Kahvaltılık': '🧀',
-  Market: '🛒',
-  Aktariye: '🌿', 
-  Temizlik: '🧼',
-  'Kişisel Bakım': '🧴',
-  Eczane: '💊', 
-  Diğer: '📦'
-};
+const CAT_ICONS: Record<string, string> = SHOPPING_AISLE_ICONS;
 
 const FREQUENT_GROCERY_CHIPS = [
   'Ekmek',
@@ -76,54 +71,7 @@ const FREQUENT_GROCERY_CHIPS = [
 const formatTRY = (v: number) => 
   new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v);
 
-function parseQuickItem(input: string) {
-  const trimmed = input.trim();
-  if (!trimmed) return null;
-
-  let name = trimmed;
-  let quantity = '1';
-  let unit = 'adet';
-  let category = 'Market';
-
-  // Pattern matching: "Süt 2 litre", "Elma 1.5 kg", "Ekmek 3 adet", "Peynir 500 gr"
-  const match = trimmed.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s*(kg|kilo|gram|gr|g|litre|lt|l|adet|paket|kutu|demet|tane)?$/i);
-  if (match) {
-    name = match[1].trim();
-    quantity = match[2].replace(',', '.');
-    if (match[3]) {
-      const u = match[3].toLowerCase();
-      if (['kg', 'kilo'].includes(u)) unit = 'kg';
-      else if (['gram', 'gr', 'g'].includes(u)) unit = 'gram';
-      else if (['litre', 'lt', 'l'].includes(u)) unit = 'litre';
-      else if (['paket'].includes(u)) unit = 'paket';
-      else if (['kutu'].includes(u)) unit = 'kutu';
-      else if (['demet'].includes(u)) unit = 'demet';
-      else unit = 'adet';
-    }
-  }
-
-  // Akıllı reyon çıkarımı
-  const nameLower = name.toLowerCase();
-  const MANAV_WORDS = ['domates', 'salatalık', 'biber', 'patates', 'soğan', 'marul', 'havuç', 'elma', 'muz', 'portakal', 'mandalina', 'limon', 'çilek', 'üzüm', 'maydanoz', 'ıspanak', 'avokado'];
-  const FIRIN_WORDS = ['ekmek', 'simit', 'poğaça', 'börek', 'pide', 'lavaş', 'baget'];
-  const KASAP_WORDS = ['kıyma', 'kuşbaşı', 'antrikot', 'bonfile', 'tavuk', 'pirzola', 'köfte', 'sucuk', 'sosis', 'balık', 'somon'];
-  const SUT_WORDS = ['süt', 'peynir', 'yoğurt', 'tereyağı', 'yumurta', 'zeytin', 'kefir', 'ayran', 'kaymak', 'kaşar'];
-  const TEMIZLIK_WORDS = ['deterjan', 'çamaşır suyu', 'bulaşık', 'yumuşatıcı', 'peçete', 'kağıt havlu', 'sünger'];
-  const BAKIM_WORDS = ['şampuan', 'sabun', 'diş macunu', 'deodorant', 'tuvalet kağıdı', 'ıslak mendil', 'tıraş'];
-  const AKTARIYE_WORDS = ['ceviz', 'fındık', 'badem', 'fıstık', 'kaju', 'yulaf', 'chia', 'kinoa', 'baharat', 'kekik', 'nane', 'ıhlamur'];
-  const ECZANE_WORDS = ['vitamin', 'aspirin', 'parol', 'şurup', 'krem', 'bandaj', 'takviye'];
-
-  if (MANAV_WORDS.some(w => nameLower.includes(w))) category = 'Manav';
-  else if (FIRIN_WORDS.some(w => nameLower.includes(w))) category = 'Fırın';
-  else if (KASAP_WORDS.some(w => nameLower.includes(w))) category = 'Kasap';
-  else if (SUT_WORDS.some(w => nameLower.includes(w))) category = 'Süt & Kahvaltılık';
-  else if (TEMIZLIK_WORDS.some(w => nameLower.includes(w))) category = 'Temizlik';
-  else if (BAKIM_WORDS.some(w => nameLower.includes(w))) category = 'Kişisel Bakım';
-  else if (AKTARIYE_WORDS.some(w => nameLower.includes(w))) category = 'Aktariye';
-  else if (ECZANE_WORDS.some(w => nameLower.includes(w))) category = 'Eczane';
-
-  return { name, quantity, unit, category };
-}
+const parseQuickItem = parseQuickShoppingItem;
 
 export default function ShoppingListCard({
 
@@ -308,15 +256,18 @@ export default function ShoppingListCard({
   const PRODUCE_KEYWORDS = ['marul', 'domates', 'salatalık', 'zeytinyağı', 'limon', 'elma', 'muz', 'patates', 'soğan', 'biber', 'havuç', 'yeşillik', 'portakal', 'mandalina', 'maydanoz', 'ıspanak'];
 
   const filteredItems = localItems.filter(item => {
-    const nameLower = item.name.toLowerCase();
-    const matchesSearch = nameLower.includes(searchQuery.toLowerCase());
+    const nameLower = normalizeTurkishText(item.name);
+    const matchesSearch = nameLower.includes(normalizeTurkishText(searchQuery));
     const matchesCat = categoryFilter === 'all' || item.category === categoryFilter;
 
     let matchesPreset = true;
     if (presetFilter === 'diet') {
       matchesPreset = DIET_KEYWORDS.some(k => nameLower.includes(k)) || item.source === 'diet_plan';
     } else if (presetFilter === 'grocery') {
-      matchesPreset = GROCERY_KEYWORDS.some(k => nameLower.includes(k)) || (item.category === 'Fırın');
+      matchesPreset =
+        GROCERY_KEYWORDS.some(k => nameLower.includes(k)) ||
+        item.category === 'Fırın' ||
+        item.category === 'Temel Gıda';
     } else if (presetFilter === 'produce') {
       matchesPreset = PRODUCE_KEYWORDS.some(k => nameLower.includes(k)) || (item.category === 'Manav');
     }
@@ -408,7 +359,7 @@ export default function ShoppingListCard({
           </div>
 
           {/* Hızlı Seri Ürün Ekleme Girişi (Inline Quick-Add with Enter) */}
-          <form 
+          <form autoComplete="off" 
             onSubmit={handleQuickAdd}
             style={{
               display: 'flex',
@@ -427,7 +378,7 @@ export default function ShoppingListCard({
             <input
               ref={quickInputRef}
               type="text"
-              placeholder="Hızlı ürün ekle... (Örn: Süt 2L, Domates 1kg) [Enter]"
+              placeholder="Ürün adı ve miktar"
               value={quickInput}
               onChange={e => setQuickInput(e.target.value)}
               style={{
@@ -623,13 +574,11 @@ export default function ShoppingListCard({
               }}
             >
               <option value="all">Tüm Reyonlar</option>
-              <option value="Manav">🥦 Manav</option>
-              <option value="Kasap">🥩 Kasap</option>
-              <option value="Fırın">🥖 Fırın</option>
-              <option value="Market">🛒 Market</option>
-              <option value="Aktariye">🌿 Aktariye</option>
-              <option value="Eczane">💊 Eczane</option>
-              <option value="Diğer">📦 Diğer</option>
+              {SHOPPING_AISLE_OPTIONS.map((aisle) => (
+                <option key={aisle} value={aisle}>
+                  {CAT_ICONS[aisle] || '📦'} {aisle}
+                </option>
+              ))}
             </select>
           </div>
 

@@ -1,8 +1,16 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import TimeDepositCloseModal from '@/components/modals/TimeDepositCloseModal';
 import ReconcileModal from '@/components/modals/ReconcileModal';
 import LoanAmortizationModal from '@/components/modals/LoanAmortizationModal';
+import ScopeToggle from '@/components/ui/ScopeToggle';
+import {
+  computeLoanFormSummary,
+  LOAN_CATEGORY_CONFIG,
+  type LoanCategory,
+  type LoanCalcMode
+} from '@/lib/debt-simulators';
+import { addMonthsSafe, parseLocalYYYYMMDD } from '@/lib/bill-schedule';
 
 interface Account {
   id: string;
@@ -68,9 +76,16 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
   const [isFamilyShared, setIsFamilyShared] = useState<boolean>(true);
   
   // Kredi Borçlanma Parametreleri
+  const [loanMode, setLoanMode] = useState<'new' | 'existing'>('new');
+  const [loanCategory, setLoanCategory] = useState<LoanCategory>('consumer');
+  const [loanCalcMode, setLoanCalcMode] = useState<LoanCalcMode>('from_rate');
   const [loanOrigAmt, setLoanOrigAmt] = useState<number | ''>('');
+  const [loanMonthlyRate, setLoanMonthlyRate] = useState<number | ''>('');
+  const [loanMonthlyInstInput, setLoanMonthlyInstInput] = useState<number | ''>('');
   const [loanTotalRepay, setLoanTotalRepay] = useState<number | ''>('');
   const [totalInstallments, setTotalInstallments] = useState<number | ''>(24);
+  const [loanPaidInstallments, setLoanPaidInstallments] = useState<number | ''>('');
+  const [loanUpfrontFee, setLoanUpfrontFee] = useState<number | ''>('');
   const [firstInstallmentDate, setFirstInstallmentDate] = useState<string>('');
   const [depositedAccId, setDepositedAccId] = useState<string>('');
 
@@ -124,6 +139,38 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
     }
   }, [accounts, isModalOpen]);
 
+  const loanSummary = useMemo(() => {
+    return computeLoanFormSummary({
+      principal: Number(loanOrigAmt) || 0,
+      totalInstallments: Number(totalInstallments) || 0,
+      paidInstallments: loanMode === 'existing' ? (Number(loanPaidInstallments) || 0) : 0,
+      loanCategory,
+      calcMode: loanCalcMode,
+      monthlyRatePercent: loanMonthlyRate === '' ? undefined : Number(loanMonthlyRate),
+      monthlyInstallmentInput: loanMonthlyInstInput === '' ? undefined : Number(loanMonthlyInstInput),
+      totalRepaymentInput: loanTotalRepay === '' ? undefined : Number(loanTotalRepay),
+      upfrontFee: loanUpfrontFee === '' ? 0 : Number(loanUpfrontFee)
+    });
+  }, [
+    loanOrigAmt,
+    totalInstallments,
+    loanMode,
+    loanPaidInstallments,
+    loanCategory,
+    loanCalcMode,
+    loanMonthlyRate,
+    loanMonthlyInstInput,
+    loanTotalRepay,
+    loanUpfrontFee
+  ]);
+
+  const estimatedLoanEndDate = useMemo(() => {
+    if (!loanSummary.isValid || !firstInstallmentDate) return null;
+    const base = parseLocalYYYYMMDD(firstInstallmentDate);
+    if (!base) return null;
+    return addMonthsSafe(base, Math.max(0, loanSummary.remainingInstallments - 1));
+  }, [loanSummary.isValid, loanSummary.remainingInstallments, firstInstallmentDate]);
+
   const setDeferredMonth = (monthsCount: number) => {
     const today = new Date();
     const targetDate = new Date(today.getFullYear(), today.getMonth() + 1 + monthsCount, 15);
@@ -138,9 +185,16 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
     setCreditLimit('');
     setCutoffDay('');
     setDueDay('');
+    setLoanMode('new');
+    setLoanCategory('consumer');
+    setLoanCalcMode('from_rate');
     setLoanOrigAmt('');
+    setLoanMonthlyRate('');
+    setLoanMonthlyInstInput('');
     setLoanTotalRepay('');
     setTotalInstallments(12);
+    setLoanPaidInstallments('');
+    setLoanUpfrontFee('');
     setMaturityDate('');
     setInterestRate('');
     setInterestType('simple');
@@ -165,6 +219,22 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
     setCreditLimit(acc.credit_limit || '');
     setCutoffDay(acc.cutoff_day || '');
     setDueDay(acc.due_day || '');
+    setLoanOrigAmt(acc.loan_original_amount ?? '');
+    setLoanTotalRepay(acc.loan_total_repayment ?? '');
+    setLoanMonthlyInstInput(acc.monthly_installment_amount ?? '');
+    setTotalInstallments(acc.total_installments ?? 12);
+    setFirstInstallmentDate(acc.first_installment_date || '');
+    setDepositedAccId(acc.deposited_account_id || '');
+    setLoanCategory(
+      acc.interest_type === 'mortgage'
+        ? 'mortgage'
+        : acc.interest_type === 'vehicle'
+          ? 'vehicle'
+          : 'consumer'
+    );
+    setLoanMonthlyRate(acc.interest_rate ?? '');
+    setLoanPaidInstallments('');
+    setLoanUpfrontFee('');
     setMaturityDate(acc.maturity_date || '');
     setInterestRate(acc.interest_rate || '');
     setInterestType(acc.interest_type || 'simple');
@@ -187,10 +257,53 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
       return;
     }
 
+    if (type === 'loan' && !editingAcc) {
+      if (!loanSummary.isValid) {
+        setErrorMsg('Lütfen geçerli anapara, vade ve faiz/taksit bilgisini girin.');
+        return;
+      }
+      if (loanMode === 'existing' && (Number(loanPaidInstallments) || 0) >= (Number(totalInstallments) || 1)) {
+        setErrorMsg('Ödenen taksit sayısı toplam vadeden küçük olmalıdır.');
+        return;
+      }
+    }
+
     setSaving(true);
     setErrorMsg(null);
 
     try {
+      const loanPayload =
+        type === 'loan'
+          ? editingAcc
+            ? {
+                balance: Number(balance) || 0,
+                credit_limit: editingAcc.credit_limit || Number(loanTotalRepay) || Number(balance) || 0,
+                loan_original_amount: Number(loanOrigAmt) || editingAcc.loan_original_amount || 0,
+                loan_total_repayment: Number(loanTotalRepay) || editingAcc.loan_total_repayment || 0,
+                monthly_installment_amount: Number(loanMonthlyInstInput) || editingAcc.monthly_installment_amount || 0,
+                total_installments: Number(totalInstallments) || editingAcc.total_installments || 1,
+                first_installment_date: firstInstallmentDate || editingAcc.first_installment_date,
+                interest_rate: loanMonthlyRate === '' ? null : Number(loanMonthlyRate),
+                interest_type: loanCategory,
+                loan_category: loanCategory
+              }
+            : {
+                balance: loanSummary.remainingDebt,
+                credit_limit: loanSummary.totalRepayment,
+                loan_mode: loanMode,
+                loan_category: loanCategory,
+                paid_installments: loanMode === 'existing' ? (Number(loanPaidInstallments) || 0) : 0,
+                loan_original_amount: loanSummary.principal,
+                loan_total_repayment: loanSummary.totalRepayment,
+                monthly_installment_amount: loanSummary.monthlyInstallment,
+                total_installments: loanSummary.totalInstallments,
+                first_installment_date: firstInstallmentDate,
+                deposited_account_id: loanMode === 'new' ? (depositedAccId || '') : '',
+                interest_rate: loanSummary.monthlyContractualRatePercent,
+                interest_type: loanCategory
+              }
+          : {};
+
       const res = await fetch('/api/budget/accounts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -198,21 +311,18 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
           id: editingAcc?.id,
           name: name.trim(),
           type,
-          balance: type === 'loan' ? (Number(loanTotalRepay) || 0) : (Number(balance) || 0),
-          credit_limit: type === 'credit_card' ? (Number(creditLimit) || 0) : type === 'loan' ? (Number(loanTotalRepay) || 0) : undefined,
+          balance: type === 'loan' ? loanPayload.balance : (Number(balance) || 0),
+          credit_limit: type === 'credit_card' ? (Number(creditLimit) || 0) : type === 'loan' ? loanPayload.credit_limit : undefined,
           cutoff_day: type === 'credit_card' ? (Number(cutoffDay) || undefined) : undefined,
           due_day: type === 'credit_card' ? (Number(dueDay) || undefined) : undefined,
-          loan_original_amount: type === 'loan' ? (Number(loanOrigAmt) || 0) : undefined,
-          loan_total_repayment: type === 'loan' ? (Number(loanTotalRepay) || 0) : undefined,
-          total_installments: type === 'loan' ? (Number(totalInstallments) || 1) : undefined,
-          first_installment_date: type === 'loan' ? firstInstallmentDate : undefined,
-          deposited_account_id: (type === 'loan' || type === 'time_deposit') ? depositedAccId : undefined,
+          deposited_account_id: type === 'time_deposit' ? depositedAccId : type === 'loan' ? loanPayload.deposited_account_id : undefined,
           maturity_date: type === 'time_deposit' ? maturityDate : undefined,
-          interest_rate: type === 'time_deposit' ? (Number(interestRate) || 0) : undefined,
-          interest_type: type === 'time_deposit' ? interestType : undefined,
+          interest_rate: type === 'time_deposit' ? (Number(interestRate) || 0) : type === 'loan' ? loanPayload.interest_rate : undefined,
+          interest_type: type === 'time_deposit' ? interestType : type === 'loan' ? loanPayload.interest_type : undefined,
           interest_rate_contractual: (type === 'credit_card' || type === 'kmh') ? (Number(interestRateContractual) || 0) : undefined,
           interest_rate_late: type === 'credit_card' ? (Number(interestRateLate) || 0) : undefined,
           overdraft_limit: type === 'kmh' ? (Number(overdraftLimit) || 0) : undefined,
+          ...loanPayload,
           currency,
           owner_user_id: ownerUserId === 'joint' ? 'joint' : (ownerUserId || undefined),
           is_family_shared: isFamilyShared ? 1 : 0
@@ -521,7 +631,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                       )}
                       {isLoan && (
                         <span style={{ fontSize: '10px', background: '#FEF3C7', color: '#92400E', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                          🏛️ Tüketici Kredisi
+                          🏛️ {acc.interest_type === 'mortgage' ? 'Konut Kredisi' : acc.interest_type === 'vehicle' ? 'Taşıt Kredisi' : 'İhtiyaç Kredisi'}
                         </span>
                       )}
                       {isTimeDeposit && (
@@ -619,7 +729,11 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
 
               {isLoan && (
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', background: 'var(--surface)', padding: '8px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                  Çekilen: {formatMoney(acc.loan_original_amount || 0)} • Taksit: <strong>{formatMoney(acc.monthly_installment_amount || 0)} / ay</strong> • İlk Taksit: <strong>{acc.first_installment_date || 'Belirtilmedi'}</strong>
+                  Çekilen: {formatMoney(acc.loan_original_amount || 0, acc.currency)} • Taksit: <strong>{formatMoney(acc.monthly_installment_amount || 0, acc.currency)} / ay</strong>
+                  {acc.interest_rate !== undefined && acc.interest_rate !== null && Number(acc.interest_rate) > 0 && (
+                    <> • Faiz: <strong>%{Number(acc.interest_rate).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}/ay</strong></>
+                  )}
+                  {' '}• Taksit Tarihi: <strong>{acc.first_installment_date || 'Belirtilmedi'}</strong>
                 </div>
               )}
 
@@ -809,13 +923,13 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
               </div>
             )}
 
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>HESAP / KREDİ ADI *</label>
                 <input
                   type="text"
                   required
-                  placeholder="Örn: Akbank İhtiyaç Kredisi veya Yapı Kredi Vadesiz"
+                  placeholder="Hesap veya kredi adı"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -867,7 +981,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                       <label style={{ fontSize: '11px', fontWeight: 700, color: '#1E40AF' }}>TAHSİS EDİLEN KMH LİMİTİ (₺)</label>
                       <input
                         type="number"
-                        placeholder="Örn: 20000"
+                        placeholder="0"
                         value={overdraftLimit}
                         onChange={e => setOverdraftLimit(e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid #BFDBFE', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -878,7 +992,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                       <input
                         type="number"
                         step="0.01"
-                        placeholder="Örn: 5.0"
+                        placeholder="0.0"
                         value={interestRateContractual}
                         onChange={e => setInterestRateContractual(e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid #BFDBFE', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -893,106 +1007,368 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
 
               {/* Krediye Özel Form Alanları */}
               {type === 'loan' && (
-                <div style={{ background: '#FFFBEB', border: '1px solid #FCD34D', padding: '14px', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#92400E' }}>
-                    🏛️ Kredi Borçlanma & Geri Ödeme Planı
+                <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--amber)', padding: '14px', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--amber)' }}>
+                      🏛️ Kredi Borçlanma & Otomatik Geri Ödeme Planı
+                    </div>
+                    <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                      {LOAN_CATEGORY_CONFIG[loanCategory].taxLabel}
+                    </span>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div>
-                      <label style={{ fontSize: '11px', fontWeight: 700, color: '#92400E' }}>ÇEKİLEN ANAPARA (Nakit) *</label>
-                      <input
-                        type="number"
-                        required
-                        placeholder="Örn: 100000"
-                        value={loanOrigAmt}
-                        onChange={e => setLoanOrigAmt(e.target.value === '' ? '' : Number(e.target.value))}
-                        style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid #FCD34D', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
-                      />
+                  {editingAcc ? (
+                    /* Mevcut Krediyi Güvenli Düzenleme Görünümü */
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>KALAN BORÇ BAKİYESİ *</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            required
+                            value={balance}
+                            onChange={e => setBalance(e.target.value === '' ? '' : Number(e.target.value))}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: '13px', fontWeight: 700, border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>KREDİ TÜRÜ</label>
+                          <select
+                            value={loanCategory}
+                            onChange={e => setLoanCategory(e.target.value as LoanCategory)}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          >
+                            <option value="consumer">İhtiyaç (%15 KKDF + %15 BSMV)</option>
+                            <option value="vehicle">Taşıt (%15 KKDF + %15 BSMV)</option>
+                            <option value="mortgage">Konut (Vergisiz)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>AYLIK AKDİ FAİZ (%)</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            placeholder="0.00"
+                            value={loanMonthlyRate}
+                            onChange={e => setLoanMonthlyRate(e.target.value === '' ? '' : Number(e.target.value))}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>SONRAKİ / İLK TAKSİT TARİHİ</label>
+                          <input
+                            type="date"
+                            value={firstInstallmentDate}
+                            onChange={e => setFirstInstallmentDate(e.target.value)}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          />
+                        </div>
+                      </div>
                     </div>
+                  ) : (
+                    /* Yeni veya Devam Eden Kredi Ekleme Akışı */
+                    <>
+                      {/* 1. Mod Seçici: Yeni Kredi / Devam Eden Kredi */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', background: 'var(--surface)', padding: '4px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+                        <button
+                          type="button"
+                          onClick={() => setLoanMode('new')}
+                          style={{
+                            padding: '8px 10px',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            borderRadius: '6px',
+                            border: 'none',
+                            cursor: 'pointer',
+                            background: loanMode === 'new' ? 'var(--amber)' : 'transparent',
+                            color: loanMode === 'new' ? '#fff' : 'var(--text-muted)'
+                          }}
+                        >
+                          🆕 Yeni Kredi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLoanMode('existing')}
+                          style={{
+                            padding: '8px 10px',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            borderRadius: '6px',
+                            border: 'none',
+                            cursor: 'pointer',
+                            background: loanMode === 'existing' ? 'var(--amber)' : 'transparent',
+                            color: loanMode === 'existing' ? '#fff' : 'var(--text-muted)'
+                          }}
+                        >
+                          🔄 Devam Eden Kredi
+                        </button>
+                      </div>
 
-                    <div>
-                      <label style={{ fontSize: '11px', fontWeight: 700, color: '#92400E' }}>GERİ ÖDENECEK TOPLAM (Faizli) *</label>
-                      <input
-                        type="number"
-                        required
-                        placeholder="Örn: 130000"
-                        value={loanTotalRepay}
-                        onChange={e => setLoanTotalRepay(e.target.value === '' ? '' : Number(e.target.value))}
-                        style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid #FCD34D', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
-                      />
-                    </div>
-                  </div>
+                      {loanMode === 'existing' && (
+                        <div style={{ background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.3)', color: 'var(--text-main)', padding: '8px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: 600 }}>
+                          ℹ️ <strong>Banka hesabına nakit girişi yapılmayacaktır.</strong> Yalnızca kalan taksitler borç bakiyesine ve gelecek ödeme planına eklenir.
+                        </div>
+                      )}
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div>
-                      <label style={{ fontSize: '11px', fontWeight: 700, color: '#92400E' }}>TAKSİT SAYISI (Ay) *</label>
-                      <input
-                        type="number"
-                        required
-                        placeholder="Örn: 24"
-                        value={totalInstallments}
-                        onChange={e => setTotalInstallments(e.target.value === '' ? '' : Number(e.target.value))}
-                        style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid #FCD34D', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
-                      />
-                    </div>
+                      {/* 2. Kredi Türü & Hesaplama Yöntemi */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>KREDİ TÜRÜ *</label>
+                          <select
+                            value={loanCategory}
+                            onChange={e => setLoanCategory(e.target.value as LoanCategory)}
+                            style={{ width: '100%', padding: '10px 10px', fontSize: '12px', fontWeight: 600, border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          >
+                            <option value="consumer">İhtiyaç (%15 KKDF + %15 BSMV)</option>
+                            <option value="vehicle">Taşıt (%15 KKDF + %15 BSMV)</option>
+                            <option value="mortgage">Konut (Vergisiz)</option>
+                          </select>
+                        </div>
 
-                    <div>
-                      <label style={{ fontSize: '11px', fontWeight: 700, color: '#92400E' }}>NAKTİN AKTARILACAĞI HESAP *</label>
-                      <select
-                        value={depositedAccId}
-                        onChange={e => setDepositedAccId(e.target.value)}
-                        style={{ width: '100%', padding: '10px 12px', fontSize: '12px', border: '1px solid var(--amber)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
-                      >
-                        {accounts.filter(a => a.type === 'bank' || a.type === 'cash').map(a => (
-                          <option key={a.id} value={a.id}>🏦 {a.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>HESAPLAMA YÖNTEMİ</label>
+                          <select
+                            value={loanCalcMode}
+                            onChange={e => setLoanCalcMode(e.target.value as LoanCalcMode)}
+                            style={{ width: '100%', padding: '10px 10px', fontSize: '12px', fontWeight: 600, border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          >
+                            <option value="from_rate">📊 Faiz Oranından Hesapla</option>
+                            <option value="from_installment">💳 Aylık Taksitten Hesapla</option>
+                            <option value="from_total">🧾 Toplam Geri Ödemeden</option>
+                          </select>
+                        </div>
+                      </div>
 
-                  <div>
-                    <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--amber)' }}>📅 İLK TAKSİT BAŞLANGIÇ TARİHİ *</label>
-                    <input
-                      type="date"
-                      required
-                      value={firstInstallmentDate}
-                      onChange={e => setFirstInstallmentDate(e.target.value)}
-                      style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--amber)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
-                    />
+                      {/* 3. Temel Tutar & Faiz/Taksit Girdileri */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                            {loanMode === 'existing' ? 'ÇEKİLEN ANAPARA *' : 'ÇEKİLEN ANAPARA (Nakit) *'}
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min={1}
+                            required
+                            placeholder="0"
+                            value={loanOrigAmt}
+                            onChange={e => setLoanOrigAmt(e.target.value === '' ? '' : Number(e.target.value))}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          />
+                        </div>
 
-                    {/* Hızlı Erteleme Butonları */}
-                    <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        onClick={() => setDeferredMonth(0)}
-                        style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
-                      >
-                        ⚡ Gelecek Ay
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeferredMonth(1)}
-                        style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
-                      >
-                        ⏳ 1 Ay Ertelemeli
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeferredMonth(2)}
-                        style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
-                      >
-                        ⏳ 2 Ay Ertelemeli
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeferredMonth(3)}
-                        style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
-                      >
-                        ⏳ 3 Ay Ertelemeli
-                      </button>
-                    </div>
-                  </div>
+                        {loanCalcMode === 'from_rate' && (
+                          <div>
+                            <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>AYLIK AKDİ FAİZ ORANI (%) *</label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min={0}
+                              required
+                              placeholder="0.00"
+                              value={loanMonthlyRate}
+                              onChange={e => setLoanMonthlyRate(e.target.value === '' ? '' : Number(e.target.value))}
+                              style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                            />
+                          </div>
+                        )}
+
+                        {loanCalcMode === 'from_installment' && (
+                          <div>
+                            <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>AYLIK TAKSİT TUTARI *</label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min={1}
+                              required
+                              placeholder="0"
+                              value={loanMonthlyInstInput}
+                              onChange={e => setLoanMonthlyInstInput(e.target.value === '' ? '' : Number(e.target.value))}
+                              style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                            />
+                          </div>
+                        )}
+
+                        {loanCalcMode === 'from_total' && (
+                          <div>
+                            <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>GERİ ÖDENECEK TOPLAM *</label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min={1}
+                              required
+                              placeholder="0"
+                              value={loanTotalRepay}
+                              onChange={e => setLoanTotalRepay(e.target.value === '' ? '' : Number(e.target.value))}
+                              style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 4. Vade, Ödenen Taksit (Devam Eden) & Opsiyonel Masraf/Sigorta */}
+                      <div style={{ display: 'grid', gridTemplateColumns: loanMode === 'existing' ? '1fr 1fr 1fr' : '1fr 1fr', gap: '10px' }}>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>TOPLAM VADE (Ay) *</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={360}
+                            required
+                            placeholder="0"
+                            value={totalInstallments}
+                            onChange={e => setTotalInstallments(e.target.value === '' ? '' : Number(e.target.value))}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          />
+                        </div>
+
+                        {loanMode === 'existing' && (
+                          <div>
+                            <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>ÖDENEN TAKSİT</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={Math.max(0, (Number(totalInstallments) || 1) - 1)}
+                              placeholder="0"
+                              value={loanPaidInstallments}
+                              onChange={e => setLoanPaidInstallments(e.target.value === '' ? '' : Number(e.target.value))}
+                              style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                            />
+                          </div>
+                        )}
+
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>MASRAF / SİGORTA (Opsiyonel)</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min={0}
+                            placeholder="0"
+                            value={loanUpfrontFee}
+                            onChange={e => setLoanUpfrontFee(e.target.value === '' ? '' : Number(e.target.value))}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* 5. Aktarım Hesabı (Yalnızca Yeni Kredide) & Taksit Tarihi */}
+                      <div style={{ display: 'grid', gridTemplateColumns: loanMode === 'new' ? '1fr 1fr' : '1fr', gap: '10px' }}>
+                        {loanMode === 'new' && (
+                          <div>
+                            <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>NAKTİN AKTARILACAĞI HESAP</label>
+                            <select
+                              value={depositedAccId}
+                              onChange={e => setDepositedAccId(e.target.value)}
+                              style={{ width: '100%', padding: '10px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                            >
+                              <option value="">🚫 Hesaba aktarım yapma</option>
+                              {accounts.filter(a => a.type === 'bank' || a.type === 'cash').map(a => (
+                                <option key={a.id} value={a.id}>🏦 {a.name}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--amber)' }}>
+                            📅 {loanMode === 'existing' ? 'SONRAKİ TAKSİT TARİHİ *' : 'İLK TAKSİT TARİHİ *'}
+                          </label>
+                          <input
+                            type="date"
+                            required
+                            value={firstInstallmentDate}
+                            onChange={e => setFirstInstallmentDate(e.target.value)}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--amber)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Hızlı Erteleme Butonları (Yalnızca Yeni Kredide) */}
+                      {loanMode === 'new' && (
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => setDeferredMonth(0)}
+                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
+                          >
+                            ⚡ Gelecek Ay
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeferredMonth(1)}
+                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
+                          >
+                            ⏳ 1 Ay Ertelemeli
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeferredMonth(2)}
+                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
+                          >
+                            ⏳ 2 Ay Ertelemeli
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeferredMonth(3)}
+                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
+                          >
+                            ⏳ 3 Ay Ertelemeli
+                          </button>
+                        </div>
+                      )}
+
+                      {/* 6. Canlı Hesaplama Özet Şeridi */}
+                      {loanSummary.isValid && (
+                        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', fontWeight: 800, color: 'var(--text-main)' }}>
+                            <span>📊 Canlı Kredi Özeti</span>
+                            <span style={{ color: 'var(--amber)' }}>
+                              Aylık %{loanSummary.monthlyContractualRatePercent.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} • EYMO %{loanSummary.effectiveAnnualCostRatePercent.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px', fontSize: '11px' }}>
+                            <div>
+                              <div style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: 700 }}>AYLIK TAKSİT</div>
+                              <div className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900, color: 'var(--text-main)' }}>
+                                {formatMoney(loanSummary.monthlyInstallment, currency)}
+                              </div>
+                            </div>
+                            <div>
+                              <div style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: 700 }}>
+                                {loanMode === 'existing' ? 'KALAN BORÇ (BAKİYE)' : 'GERİ ÖDENECEK TOPLAM'}
+                              </div>
+                              <div className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900, color: '#DC2626' }}>
+                                {formatMoney(loanSummary.remainingDebt, currency)}
+                              </div>
+                            </div>
+                            <div>
+                              <div style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: 700 }}>
+                                {loanSummary.upfrontFee > 0 ? 'TOPLAM MALİYET (FAİZ+VERGİ+MASRAF)' : 'TOPLAM FAİZ + VERGİ'}
+                              </div>
+                              <div className="tabular-nums" style={{ fontSize: '12px', fontWeight: 800, color: 'var(--amber)' }}>
+                                {formatMoney(loanSummary.totalCostWithFees, currency)}
+                              </div>
+                            </div>
+                            <div>
+                              <div style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: 700 }}>KALAN TAKSİT & BİTİŞ</div>
+                              <div className="tabular-nums" style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
+                                {loanSummary.remainingInstallments}/{loanSummary.totalInstallments} ay
+                                {estimatedLoanEndDate ? ` • ${estimatedLoanEndDate}` : ''}
+                              </div>
+                            </div>
+                          </div>
+                          {loanSummary.upfrontFee > 0 && loanMode === 'new' && (
+                            <div style={{ fontSize: '10px', color: 'var(--text-muted)', borderTop: '1px solid var(--border)', paddingTop: '6px' }}>
+                              Masraf/Sigorta düşüldüğünde net ele geçen tutar: <strong style={{ color: 'var(--text-main)' }}>{formatMoney(loanSummary.netDisbursedAmount, currency)}</strong>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
 
@@ -1008,7 +1384,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                       <input
                         type="number"
                         required
-                        placeholder="Örn: 50000"
+                        placeholder="0"
                         value={balance}
                         disabled={Boolean(editingAcc)}
                         onChange={e => setBalance(e.target.value === '' ? '' : Number(e.target.value))}
@@ -1022,7 +1398,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                         type="number"
                         step="0.01"
                         required
-                        placeholder="Örn: 45"
+                        placeholder="0"
                         value={interestRate}
                         onChange={e => setInterestRate(e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
@@ -1101,7 +1477,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                     <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>KART LİMİTİ (₺)</label>
                     <input
                       type="number"
-                      placeholder="Örn: 50000"
+                      placeholder="0"
                       value={creditLimit}
                       onChange={e => setCreditLimit(e.target.value === '' ? '' : Number(e.target.value))}
                       style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -1114,7 +1490,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                       <input
                         type="number"
                         min={1} max={31}
-                        placeholder="Örn: 5"
+                        placeholder="Gün"
                         value={cutoffDay}
                         onChange={e => setCutoffDay(e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -1126,7 +1502,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                       <input
                         type="number"
                         min={1} max={31}
-                        placeholder="Örn: 15"
+                        placeholder="Gün"
                         value={dueDay}
                         onChange={e => setDueDay(e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -1191,17 +1567,14 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                   </select>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '4px' }}>
-                  <input
-                    type="checkbox"
-                    id="accIsFamilyShared"
-                    checked={isFamilyShared}
-                    onChange={e => setIsFamilyShared(e.target.checked)}
-                    style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--emerald)' }}
+                <div style={{ paddingTop: '4px' }}>
+                  <ScopeToggle
+                    isShared={isFamilyShared}
+                    onChange={setIsFamilyShared}
+                    sharedDescription="Aile bütçesinde paylaşılır"
+                    personalDescription="Yalnızca size özel hesap"
+                    compact
                   />
-                  <label htmlFor="accIsFamilyShared" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)', cursor: 'pointer' }}>
-                    👥 Aile Bütçesinde Paylaş (Diğer aile üyeleri bu hesabı görebilir)
-                  </label>
                 </div>
               </div>
 

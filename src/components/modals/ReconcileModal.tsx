@@ -141,7 +141,7 @@ export default function ReconcileModal({ isOpen, account, onClose, onSuccess }: 
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {/* Gerçek Bakiye Girişi */}
           <div>
             <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
@@ -275,7 +275,7 @@ export default function ReconcileModal({ isOpen, account, onClose, onSuccess }: 
             </label>
             <input
               type="text"
-              placeholder="Örn: Garanti mobil hesap özetiyle mutabakat yapıldı"
+              placeholder="Mutabakat açıklaması"
               value={notes}
               onChange={e => setNotes(e.target.value)}
               style={{

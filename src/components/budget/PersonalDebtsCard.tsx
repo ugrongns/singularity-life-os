@@ -333,15 +333,15 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
               ))}
             </div>
 
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{txType === 'debt' ? 'Borç Aldığım Kişi *' : 'Borç Verdiğim Kişi *'}</label>
-                <input type="text" required placeholder="Örn: Ahmet Yılmaz" value={personName} onChange={e => setPersonName(e.target.value)} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }} />
+                <input type="text" required placeholder="Ad Soyad" value={personName} onChange={e => setPersonName(e.target.value)} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }} />
               </div>
 
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Açıklama / Neden (İsteğe Bağlı)</label>
-                <input type="text" placeholder="Örn: Kira yardımı, düğün alışverişi..." value={description} onChange={e => setDescription(e.target.value)} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }} />
+                <input type="text" placeholder="Açıklama" value={description} onChange={e => setDescription(e.target.value)} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }} />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
@@ -375,7 +375,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Faiz Oranı (%)</label>
-                  <input type="number" step="0.01" placeholder="Örn: 2.5 (opsiyonel)" value={interestRate} onChange={e => setInterestRate(e.target.value === '' ? '' : Number(e.target.value))} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }} />
+                  <input type="number" step="0.01" placeholder="0.0" value={interestRate} onChange={e => setInterestRate(e.target.value === '' ? '' : Number(e.target.value))} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }} />
                 </div>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Faiz Dönemi</label>
@@ -432,7 +432,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
 
             {error && <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>{error}</div>}
 
-            <form onSubmit={handlePay} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handlePay} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Ödenen / Tahsil Edilen Tutar (₺) *</label>
                 <input type="number" step="0.01" min="0.01" required placeholder="0.00" value={payAmount} onChange={e => setPayAmount(e.target.value === '' ? '' : Number(e.target.value))} style={{ width: '100%', padding: '12px', fontSize: '18px', fontWeight: 800, border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }} />

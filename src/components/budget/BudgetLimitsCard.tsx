@@ -509,13 +509,13 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
               </select>
             </div>
 
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>KATEGORİ ADI *</label>
                 <input
                   type="text"
                   required
-                  placeholder="Örn: Market & Gıda veya Restoran"
+                  placeholder="Kategori adı"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -527,7 +527,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
                 <input
                   type="number"
                   required
-                  placeholder="Örn: 15000"
+                  placeholder="0"
                   value={limit}
                   onChange={e => setLimit(e.target.value === '' ? '' : Number(e.target.value))}
                   style={{ width: '100%', padding: '10px 12px', fontSize: '14px', fontWeight: 700, border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}

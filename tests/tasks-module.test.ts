@@ -605,7 +605,7 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       // 5. vehicles
       // 6. homeMaintenanceRecords
       // 7. digitalVaultItems
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = toTurkeyDay(new Date().toISOString());
       mockSelect
         .mockReturnValueOnce(createSelectChain([{ id: 'mem-1', name: 'Hande', avatar: '👩' }])) // members
         .mockReturnValueOnce(createSelectChain([ // tasks

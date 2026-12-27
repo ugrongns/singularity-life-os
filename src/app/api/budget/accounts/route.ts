@@ -14,7 +14,8 @@ export async function POST(req: Request) {
     const body = await req.json();
     const {
       id, name, type, balance, credit_limit, cutoff_day, due_day, currency,
-      loan_original_amount, loan_total_repayment, total_installments,
+      loan_original_amount, loan_total_repayment, monthly_installment_amount, total_installments,
+      paid_installments, loan_mode, loan_category,
       first_installment_date, deposited_account_id,
       maturity_date, interest_rate, interest_type,
       interest_rate_contractual, interest_rate_late, min_payment_percent, overdraft_limit,
@@ -85,24 +86,66 @@ export async function POST(req: Request) {
         targetIsShared = (is_family_shared === true || is_family_shared === 1 || targetUserId === null) ? 1 : 0;
       }
 
-      // Güncelle
+      // Güncelle (mevcut kredi alanlarını kaybetmeden)
+      const isLoanUpdate = type === 'loan' || existingAcc.type === 'loan';
+      const resolvedInterestType =
+        typeof loan_category === 'string' && ['consumer', 'vehicle', 'mortgage'].includes(loan_category)
+          ? loan_category
+          : interest_type !== undefined
+            ? interest_type || null
+            : existingAcc.interest_type;
+      const resolvedInterestRate =
+        interest_rate !== undefined && interest_rate !== null && interest_rate !== '' && Number.isFinite(Number(interest_rate))
+          ? Number(interest_rate)
+          : isLoanUpdate
+            ? existingAcc.interest_rate
+            : null;
+      const resolvedBalance =
+        balance !== undefined && balance !== null && balance !== '' && Number.isFinite(Number(balance))
+          ? Number(balance)
+          : isLoanUpdate
+            ? existingAcc.balance
+            : 0;
+
       await db.update(walletsAccounts)
         .set({
           name: name.trim(),
-          type,
-          balance: Number(balance) || 0,
-          credit_limit: credit_limit ? Number(credit_limit) : null,
-          cutoff_day: cutoff_day ? Number(cutoff_day) : null,
-          due_day: due_day ? Number(due_day) : null,
-          currency: currency || 'TRY',
+          type: existingAcc.type || type,
+          balance: resolvedBalance,
+          credit_limit: credit_limit !== undefined && credit_limit !== null ? Number(credit_limit) : existingAcc.credit_limit,
+          cutoff_day: cutoff_day ? Number(cutoff_day) : (isLoanUpdate ? existingAcc.cutoff_day : null),
+          due_day: due_day ? Number(due_day) : (isLoanUpdate ? existingAcc.due_day : null),
+          currency: currency || existingAcc.currency || 'TRY',
           updated_at: nowISO,
-          maturity_date: maturity_date || null,
-          interest_rate: interest_rate ? Number(interest_rate) : null,
-          interest_type: interest_type || null,
-          interest_rate_contractual: interest_rate_contractual ? Number(interest_rate_contractual) : 0,
-          interest_rate_late: interest_rate_late ? Number(interest_rate_late) : 0,
-          min_payment_percent: min_payment_percent ? Number(min_payment_percent) : 20,
-          overdraft_limit: overdraft_limit ? Number(overdraft_limit) : 0,
+          maturity_date: maturity_date !== undefined ? (maturity_date || null) : existingAcc.maturity_date,
+          interest_rate: resolvedInterestRate,
+          interest_type: resolvedInterestType,
+          ...(isLoanUpdate ? {
+            loan_original_amount:
+              loan_original_amount !== undefined && Number(loan_original_amount) > 0
+                ? Number(loan_original_amount)
+                : existingAcc.loan_original_amount,
+            loan_total_repayment:
+              loan_total_repayment !== undefined && Number(loan_total_repayment) > 0
+                ? Number(loan_total_repayment)
+                : existingAcc.loan_total_repayment,
+            monthly_installment_amount:
+              monthly_installment_amount !== undefined && Number(monthly_installment_amount) > 0
+                ? Number(monthly_installment_amount)
+                : existingAcc.monthly_installment_amount,
+            total_installments:
+              total_installments !== undefined && Number(total_installments) > 0
+                ? Math.round(Number(total_installments))
+                : existingAcc.total_installments,
+            first_installment_date:
+              first_installment_date !== undefined && first_installment_date
+                ? first_installment_date
+                : existingAcc.first_installment_date
+          } : {}),
+          interest_rate_contractual: interest_rate_contractual ? Number(interest_rate_contractual) : (existingAcc.interest_rate_contractual ?? 0),
+          interest_rate_late: interest_rate_late ? Number(interest_rate_late) : (existingAcc.interest_rate_late ?? 0),
+          min_payment_percent: min_payment_percent ? Number(min_payment_percent) : (existingAcc.min_payment_percent ?? 20),
+          overdraft_limit: overdraft_limit ? Number(overdraft_limit) : (existingAcc.overdraft_limit ?? 0),
           user_id: targetUserId,
           is_family_shared: targetIsShared
         })
@@ -110,16 +153,53 @@ export async function POST(req: Request) {
 
       return NextResponse.json({ success: true, message: 'Hesap başarıyla güncellendi.' });
     } else {
-      // Yeni Kredi Hesabı Ekleme Mantığı
+      // Yeni veya Devam Eden Kredi Hesabı Ekleme Mantığı
       if (type === 'loan') {
+        const isExistingLoan = loan_mode === 'existing';
         const origAmt = Number(loan_original_amount) || 0;
+        const countInst = Math.max(1, Math.min(360, parseInt(String(total_installments || 1), 10) || 1));
+        const rawPaid = isExistingLoan ? Math.max(0, parseInt(String(paid_installments || 0), 10) || 0) : 0;
+
+        if (isExistingLoan && rawPaid >= countInst) {
+          return NextResponse.json(
+            { success: false, error: 'Ödenen taksit sayısı toplam vadeden küçük olmalıdır.' },
+            { status: 400 }
+          );
+        }
+
+        const remainingInst = countInst - rawPaid;
         const totalRepay = Number(loan_total_repayment) || origAmt;
-        const countInst = Math.max(1, parseInt(String(total_installments || 1), 10) || 1);
-        const monthlyInst = Math.round((totalRepay / countInst) * 100) / 100;
-        const baseMonthly = Math.floor((totalRepay / countInst) * 100) / 100;
-        const remainder = Math.round((totalRepay - (baseMonthly * countInst)) * 100) / 100;
+        const explicitMonthly = Number(monthly_installment_amount);
+        const monthlyInst =
+          Number.isFinite(explicitMonthly) && explicitMonthly > 0
+            ? Math.round(explicitMonthly * 100) / 100
+            : Math.round((totalRepay / countInst) * 100) / 100;
+
+        const remainingDebt = isExistingLoan
+          ? (balance !== undefined && Number(balance) > 0
+              ? Math.round(Number(balance) * 100) / 100
+              : Math.round(monthlyInst * remainingInst * 100) / 100)
+          : totalRepay;
+
+        const baseMonthly = Math.floor((remainingDebt / remainingInst) * 100) / 100;
+        const remainder = Math.round((remainingDebt - (baseMonthly * remainingInst)) * 100) / 100;
         const firstDate = first_installment_date || addMonthsSafe(todayTr, 1, 15);
         const dueDayNum = parseInt(firstDate.split('-')[2] || '15', 10);
+
+        const resolvedLoanCategory =
+          typeof loan_category === 'string' && ['consumer', 'vehicle', 'mortgage'].includes(loan_category)
+            ? loan_category
+            : typeof interest_type === 'string' && ['consumer', 'vehicle', 'mortgage'].includes(interest_type)
+              ? interest_type
+              : 'consumer';
+        const resolvedInterestRate =
+          interest_rate !== undefined && interest_rate !== null && interest_rate !== '' && Number.isFinite(Number(interest_rate))
+            ? Number(interest_rate)
+            : null;
+
+        const effectiveDepositAccId = isExistingLoan
+          ? null
+          : (typeof deposited_account_id === 'string' && deposited_account_id.trim() ? deposited_account_id.trim() : null);
 
         const newLoanId = `loan-${crypto.randomUUID()}`;
 
@@ -130,10 +210,10 @@ export async function POST(req: Request) {
           ? (is_family_shared === true || is_family_shared === 1 || targetUserId === null ? 1 : 0)
           : 1;
 
-        // BOLA: Aktarım yapılacak vadesiz hesabın varlığını, aktifliğini, türünü, para birimini ve aile/özel yetkisini doğrula
+        // BOLA: Yalnızca yeni kredide ve aktarım hesabı seçildiyse vadesiz hesabı doğrula
         let bankAcc: any = null;
-        if (deposited_account_id && origAmt > 0) {
-          bankAcc = (await db.select().from(walletsAccounts).where(eq(walletsAccounts.id, deposited_account_id)))[0];
+        if (effectiveDepositAccId && origAmt > 0) {
+          bankAcc = (await db.select().from(walletsAccounts).where(eq(walletsAccounts.id, effectiveDepositAccId)))[0];
           if (!bankAcc) {
             return NextResponse.json({ success: false, error: 'Kredi anaparasının aktarılacağı hesap bulunamadı.' }, { status: 404 });
           }
@@ -164,7 +244,7 @@ export async function POST(req: Request) {
             id: newLoanId,
             name: name.trim(),
             type: 'loan',
-            balance: totalRepay, // Borç yükü
+            balance: remainingDebt, // Yalnızca kalan borç yükü
             credit_limit: totalRepay,
             due_day: dueDayNum,
             loan_original_amount: origAmt,
@@ -172,7 +252,9 @@ export async function POST(req: Request) {
             monthly_installment_amount: monthlyInst,
             total_installments: countInst,
             first_installment_date: firstDate,
-            deposited_account_id: deposited_account_id || null,
+            deposited_account_id: effectiveDepositAccId,
+            interest_rate: resolvedInterestRate,
+            interest_type: resolvedLoanCategory,
             currency: currency || 'TRY',
             is_active: 1,
             is_family_shared: targetIsShared,
@@ -182,18 +264,18 @@ export async function POST(req: Request) {
             updated_at: nowISO
           });
 
-          // 1. Nakit Paranın Seçilen Vadesiz Banka Hesabına Yatırılması
-          if (deposited_account_id && origAmt > 0) {
-            const [lockedBankAcc] = await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, deposited_account_id)).for('update');
+          // 1. Yalnızca yeni kredide ve aktarım seçiliyse nakit anaparayı vadesiz hesaba yatır
+          if (effectiveDepositAccId && origAmt > 0) {
+            const [lockedBankAcc] = await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, effectiveDepositAccId)).for('update');
             if (lockedBankAcc) {
               await tx.update(walletsAccounts)
                 .set({ balance: (Number(lockedBankAcc.balance) || 0) + origAmt, updated_at: nowISO })
-                .where(eq(walletsAccounts.id, deposited_account_id));
+                .where(eq(walletsAccounts.id, effectiveDepositAccId));
 
               // Nakit Giriş İşlemi
               await tx.insert(transactions).values({
                 id: `tx-loan-dep-${crypto.randomUUID()}`,
-                wallet_id: deposited_account_id,
+                wallet_id: effectiveDepositAccId,
                 merchant: `🏛️ Kredi Çekim Anaparası (${name.trim()})`,
                 amount: origAmt,
                 currency: currency || 'TRY',
@@ -214,22 +296,23 @@ export async function POST(req: Request) {
             }
           }
 
-          // 2. Gelecek Taksit Planlarının transactions Tablosuna İşlenmesi (kuruş artığı ilk taksitte)
+          // 2. Yalnızca kalan taksit planlarının transactions Tablosuna İşlenmesi (kuruş artığı ilk kalan taksitte)
           const instBaseDate = parseLocalYYYYMMDD(firstDate) || addMonthsDate(todayTr, 1, 15);
-          for (let i = 0; i < countInst; i++) {
+          for (let i = 0; i < remainingInst; i++) {
+            const instNumber = rawPaid + i + 1;
             const instDateStr = addMonthsSafe(instBaseDate, i);
             const instAmount = i === 0 ? Math.round((baseMonthly + remainder) * 100) / 100 : baseMonthly;
 
             await tx.insert(transactions).values({
-              id: `tx-${newLoanId}-${i + 1}`,
+              id: `tx-${newLoanId}-${instNumber}`,
               wallet_id: newLoanId,
-              merchant: `🏦 ${name.trim()} (${i + 1}/${countInst}. Taksit)`,
+              merchant: `🏦 ${name.trim()} (${instNumber}/${countInst}. Taksit)`,
               amount: instAmount,
               currency: currency || 'TRY',
               transaction_date: instDateStr,
               notes: `${name.trim()} kredi geri ödeme taksiti`,
               is_installment: 1,
-              installment_number: i + 1,
+              installment_number: instNumber,
               total_installments: countInst,
               parent_transaction_id: newLoanId,
               is_verified: 1,
@@ -244,9 +327,16 @@ export async function POST(req: Request) {
           }
         });
 
+        const currencyCode = currency || 'TRY';
+        const successMsg = isExistingLoan
+          ? `Devam eden kredi kaydedildi! Banka hesabına nakit girişi yapılmadı; kalan ${remainingInst}/${countInst} taksit (${remainingDebt.toLocaleString('tr-TR')} ${currencyCode}) planlandı.`
+          : effectiveDepositAccId && origAmt > 0
+            ? `Kredi başarıyla eklendi! ${origAmt.toLocaleString('tr-TR')} ${currencyCode} nakit hesabınıza aktarıldı, ${countInst} taksit planlandı.`
+            : `Kredi başarıyla eklendi! ${countInst} taksit planlandı (hesaba aktarım yapılmadı).`;
+
         return NextResponse.json({
           success: true,
-          message: `Kredi başarıyla eklendi! ${origAmt.toLocaleString('tr-TR')} ₺ nakit hesabınıza aktarıldı, ${countInst} taksit planlandı.`
+          message: successMsg
         });
       }
 

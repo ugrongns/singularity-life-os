@@ -979,7 +979,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
               </button>
             </div>
 
-            <form onSubmit={handleSaveObjective} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSaveObjective} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label htmlFor="okr-obj-title" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Hedef Başlığı
@@ -989,7 +989,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                   type="text"
                   value={objTitle}
                   onChange={(e) => setObjTitle(e.target.value)}
-                  placeholder="Örn: Sağlıklı yaşam ve enerji seviyesini zirveye taşımak"
+                  placeholder="Hedef başlığı"
                   className="input"
                   style={{ width: '100%' }}
                   required
@@ -1005,7 +1005,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                   rows={2}
                   value={objDesc}
                   onChange={(e) => setObjDesc(e.target.value)}
-                  placeholder="Örn: Bu çeyrekte odaklanılacak ana tema ve başarı kriteri..."
+                  placeholder="Açıklama"
                   className="input"
                   style={{ width: '100%', resize: 'vertical' }}
                 />
@@ -1256,7 +1256,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
               </div>
             </div>
 
-            <form onSubmit={handleSaveKr} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSaveKr} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label htmlFor="okr-kr-title" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   KR Başlığı
@@ -1266,7 +1266,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                   type="text"
                   value={krTitle}
                   onChange={(e) => setKrTitle(e.target.value)}
-                  placeholder="Örn: Haftada 4 gün 45 dk koşu/antrenman yap"
+                  placeholder="Anahtar sonuç"
                   className="input"
                   style={{ width: '100%' }}
                   required
@@ -1438,7 +1438,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
               </div>
             </div>
 
-            <form onSubmit={handleSaveCheckIn} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSaveCheckIn} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label htmlFor="okr-ci-value" style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Yeni Değer ({ciModalKr.unit})

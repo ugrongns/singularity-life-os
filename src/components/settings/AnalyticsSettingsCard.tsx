@@ -78,7 +78,7 @@ export default function AnalyticsSettingsCard() {
       {loading ? (
         <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Mevcut referans değeri kontrol ediliyor...</div>
       ) : (
-        <form
+        <form autoComplete="off"
           onSubmit={(e) => {
             e.preventDefault();
             saveRate(tuikRate);
@@ -98,7 +98,7 @@ export default function AnalyticsSettingsCard() {
               step="0.1"
               min="0"
               max="500"
-              placeholder="Örn: 48.6 (boş bırakılırsa —)"
+              placeholder="0.0"
               value={tuikRate}
               onChange={(e) => setTuikRate(e.target.value)}
               disabled={saving}

@@ -311,6 +311,176 @@ export function calculateLoanAmortization(params: {
   };
 }
 
+export type LoanCategory = 'consumer' | 'vehicle' | 'mortgage';
+export type LoanCalcMode = 'from_rate' | 'from_installment' | 'from_total';
+
+export const LOAN_CATEGORY_CONFIG: Record<
+  LoanCategory,
+  { label: string; taxLabel: string; taxMultiplier: number }
+> = {
+  consumer: {
+    label: 'İhtiyaç Kredisi',
+    taxLabel: '%15 KKDF + %15 BSMV',
+    taxMultiplier: TR_LOAN_TAX_MULTIPLIER
+  },
+  vehicle: {
+    label: 'Taşıt Kredisi',
+    taxLabel: '%15 KKDF + %15 BSMV',
+    taxMultiplier: TR_LOAN_TAX_MULTIPLIER
+  },
+  mortgage: {
+    label: 'Konut Kredisi',
+    taxLabel: 'KKDF & BSMV Muaf',
+    taxMultiplier: 1.0
+  }
+};
+
+export function getLoanTaxMultiplier(category?: string | null): number {
+  if (category === 'mortgage') return 1.0;
+  return TR_LOAN_TAX_MULTIPLIER;
+}
+
+export interface LoanFormSummaryResult {
+  isValid: boolean;
+  principal: number;
+  loanCategory: LoanCategory;
+  taxMultiplier: number;
+  totalInstallments: number;
+  paidInstallments: number;
+  remainingInstallments: number;
+  monthlyInstallment: number;
+  totalRepayment: number;
+  remainingDebt: number;
+  remainingPrincipal: number;
+  totalInterestAndTax: number;
+  upfrontFee: number;
+  totalCostWithFees: number;
+  netDisbursedAmount: number;
+  monthlyContractualRatePercent: number;
+  effectiveAnnualCostRatePercent: number;
+}
+
+/**
+ * Yeni veya devam eden kredi formu için iki yönlü (faizden / taksitten / toplamdan)
+ * canlı geri ödeme, kalan borç, EYMO ve masraf özeti hesaplar.
+ */
+export function computeLoanFormSummary(params: {
+  principal: number;
+  totalInstallments: number;
+  paidInstallments?: number;
+  loanCategory?: LoanCategory;
+  calcMode: LoanCalcMode;
+  monthlyRatePercent?: number;
+  monthlyInstallmentInput?: number;
+  totalRepaymentInput?: number;
+  upfrontFee?: number;
+}): LoanFormSummaryResult {
+  const loanCategory: LoanCategory = params.loanCategory ?? 'consumer';
+  const taxMultiplier = getLoanTaxMultiplier(loanCategory);
+  const principal = Math.max(0, Number(params.principal) || 0);
+  const totalInstallments = Math.max(1, Math.min(360, Math.round(Number(params.totalInstallments) || 0)));
+  const rawPaid = Math.max(0, Math.round(Number(params.paidInstallments) || 0));
+  const paidInstallments = Math.min(rawPaid, Math.max(0, totalInstallments - 1));
+  const remainingInstallments = Math.max(1, totalInstallments - paidInstallments);
+  const upfrontFee = Math.max(0, Number(params.upfrontFee) || 0);
+
+  const empty: LoanFormSummaryResult = {
+    isValid: false,
+    principal: Math.round(principal * 100) / 100,
+    loanCategory,
+    taxMultiplier,
+    totalInstallments,
+    paidInstallments,
+    remainingInstallments,
+    monthlyInstallment: 0,
+    totalRepayment: 0,
+    remainingDebt: 0,
+    remainingPrincipal: 0,
+    totalInterestAndTax: 0,
+    upfrontFee: Math.round(upfrontFee * 100) / 100,
+    totalCostWithFees: Math.round(upfrontFee * 100) / 100,
+    netDisbursedAmount: Math.round(Math.max(0, principal - upfrontFee) * 100) / 100,
+    monthlyContractualRatePercent: 0,
+    effectiveAnnualCostRatePercent: 0
+  };
+
+  if (principal <= 0 || !Number.isFinite(Number(params.totalInstallments)) || Number(params.totalInstallments) < 1) {
+    return empty;
+  }
+
+  let amort: LoanAmortizationResult;
+  if (params.calcMode === 'from_rate') {
+    if (params.monthlyRatePercent === undefined || !Number.isFinite(params.monthlyRatePercent) || params.monthlyRatePercent < 0) {
+      return empty;
+    }
+    amort = calculateLoanAmortization({
+      principal,
+      totalInstallments,
+      monthlyContractualRatePercent: params.monthlyRatePercent,
+      taxMultiplier,
+      earlyPayoffAfterMonth: paidInstallments
+    });
+  } else if (params.calcMode === 'from_installment') {
+    const inst = Number(params.monthlyInstallmentInput);
+    if (!Number.isFinite(inst) || inst <= 0) return empty;
+    amort = calculateLoanAmortization({
+      principal,
+      totalInstallments,
+      knownMonthlyInstallment: inst,
+      taxMultiplier,
+      earlyPayoffAfterMonth: paidInstallments
+    });
+  } else {
+    const tot = Number(params.totalRepaymentInput);
+    if (!Number.isFinite(tot) || tot <= 0) return empty;
+    amort = calculateLoanAmortization({
+      principal,
+      totalInstallments,
+      knownMonthlyInstallment: tot / totalInstallments,
+      taxMultiplier,
+      earlyPayoffAfterMonth: paidInstallments
+    });
+  }
+
+  const totalRepayment =
+    params.calcMode === 'from_total' && Number(params.totalRepaymentInput) >= principal
+      ? Math.round(Number(params.totalRepaymentInput) * 100) / 100
+      : amort.totalRepayment;
+
+  const monthlyInstallment =
+    params.calcMode === 'from_installment' && Number(params.monthlyInstallmentInput) * totalInstallments >= principal
+      ? Math.round(Number(params.monthlyInstallmentInput) * 100) / 100
+      : params.calcMode === 'from_total' && Number(params.totalRepaymentInput) >= principal
+        ? Math.round((totalRepayment / totalInstallments) * 100) / 100
+        : amort.monthlyInstallment;
+
+  const totalInterestAndTax = Math.round(Math.max(0, totalRepayment - principal) * 100) / 100;
+  const remainingDebt =
+    paidInstallments === 0
+      ? totalRepayment
+      : Math.round(monthlyInstallment * remainingInstallments * 100) / 100;
+
+  return {
+    isValid: true,
+    principal: Math.round(principal * 100) / 100,
+    loanCategory,
+    taxMultiplier,
+    totalInstallments,
+    paidInstallments,
+    remainingInstallments,
+    monthlyInstallment,
+    totalRepayment,
+    remainingDebt,
+    remainingPrincipal: amort.remainingPrincipalToPay,
+    totalInterestAndTax,
+    upfrontFee: Math.round(upfrontFee * 100) / 100,
+    totalCostWithFees: Math.round((totalInterestAndTax + upfrontFee) * 100) / 100,
+    netDisbursedAmount: Math.round(Math.max(0, principal - upfrontFee) * 100) / 100,
+    monthlyContractualRatePercent: amort.estimatedMonthlyContractualRatePercent,
+    effectiveAnnualCostRatePercent: amort.effectiveAnnualCostRatePercent
+  };
+}
+
 export interface SafeDailyLimitResult {
   freeCash: number;
   remainingDaysInMonth: number;

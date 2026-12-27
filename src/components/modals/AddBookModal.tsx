@@ -523,7 +523,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
           )}
 
           {/* Form Body */}
-          <form onSubmit={handleSubmit} style={{ padding: '20px 24px 24px 24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <form autoComplete="off" onSubmit={handleSubmit} style={{ padding: '20px 24px 24px 24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {isAnalyzing && (
               <div style={{
                 background: 'var(--indigo-bg)', border: '1px solid var(--indigo)',
@@ -724,7 +724,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                   <input
                     ref={titleInputRef}
                     type="text"
-                    placeholder="Örn: Atomik Alışkanlıklar"
+                    placeholder="Kitap adı"
                     value={title}
                     onChange={e => setTitle(e.target.value)}
                     style={{
@@ -739,7 +739,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>Yazar *</label>
                   <input
                     type="text"
-                    placeholder="Örn: James Clear"
+                    placeholder="Yazar adı"
                     value={author}
                     onChange={e => setAuthor(e.target.value)}
                     style={{
@@ -754,7 +754,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>Yayınevi</label>
                   <input
                     type="text"
-                    placeholder="Örn: Pegasus Yayınları"
+                    placeholder="Yayınevi"
                     value={publisher}
                     onChange={e => setPublisher(e.target.value)}
                     style={{
@@ -768,7 +768,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>ISBN Numarası</label>
                   <input
                     type="text"
-                    placeholder="Örn: 9786052999844"
+                    placeholder="ISBN numarası"
                     value={isbn}
                     onChange={e => setIsbn(e.target.value)}
                     style={{
@@ -941,7 +941,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>Raf / Konum</label>
                   <input
                     type="text"
-                    placeholder="Örn: Salon Kitaplığı A-3"
+                    placeholder="Konum / raf bilgisi"
                     value={shelfLocation}
                     onChange={e => setShelfLocation(e.target.value)}
                     style={{
@@ -1051,7 +1051,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>Emanet Edilen Kişi</label>
                     <input
                       type="text"
-                      placeholder="Örn: Ahmet Yılmaz"
+                      placeholder="Ad Soyad"
                       value={lentToName}
                       onChange={e => setLentToName(e.target.value)}
                       style={{
@@ -1131,6 +1131,15 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
           isOpen={isBarcodeScannerOpen}
           onClose={() => setIsBarcodeScannerOpen(false)}
           onDetected={handleBarcodeDetected}
+          onSearchByTitle={(q) => {
+            setIsBarcodeScannerOpen(false);
+            setTitle(q);
+            void handleTitleSearch(q);
+          }}
+          onCaptureCoverAI={() => {
+            setIsBarcodeScannerOpen(false);
+            setTimeout(() => fileInputRef.current?.click(), 50);
+          }}
         />
       )}
 

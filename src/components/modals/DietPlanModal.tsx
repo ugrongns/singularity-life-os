@@ -865,7 +865,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                 <textarea
                   value={rawDietText}
                   onChange={e => setRawDietText(e.target.value)}
-                  placeholder="Örn: 'Kahvaltı Alternatif 1: 2 adet haşlanmış yumurta, 5 adet zeytin, 1 dilim tam buğday ekmeği, 30g lor peyniri, bol roka ve maydanoz'"
+                  placeholder="Öğün içeriğini yazın"
                   rows={8}
                   style={{
                     width: '100%',
@@ -914,7 +914,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
               </div>
 
               {/* SAĞ SÜTUN: AI CANLI ÖNİZLEME VE DÜZENLEME FORMU */}
-              <form
+              <form autoComplete="off"
                 onSubmit={handleSaveForm}
                 style={{
                   backgroundColor: 'var(--surface)',
@@ -945,7 +945,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                     required
                     value={formTitle}
                     onChange={e => setFormTitle(e.target.value)}
-                    placeholder="Örn: Haşlanmış Yumurtalı Fit Kahvaltı"
+                    placeholder="Alternatif başlığı"
                     style={{
                       width: '100%',
                       boxSizing: 'border-box',
@@ -1063,7 +1063,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                     rows={2}
                     value={formDescription}
                     onChange={e => setFormDescription(e.target.value)}
-                    placeholder="Örn: Yüksek proteinli, tokluk süresi uzun kahvaltı alternatifi"
+                    placeholder="Kısa açıklama"
                     style={{ width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--surface-subtle)', color: 'var(--text-main)', fontSize: '12px', lineHeight: 1.45, resize: 'vertical' }}
                   />
                 </div>

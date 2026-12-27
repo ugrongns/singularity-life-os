@@ -206,7 +206,7 @@ export default function AddSupplementModal({ isOpen, item, memberId = null, onCl
           <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--text-muted)' }}>✕</button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>TAKVİYE / İLAÇ ADI *</label>
             <input
@@ -282,7 +282,7 @@ export default function AddSupplementModal({ isOpen, item, memberId = null, onCl
                   inputMode="numeric"
                   min="2"
                   max="365"
-                  placeholder="Ör. 2"
+                  placeholder="0"
                   value={intervalDays}
                   onChange={e => setIntervalDays(e.target.value)}
                   required
@@ -316,7 +316,7 @@ export default function AddSupplementModal({ isOpen, item, memberId = null, onCl
               <input
                 type="number"
                 inputMode="numeric"
-                placeholder="Ör. 60"
+                placeholder="0"
                 value={totalPills}
                 onChange={e => setTotalPills(e.target.value)}
                 style={{ width: '100%', boxSizing: 'border-box', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
@@ -328,7 +328,7 @@ export default function AddSupplementModal({ isOpen, item, memberId = null, onCl
               <input
                 type="number"
                 inputMode="numeric"
-                placeholder="Ör. 45"
+                placeholder="0"
                 value={remainingPills}
                 onChange={e => setRemainingPills(e.target.value)}
                 style={{ width: '100%', boxSizing: 'border-box', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}

@@ -227,7 +227,7 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
             <label style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Tutar (TL) *</label>
             <input 

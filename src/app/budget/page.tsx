@@ -600,7 +600,7 @@ export default function BudgetPage() {
                 setIsManualOpen(true);
               };
               return (
-                <form
+                <form autoComplete="off"
                   onSubmit={openPrefilledModal}
                   className="card"
                   style={{

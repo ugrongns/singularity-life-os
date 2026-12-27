@@ -206,7 +206,7 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
               <textarea
                 value={transcript}
                 onChange={e => setTranscript(e.target.value)}
-                placeholder="Örn: Migros'ta 450 TL harcadım, 500 ml su içtim ve kitaptan 30 sayfa okudum."
+                placeholder="Kısa komut veya not yazın"
                 style={{
                   width: '100%', height: '80px', padding: '12px',
                   borderRadius: 'var(--radius-md)', border: '1px solid var(--border)',

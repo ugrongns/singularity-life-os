@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
+import ScopeToggle from '@/components/ui/ScopeToggle';
 import {
   X,
   Plus,
@@ -338,7 +339,7 @@ export default function AddTaskModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1, paddingRight: '4px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1, paddingRight: '4px' }}>
           {/* Başlık */}
           <div>
             <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '4px' }}>
@@ -348,7 +349,7 @@ export default function AddTaskModal({
               type="text"
               value={title}
               onChange={e => setTitle(e.target.value)}
-              placeholder="Örn: 2026 Gelir Vergisi beyannamesini tamamla"
+              placeholder="Görev başlığı"
               required
               autoFocus
               style={{
@@ -694,7 +695,7 @@ export default function AddTaskModal({
                   max={3650}
                   value={recurrenceLimit}
                   onChange={e => setRecurrenceLimit(e.target.value)}
-                  placeholder="Toplam tekrar sayısı (ör. 30)"
+                  placeholder="Tekrar sayısı"
                   style={{
                     width: '100%',
                     padding: '8px',
@@ -809,7 +810,7 @@ export default function AddTaskModal({
                     handleAddSubtask();
                   }
                 }}
-                placeholder="Alt görev ekle (Örn: Esneme)..."
+                placeholder="Alt görev ekle..."
                 style={{
                   flex: '1 1 150px',
                   padding: '7px 10px',
@@ -895,15 +896,12 @@ export default function AddTaskModal({
 
           {/* Aile Paylaşımı & Atama */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12px', color: 'var(--text-main)', fontWeight: 600 }}>
-              <input
-                type="checkbox"
-                checked={isFamilyShared}
-                onChange={e => setIsFamilyShared(e.target.checked)}
-                style={{ accentColor: '#10B981', width: '16px', height: '16px' }}
-              />
-              <span>👨‍👩‍👧 Aile Üyeleriyle Paylaş (Hane Görevi)</span>
-            </label>
+            <ScopeToggle
+              isShared={isFamilyShared}
+              onChange={setIsFamilyShared}
+              sharedDescription="Aile üyeleriyle paylaşılır (Hane Görevi)"
+              personalDescription="Yalnızca siz görebilirsiniz"
+            />
 
             {isFamilyShared && (members.length > 0 || (Boolean(initialData?.id) && Boolean(initialData?.assigned_member_id))) && (
               <div style={{ paddingLeft: '24px' }}>

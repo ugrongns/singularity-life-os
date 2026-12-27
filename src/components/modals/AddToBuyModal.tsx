@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { X, Link2, Barcode, Sparkles, Users, Lock } from 'lucide-react';
+import { X, Link2, Barcode, Sparkles } from 'lucide-react';
 import ModalShell from '@/components/ui/ModalShell';
+import ScopeToggle from '@/components/ui/ScopeToggle';
 
 const LiveBarcodeScannerModal = dynamic(() => import('./LiveBarcodeScannerModal'), { ssr: false });
 
@@ -87,8 +88,8 @@ export default function AddToBuyModal({
 
   if (!isOpen) return null;
 
-  const handleFetchLink = async () => {
-    const cleanUrl = purchaseUrl.trim();
+  const handleFetchLink = async (overrideUrl?: string) => {
+    const cleanUrl = (typeof overrideUrl === 'string' ? overrideUrl : purchaseUrl).trim();
     if (!cleanUrl) {
       setErrorMessage('Önce bir satış sayfası linki yapıştırın.');
       return;
@@ -334,7 +335,7 @@ export default function AddToBuyModal({
               />
               <button
                 type="button"
-                onClick={handleFetchLink}
+                onClick={() => void handleFetchLink()}
                 disabled={isFetchingLink || !purchaseUrl.trim()}
                 style={{
                   display: 'inline-flex',
@@ -416,7 +417,7 @@ export default function AddToBuyModal({
           )}
 
           {/* 2. Temel Form */}
-          <form onSubmit={(e) => handleSubmit(e, false)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form autoComplete="off" onSubmit={(e) => handleSubmit(e, false)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '4px' }}>
@@ -428,7 +429,7 @@ export default function AddToBuyModal({
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Örn: Atomik Alışkanlıklar"
+                  placeholder="Kitap adı"
                   style={{
                     width: '100%',
                     padding: '9px 11px',
@@ -450,7 +451,7 @@ export default function AddToBuyModal({
                   type="text"
                   value={author}
                   onChange={(e) => setAuthor(e.target.value)}
-                  placeholder="Örn: James Clear (boş bırakılabilir)"
+                  placeholder="Yazar adı (opsiyonel)"
                   style={{
                     width: '100%',
                     padding: '9px 11px',
@@ -511,7 +512,7 @@ export default function AddToBuyModal({
                   step="0.01"
                   value={estimatedPrice}
                   onChange={(e) => setEstimatedPrice(e.target.value)}
-                  placeholder="Örn: 240"
+                  placeholder="0"
                   style={{
                     width: '100%',
                     padding: '7px 10px',
@@ -568,28 +569,13 @@ export default function AddToBuyModal({
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', paddingTop: '4px' }}>
-              <button
-                type="button"
-                onClick={() => setIsFamilyShared(prev => !prev)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '6px 10px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border)',
-                  backgroundColor: isFamilyShared ? 'rgba(99, 102, 241, 0.1)' : 'var(--surface-subtle)',
-                  color: isFamilyShared ? '#818CF8' : 'var(--text-muted)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
-              >
-                {isFamilyShared ? <Users size={13} /> : <Lock size={13} />}
-                {isFamilyShared ? 'Aile ile Paylaşılıyor' : 'Sadece Bana Özel'}
-              </button>
+            <ScopeToggle
+              isShared={isFamilyShared}
+              onChange={setIsFamilyShared}
+              compact
+            />
 
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: '8px', paddingTop: '4px' }}>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button
                   type="button"
@@ -634,6 +620,11 @@ export default function AddToBuyModal({
           isOpen={isBarcodeScannerOpen}
           onClose={() => setIsBarcodeScannerOpen(false)}
           onDetected={handleIsbnDetected}
+          onFetchStoreLink={(url) => {
+            setIsBarcodeScannerOpen(false);
+            setPurchaseUrl(url);
+            void handleFetchLink(url);
+          }}
         />
       )}
     </>

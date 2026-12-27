@@ -158,7 +158,7 @@ export default function TimeDepositCloseModal({
         )}
 
         {!loading && details && (
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {/* Detay Kartı */}
             <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px' }}>
               <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px' }}>
@@ -227,7 +227,7 @@ export default function TimeDepositCloseModal({
             <div>
               <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>AÇIKLAMA / NOTLAR</label>
               <textarea
-                placeholder="Örn: Garanti Bankası vadeli vade sonu kapanış"
+                placeholder="Açıklama"
                 value={closeNotes}
                 onChange={e => setCloseNotes(e.target.value)}
                 rows={2}

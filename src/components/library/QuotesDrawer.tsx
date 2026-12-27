@@ -283,7 +283,7 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
 
         {/* 2. Yeni Alıntı Ekleme Formu */}
         {showAddForm && (
-          <form
+          <form autoComplete="off"
             onSubmit={handleAddQuote}
             style={{
               background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(139, 92, 246, 0.04) 100%)',
@@ -335,7 +335,7 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                   type="number"
                   inputMode="numeric"
                   min={1}
-                  placeholder="Örn: 74"
+                  placeholder="0"
                   value={pageNumber}
                   onChange={e => setPageNumber(e.target.value)}
                   style={{

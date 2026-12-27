@@ -437,7 +437,7 @@ export default function FireAnalyticsCard({ fireMetrics = {} as any, inflationMe
         </div>
 
         {editingTuik && (
-          <form
+          <form autoComplete="off"
             onSubmit={(e) => {
               e.preventDefault();
               handleSaveTuik(tuikInput);
@@ -450,7 +450,7 @@ export default function FireAnalyticsCard({ fireMetrics = {} as any, inflationMe
               min="0"
               max="500"
               aria-label="Resmi TÜİK TÜFE Oranı (%)"
-              placeholder="TÜFE % (örn: 48.6)"
+              placeholder="TÜFE %"
               value={tuikInput}
               onChange={(e) => setTuikInput(e.target.value)}
               disabled={savingTuik}

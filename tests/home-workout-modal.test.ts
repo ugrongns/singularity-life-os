@@ -10,7 +10,7 @@ describe('HomeWorkoutModal (Antrenman Kaydet & Tara) UI/UX ve AI Onay Kalkanı K
 
   it('Spor sekme şeridi mobilde dikey ezilmeyi önlemek için flexShrink: 0 ve no-scrollbar içermelidir', () => {
     const tabBarStart = modalSrc.indexOf('Spor Türü Tab Bar');
-    const formStart = modalSrc.indexOf('<form onSubmit={handleSubmit}');
+    const formStart = modalSrc.indexOf('<form autoComplete="off" onSubmit={handleSubmit}');
     expect(tabBarStart).toBeGreaterThan(-1);
     expect(formStart).toBeGreaterThan(tabBarStart);
 

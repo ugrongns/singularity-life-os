@@ -1645,7 +1645,7 @@ export default function NotesClient() {
       )}
 
       {showFolderForm && (
-        <form onSubmit={handleCreateFolder} style={{ display: 'flex', gap: '8px', maxWidth: '360px' }}>
+        <form autoComplete="off" onSubmit={handleCreateFolder} style={{ display: 'flex', gap: '8px', maxWidth: '360px' }}>
           <input
             type="text"
             value={newFolderName}

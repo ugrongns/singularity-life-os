@@ -110,12 +110,12 @@ export default function AddPetModal({ isOpen, item, onClose, onSuccess }: AddPet
           <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer' }}>✕</button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>İSİM *</label>
             <input
               type="text"
-              placeholder="Ör. Pamuk, Maya, Paşa"
+              placeholder="İsim"
               value={name}
               onChange={e => setName(e.target.value)}
               required
@@ -142,7 +142,7 @@ export default function AddPetModal({ isOpen, item, onClose, onSuccess }: AddPet
               <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>IRK / CİNS</label>
               <input
                 type="text"
-                placeholder="Ör. British Shorthair, Golden"
+                placeholder="Cins / ırk"
                 value={breed}
                 onChange={e => setBreed(e.target.value)}
                 style={{ width: '100%', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -155,7 +155,7 @@ export default function AddPetModal({ isOpen, item, onClose, onSuccess }: AddPet
               <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>ÇİP NUMARASI</label>
               <input
                 type="text"
-                placeholder="Ör. 984000123456789"
+                placeholder="Çip numarası"
                 value={chipNo}
                 onChange={e => setChipNo(e.target.value)}
                 style={{ width: '100%', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -178,7 +178,7 @@ export default function AddPetModal({ isOpen, item, onClose, onSuccess }: AddPet
               <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>VETERİNER ADI / KLİNİK</label>
               <input
                 type="text"
-                placeholder="Ör. Pati Veteriner Kliniği"
+                placeholder="Klinik adı"
                 value={vetName}
                 onChange={e => setVetName(e.target.value)}
                 style={{ width: '100%', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -189,7 +189,7 @@ export default function AddPetModal({ isOpen, item, onClose, onSuccess }: AddPet
               <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>VETERİNER TELEFON</label>
               <input
                 type="tel"
-                placeholder="Ör. 0555 123 45 67"
+                placeholder="Telefon numarası"
                 value={vetPhone}
                 onChange={e => setVetPhone(e.target.value)}
                 style={{ width: '100%', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}

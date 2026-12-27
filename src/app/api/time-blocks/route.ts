@@ -11,6 +11,10 @@ import {
   getTimeBlockCategoryMeta,
   parseTimeToMinutes,
 } from '@/lib/time-blocks-engine';
+import {
+  syncTaskFromTimeBlockToggle,
+  type LinkedTaskSyncResult,
+} from '@/lib/task-timeblock-sync';
 
 function isValidTurkeyDateStr(dateStr: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(dateStr) && diffTurkeyCalendarDays(dateStr, dateStr) !== null;
@@ -517,9 +521,26 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      let syncedTask: LinkedTaskSyncResult | null = null;
+      if (existing.linked_task_id) {
+        const skipHabitIds =
+          syncedHabit && existing.linked_habit_id
+            ? new Set([existing.linked_habit_id])
+            : undefined;
+        syncedTask = await syncTaskFromTimeBlockToggle({
+          userId: user.id,
+          familyId,
+          taskId: existing.linked_task_id,
+          completed: nextCompleted === 1,
+          nowISO: now,
+          skipHabitIds,
+        });
+      }
+
       return NextResponse.json({
         success: true,
         syncedHabit,
+        syncedTask,
         data: { ...existing, is_completed: nextCompleted, updated_at: now },
       });
     }
@@ -613,6 +634,45 @@ export async function POST(req: NextRequest) {
         endTime,
         autoSlot
       );
+
+      // Aynı görev için mevcut görünür zaman bloğu varsa mükerrer oluşturmak yerine güncelle (upsert)
+      const [existingLinked] = await db
+        .select()
+        .from(timeBlocks)
+        .where(
+          and(
+            eq(timeBlocks.linked_task_id, task.id),
+            getVisibleTimeBlocksCondition(user.id, familyId)
+          )
+        )
+        .limit(1);
+
+      if (existingLinked) {
+        const updatedBlock = {
+          ...existingLinked,
+          title: task.title,
+          date,
+          start_time: slot.start_time,
+          end_time: slot.end_time,
+          updated_at: now,
+        };
+        await db
+          .update(timeBlocks)
+          .set({
+            title: task.title,
+            date,
+            start_time: slot.start_time,
+            end_time: slot.end_time,
+            updated_at: now,
+          })
+          .where(
+            and(
+              eq(timeBlocks.id, existingLinked.id),
+              getVisibleTimeBlocksCondition(user.id, familyId)
+            )
+          );
+        return NextResponse.json({ success: true, data: updatedBlock, shifted: slot.shifted, updated: true });
+      }
 
       const newBlock = {
         id: crypto.randomUUID(),

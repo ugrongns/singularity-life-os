@@ -121,7 +121,7 @@ export default function QuickNotesWidgetCard({
         </div>
       )}
 
-      <form
+      <form autoComplete="off"
         onSubmit={handleQuickCreateNote}
         style={{ display: 'flex', gap: '6px', paddingTop: '8px', borderTop: '1px solid var(--border)' }}
       >

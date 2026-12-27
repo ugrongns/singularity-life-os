@@ -235,7 +235,7 @@ export default function TaskKanbanBoard({
 
         {/* Sütun İçi Hızlı Kart Ekleme */}
         {col.id !== 'completed' && (
-          <form
+          <form autoComplete="off"
             onSubmit={e => {
               e.preventDefault();
               void handleColumnAdd(col.id);

@@ -201,7 +201,7 @@ export default function TransferModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {/* Çıkış Hesabı */}
           <div>
             <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
@@ -318,7 +318,7 @@ export default function TransferModal({
             </label>
             <input
               type="text"
-              placeholder="Örn: Garanti kart ekstresi son ödeme"
+              placeholder="Transfer açıklaması"
               value={note}
               onChange={e => setNote(e.target.value)}
               style={{ width: '100%', padding: '10px 12px', fontSize: '14px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', background: 'var(--surface-subtle)' }}

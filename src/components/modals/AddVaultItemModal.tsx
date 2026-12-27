@@ -431,7 +431,7 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
           </div>
 
           {/* SAĞ SÜTUN: Belge Meta Veri Formu */}
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
+          <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
             <fieldset
               disabled={scanningAI}
               style={{
@@ -450,7 +450,7 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
                 <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800, marginBottom: '4px' }}>BELGE ADI / BAŞLIK *</label>
                 <input
                   type="text"
-                  placeholder="Ör. T.C. Bordo Pasaport, Kadıköy Tapu, Samsung TV Garanti"
+                  placeholder="Belge / varlık adı"
                   value={title}
                   onChange={e => setTitle(e.target.value)}
                   required
@@ -483,7 +483,7 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
                   <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800, marginBottom: '4px' }}>BELGE SAHİBİ</label>
                   <input
                     type="text"
-                    placeholder="Ör. Ben, Eşim, Aile"
+                    placeholder="Sahip bilgisi"
                     value={owner}
                     onChange={e => setOwner(e.target.value)}
                     style={{ width: '100%', boxSizing: 'border-box', height: '38px', padding: '0 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', background: 'var(--surface)', color: 'var(--text-main)' }}
@@ -496,7 +496,7 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
                   <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800, marginBottom: '4px' }}>BELGE / SERİ NO</label>
                   <input
                     type="text"
-                    placeholder="Ör. U12345678, SN992-881"
+                    placeholder="Belge / seri numarası"
                     value={documentNumber}
                     onChange={e => setDocumentNumber(e.target.value)}
                     style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', background: 'var(--surface)', color: 'var(--text-main)', fontFamily: 'monospace' }}
@@ -507,7 +507,7 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
                   <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800, marginBottom: '4px' }}>VEREN KURUM / MARKA</label>
                   <input
                     type="text"
-                    placeholder="Ör. NVİ, Samsung, Aksigorta"
+                    placeholder="Kurum / marka"
                     value={issuer}
                     onChange={e => setIssuer(e.target.value)}
                     style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', background: 'var(--surface)', color: 'var(--text-main)' }}

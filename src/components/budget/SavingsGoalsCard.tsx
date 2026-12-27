@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import ScopeToggle from '@/components/ui/ScopeToggle';
 import { Plus, Trash2, Target, Wallet, X } from 'lucide-react';
 import { diffTurkeyCalendarDays, getTodayTurkeyDate } from '@/lib/date-utils';
 
@@ -290,10 +291,10 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
                 <X size={16} />
               </button>
             </div>
-            <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Hedef Adı</label>
-                <input type="text" required value={name} onChange={e => setName(e.target.value)} placeholder="Örn. Acil Durum Fonu, Yaz Tatili" className="input" style={{ width: '100%' }} />
+                <input type="text" required value={name} onChange={e => setName(e.target.value)} placeholder="Hedef adı" className="input" style={{ width: '100%' }} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
@@ -324,10 +325,13 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
                   ))}
                 </div>
               </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
-                <input type="checkbox" checked={isFamilyShared} onChange={e => setIsFamilyShared(e.target.checked)} />
-                <span>Aile ile paylaşılan ortak hedef olsun</span>
-              </label>
+              <ScopeToggle
+                isShared={isFamilyShared}
+                onChange={setIsFamilyShared}
+                sharedDescription="Aile ile paylaşılan ortak hedef"
+                personalDescription="Yalnızca sizin birikim hedefiniz"
+                compact
+              />
               <button type="submit" disabled={submitting} className="btn-primary" style={{ padding: '10px', fontWeight: 800 }}>
                 {submitting ? 'Kaydediliyor...' : 'Hedefi Oluştur'}
               </button>
@@ -348,7 +352,7 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
                 <X size={16} />
               </button>
             </div>
-            <form onSubmit={handleContribute} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleContribute} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
                   Eklenecek Tutar (₺) (Çekmek için eksi değer yazabilirsiniz)
@@ -360,7 +364,7 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
                   inputMode="decimal"
                   value={contributeAmount}
                   onChange={e => setContributeAmount(e.target.value)}
-                  placeholder="Örn. 2500"
+                  placeholder="0"
                   className="input"
                   style={{ width: '100%' }}
                 />

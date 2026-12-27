@@ -424,7 +424,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
           </div>
         )}
 
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form autoComplete="off" onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {/* Temel Kitap Bilgileri */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '10px' }}>
             <div style={{ minWidth: 0 }}>
@@ -455,7 +455,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
               <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>YAYINEVİ</label>
               <input
                 type="text"
-                placeholder="Ör. Pegasus Yayınları"
+                placeholder="Yayınevi"
                 value={publisher}
                 onChange={e => setPublisher(e.target.value)}
                 style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px' }}
@@ -508,7 +508,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
               <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>RAF KONUMU</label>
               <input
                 type="text"
-                placeholder="Ör. Salon Kitaplığı"
+                placeholder="Konum / raf"
                 value={shelfLocation}
                 onChange={e => setShelfLocation(e.target.value)}
                 style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px' }}
@@ -675,7 +675,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
               />
               <input
                 type="text"
-                placeholder="Ayraç başlığı (ör. Bölüm 4: Strateji)"
+                placeholder="Ayraç başlığı"
                 value={bmTitle}
                 onChange={e => setBmTitle(e.target.value)}
                 style={{ flex: 1, minWidth: '150px', padding: '6px 8px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: '6px', background: 'var(--surface)', color: 'var(--text-main)' }}
@@ -738,7 +738,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
                 <label style={{ fontSize: '10px', fontWeight: 700, color: 'var(--emerald)' }}>NEREDEN ALINDI?</label>
                 <input
                   type="text"
-                  placeholder="Ör. Amazon, D&R, Sahaf"
+                  placeholder="Mağaza / kaynak"
                   value={purchasedFrom}
                   onChange={e => setPurchasedFrom(e.target.value)}
                   style={{ width: '100%', padding: '7px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px', background: 'var(--surface)', color: 'var(--text-main)' }}
@@ -749,7 +749,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
                 <input
                   type="number"
                   step="0.01"
-                  placeholder="Ör. 185.50"
+                  placeholder="0.00"
                   value={purchasePrice}
                   onChange={e => setPurchasePrice(e.target.value === '' ? '' : Number(e.target.value))}
                   style={{ width: '100%', padding: '7px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px', background: 'var(--surface)', color: 'var(--text-main)' }}
@@ -818,7 +818,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
                   <label style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>EMANET VERİLEN KİŞİ</label>
                   <input
                     type="text"
-                    placeholder="Ör. Ahmet Yılmaz"
+                    placeholder="Ad Soyad"
                     value={lentToName}
                     onChange={e => setLentToName(e.target.value)}
                     style={{ width: '100%', padding: '8px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px' }}
@@ -885,7 +885,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
                     step="0.01"
                     value={estimatedPrice}
                     onChange={e => setEstimatedPrice(e.target.value === '' ? '' : Number(e.target.value))}
-                    placeholder="Örn: 240"
+                    placeholder="0"
                     style={{ width: '100%', padding: '7px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '2px', background: 'var(--surface)', color: 'var(--text-main)' }}
                   />
                 </div>

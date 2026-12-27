@@ -467,7 +467,7 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
               <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>
@@ -481,7 +481,7 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
             <div style={{ display: 'flex', gap: '8px', alignItems: 'stretch' }}>
               <input
                 type="text"
-                placeholder="Ör. 2 haşlanmış yumurta, 60g yulaf veya yemek adı..."
+                placeholder="Besin veya yemek adı"
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
                 onFocus={() => setShowSuggestions(true)}

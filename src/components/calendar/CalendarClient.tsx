@@ -36,12 +36,15 @@ import {
   parseTimeToMinutes,
 } from '@/lib/time-blocks-engine';
 import PageLoadingState from '@/components/ui/PageLoadingState';
+import ScopeToggle from '@/components/ui/ScopeToggle';
 
 interface UnscheduledTask {
   id: string;
   title: string;
   priority: string;
   due_date?: string | null;
+  due_time?: string | null;
+  focus_planned_minutes?: number | null;
   estimated_minutes?: number | null;
 }
 
@@ -204,8 +207,21 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
     [blocks, selectedDate]
   );
 
-  const nextTaskSlot = useMemo(
-    () => findNextAvailableSlot(dailyBlocks, '10:00', 60),
+  const getTaskQuickSlot = useCallback(
+    (task: UnscheduledTask) => {
+      const preferredStart =
+        task.due_time && /^\d{2}:\d{2}$/.test(task.due_time)
+          ? task.due_time
+          : '10:00';
+      const rawDuration = Number(
+        task.focus_planned_minutes ?? task.estimated_minutes ?? 60
+      );
+      const duration =
+        Number.isFinite(rawDuration) && rawDuration > 0
+          ? Math.min(480, Math.max(15, Math.round(rawDuration)))
+          : 60;
+      return findNextAvailableSlot(dailyBlocks, preferredStart, duration);
+    },
     [dailyBlocks]
   );
   const nextBookSlot = useMemo(
@@ -311,19 +327,41 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
             b.id === block.id ? { ...b, is_completed: nextCompleted } : b
           )
         );
-        if (json.syncedHabit) {
+        const didSyncTask = Boolean(json.syncedTask);
+        const didSyncHabit = Boolean(json.syncedHabit);
+        if (didSyncTask && didSyncHabit) {
+          notify(
+            nextCompleted === 1
+              ? '✅ Blok, bağlı görev ve alışkanlık tamamlandı!'
+              : '↩️ Blok, bağlı görev ve alışkanlık geri alındı.'
+          );
+        } else if (didSyncTask) {
+          if (nextCompleted === 1) {
+            notify('✅ Blok ve bağlı görev tamamlandı!');
+          } else if (json.syncedTask?.mitDowngraded) {
+            notify('↩️ Blok ve bağlı görev geri alındı (günlük 3 MIT kotası dolu olduğundan odak işareti kaldırıldı).');
+          } else {
+            notify('↩️ Blok ve bağlı görev geri alındı.');
+          }
+        } else if (didSyncHabit) {
           notify(nextCompleted === 1 ? '✅ Blok ve bağlı alışkanlık tamamlandı!' : '↩️ Blok ve bağlı alışkanlık geri alındı.');
         }
-        const followHabitId = block.linked_habit_id && !json.syncedHabit ? block.linked_habit_id : null;
-        if (nextCompleted === 1 && (block.linked_task_id || followHabitId)) {
+
+        if (didSyncTask || didSyncHabit) {
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        }
+
+        const followTaskId = block.linked_task_id && !didSyncTask ? block.linked_task_id : null;
+        const followHabitId = block.linked_habit_id && !didSyncHabit ? block.linked_habit_id : null;
+        if (nextCompleted === 1 && (followTaskId || followHabitId)) {
           setPendingFollowUp({
             blockId: block.id,
             blockTitle: block.title,
             blockDate: block.date,
-            taskId: block.linked_task_id || null,
+            taskId: followTaskId,
             habitId: followHabitId,
           });
-        } else if ((nextCompleted === 0 || !block.linked_task_id) && pendingFollowUp?.blockId === block.id) {
+        } else if (pendingFollowUp?.blockId === block.id) {
           setPendingFollowUp(null);
         }
       } else {
@@ -352,7 +390,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
         setPendingFollowUp((prev) =>
           prev && prev.habitId ? { ...prev, taskId: null } : null
         );
-        void fetchData();
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
       } else {
         notify(json.error || 'Bağlı görev güncellenemedi.', 'err');
       }
@@ -382,7 +420,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
         setPendingFollowUp((prev) =>
           prev && prev.taskId ? { ...prev, habitId: null } : null
         );
-        void fetchData();
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
       } else {
         notify(json.error || 'Bağlı alışkanlık güncellenemedi.', 'err');
       }
@@ -453,7 +491,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
   };
 
   const handleQuickScheduleTask = async (task: UnscheduledTask) => {
-    const slot = findNextAvailableSlot(dailyBlocks, '10:00', 60);
+    const slot = getTaskQuickSlot(task);
     try {
       const res = await fetch('/api/time-blocks', {
         method: 'POST',
@@ -476,7 +514,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
             ? `"${task.title}" boş aralığa (${finalStart}–${finalEnd}) planlandı.`
             : `"${task.title}" ${selectedDate} ${finalStart}–${finalEnd} aralığına planlandı.`
         );
-        void fetchData();
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
       } else {
         notify(json.error || 'Planlanamadı.', 'err');
       }
@@ -1021,7 +1059,10 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                   Bekleyen görev bulunmuyor.
                 </div>
               ) : (
-                unscheduledTasks.map((t) => (
+                unscheduledTasks.map((t) => {
+                  const taskSlot = getTaskQuickSlot(t);
+                  const plannedMinutes = Number(t.focus_planned_minutes ?? t.estimated_minutes ?? 0);
+                  return (
                   <div
                     key={t.id}
                     style={{
@@ -1052,6 +1093,8 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
                         {PRIORITY_LABELS[t.priority] || t.priority}
                         {t.due_date ? ` • ${t.due_date}` : ''}
+                        {t.due_time ? ` ${t.due_time}` : ''}
+                        {plannedMinutes > 0 ? ` • ${formatMinutesToDuration(plannedMinutes)}` : ''}
                       </div>
                     </div>
                     <button
@@ -1067,10 +1110,11 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                         flexShrink: 0,
                       }}
                     >
-                      + Planla ({nextTaskSlot.start_time})
+                      + Planla ({taskSlot.start_time})
                     </button>
                   </div>
-                ))
+                  );
+                })
               ))}
 
             {drawerTab === 'books' &&
@@ -1667,7 +1711,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
               </button>
             </div>
 
-            <form
+            <form autoComplete="off"
               onSubmit={handleSaveBlock}
               style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
             >
@@ -1687,7 +1731,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                   type="text"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="Örn: Mimari Tasarım & Derin Odak"
+                  placeholder="Blok başlığı"
                   style={{
                     width: '100%',
                     padding: '9px 12px',
@@ -1939,24 +1983,13 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                 />
               </div>
 
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  color: 'var(--text-main)',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={formShared}
-                  onChange={(e) => setFormShared(e.target.checked)}
-                />
-                <span>Aileyle Paylaş (ortak aile takviminde görünsün)</span>
-              </label>
+              <ScopeToggle
+                isShared={formShared}
+                onChange={setFormShared}
+                sharedDescription="Ortak aile takviminde görünür"
+                personalDescription="Yalnızca sizin takviminizde görünür"
+                compact
+              />
 
               <div
                 style={{

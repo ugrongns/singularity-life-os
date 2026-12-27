@@ -625,13 +625,13 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
               </div>
             )}
 
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>FATURA / HİZMET ADI *</label>
                 <input
                   type="text"
                   required
-                  placeholder="Örn: Enerjisa Elektrik, Netflix, İSKİ Su, Ev Aidatı"
+                  placeholder="Fatura / abonelik adı"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
@@ -718,7 +718,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                   <input
                     type="number"
                     min={1} max={31}
-                    placeholder="Örn: 5 (Opsiyonel)"
+                    placeholder="Gün"
                     value={billingDay}
                     onChange={e => setBillingDay(e.target.value === '' ? '' : Number(e.target.value))}
                     style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
@@ -734,7 +734,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                     type="number"
                     required
                     min={1} max={31}
-                    placeholder="Örn: 20"
+                    placeholder="Gün"
                     value={dueDay}
                     onChange={e => setDueDay(e.target.value === '' ? '' : Number(e.target.value))}
                     style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', borderColor: '#FCA5A5', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}

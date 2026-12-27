@@ -211,11 +211,11 @@ export async function POST(req: Request) {
       });
     } catch (e) {}
 
-    // Başlangıç Cüzdanı
+    // Başlangıç Cüzdanları (Ana Banka Hesabı + Nakit Cüzdan, 0 ₺)
     try {
       await db.insert(walletsAccounts).values({
         id: `w-${userId}-main`,
-        name: isMaster ? 'Vadesiz Maaş Hesabı' : `${full_name.trim().split(' ')[0]} Vadesiz Hesabı`,
+        name: isMaster ? 'Ana Banka Hesabı' : `${full_name.trim().split(' ')[0]} Banka Hesabı`,
         type: 'bank',
         currency: currency || 'TRY',
         balance: 0,
@@ -227,7 +227,24 @@ export async function POST(req: Request) {
         created_at: now,
         updated_at: now
       });
-    } catch (e) {}
+    } catch {}
+
+    try {
+      await db.insert(walletsAccounts).values({
+        id: `w-${userId}-cash`,
+        name: 'Nakit Cüzdan',
+        type: 'cash',
+        currency: currency || 'TRY',
+        balance: 0,
+        color: '#10B981',
+        is_active: 1,
+        is_family_shared: 0,
+        user_id: userId,
+        family_id: familyId,
+        created_at: now,
+        updated_at: now
+      });
+    } catch {}
 
     // Save Telegram settings if provided
     if (telegram_bot_token && telegram_chat_id) {

@@ -278,12 +278,12 @@ export default function NutrientProfileModal({
 
         {/* Search & Grams Bar */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
-          <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '8px' }}>
+          <form autoComplete="off" onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '8px' }}>
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Gıda adı yazın (Örn: Çiğ Ceviz, Somon, Zerdeçal, Brezilya Cevizi...)"
+              placeholder="Gıda adı yazın"
               style={{
                 flex: 1,
                 padding: '10px 14px',

@@ -168,7 +168,7 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
                   type="text"
                   value={fullName}
                   onChange={e => setFullName(e.target.value)}
-                  placeholder="Örn: John Doe"
+                  placeholder="Ad Soyad"
                   style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface-subtle)' }}
                 />
               </div>
@@ -191,7 +191,7 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
                     required
                     value={email}
                     onChange={e => setEmail(e.target.value)}
-                    placeholder="john.doe@example.com"
+                    placeholder="E-posta adresi"
                     style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface-subtle)' }}
                   />
                 </div>
@@ -203,7 +203,7 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
                   type="text"
                   value={inviteCode}
                   onChange={e => setInviteCode(e.target.value.toUpperCase())}
-                  placeholder="Örn: FAM-849201"
+                  placeholder="Davet kodu"
                   style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid #C7D2FE', borderRadius: 'var(--radius-md)', marginTop: '4px', background: '#EEF2FF', fontWeight: 700, letterSpacing: '1px' }}
                 />
               </div>

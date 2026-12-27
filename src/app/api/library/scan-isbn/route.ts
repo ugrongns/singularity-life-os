@@ -3,6 +3,11 @@ import { parseBookCoverOrISBNImage, RESILIENT_GEMINI_MODELS, buildGeminiGenerati
 import { getAuthUser } from '@/lib/auth';
 import { normalizeBookCategory } from '@/lib/book-categories';
 import { normalizeBookLanguage } from '@/lib/book-languages';
+import {
+  decodeHtmlEntities,
+  parseSchemaOrgBookFromHtml,
+  parseTsoftProductDataFromHtml,
+} from '@/lib/isbn-catalog-parsers';
 import { db, initDatabase } from '@/db';
 import { books } from '@/db/schema';
 import { eq, or, and, sql } from 'drizzle-orm';
@@ -134,8 +139,9 @@ async function fetchFromGoogleBooks(cleanIsbn: string): Promise<BookSearchResult
 
       const res = await fetch(url, {
         headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(5000)
+        signal: AbortSignal.timeout(3500)
       });
+      if (res.status === 429) return null;
       if (!res.ok) continue;
       const json = await res.json();
       if (json.items && json.items.length > 0) {
@@ -232,7 +238,7 @@ async function fetchFromOpenLibrary(cleanIsbn: string): Promise<BookSearchResult
     const url = `https://openlibrary.org/api/books?bibkeys=ISBN:${cleanIsbn}&format=json&jscmd=data`;
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
-      signal: AbortSignal.timeout(5000)
+      signal: AbortSignal.timeout(3500)
     });
     if (!res.ok) return null;
     const json = await res.json();
@@ -282,68 +288,52 @@ function extractJsonFromText(text: string): any {
   return null;
 }
 
-// HTML Entity Çözümleyici Yardımcı
-function decodeHtmlEntities(str: string): string {
-  if (!str) return '';
-  return str
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#x27;/g, "'")
-    .replace(/&#x2F;/g, '/');
-}
-
-// 2.1 KAYNAK: Kitapsepeti Türkiye Kitap Ağı (Doğrudan Türkçe ISBN Künyesi & Orijinal Kapak Görseli)
-async function fetchFromKitapsepeti(queryOrIsbn: string): Promise<BookSearchResult | null> {
+// 2.1 KAYNAK: Kitapsepeti Türkiye Kitap Ağı (JSON-LD & T-Soft PRODUCT_DATA destekli)
+async function fetchFromKitapsepeti(queryOrIsbn: string, expectedIsbn?: string): Promise<BookSearchResult | null> {
   try {
     const url = `https://www.kitapsepeti.com/arama?q=${encodeURIComponent(queryOrIsbn)}`;
     const res = await fetch(url, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8'
       },
-      signal: AbortSignal.timeout(4000)
+      signal: AbortSignal.timeout(3500)
     });
     if (!res.ok) return null;
     const html = await res.text();
 
-    const titleMatch = html.match(/class="[^"]*product-title[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
-    const authorMatch = html.match(/class="[^"]*model-title[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
-    const publisherMatch = html.match(/class="[^"]*brand-title[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
-    const imgMatch = html.match(/<img[^>]+class="[^"]*product-image[^"]*"[^>]+src="([^"]+)"/i) ||
-                     html.match(/<img[^>]+data-src="([^"]+)"[^>]+class="[^"]*product-image[^"]*"/i);
+    const fromJsonLd = parseSchemaOrgBookFromHtml(html, 'Kitapsepeti Türkiye', expectedIsbn);
+    if (fromJsonLd) return fromJsonLd;
 
-    if (titleMatch && titleMatch[1]) {
-      const sanitizeScraped = (val: string) => {
-        const cleaned = decodeHtmlEntities(val.replace(/<[^>]+>/g, '').trim());
-        if (!cleaned || cleaned.includes('>') || cleaned.includes('<') || /sepete ekle/i.test(cleaned)) {
-          return '';
-        }
-        return cleaned;
-      };
-      const title = sanitizeScraped(titleMatch[1]);
-      const author = authorMatch ? sanitizeScraped(authorMatch[1]) : '';
-      const publisher = publisherMatch ? sanitizeScraped(publisherMatch[1]) : '';
-      const coverUrl = imgMatch ? imgMatch[1].trim() : null;
-
-      if (title && title.length >= 2) {
-        const resolvedCategory = normalizeBookCategory('', title);
-        return {
-          title,
-          author,
-          publisher,
-          cover_url: coverUrl,
-          total_pages: 0,
-          category: resolvedCategory,
-          summary: '',
-          source: 'Kitapsepeti Türkiye'
-        };
-      }
-    }
+    const fromProductData = parseTsoftProductDataFromHtml(html, 'Kitapsepeti Türkiye');
+    if (fromProductData) return fromProductData;
   } catch (e) {
     console.warn('Kitapsepeti fetch error:', e);
+  }
+  return null;
+}
+
+// 2.2 KAYNAK: BKM Kitap Türkiye Kitap Ağı (Schema.org Book JSON-LD: sayfa sayısı, özet, kapak, yazar, yayınevi)
+async function fetchFromBkmKitap(queryOrIsbn: string, expectedIsbn?: string): Promise<BookSearchResult | null> {
+  try {
+    const url = `https://www.bkmkitap.com/arama?q=${encodeURIComponent(queryOrIsbn)}`;
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8'
+      },
+      signal: AbortSignal.timeout(3500)
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+
+    const fromJsonLd = parseSchemaOrgBookFromHtml(html, 'BKM Kitap', expectedIsbn);
+    if (fromJsonLd) return fromJsonLd;
+
+    const fromProductData = parseTsoftProductDataFromHtml(html, 'BKM Kitap');
+    if (fromProductData) return fromProductData;
+  } catch (e) {
+    console.warn('BKM Kitap fetch error:', e);
   }
   return null;
 }
@@ -646,14 +636,16 @@ export async function POST(req: Request) {
       // Kullanıcının kütüphanesinde mükerrer kontrolü
       const existingInLibrary = await findExistingBookInLibrary(user.id, familyId, undefined, cleanSearchTitle, cleanSearchAuthor);
 
-      // 1. Aşama: Google Books & Kitapsepeti Paralel Arama (Öncelik sırası korunur)
-      const [googleTitleRes, kitapsepetiTitleRes] = await Promise.allSettled([
+      // 1. Aşama: Google Books, BKM Kitap & Kitapsepeti Paralel Arama (Öncelik sırası korunur)
+      const [googleTitleRes, bkmTitleRes, kitapsepetiTitleRes] = await Promise.allSettled([
         fetchFromGoogleBooksByQuery(cleanSearchTitle, cleanSearchAuthor),
+        fetchFromBkmKitap(cleanSearchTitle),
         fetchFromKitapsepeti(cleanSearchTitle)
       ]);
       const googleTitleBook = googleTitleRes.status === 'fulfilled' ? googleTitleRes.value : null;
+      const bkmTitleBook = bkmTitleRes.status === 'fulfilled' ? bkmTitleRes.value : null;
       const kitapsepetiTitleBook = kitapsepetiTitleRes.status === 'fulfilled' ? kitapsepetiTitleRes.value : null;
-      const catalogBook = mergeCatalogResults([googleTitleBook, kitapsepetiTitleBook]);
+      const catalogBook = mergeCatalogResults([googleTitleBook, bkmTitleBook, kitapsepetiTitleBook]);
 
       // 2. Aşama: Gemini AI Künye Analizi
       const geminiBook = await fetchFromGeminiAIByTitle(
@@ -714,7 +706,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: false,
         error: `"${cleanSearchTitle}" adlı kitap kataloglarda bulunamadı. Lütfen bilgileri manuel girin.`
-      }, { status: 444 });
+      }, { status: 404 });
     }
 
     // 3. SEÇENEK: ISBN Barkod Sorgulama (Hibrit Akıllı Birleştirme Motoru)
@@ -730,17 +722,19 @@ export async function POST(req: Request) {
     // Kullanıcının kendi kütüphanesinde mükerrer kontrolü
     const existingInLibrary = await findExistingBookInLibrary(user.id, familyId, cleanIsbn);
 
-    // 1. Aşama: Dış Katalogları Paralel Sorgula (Google Books, Open Library & Kitapsepeti -> Öncelik ve kapak zenginleştirme korunur)
-    const [googleRes, openLibRes, kitapsepetiRes] = await Promise.allSettled([
+    // 1. Aşama: Dış Katalogları Paralel Sorgula (Google Books, Open Library, BKM Kitap & Kitapsepeti -> Öncelik ve kapak/sayfa zenginleştirme korunur)
+    const [googleRes, openLibRes, bkmRes, kitapsepetiRes] = await Promise.allSettled([
       fetchFromGoogleBooks(cleanIsbn),
       fetchFromOpenLibrary(cleanIsbn),
-      fetchFromKitapsepeti(cleanIsbn)
+      fetchFromBkmKitap(cleanIsbn, cleanIsbn),
+      fetchFromKitapsepeti(cleanIsbn, cleanIsbn)
     ]);
     const googleBook = googleRes.status === 'fulfilled' ? googleRes.value : null;
     const openLibBook = openLibRes.status === 'fulfilled' ? openLibRes.value : null;
+    const bkmBook = bkmRes.status === 'fulfilled' ? bkmRes.value : null;
     const kitapsepetiBook = kitapsepetiRes.status === 'fulfilled' ? kitapsepetiRes.value : null;
 
-    const catalogBook = mergeCatalogResults([googleBook, openLibBook, kitapsepetiBook]);
+    const catalogBook = mergeCatalogResults([googleBook, openLibBook, bkmBook, kitapsepetiBook]);
 
     // 2. Aşama: Gemini AI ile Canlı Künye, Zengin Türkçe Özet ve Derinlemesine Kategori Analizi Yap
     const geminiBook = await fetchFromGeminiAI(

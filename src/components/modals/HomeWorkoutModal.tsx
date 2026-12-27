@@ -553,7 +553,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
           })}
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', flexShrink: 0 }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', flexShrink: 0 }}>
           {/* Antrenman Adı & Tarih */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
             <div>
@@ -1231,7 +1231,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
               id="workout-notes-input"
               value={notes}
               onChange={e => setNotes(e.target.value)}
-              placeholder="Örn: Parkur tempolu tamamlandı. Rüzgar hafifti, nabız aralığı korundu."
+              placeholder="Not ekleyin"
               rows={2}
               className="input"
               style={{ width: '100%', resize: 'vertical' }}

@@ -315,13 +315,30 @@ export default function FamilyMembersCard() {
                     <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--indigo)' }}>💌 Aile Davet Kodu:</div>
                     <div style={{ fontSize: '13px', fontWeight: 900, color: 'var(--text-main)', letterSpacing: '1px' }}>{m.invite_code}</div>
                   </div>
-                  <button
-                    onClick={() => copyCode(m.invite_code!, m.name)}
-                    className="btn-subtle"
-                    style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 700 }}
-                  >
-                    📋 Kopyala
-                  </button>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      onClick={() => copyCode(m.invite_code!, m.name)}
+                      className="btn-subtle"
+                      style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 700 }}
+                    >
+                      📋 Kopyala
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const inviteUrl = `${window.location.origin}/auth/register?invite=${encodeURIComponent(m.invite_code!)}`;
+                        navigator.clipboard?.writeText(inviteUrl);
+                        setToast(`🔗 ${m.name} için kayıt linki kopyalandı.`);
+                        setTimeout(() => setToast(null), 2500);
+                      }}
+                      className="btn-subtle"
+                      style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 700 }}
+                      title="Davet kodlu kayıt linkini kopyala"
+                    >
+                      🔗 Linki Kopyala
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -351,7 +368,7 @@ export default function FamilyMembersCard() {
                 : 'Üyenin adını ve rolünü girin. Otomatik olarak kişiye özel Aile Davet Kodu oluşturulacaktır.'}
             </p>
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               {/* Avatar Emoji Seçimi */}
               <div>
                 <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Profil Resmi / Emoji *</label>
@@ -382,7 +399,7 @@ export default function FamilyMembersCard() {
                 <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Adı Soyadı / Unvanı *</label>
                 <input
                   type="text"
-                  placeholder="Örn: Hatice İlknur Onganlar, Can (Oğlum)"
+                  placeholder="Ad Soyad"
                   required
                   value={name}
                   onChange={e => setName(e.target.value)}

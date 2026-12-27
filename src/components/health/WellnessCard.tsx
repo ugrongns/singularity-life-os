@@ -1179,7 +1179,7 @@ export default function WellnessCard({
               </button>
             </div>
 
-            <form onSubmit={handleSaveSleep} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSaveSleep} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>YATIŞ SAATİ</label>
@@ -1283,7 +1283,7 @@ export default function WellnessCard({
               </button>
             </div>
 
-            <form onSubmit={handleSaveMoodModal} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form autoComplete="off" onSubmit={handleSaveMoodModal} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>RUH HALİ</label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px', marginTop: '6px' }}>

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
@@ -13,7 +13,16 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [password, setPassword] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rawInvite = new URLSearchParams(window.location.search).get('invite')?.trim();
+    if (rawInvite) {
+      setInviteCode(rawInvite.toUpperCase());
+    }
+  }, []);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [quickPin, setQuickPin] = useState('');
   const [avatarEmoji, setAvatarEmoji] = useState('👑');
@@ -110,6 +119,7 @@ export default function RegisterPage() {
           full_name: fullName.trim(),
           username: username.trim(),
           email: email.trim() || undefined,
+          invite_code: inviteCode.trim() ? inviteCode.trim().toUpperCase() : undefined,
           password,
           quick_pin: quickPin,
           avatar_emoji: avatarEmoji,
@@ -266,6 +276,27 @@ export default function RegisterPage() {
                     background: 'rgba(255,255,255,0.06)', color: 'white'
                   }}
                 />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                  AİLE DAVET KODU (OPSİYONEL)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Örn: FAM-123456"
+                  value={inviteCode}
+                  onChange={e => setInviteCode(e.target.value.toUpperCase())}
+                  style={{
+                    width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
+                    borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
+                    background: 'rgba(255,255,255,0.06)', color: 'white',
+                    letterSpacing: '0.5px'
+                  }}
+                />
+                <div style={{ fontSize: '10px', color: '#64748B', marginTop: '4px' }}>
+                  Mevcut bir aileye katılmak için size verilen davet kodunu girin; boş bırakırsanız yeni aile oluşturulur.
+                </div>
               </div>
 
               <div>

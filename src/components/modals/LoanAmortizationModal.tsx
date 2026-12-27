@@ -14,6 +14,7 @@ interface LoanAccount {
   monthly_installment_amount?: number;
   total_installments?: number;
   interest_rate?: number;
+  interest_type?: string;
 }
 
 interface LoanAmortizationModalProps {
@@ -29,6 +30,7 @@ export default function LoanAmortizationModal({ isOpen, account, onClose }: Loan
 
   useEffect(() => {
     if (account) {
+      setLoanCategory(account.interest_type === 'mortgage' ? 'mortgage' : 'consumer');
       setCustomRate(account.interest_rate ? String(account.interest_rate) : '');
       const totalN = account.total_installments || 12;
       setEarlyMonth(Math.min(totalN, Math.max(1, Math.floor(totalN / 3))));

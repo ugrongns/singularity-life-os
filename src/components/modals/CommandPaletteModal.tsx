@@ -390,7 +390,7 @@ export default function CommandPaletteModal({
               setSelectedIndex(0);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Görev, kitap, hesap, fatura, kasa ara veya komut yaz... (ör. su ekle)"
+            placeholder="Ara veya komut yaz..."
             style={{
               flex: 1,
               minWidth: 0,

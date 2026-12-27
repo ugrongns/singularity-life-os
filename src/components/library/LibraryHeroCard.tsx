@@ -790,7 +790,7 @@ export default function LibraryHeroCard({
               </div>
 
               {isEditingTarget ? (
-                <form onSubmit={handleSaveTarget} style={{ display: 'flex', gap: '4px', alignItems: 'center', marginTop: '6px', flexWrap: 'wrap' }}>
+                <form autoComplete="off" onSubmit={handleSaveTarget} style={{ display: 'flex', gap: '4px', alignItems: 'center', marginTop: '6px', flexWrap: 'wrap' }}>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -1132,7 +1132,7 @@ export default function LibraryHeroCard({
 
       {/* GENİŞLETİLEBİLİR ÜÇLÜ HEDEF & TAKİP SÜRESİ FORMU */}
       {isEditingTarget && (
-        <form
+        <form autoComplete="off"
           onSubmit={handleSaveTarget}
           style={{
             marginTop: '12px',

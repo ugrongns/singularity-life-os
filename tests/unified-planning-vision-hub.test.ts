@@ -38,7 +38,7 @@ describe('🎯 Birleşik Planlama & İcra + Vizyon & Analitik Merkezleri (Seçen
     expect(tasksClient).toContain('Periyodik İşler');
     expect(tasksClient).not.toContain("label: '🔄 Rutinler'");
     expect(tasksClient).toContain("action: 'schedule_from_task'");
-    expect(tasksClient).toContain('Bugün ilk boş saate blokla');
+    expect(tasksClient).toContain('zaman bloğuna yerleştir');
   });
 
   it('UnifiedVisionHubClient ve OkrClient 2 sekmeli strateji yapısını ve OKR -> Görev Aç köprüsünü sağlamalıdır', () => {

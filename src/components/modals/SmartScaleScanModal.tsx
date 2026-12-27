@@ -316,7 +316,7 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
         </div>
 
         {/* Manuel Form / AI Tarafından Doldurulan Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
           {/* Duplicate uyarısı */}
           {isDuplicate && duplicateInfo && (
             <div style={{ background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: '10px', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -354,7 +354,7 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
                 inputMode="decimal"
                 value={weightKg} 
                 onChange={e => setWeightKg(e.target.value)} 
-                placeholder="Örn: 84.65" 
+                placeholder="0.0" 
                 required 
                 style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid var(--border)', fontWeight: 800, color: '#10B981', marginTop: '2px', background: 'var(--surface-subtle)' }} 
               />
@@ -592,7 +592,7 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
-              placeholder="Örn: Sabah aç karnına ölçüldü"
+              placeholder="Not"
               rows={2}
               style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
             />

@@ -224,7 +224,7 @@ export default function EditHealthProfileModal({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Kalori Girişi (Yön 2: Kalori ➔ Makro) */}
           <div>
             <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
@@ -234,7 +234,7 @@ export default function EditHealthProfileModal({
             <input
               type="number"
               min={0}
-              placeholder="Ör. 2000"
+              placeholder="0"
               value={calorieTarget}
               onChange={e => handleCalorieChange(e.target.value)}
               required

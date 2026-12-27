@@ -189,7 +189,7 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {tab === 'appliance' ? (
             <>
               {/* AI Fatura Okuyucu Banner */}
@@ -230,7 +230,7 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
                 <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>CİHAZ / DEMİRBAŞ ADI *</label>
                 <input
                   type="text"
-                  placeholder="Ör. Çamaşır Makinesi, Buzdolabı, Robot Süpürge"
+                  placeholder="Eşya / cihaz adı"
                   value={applianceName}
                   onChange={e => setApplianceName(e.target.value)}
                   required
@@ -243,7 +243,7 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
                   <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>MARKA</label>
                   <input
                     type="text"
-                    placeholder="Ör. Bosch, Siemens, Roborock"
+                    placeholder="Marka"
                     value={brand}
                     onChange={e => setBrand(e.target.value)}
                     style={{ width: '100%', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -254,7 +254,7 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
                   <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>MODEL / KOD</label>
                   <input
                     type="text"
-                    placeholder="Ör. Series 6, S7 MaxV"
+                    placeholder="Model"
                     value={model}
                     onChange={e => setModel(e.target.value)}
                     style={{ width: '100%', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -293,7 +293,7 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
                 <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>YETKİLİ SERVİS TELEFONU</label>
                 <input
                   type="tel"
-                  placeholder="Ör. 444 6 333"
+                  placeholder="Telefon numarası"
                   value={servicePhone}
                   onChange={e => setServicePhone(e.target.value)}
                   style={{ width: '100%', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
@@ -333,7 +333,7 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
                   <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>TAHMİNİ TUTAR (₺)</label>
                   <input
                     type="number"
-                    placeholder="Ör. 450"
+                    placeholder="0"
                     value={costEstimate}
                     onChange={e => setCostEstimate(e.target.value)}
                     style={{ width: '100%', padding: '9px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}

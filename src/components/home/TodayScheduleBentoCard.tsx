@@ -570,7 +570,7 @@ export default function TodayScheduleBentoCard({
 
           {/* Satır İçi Hızlı Görev Ekleme */}
           {onQuickAddTask && (
-            <form
+            <form autoComplete="off"
               onSubmit={async (e) => {
                 e.preventDefault();
                 const trimmed = quickTaskTitle.trim();

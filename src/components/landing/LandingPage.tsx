@@ -117,6 +117,7 @@ export default function LandingPage() {
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
   const [quickPin, setQuickPin] = useState('');
   const [avatarEmoji, setAvatarEmoji] = useState('👑');
@@ -202,6 +203,7 @@ export default function LandingPage() {
           full_name: fullName.trim(),
           username: username.trim(),
           email: email.trim(),
+          invite_code: inviteCode.trim() ? inviteCode.trim().toUpperCase() : undefined,
           password: registerPassword,
           quick_pin: quickPin,
           avatar_emoji: avatarEmoji
@@ -656,6 +658,22 @@ export default function LandingPage() {
                       borderRadius: '10px', border: '1px solid rgba(255,255,255,0.15)',
                       background: 'rgba(255,255,255,0.06)', color: 'white', outline: 'none',
                       letterSpacing: '4px', textAlign: 'center', fontWeight: 900
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8' }}>AİLE DAVET KODU (OPSİYONEL)</label>
+                  <input
+                    type="text"
+                    value={inviteCode}
+                    onChange={e => setInviteCode(e.target.value.toUpperCase())}
+                    placeholder="Örn: FAM-123456"
+                    style={{
+                      width: '100%', padding: '10px 12px', fontSize: '13px', marginTop: '4px',
+                      borderRadius: '10px', border: '1px solid rgba(255,255,255,0.15)',
+                      background: 'rgba(255,255,255,0.06)', color: 'white', outline: 'none',
+                      letterSpacing: '0.5px'
                     }}
                   />
                 </div>

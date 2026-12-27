@@ -243,7 +243,7 @@ export default function MarkBookPurchasedModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
               Kütüphanede Hangi Rafa Aktarılsın?
@@ -351,7 +351,7 @@ export default function MarkBookPurchasedModal({
                 min="1"
                 value={totalPages}
                 onChange={(e) => setTotalPages(e.target.value)}
-                placeholder="Örn: 320"
+                placeholder="0"
                 style={{
                   width: '100%',
                   padding: '8px 10px',

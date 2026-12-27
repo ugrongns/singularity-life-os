@@ -98,7 +98,7 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
           <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer' }}>✕</button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>ETKİNLİK ADI *</label>
             <input
@@ -116,7 +116,7 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
               <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>KİŞİ / ADİ *</label>
               <input
                 type="text"
-                placeholder="Ör. Eş, Anne, Mehmet"
+                placeholder="Kişi adı"
                 value={personName}
                 onChange={e => setPersonName(e.target.value)}
                 required
@@ -144,7 +144,7 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
               <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>TARİH (AY-GÜN Formatında) *</label>
               <input
                 type="text"
-                placeholder="Ör. 09-15 (15 Eylül)"
+                placeholder="AA-GG"
                 value={eventDate}
                 onChange={e => setEventDate(e.target.value)}
                 required

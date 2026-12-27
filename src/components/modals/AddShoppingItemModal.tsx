@@ -121,7 +121,7 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Ürün Adı */}
           <div>
             <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800 }}>ÜRÜN ADI *</label>
@@ -202,7 +202,11 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
                 <option value="Manav">🥦 Manav</option>
                 <option value="Fırın">🥖 Fırın</option>
                 <option value="Kasap">🥩 Kasap</option>
+                <option value="Süt & Kahvaltılık">🧀 Süt & Kahvaltılık</option>
+                <option value="Temel Gıda">🌾 Temel Gıda</option>
                 <option value="Aktariye">🌿 Aktariye</option>
+                <option value="Temizlik">🧼 Temizlik</option>
+                <option value="Kişisel Bakım">🧴 Kişisel Bakım</option>
                 <option value="Eczane">💊 Eczane</option>
                 <option value="Diğer">📦 Diğer</option>
               </select>
@@ -214,7 +218,7 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
                 type="number"
                 inputMode="decimal"
                 step="0.5"
-                placeholder="Ör. 65"
+                placeholder="0"
                 value={estimatedPrice}
                 onChange={e => setEstimatedPrice(e.target.value)}
                 className="tabular-nums"

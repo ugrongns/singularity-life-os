@@ -341,7 +341,7 @@ export default function TelegramBotCard() {
           <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>BOT TOKEN (BotFather'dan Alınan):</label>
           <input
             type="password"
-            placeholder="Örn: 7123456789:AAFlkB_..."
+            placeholder="Bot token girin"
             value={botToken}
             onChange={(e) => {
               const val = e.target.value;
@@ -594,7 +594,7 @@ export default function TelegramBotCard() {
         <div style={{ display: 'flex', gap: '6px' }}>
           <input
             type="text"
-            placeholder="Örn: /ozet veya 500 ml su içtim..."
+            placeholder="Komut veya mesaj girin"
             value={simInput}
             onChange={e => setSimInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSimulateMessage()}

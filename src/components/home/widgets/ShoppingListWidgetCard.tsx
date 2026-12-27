@@ -180,7 +180,7 @@ export default function ShoppingListWidgetCard({
       )}
 
       {/* Satır İçi Hızlı Ürün Ekleme */}
-      <form
+      <form autoComplete="off"
         onSubmit={handleQuickAdd}
         style={{ display: 'flex', gap: '6px', paddingTop: '8px', borderTop: '1px solid var(--border)' }}
       >
@@ -188,7 +188,7 @@ export default function ShoppingListWidgetCard({
           type="text"
           value={newItemName}
           onChange={(e) => setNewItemName(e.target.value)}
-          placeholder="Hızlı ürün ekle (örn. Süt)..."
+          placeholder="Hızlı ürün ekle..."
           aria-label="Markete hızlı ürün ekle"
           disabled={adding}
           style={{

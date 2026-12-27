@@ -19,6 +19,7 @@ import QuickIngestHub from '@/components/home/QuickIngestHub';
 import TimeContextualFeed from '@/components/home/TimeContextualFeed';
 import HomeBentoSkeleton from '@/components/home/HomeBentoSkeleton';
 import DashboardCustomizeModal from '@/components/home/DashboardCustomizeModal';
+import FirstStepsCard from '@/components/home/FirstStepsCard';
 
 // Etkileşimli Widget Kataloğu Bileşenleri
 import ShoppingListWidgetCard from '@/components/home/widgets/ShoppingListWidgetCard';
@@ -351,6 +352,7 @@ export default function HomePage() {
           });
         }
         void refreshTasks();
+        void refreshTimeBlocks();
       } else {
         showToast(json.error || 'Görev güncellenemedi.');
         void refreshTasks();
@@ -381,9 +383,20 @@ export default function HomePage() {
       });
       const json = await res.json();
       if (json.success) {
-        showToast(json.syncedHabit ? '📅 Zaman bloğu ve bağlı alışkanlık güncellendi!' : '📅 Zaman bloğu güncellendi!');
+        const syncedTask = Boolean(json.syncedTask);
+        const syncedHabit = Boolean(json.syncedHabit);
+        const toastMsg =
+          syncedTask && syncedHabit
+            ? '📅 Zaman bloğu, bağlı görev ve alışkanlık güncellendi!'
+            : syncedTask
+              ? '📅 Zaman bloğu ve bağlı görev güncellendi!'
+              : syncedHabit
+                ? '📅 Zaman bloğu ve bağlı alışkanlık güncellendi!'
+                : '📅 Zaman bloğu güncellendi!';
+        showToast(toastMsg);
         void refreshTimeBlocks();
-        if (json.syncedHabit) void refreshHabits();
+        if (syncedTask) void refreshTasks();
+        if (syncedHabit) void refreshHabits();
       } else {
         showToast(json.error || 'Zaman bloğu güncellenemedi.');
         void refreshTimeBlocks();
@@ -665,6 +678,17 @@ export default function HomePage() {
           <span>Kokpiti Düzenle</span>
         </button>
       </div>
+
+      {/* Yeni Kullanıcı Başlangıç Rehberi (Atlanabilir / Kapatılabilir) */}
+      <FirstStepsCard
+        userId={session?.user?.id}
+        budgetData={budgetData}
+        tasksData={tasksData}
+        habitsData={habitsData}
+        libraryData={libraryData}
+        waterData={waterData}
+        wellnessData={wellnessData}
+      />
 
       {/* Çift Yönlü Köprü Onay Kısayolu (Ana Sayfa Hızlı Tamamlama Sonrası) */}
       {completedTaskFollowUp && (
