@@ -635,14 +635,15 @@ export async function POST(req: NextRequest) {
         autoSlot
       );
 
-      // Aynı görev için mevcut görünür zaman bloğu varsa mükerrer oluşturmak yerine güncelle (upsert)
+      // Aynı görev için kullanıcının kendi mevcut zaman bloğu varsa mükerrer oluşturmak yerine güncelle (upsert);
+      // başka aile üyesinin paylaştığı zaman bloğunun üzerine yazma (sahiplik izolasyonu)
       const [existingLinked] = await db
         .select()
         .from(timeBlocks)
         .where(
           and(
             eq(timeBlocks.linked_task_id, task.id),
-            getVisibleTimeBlocksCondition(user.id, familyId)
+            eq(timeBlocks.user_id, user.id)
           )
         )
         .limit(1);
@@ -668,7 +669,7 @@ export async function POST(req: NextRequest) {
           .where(
             and(
               eq(timeBlocks.id, existingLinked.id),
-              getVisibleTimeBlocksCondition(user.id, familyId)
+              eq(timeBlocks.user_id, user.id)
             )
           );
         return NextResponse.json({ success: true, data: updatedBlock, shifted: slot.shifted, updated: true });

@@ -14,8 +14,8 @@
 ### A) 10 Çekirdek İş Modülü
 | # | Modül | Rota (ve Uyumlu Rotalar) | Yoğunluk | Önerilen Model (Denetim / Düzeltme) | E2E Kapsamı | Son 8-Başlık Denetimi | Commit | Durum | Açık P0 / P1 | Notlar |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | **Ana Sayfa & Bento Kokpit** | `/` | Kompakt | Neon (Med) / Orchestrator (Neon) | Smoke | — | — | `BEKLİYOR` | `- / -` | 2026-12-21 mobil giriş/önbellek/SW güncellendi |
-| 2 | **Planlama & İcra Merkezi** | `/tasks` (`/calendar`, `/habits`) | Orta-Ağır | Neon (High) / Orchestrator (Neon) | Smoke | — | — | `BEKLİYOR` | `- / -` | Eski kısmi denetim: 2026-11-18 (`/tasks`) |
+| 1 | **Ana Sayfa & Bento Kokpit** | `/` | Kompakt | Neon (Med) / Orchestrator (Neon) | Smoke | 2026-12-28 | `e052a19+` | `PASS` | `0 / 0` | 3 P1 + 2 P2 kapatıldı (`verify` 600/600 + E2E 3/3 geçti) |
+| 2 | **Planlama & İcra Merkezi** | `/tasks` (`/calendar`, `/habits`) | Orta-Ağır | Neon (High) / Orchestrator (Neon) | Smoke | 2026-12-28 | `e052a19+` | `PASS` | `0 / 0` | 6 P1 + 2 P2 kapatıldı (`verify` 607/607 + E2E 3/3 geçti) |
 | 3 | **Finans & Bütçe** | `/budget` | Ağır | Neon (High) / Orchestrator (Neon) | Smoke | — | — | `BEKLİYOR` | `- / -` | Eski kısmi denetim: 2026-11-19 (14 API ucu) |
 | 4 | **Sağlık & Yaşam Merkezi** | `/health` (`/wellness`, `/boost`) | Ağır | Neon (High) / Orchestrator (Neon) | Smoke (`/wellness`) | — | — | `BEKLİYOR` | `- / -` | Eski kısmi denetim: 2026-11-19; 2026-12-21 tartı eşikleri (18 API ucu) |
 | 5 | **Kütüphane** | `/library` | Orta-Ağır | Neon (Med-High) / Orchestrator (Neon) | Smoke | — | — | `BEKLİYOR` | `- / -` | 2026-12-01 `to_buy`, koç, `book_covers` eklendi |
@@ -67,4 +67,5 @@ Henüz 8 başlıklı standartla hiç taranmamış ve risk/yeni kod yoğunluğu e
 
 | Tarih | Modül | Commit | Model / Düşünme | Bulunan (`P0 / P1 / P2`) | Kapatılan (`P0 / P1`) | Sonuç | Kısa Özet |
 |---|---|---|---|---|---|---|---|
-| *Henüz kayıt yok* | — | — | — | — | — | — | 13 modül × 8 başlık mekanizması `2026-12-28` tarihinde başlatıldı. |
+| 2026-12-28 | `#2 Planlama & İcra Merkezi` | `e052a19+` | Gemini 4 Neon (High) | `0 / 6 / 2` | `0 / 6` *(+2 P2)* | `PASS` | Alışkanlık→Görev→Zaman Bloğu/EventBus ve görev erteleme→Zaman Bloğu senkronu, aile içi sahiplik çakışmaları, `/api/habits` `NaN`/enum/tarih doğrulaması, gece yarısı gün geçişi, çift tıklama & hata/retry ekranları ve `dynamic` modal yükleme tamamlandı (`607/607` test + E2E geçti). |
+| 2026-12-28 | `#1 Ana Sayfa & Bento Kokpit` | `e052a19+` | Gemini 4 Neon (Medium) | `0 / 3 / 3` | `0 / 3` *(+2 P2)* | `PASS` | Kokpit kaydetme hata/taslak koruması, oturum içi `503` uyarı şeridi, `dashboard_layout` silme/sıfırlama temizliği, `FirstStepsCard` kapalı modül uyumu ve `dynamic` modal yükleme tamamlandı (`600/600` test + E2E geçti). |

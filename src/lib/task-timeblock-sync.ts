@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { db } from '@/db';
 import { tasks, timeBlocks } from '@/db/schema';
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import {
   formatMinutesToTime,
@@ -461,5 +461,52 @@ export async function upsertTimeBlockForTask(params: {
   } catch {
     // Opsiyonel yan etki — zaman bloğu yerleştirme hatası ana görev kaydını kırmamalı
     return null;
+  }
+}
+
+/**
+ * Bir veya birden fazla görev başka bir tarihe ertelendiğinde / atlandığında,
+ * doğrudan `linked_task_id` ile bağlı tamamlanmamış görünür zaman bloklarının tarihini senkronlar.
+ */
+export async function rescheduleTimeBlocksForTasks(params: {
+  userId: string;
+  familyId?: string | null;
+  taskIds: string[];
+  targetDate: string | null | undefined;
+  nowISO: string;
+}): Promise<LinkedTimeBlocksSyncResult> {
+  const cleanDate = typeof params.targetDate === 'string' ? params.targetDate.trim() : '';
+  const cleanIds = Array.from(
+    new Set(params.taskIds.map((id) => String(id || '').trim()).filter(Boolean))
+  );
+  if (cleanIds.length === 0 || !/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+    return { syncedCount: 0, updatedBlockIds: [] };
+  }
+
+  try {
+    const taskCondition =
+      cleanIds.length === 1
+        ? eq(timeBlocks.linked_task_id, cleanIds[0])
+        : inArray(timeBlocks.linked_task_id, cleanIds);
+
+    const updated = await db
+      .update(timeBlocks)
+      .set({
+        date: cleanDate,
+        updated_at: params.nowISO
+      })
+      .where(
+        and(
+          taskCondition,
+          eq(timeBlocks.is_completed, 0),
+          getVisibleTimeBlocksCondition(params.userId, params.familyId)
+        )
+      )
+      .returning({ id: timeBlocks.id });
+
+    const ids = Array.isArray(updated) ? updated.map((r) => r.id) : [];
+    return { syncedCount: ids.length, updatedBlockIds: ids };
+  } catch {
+    return { syncedCount: 0, updatedBlockIds: [] };
   }
 }

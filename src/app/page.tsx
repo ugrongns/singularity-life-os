@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowRight, X, SlidersHorizontal } from 'lucide-react';
 import type { CrossModuleFollowUp } from '@/lib/tasks-engine';
@@ -7,7 +8,8 @@ import { getTodayTurkeyDate } from '@/lib/date-utils';
 import {
   DashboardWidgetConfig,
   DEFAULT_DASHBOARD_LAYOUT,
-  normalizeDashboardLayout
+  normalizeDashboardLayout,
+  resolveRequiredModules
 } from '@/lib/dashboard-widgets';
 import SharedLayout, { seedClientSessionCache } from '@/components/layout/SharedLayout';
 import LandingPage from '@/components/landing/LandingPage';
@@ -18,7 +20,6 @@ import HeroNetWorthBentoCard from '@/components/home/HeroNetWorthBentoCard';
 import QuickIngestHub from '@/components/home/QuickIngestHub';
 import TimeContextualFeed from '@/components/home/TimeContextualFeed';
 import HomeBentoSkeleton from '@/components/home/HomeBentoSkeleton';
-import DashboardCustomizeModal from '@/components/home/DashboardCustomizeModal';
 import FirstStepsCard from '@/components/home/FirstStepsCard';
 
 // Etkileşimli Widget Kataloğu Bileşenleri
@@ -31,8 +32,9 @@ import QuickNotesWidgetCard from '@/components/home/widgets/QuickNotesWidgetCard
 import VehiclesHomeWidgetCard from '@/components/home/widgets/VehiclesHomeWidgetCard';
 import VisionScoreWidgetCard from '@/components/home/widgets/VisionScoreWidgetCard';
 
-// Modaller
-import ReadingSessionModal from '@/components/modals/ReadingSessionModal';
+// Ağır modaller yalnızca açıldıklarında yüklenir
+const DashboardCustomizeModal = dynamic(() => import('@/components/home/DashboardCustomizeModal'), { ssr: false });
+const ReadingSessionModal = dynamic(() => import('@/components/modals/ReadingSessionModal'), { ssr: false });
 
 export default function HomePage() {
   const [session, setSession] = useState<any>(null);
@@ -461,22 +463,32 @@ export default function HomePage() {
     }
   };
 
-  const handleSaveLayout = async (nextLayout: DashboardWidgetConfig[]) => {
-    const res = await fetch('/api/dashboard/layout', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ layout: nextLayout })
-    });
-    const json = await res.json();
-    if (res.ok && json.success) {
-      setLayout(normalizeDashboardLayout(json.data?.layout || nextLayout));
-      showToast(json.message || '🎛️ Kokpit düzeniniz kaydedildi!');
-      // Yeni açılan kartların verisini çekmek için composite'i tazele
-      await fetchData();
-    } else {
-      showToast(json.error || 'Düzen kaydedilemedi.');
+  const handleSaveLayout = async (nextLayout: DashboardWidgetConfig[]): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/dashboard/layout', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        credentials: 'same-origin',
+        body: JSON.stringify({ layout: nextLayout })
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setLayout(normalizeDashboardLayout(json.data?.layout || nextLayout));
+        showToast(json.message || '🎛️ Kokpit düzeniniz kaydedildi!');
+        // Yeni açılan kartların verisini çekmek için composite'i tazele
+        await fetchData();
+        return true;
+      }
+      showToast(json?.error || 'Düzen kaydedilemedi.');
+      return false;
+    } catch {
+      showToast('Düzen kaydedilirken bağlantı hatası oluştu.');
+      return false;
     }
   };
+
+  const enabledModules = useMemo(() => resolveRequiredModules(layout), [layout]);
 
   // 1. Shimmer / Skeleton Durumu (Sıfır CLS)
   if (loading) {
@@ -679,6 +691,66 @@ export default function HomePage() {
         </button>
       </div>
 
+      {/* Oturum Açıkken Oluşan Yenileme / 503 Bağlantı Hatası Şeridi */}
+      {fetchError && (
+        <div
+          className="card"
+          role="alert"
+          style={{
+            marginBottom: '12px',
+            padding: '10px 14px',
+            borderColor: 'rgba(244, 63, 94, 0.45)',
+            background: 'rgba(244, 63, 94, 0.08)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px'
+          }}
+        >
+          <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rose)', flex: '1 1 220px', minWidth: 0 }}>
+            ⚠️ {fetchError}
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => void fetchData()}
+              className="btn-subtle"
+              style={{
+                padding: '5px 10px',
+                fontSize: '11px',
+                fontWeight: 800,
+                borderRadius: '6px',
+                border: '1px solid rgba(244, 63, 94, 0.4)',
+                color: 'var(--rose)',
+                cursor: 'pointer'
+              }}
+            >
+              🔄 Yeniden Dene
+            </button>
+            <button
+              type="button"
+              onClick={() => setFetchError(null)}
+              aria-label="Hata uyarısını kapat"
+              style={{
+                width: '28px',
+                height: '28px',
+                borderRadius: '6px',
+                border: '1px solid var(--border)',
+                background: 'var(--surface)',
+                color: 'var(--text-muted)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Yeni Kullanıcı Başlangıç Rehberi (Atlanabilir / Kapatılabilir) */}
       <FirstStepsCard
         userId={session?.user?.id}
@@ -688,6 +760,7 @@ export default function HomePage() {
         libraryData={libraryData}
         waterData={waterData}
         wellnessData={wellnessData}
+        enabledModules={enabledModules}
       />
 
       {/* Çift Yönlü Köprü Onay Kısayolu (Ana Sayfa Hızlı Tamamlama Sonrası) */}

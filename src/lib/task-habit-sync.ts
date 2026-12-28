@@ -2,6 +2,7 @@ import { db } from '@/db';
 import { habits, habitLogs, tasks, timeBlocks } from '@/db/schema';
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { getTodayTurkeyDate, toTurkeyDay } from '@/lib/date-utils';
+import { eventBus, EVENTS } from '@/lib/events';
 import {
   parseSubtasks,
   resolveSubtaskDrivenStatus,
@@ -171,6 +172,49 @@ export async function syncHabitFromTaskToggle(params: {
   };
 }
 
+async function syncLinkedTaskTimeBlocksAndEvents(params: {
+  task: typeof tasks.$inferSelect;
+  userId: string;
+  familyId: string;
+  completed: boolean;
+  nowISO: string;
+}): Promise<void> {
+  try {
+    const visibleBlockWhere = params.familyId
+      ? or(
+          eq(timeBlocks.user_id, params.userId),
+          and(eq(timeBlocks.family_id, params.familyId), eq(timeBlocks.is_family_shared, 1))
+        )
+      : eq(timeBlocks.user_id, params.userId);
+
+    await db
+      .update(timeBlocks)
+      .set({ is_completed: params.completed ? 1 : 0, updated_at: params.nowISO })
+      .where(and(eq(timeBlocks.linked_task_id, params.task.id), visibleBlockWhere));
+  } catch {
+    // Opsiyonel yan etki — zaman bloğu senkron hatası alışkanlık kaydını kırmamalı
+  }
+
+  if (params.completed) {
+    try {
+      await eventBus.emit(EVENTS.TASK_COMPLETED, {
+        taskId: params.task.id,
+        title: params.task.title,
+        pillar: params.task.pillar,
+        isMit: Number(params.task.is_mit) === 1,
+        sourceModule: params.task.source_module,
+        sourceRefId: params.task.source_ref_id,
+        focusLoggedMinutes: params.task.focus_logged_minutes ?? 0,
+        completedAt: params.nowISO,
+        userId: params.userId,
+        familyId: params.familyId
+      });
+    } catch {
+      // EventBus dinleyici hataları ana akışı kırmamalı
+    }
+  }
+}
+
 /**
  * Alışkanlık sekmesinden (veya Ana Sayfa'dan) bugünkü bir alışkanlık işaretlendiğinde / geri alındığında,
  * kullanıcının bugünkü veya gecikmiş aktif görevlerindeki bağlı alt görev ve ana görevleri senkronlar.
@@ -255,9 +299,23 @@ export async function syncTasksFromHabitToggle(params: {
       result.updatedTaskIds.push(task.id);
       if (transition === 'completed') {
         result.completedTaskIds.push(task.id);
+        await syncLinkedTaskTimeBlocksAndEvents({
+          task,
+          userId: params.userId,
+          familyId: params.familyId,
+          completed: true,
+          nowISO: params.nowISO
+        });
         await spawnRecurringFromSyncedTask(task, params.userId, params.familyId, params.nowISO, visibleTasks);
       } else if (transition === 'reopened') {
         result.reopenedTaskIds.push(task.id);
+        await syncLinkedTaskTimeBlocksAndEvents({
+          task,
+          userId: params.userId,
+          familyId: params.familyId,
+          completed: false,
+          nowISO: params.nowISO
+        });
       }
       continue;
     }
@@ -275,6 +333,13 @@ export async function syncTasksFromHabitToggle(params: {
           .where(eq(tasks.id, task.id));
         result.updatedTaskIds.push(task.id);
         result.completedTaskIds.push(task.id);
+        await syncLinkedTaskTimeBlocksAndEvents({
+          task,
+          userId: params.userId,
+          familyId: params.familyId,
+          completed: true,
+          nowISO: params.nowISO
+        });
         await spawnRecurringFromSyncedTask(task, params.userId, params.familyId, params.nowISO, visibleTasks);
       } else if (!params.completed && task.status === 'completed') {
         await db
@@ -287,6 +352,13 @@ export async function syncTasksFromHabitToggle(params: {
           .where(eq(tasks.id, task.id));
         result.updatedTaskIds.push(task.id);
         result.reopenedTaskIds.push(task.id);
+        await syncLinkedTaskTimeBlocksAndEvents({
+          task,
+          userId: params.userId,
+          familyId: params.familyId,
+          completed: false,
+          nowISO: params.nowISO
+        });
       }
     }
   }
@@ -374,15 +446,24 @@ async function spawnRecurringFromSyncedTask(
 }
 
 /**
- * Bir alışkanlık silindiğinde ona işaret eden alt görev JSON bağlarını ve ana görev kolonunu temizler.
+ * Bir alışkanlık silindiğinde ona işaret eden alt görev JSON bağlarını ve ana görev kolonunu temizler
+ * (kullanıcının kendi görevleri + erişebildiği aile ortak görevleri dahil).
  */
 export async function cleanupDeletedHabitFromTasks(
   userId: string,
   habitId: string,
-  nowISO: string
+  nowISO: string,
+  familyId?: string | null
 ): Promise<void> {
-  const userTasks = await db.select().from(tasks).where(eq(tasks.user_id, userId));
-  for (const task of userTasks) {
+  const scopeWhere = familyId
+    ? or(
+        eq(tasks.user_id, userId),
+        and(eq(tasks.is_family_shared, 1), eq(tasks.family_id, familyId))
+      )
+    : eq(tasks.user_id, userId);
+
+  const scopedTasks = await db.select().from(tasks).where(scopeWhere);
+  for (const task of scopedTasks) {
     const subtasks = parseSubtasks(task.subtasks_json);
     const hasSubtaskRef = subtasks.some((s) => s.linked_habit_id === habitId);
     const hasTaskRef = task.linked_habit_id === habitId;

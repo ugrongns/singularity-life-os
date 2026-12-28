@@ -9,7 +9,8 @@ import {
   Timer,
   Pause,
   CheckCircle2,
-  RefreshCw
+  RefreshCw,
+  X
 } from 'lucide-react';
 import SharedLayout from '@/components/layout/SharedLayout';
 import TasksClient from '@/components/tasks/TasksClient';
@@ -412,10 +413,70 @@ export default function UnifiedPlanningHubClient({
               </button>
             </div>
           ) : (
-            <TasksClient
-              initialData={tasksData}
-              onRefresh={() => fetchTasksData(true)}
-            />
+            <>
+              {fetchError && (
+                <div
+                  className="card"
+                  role="alert"
+                  style={{
+                    marginBottom: '12px',
+                    padding: '10px 14px',
+                    borderColor: 'rgba(244, 63, 94, 0.45)',
+                    background: 'rgba(244, 63, 94, 0.08)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '10px'
+                  }}
+                >
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rose)', flex: '1 1 220px', minWidth: 0 }}>
+                    ⚠️ {fetchError}
+                  </div>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => void fetchTasksData(false)}
+                      className="btn-subtle"
+                      style={{
+                        padding: '5px 10px',
+                        fontSize: '11px',
+                        fontWeight: 800,
+                        borderRadius: '6px',
+                        border: '1px solid rgba(244, 63, 94, 0.4)',
+                        color: 'var(--rose)',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      🔄 Yeniden Dene
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFetchError(null)}
+                      aria-label="Hata uyarısını kapat"
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '6px',
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface)',
+                        color: 'var(--text-muted)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                </div>
+              )}
+              <TasksClient
+                initialData={tasksData}
+                onRefresh={() => fetchTasksData(true)}
+              />
+            </>
           )}
         </>
       )}

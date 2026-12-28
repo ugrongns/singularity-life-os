@@ -102,6 +102,8 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
   const [activeHabits, setActiveHabits] = useState<ActiveHabit[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [initialLoaded, setInitialLoaded] = useState<boolean>(false);
+  const [hasLoadedData, setHasLoadedData] = useState<boolean>(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [showDrawer, setShowDrawer] = useState<boolean>(false);
   const [drawerTab, setDrawerTab] = useState<'tasks' | 'books' | 'habits'>('tasks');
   const [toast, setToast] = useState<{ text: string; type: 'ok' | 'err' } | null>(null);
@@ -121,6 +123,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
   const [formLinkedHabitId, setFormLinkedHabitId] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
+  const [togglingIds, setTogglingIds] = useState<Set<string>>(new Set());
   const [pendingFollowUp, setPendingFollowUp] = useState<{
     blockId: string;
     blockTitle: string;
@@ -161,21 +164,27 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const res = await fetch(
         `/api/time-blocks?from=${encodeURIComponent(rangeFrom)}&to=${encodeURIComponent(rangeTo)}`
       );
-      const json = await res.json();
-      if (json.success && json.data) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && json.data) {
         setBlocks(json.data.blocks ?? []);
         setUnscheduledTasks(json.data.unscheduledTasks ?? []);
         setActiveBooks(json.data.activeBooks ?? []);
         setActiveHabits(json.data.activeHabits ?? []);
+        setHasLoadedData(true);
       } else {
-        notify(json.error || 'Veriler alınamadı.', 'err');
+        const msg = json?.error || 'Zaman blokları alınamadı.';
+        setFetchError(msg);
+        notify(msg, 'err');
       }
     } catch {
-      notify('Bağlantı hatası oluştu.', 'err');
+      const msg = 'Zaman bloklarına ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.';
+      setFetchError(msg);
+      notify(msg, 'err');
     } finally {
       setLoading(false);
       setInitialLoaded(true);
@@ -313,6 +322,8 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
   };
 
   const handleToggleComplete = async (block: TimeBlockItem) => {
+    if (togglingIds.has(block.id)) return;
+    setTogglingIds((prev) => new Set(prev).add(block.id));
     const nextCompleted = block.is_completed === 1 ? 0 : 1;
     try {
       const res = await fetch('/api/time-blocks', {
@@ -369,6 +380,12 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
       }
     } catch {
       notify('Bağlantı hatası.', 'err');
+    } finally {
+      setTogglingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(block.id);
+        return next;
+      });
     }
   };
 
@@ -613,8 +630,59 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
     );
   }
 
+  if (fetchError && !hasLoadedData) {
+    return (
+      <div className="error-card" style={{ margin: '12px 0' }}>
+        <div className="error-icon">⚠️</div>
+        <div className="error-title">Zaman Blokları Yüklenemedi</div>
+        <div className="error-desc">{fetchError}</div>
+        <button
+          type="button"
+          className="btn-retry"
+          onClick={() => void fetchData()}
+        >
+          🔄 Yeniden Dene
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', width: '100%', minWidth: 0 }}>
+      {fetchError && (
+        <div
+          className="card"
+          role="alert"
+          style={{
+            padding: '10px 14px',
+            borderColor: 'rgba(244, 63, 94, 0.45)',
+            background: 'rgba(244, 63, 94, 0.08)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rose)' }}>⚠️ {fetchError}</span>
+          <button
+            type="button"
+            onClick={() => void fetchData()}
+            className="btn-subtle"
+            style={{
+              padding: '5px 10px',
+              fontSize: '11px',
+              fontWeight: 800,
+              borderRadius: '6px',
+              border: '1px solid rgba(244, 63, 94, 0.4)',
+              color: 'var(--rose)',
+              cursor: 'pointer',
+            }}
+          >
+            🔄 Yeniden Dene
+          </button>
+        </div>
+      )}
       {toast && (
         <div
           className="toast-glass"

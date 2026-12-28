@@ -60,6 +60,7 @@ import {
 } from '@/db/schema';
 import { eq, or, like, inArray } from 'drizzle-orm';
 import { cookies } from 'next/headers';
+import { getDashboardLayoutSettingKey } from '@/lib/dashboard-widgets';
 
 export async function POST(req: Request) {
   try {
@@ -195,12 +196,18 @@ export async function POST(req: Request) {
         await tx.delete(appSettings).where(
           or(
             eq(appSettings.key, `tuik_tufe_rate_${familyId}`),
+            eq(appSettings.key, getDashboardLayoutSettingKey(userId)),
             like(appSettings.key, `telegram_%_${userId}`),
             like(appSettings.key, `telegram_%_${familyId}`)
           )
         );
       } else {
-        await tx.delete(appSettings).where(like(appSettings.key, `telegram_%_${userId}`));
+        await tx.delete(appSettings).where(
+          or(
+            eq(appSettings.key, getDashboardLayoutSettingKey(userId)),
+            like(appSettings.key, `telegram_%_${userId}`)
+          )
+        );
       }
     });
 

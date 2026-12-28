@@ -162,4 +162,29 @@ describe('🎛️ Özelleştirilebilir Ana Sayfa (Widget Kataloğu, Seçici Comp
     expect(homePage).toContain('DashboardCustomizeModal');
     expect(homePage).toContain('Kokpiti Düzenle');
   });
+
+  it('Ana sayfa hata dayanıklılığı (503 yenileme şeridi, modal taslak koruma, dynamic import) ve hesap silme/sıfırlama temizliği aktif olmalıdır', () => {
+    const root = path.resolve(__dirname, '..');
+    const homePage = fs.readFileSync(path.join(root, 'src/app/page.tsx'), 'utf8');
+    const modal = fs.readFileSync(path.join(root, 'src/components/home/DashboardCustomizeModal.tsx'), 'utf8');
+    const deleteAccount = fs.readFileSync(path.join(root, 'src/app/api/auth/delete-account/route.ts'), 'utf8');
+    const resetUserData = fs.readFileSync(path.join(root, 'src/app/api/auth/reset-user-data/route.ts'), 'utf8');
+
+    // P1 #1: Hata durumunda modal kapanmamalı ve taslağı korumalı
+    expect(modal).toContain('if (ok !== false)');
+    expect(modal).toContain('role="alert"');
+    expect(homePage).toContain('handleSaveLayout = async (nextLayout: DashboardWidgetConfig[]): Promise<boolean>');
+
+    // P1 #2: Oturum açıkken 503/yenileme hatası görünür olmalı
+    expect(homePage).toContain('Oturum Açıkken Oluşan Yenileme / 503 Bağlantı Hatası Şeridi');
+    expect(homePage).toContain('role="alert"');
+
+    // P1 #3: Hesap silme ve sıfırlamada dashboard_layout_${userId} yetim kalmamalı
+    expect(deleteAccount).toContain('getDashboardLayoutSettingKey(userId)');
+    expect(resetUserData).toContain('getDashboardLayoutSettingKey(userId)');
+
+    // P2 #3: Ağır modaller dynamic(..., { ssr: false }) ile yüklenmeli
+    expect(homePage).toContain("dynamic(() => import('@/components/home/DashboardCustomizeModal'), { ssr: false })");
+    expect(homePage).toContain("dynamic(() => import('@/components/modals/ReadingSessionModal'), { ssr: false })");
+  });
 });

@@ -19,6 +19,7 @@ export interface FirstStepsCardProps {
   libraryData?: any;
   waterData?: any;
   wellnessData?: any;
+  enabledModules?: ReadonlySet<string>;
 }
 
 export default function FirstStepsCard({
@@ -29,6 +30,7 @@ export default function FirstStepsCard({
   libraryData,
   waterData,
   wellnessData,
+  enabledModules,
 }: FirstStepsCardProps) {
   const [dismissed, setDismissed] = useState(true);
 
@@ -48,9 +50,10 @@ export default function FirstStepsCard({
     libraryData,
     waterData,
     wellnessData,
+    enabledModules,
   });
   const doneCount = steps.filter((s) => s.done).length;
-  const allDone = doneCount === steps.length;
+  const allDone = steps.length === 0 || doneCount === steps.length;
 
   const handleDismiss = () => {
     setDismissed(true);

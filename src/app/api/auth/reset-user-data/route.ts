@@ -55,9 +55,11 @@ import {
   okrObjectives,
   okrKeyResults,
   okrCheckIns,
-  tasks
+  tasks,
+  appSettings
 } from '@/db/schema';
 import { ensureFamilyCategories } from '@/lib/budget-categories';
+import { getDashboardLayoutSettingKey } from '@/lib/dashboard-widgets';
 import { eq, and, or } from 'drizzle-orm';
 
 export async function POST(req: Request) {
@@ -131,6 +133,7 @@ export async function POST(req: Request) {
       await tx.delete(okrCheckIns).where(eq(okrCheckIns.user_id, userId));
       await tx.delete(okrKeyResults).where(eq(okrKeyResults.user_id, userId));
       await tx.delete(okrObjectives).where(eq(okrObjectives.user_id, userId));
+      await tx.delete(appSettings).where(eq(appSettings.key, getDashboardLayoutSettingKey(userId)));
 
       // Kişisel profilleri sıfır değerlerle yeniden başlat
       try {

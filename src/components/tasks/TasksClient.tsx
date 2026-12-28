@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   Users,
@@ -31,14 +32,15 @@ import {
   buildMaterializedRecurrenceDraft
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate, shiftTurkeyDate, formatTurkishDisplayDate } from '@/lib/date-utils';
-import AddTaskModal from '@/components/modals/AddTaskModal';
-import TaskCalendarPanel from '@/components/tasks/TaskCalendarPanel';
 import TaskKanbanBoard, { KanbanColumnId } from '@/components/tasks/TaskKanbanBoard';
 import FocusCountdownTicker from '@/components/tasks/FocusCountdownTicker';
 import MitHeroSection from '@/components/tasks/MitHeroSection';
 import CrossModuleBridgeList from '@/components/tasks/CrossModuleBridgeList';
 import TaskCardItem from '@/components/tasks/TaskCardItem';
 import TaskDeleteModal from '@/components/tasks/TaskDeleteModal';
+
+const AddTaskModal = dynamic(() => import('@/components/modals/AddTaskModal'), { ssr: false });
+const TaskCalendarPanel = dynamic(() => import('@/components/tasks/TaskCalendarPanel'), { ssr: false });
 
 interface TasksClientProps {
   initialData?: any;
@@ -184,7 +186,7 @@ export default function TasksClient({
         showToast(json.message);
         captureFollowUp(taskId, json.data?.follow_up_action);
         await syncTasks();
-        if (json.data?.synced_habits?.length > 0) {
+        if (json.data?.synced_habits?.length > 0 || json.data?.synced_time_blocks?.length > 0) {
           window.dispatchEvent(new CustomEvent('singularity-refresh'));
         }
       } else {
@@ -291,7 +293,7 @@ export default function TasksClient({
       } else if (json.data?.synced_habits?.length > 0 && json.message) {
         showToast(json.message);
       }
-      if (json.data?.synced_habits?.length > 0) {
+      if (json.data?.synced_habits?.length > 0 || json.data?.synced_time_blocks?.length > 0) {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
       }
     } catch {
@@ -378,6 +380,9 @@ export default function TasksClient({
         setDeleteTargetTask(null);
         showToast(json.message || '⏭️ Bu tekrar atlandı.');
         await syncTasks();
+        if (json.data?.synced_time_blocks?.length > 0) {
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        }
       } else {
         showToast(json.error || 'Rutin atlanamadı.');
       }
@@ -446,6 +451,9 @@ export default function TasksClient({
       if (json.success) {
         showToast(json.message || '📅 Görev tarihi güncellendi.');
         await syncTasks();
+        if (json.data?.synced_time_blocks?.length > 0) {
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        }
       } else {
         showToast(json.error || 'Görev ertelenemedi.');
       }
@@ -469,6 +477,9 @@ export default function TasksClient({
       if (json.success) {
         showToast(json.message || '☀️ Gecikmiş görevler bugüne alındı.');
         await syncTasks();
+        if (json.data?.synced_time_blocks?.length > 0) {
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        }
       } else {
         showToast(json.error || 'Toplu erteleme başarısız.');
       }
@@ -497,6 +508,10 @@ export default function TasksClient({
         if (json.message) showToast(json.message);
         captureFollowUp(taskId, json.data?.follow_up_action);
         await syncTasks();
+        window.dispatchEvent(new CustomEvent('singularity-focus-changed'));
+        if (json.data?.synced_habits?.length > 0 || json.data?.synced_time_blocks?.length > 0) {
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        }
       } else {
         showToast(json.error || fallbackError);
       }

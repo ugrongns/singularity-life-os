@@ -11,6 +11,7 @@ import {
   sortTasksForDisplay
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
+import { rescheduleTimeBlocksForTasks } from '@/lib/task-timeblock-sync';
 import { getVisibleTasksWhere, resolveRescheduleTargetDate, type TaskActionBody } from '../helpers';
 
 export async function handleScheduleAction(params: {
@@ -80,6 +81,16 @@ export async function handleScheduleAction(params: {
       updated_at: nowISO
     }).where(and(eq(tasks.id, taskId), getVisibleTasksWhere(userId, familyId)));
 
+    const syncedBlocks = targetDueDate
+      ? await rescheduleTimeBlocksForTasks({
+          userId,
+          familyId,
+          taskIds: [taskId],
+          targetDate: targetDueDate,
+          nowISO
+        })
+      : { syncedCount: 0, updatedBlockIds: [] as string[] };
+
     const baseMsg = targetDueDate === null
       ? '📥 Görev backlog (tarihsiz) listesine alındı.'
       : targetDueDate === todayStr
@@ -97,7 +108,8 @@ export async function handleScheduleAction(params: {
         task_id: taskId,
         due_date: targetDueDate,
         is_mit: nextIsMit,
-        mit_downgraded: mitDowngraded
+        mit_downgraded: mitDowngraded,
+        ...(syncedBlocks.syncedCount > 0 ? { synced_time_blocks: syncedBlocks.updatedBlockIds } : {})
       }
     });
   }
@@ -165,6 +177,14 @@ export async function handleScheduleAction(params: {
       updated_at: nowISO
     }).where(and(eq(tasks.id, taskId), getVisibleTasksWhere(userId, familyId)));
 
+    const syncedBlocks = await rescheduleTimeBlocksForTasks({
+      userId,
+      familyId,
+      taskIds: [taskId],
+      targetDate: nextDueDate,
+      nowISO
+    });
+
     const baseMsg = `⏭️ Bu tekrar atlandı, sonraki tarih: ${nextDueDate}`;
 
     return NextResponse.json({
@@ -176,7 +196,8 @@ export async function handleScheduleAction(params: {
         task_id: taskId,
         due_date: nextDueDate,
         is_mit: nextIsMit,
-        mit_downgraded: mitDowngraded
+        mit_downgraded: mitDowngraded,
+        ...(syncedBlocks.syncedCount > 0 ? { synced_time_blocks: syncedBlocks.updatedBlockIds } : {})
       }
     });
   }
@@ -252,6 +273,14 @@ export async function handleScheduleAction(params: {
     }).where(and(inArray(tasks.id, downgradeMitIds), getVisibleTasksWhere(userId, familyId)));
   }
 
+  const syncedBlocks = await rescheduleTimeBlocksForTasks({
+    userId,
+    familyId,
+    taskIds: overdueCandidates.map(t => t.id),
+    targetDate,
+    nowISO
+  });
+
   return NextResponse.json({
     success: true,
     message: downgradeMitIds.length > 0
@@ -260,7 +289,8 @@ export async function handleScheduleAction(params: {
     data: {
       updated_count: overdueCandidates.length,
       downgraded_mit_count: downgradeMitIds.length,
-      target_date: targetDate
+      target_date: targetDate,
+      ...(syncedBlocks.syncedCount > 0 ? { synced_time_blocks: syncedBlocks.updatedBlockIds } : {})
     }
   });
 }

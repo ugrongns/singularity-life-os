@@ -2,12 +2,21 @@ import { NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { habits, habitLogs, timeBlocks } from '@/db/schema';
-import { eq, and, gte, asc } from 'drizzle-orm';
+import { eq, and, gte, asc, or } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
-import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
+import { diffTurkeyCalendarDays, getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
 import { computeHabitStats, computeHabitSummaryAndBadges, HabitItem, HabitLogItem } from '@/lib/habits-engine';
 import { syncLinkedHabitsForDate, AutoLinkedHabitModule } from '@/lib/events';
 import { syncTasksFromHabitToggle, cleanupDeletedHabitFromTasks } from '@/lib/task-habit-sync';
+
+const VALID_TARGET_TYPES = new Set(['boolean', 'numeric', 'timer']);
+const VALID_FREQUENCY_TYPES = new Set(['daily', 'specific_days', 'flexible_weekly']);
+const VALID_TIME_OF_DAY = new Set(['morning', 'afternoon', 'evening', 'all_day']);
+const VALID_LINKED_MODULES = new Set(['reading', 'workout', 'water', 'calorie_limit']);
+
+function isValidTurkeyDateStr(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && diffTurkeyCalendarDays(value, value) !== null;
+}
 
 export async function GET(req: Request) {
   try {
@@ -19,7 +28,8 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url, 'http://localhost');
     const todayTr = getTodayTurkeyDate();
-    const selectedDate = searchParams.get('date') || todayTr;
+    const rawDate = (searchParams.get('date') || '').trim();
+    const selectedDate = isValidTurkeyDateStr(rawDate) ? rawDate : todayTr;
     const sinceDate = shiftTurkeyDate(todayTr, -120);
 
     const userHabits = await db
@@ -44,7 +54,12 @@ export async function GET(req: Request) {
     const recentLogs = await db
       .select()
       .from(habitLogs)
-      .where(and(eq(habitLogs.user_id, user.id), gte(habitLogs.date, sinceDate)));
+      .where(
+        and(
+          eq(habitLogs.user_id, user.id),
+          or(gte(habitLogs.date, sinceDate), eq(habitLogs.date, selectedDate))
+        )
+      );
 
     const typedHabits = userHabits as HabitItem[];
     const typedLogs = recentLogs as HabitLogItem[];
@@ -159,7 +174,7 @@ export async function POST(req: Request) {
     }
 
     if (action === 'toggle_log' || action === 'increment_log') {
-      const targetDate = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : todayTr;
+      const targetDate = isValidTurkeyDateStr(body.date) ? body.date : todayTr;
       const existingLog = (
         await db.select().from(habitLogs).where(and(eq(habitLogs.habit_id, habitId), eq(habitLogs.date, targetDate))).limit(1)
       )[0];
@@ -225,6 +240,12 @@ export async function POST(req: Request) {
 
       // increment_log
       const delta = Number(body.delta ?? 1);
+      if (!Number.isFinite(delta) || Math.abs(delta) > 100_000) {
+        return NextResponse.json(
+          { success: false, error: 'Geçersiz artış/azalış miktarı.' },
+          { status: 400 }
+        );
+      }
       const currVal = existingLog ? Number(existingLog.value || 0) : 0;
       const nextVal = Math.max(0, Math.round((currVal + delta) * 100) / 100);
       const nextCompleted = nextVal >= targetHabit.target_value ? 1 : 0;
@@ -304,6 +325,41 @@ export async function POST(req: Request) {
         typeof body.category === 'string' && body.category.trim()
           ? body.category.trim().slice(0, 40)
           : targetHabit.category;
+      const nextTargetType =
+        body.target_type !== undefined
+          ? (VALID_TARGET_TYPES.has(String(body.target_type)) ? String(body.target_type) : null)
+          : targetHabit.target_type;
+      if (!nextTargetType) {
+        return NextResponse.json({ success: false, error: 'Geçersiz hedef türü.' }, { status: 400 });
+      }
+      const nextFrequencyType =
+        body.frequency_type !== undefined
+          ? (VALID_FREQUENCY_TYPES.has(String(body.frequency_type)) ? String(body.frequency_type) : null)
+          : targetHabit.frequency_type;
+      if (!nextFrequencyType) {
+        return NextResponse.json({ success: false, error: 'Geçersiz tekrar sıklığı.' }, { status: 400 });
+      }
+      const nextTimeOfDay =
+        body.time_of_day !== undefined
+          ? (VALID_TIME_OF_DAY.has(String(body.time_of_day)) ? String(body.time_of_day) : null)
+          : targetHabit.time_of_day;
+      if (!nextTimeOfDay) {
+        return NextResponse.json({ success: false, error: 'Geçersiz gün içi zaman dilimi.' }, { status: 400 });
+      }
+      const rawLinkedModule =
+        body.linked_module !== undefined
+          ? (body.linked_module ? String(body.linked_module).trim() : null)
+          : targetHabit.linked_module;
+      if (rawLinkedModule && !VALID_LINKED_MODULES.has(rawLinkedModule)) {
+        return NextResponse.json({ success: false, error: 'Geçersiz bağlı modül seçimi.' }, { status: 400 });
+      }
+      const nextTargetValue =
+        nextTargetType === 'boolean'
+          ? 1
+          : body.target_value !== undefined
+            ? Math.max(1, Number(body.target_value) || 1)
+            : targetHabit.target_value;
+
       await db
         .update(habits)
         .set({
@@ -312,21 +368,20 @@ export async function POST(req: Request) {
           category: nextCategory,
           color: body.color || targetHabit.color,
           icon: body.icon || targetHabit.icon,
-          target_type: body.target_type || targetHabit.target_type,
-          target_value: body.target_value !== undefined ? Math.max(1, Number(body.target_value) || 1) : targetHabit.target_value,
+          target_type: nextTargetType,
+          target_value: nextTargetValue,
           unit_label: body.unit_label || targetHabit.unit_label,
-          frequency_type: body.frequency_type || targetHabit.frequency_type,
+          frequency_type: nextFrequencyType,
           frequency_days_json: Array.isArray(body.frequency_days) ? JSON.stringify(body.frequency_days) : targetHabit.frequency_days_json,
           weekly_target_count: body.weekly_target_count !== undefined ? Math.max(1, Math.min(7, Number(body.weekly_target_count) || 3)) : targetHabit.weekly_target_count,
-          time_of_day: body.time_of_day || targetHabit.time_of_day,
-          linked_module: body.linked_module !== undefined ? (body.linked_module || null) : targetHabit.linked_module,
+          time_of_day: nextTimeOfDay,
+          linked_module: rawLinkedModule,
           updated_at: now
         })
         .where(eq(habits.id, habitId));
 
-      const nextLinked = body.linked_module !== undefined ? (body.linked_module || null) : targetHabit.linked_module;
-      if (nextLinked && ['reading', 'workout', 'water'].includes(nextLinked)) {
-        await syncLinkedHabitsForDate(user.id, nextLinked as AutoLinkedHabitModule, todayTr, { onlyAutoOrHigher: true });
+      if (rawLinkedModule && ['reading', 'workout', 'water'].includes(rawLinkedModule)) {
+        await syncLinkedHabitsForDate(user.id, rawLinkedModule as AutoLinkedHabitModule, todayTr, { onlyAutoOrHigher: true });
       }
 
       return NextResponse.json({ success: true, message: `✅ "${cleanTitle}" güncellendi.` });
@@ -336,7 +391,7 @@ export async function POST(req: Request) {
       await db.delete(habitLogs).where(eq(habitLogs.habit_id, habitId));
       await db.delete(habits).where(eq(habits.id, habitId));
       try {
-        await cleanupDeletedHabitFromTasks(user.id, habitId, now);
+        await cleanupDeletedHabitFromTasks(user.id, habitId, now, familyId);
       } catch (cleanupErr) {
         console.error('Habit delete task cleanup error:', cleanupErr);
       }

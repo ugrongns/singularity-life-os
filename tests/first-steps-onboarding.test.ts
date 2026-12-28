@@ -30,6 +30,22 @@ describe('Kayıt Sonrası Başlangıç Paketi & İlk 5 Adım Rehberi', () => {
     expect(getFirstStepsDismissedKey('u-1')).not.toBe(getFirstStepsDismissedKey('u-2'));
   });
 
+  it('enabledModules verildiğinde yalnızca aktif widget modüllerinin adımlarını değerlendirir (kapalı modülleri eksik göstermez)', () => {
+    const steps = evaluateFirstSteps({
+      budgetData: {
+        accounts: [{ balance: 500 }],
+        monthlySummary: { totalIncome: 1000, totalExpense: 0 },
+      },
+      libraryData: null,
+      waterData: null,
+      wellnessData: null,
+      enabledModules: new Set(['budget']),
+    });
+    expect(steps).toHaveLength(2);
+    expect(steps.map((s) => s.id)).toEqual(['account_balance', 'first_transaction']);
+    expect(steps.every((s) => s.done)).toBe(true);
+  });
+
   it('kayıt rotası hem Ana Banka Hesabı hem Nakit Cüzdan oluşturur ve kart Atla butonu içerir', () => {
     const registerSrc = fs.readFileSync(
       path.resolve(__dirname, '../src/app/api/auth/register/route.ts'),

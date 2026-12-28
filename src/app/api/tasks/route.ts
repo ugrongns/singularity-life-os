@@ -1038,10 +1038,17 @@ export async function POST(req: Request) {
         updateData.linked_habit_id = nextLinkedHabitId;
       }
 
+      const existingHabitIds = new Set<string>(
+        [
+          existing.linked_habit_id || null,
+          ...parseSubtasks(existing.subtasks_json).map((s) => s.linked_habit_id || null)
+        ].filter((id): id is string => Boolean(id))
+      );
+
       const updateHabitIdsToValidate = [
         typeof updateData.linked_habit_id === 'string' ? updateData.linked_habit_id : null,
         ...(normalizedSubtasks ? normalizedSubtasks.map((s) => s.linked_habit_id || null) : [])
-      ].filter((id): id is string => Boolean(id));
+      ].filter((id): id is string => typeof id === 'string' && id.length > 0 && !existingHabitIds.has(id));
 
       if (updateHabitIdsToValidate.length > 0) {
         const ownedHabits = await validateOwnedHabitIds(userId, updateHabitIdsToValidate);

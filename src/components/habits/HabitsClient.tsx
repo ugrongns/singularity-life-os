@@ -33,9 +33,11 @@ export interface HabitsClientProps {
 }
 
 export default function HabitsClient({ embedded = false }: HabitsClientProps) {
-  const [todayTr] = useState(() => getTodayTurkeyDate());
+  const [todayTr, setTodayTr] = useState(() => getTodayTurkeyDate());
   const [selectedDate, setSelectedDate] = useState(() => getTodayTurkeyDate());
   const [loading, setLoading] = useState(true);
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [habitsList, setHabitsList] = useState<HabitItem[]>([]);
   const [statsByHabit, setStatsByHabit] = useState<Record<string, HabitStats>>({});
   const [logsByHabit, setLogsByHabit] = useState<Record<string, HabitLogItem>>({});
@@ -43,6 +45,7 @@ export default function HabitsClient({ embedded = false }: HabitsClientProps) {
   const [badges, setBadges] = useState<HabitBadge[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [busyHabitIds, setBusyHabitIds] = useState<Set<string>>(new Set());
 
   // Detay Matris Modalı
   const [detailHabit, setDetailHabit] = useState<HabitItem | null>(null);
@@ -104,21 +107,45 @@ const NUMERIC_UNIT_PRESETS = [
 
   const fetchHabits = useCallback(async () => {
     try {
+      setFetchError(null);
       const res = await fetch(`/api/habits?date=${encodeURIComponent(selectedDate)}`);
-      const json = await res.json();
-      if (json.success && json.data) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && json.data) {
         setHabitsList(json.data.habits || []);
         setStatsByHabit(json.data.statsByHabit || {});
         setLogsByHabit(json.data.selectedDateLogs || {});
         setHealthScore(json.data.healthScore || 0);
         setBadges(json.data.badges || []);
+        setLoadedOnce(true);
+      } else {
+        setFetchError(json?.error || 'Alışkanlıklar yüklenirken bir hata oluştu.');
       }
     } catch {
-      showToast('Alışkanlıklar yüklenirken hata oluştu.');
+      setFetchError('Alışkanlıklara ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.');
     } finally {
       setLoading(false);
     }
   }, [selectedDate]);
+
+  // Gece yarısı Europe/Istanbul gün geçişinde todayTr ve bugüne bağlı selectedDate'i güncelle
+  useEffect(() => {
+    const syncToday = () => {
+      const nextToday = getTodayTurkeyDate();
+      setTodayTr((prev) => {
+        if (prev !== nextToday) {
+          setSelectedDate((sel) => (sel === prev ? nextToday : sel));
+          return nextToday;
+        }
+        return prev;
+      });
+    };
+    const timer = setInterval(syncToday, 60_000);
+    window.addEventListener('focus', syncToday);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', syncToday);
+    };
+  }, []);
 
   useEffect(() => {
     void fetchHabits();
@@ -141,38 +168,58 @@ const NUMERIC_UNIT_PRESETS = [
   const getEmoji = (key: string) => HABIT_ICONS.find(i => i.key === key)?.emoji || '✅';
 
   const handleToggle = async (habitId: string) => {
+    if (busyHabitIds.has(habitId)) return;
+    setBusyHabitIds((prev) => new Set(prev).add(habitId));
     try {
       const res = await fetch('/api/habits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'toggle_log', habit_id: habitId, date: selectedDate })
       });
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
         showToast(json.message);
         await fetchHabits();
         notifyOtherModules();
+      } else {
+        showToast(json?.error || 'Alışkanlık güncellenemedi.');
       }
     } catch {
       showToast('İşlem sırasında hata oluştu.');
+    } finally {
+      setBusyHabitIds((prev) => {
+        const next = new Set(prev);
+        next.delete(habitId);
+        return next;
+      });
     }
   };
 
   const handleIncrement = async (habitId: string, delta: number) => {
+    if (busyHabitIds.has(habitId)) return;
+    setBusyHabitIds((prev) => new Set(prev).add(habitId));
     try {
       const res = await fetch('/api/habits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'increment_log', habit_id: habitId, date: selectedDate, delta })
       });
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
         showToast(json.message);
         await fetchHabits();
         notifyOtherModules();
+      } else {
+        showToast(json?.error || 'Sayaç güncellenemedi.');
       }
     } catch {
       showToast('Sayaç güncellenemedi.');
+    } finally {
+      setBusyHabitIds((prev) => {
+        const next = new Set(prev);
+        next.delete(habitId);
+        return next;
+      });
     }
   };
 
@@ -294,15 +341,30 @@ const NUMERIC_UNIT_PRESETS = [
   };
 
   const handleArchive = async (habitId: string) => {
-    const res = await fetch('/api/habits', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'archive', habit_id: habitId })
-    });
-    const json = await res.json();
-    if (json.success) {
-      showToast(json.message);
-      await fetchHabits();
+    if (busyHabitIds.has(habitId)) return;
+    setBusyHabitIds((prev) => new Set(prev).add(habitId));
+    try {
+      const res = await fetch('/api/habits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'archive', habit_id: habitId })
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        showToast(json.message);
+        await fetchHabits();
+        notifyOtherModules();
+      } else {
+        showToast(json?.error || 'Arşiv durumu güncellenemedi.');
+      }
+    } catch {
+      showToast('Arşivleme sırasında bağlantı hatası oluştu.');
+    } finally {
+      setBusyHabitIds((prev) => {
+        const next = new Set(prev);
+        next.delete(habitId);
+        return next;
+      });
     }
   };
 
@@ -343,6 +405,26 @@ const NUMERIC_UNIT_PRESETS = [
     );
   }
 
+  if (fetchError && !loadedOnce) {
+    return (
+      <div className="error-card" style={{ margin: '12px 16px' }}>
+        <div className="error-icon">⚠️</div>
+        <div className="error-title">Alışkanlıklar Yüklenemedi</div>
+        <div className="error-desc">{fetchError}</div>
+        <button
+          type="button"
+          className="btn-retry"
+          onClick={() => {
+            setLoading(true);
+            void fetchHabits();
+          }}
+        >
+          🔄 Yeniden Dene
+        </button>
+      </div>
+    );
+  }
+
   const visibleHabits = habitsList.filter(h => (showArchived ? h.is_archived === 1 : h.is_archived !== 1));
   const unlockedBadges = badges.filter(b => b.unlocked);
 
@@ -351,6 +433,33 @@ const NUMERIC_UNIT_PRESETS = [
       {toastMsg && (
         <div className="toast-glass" role="status" aria-live="polite" style={{ zIndex: 1100 }}>
           {toastMsg}
+        </div>
+      )}
+
+      {fetchError && (
+        <div
+          className="card"
+          role="alert"
+          style={{
+            padding: '10px 14px',
+            borderColor: 'rgba(244, 63, 94, 0.45)',
+            background: 'rgba(244, 63, 94, 0.08)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px'
+          }}
+        >
+          <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rose)' }}>⚠️ {fetchError}</span>
+          <button
+            type="button"
+            onClick={() => void fetchHabits()}
+            className="btn-subtle"
+            style={{ padding: '5px 10px', fontSize: '11px', fontWeight: 800, borderRadius: '6px', border: '1px solid rgba(244, 63, 94, 0.4)', color: 'var(--rose)', cursor: 'pointer' }}
+          >
+            🔄 Yeniden Dene
+          </button>
         </div>
       )}
 
@@ -546,7 +655,8 @@ const NUMERIC_UNIT_PRESETS = [
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                             <button
                               type="button"
-                              onClick={() => handleIncrement(habit.id, stepDelta)}
+                              disabled={busyHabitIds.has(habit.id)}
+                              onClick={() => void handleIncrement(habit.id, stepDelta)}
                               style={{
                                 minWidth: '44px',
                                 minHeight: '44px',
@@ -557,14 +667,16 @@ const NUMERIC_UNIT_PRESETS = [
                                 color: isDone ? '#10B981' : habit.color,
                                 fontSize: '12px',
                                 fontWeight: 900,
-                                cursor: 'pointer'
+                                cursor: busyHabitIds.has(habit.id) ? 'wait' : 'pointer',
+                                opacity: busyHabitIds.has(habit.id) ? 0.6 : 1
                               }}
                             >
                               +{stepDelta}
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleToggle(habit.id)}
+                              disabled={busyHabitIds.has(habit.id)}
+                              onClick={() => void handleToggle(habit.id)}
                               aria-label={`${habit.title} tamamla`}
                               style={{
                                 width: '44px',
@@ -576,7 +688,8 @@ const NUMERIC_UNIT_PRESETS = [
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                cursor: 'pointer'
+                                cursor: busyHabitIds.has(habit.id) ? 'wait' : 'pointer',
+                                opacity: busyHabitIds.has(habit.id) ? 0.6 : 1
                               }}
                             >
                               <Check size={18} />
@@ -585,7 +698,8 @@ const NUMERIC_UNIT_PRESETS = [
                         ) : (
                           <button
                             type="button"
-                            onClick={() => handleToggle(habit.id)}
+                            disabled={busyHabitIds.has(habit.id)}
+                            onClick={() => void handleToggle(habit.id)}
                             aria-label={`${habit.title} tamamla`}
                             style={{
                               width: '44px',
@@ -597,7 +711,8 @@ const NUMERIC_UNIT_PRESETS = [
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              cursor: 'pointer',
+                              cursor: busyHabitIds.has(habit.id) ? 'wait' : 'pointer',
+                              opacity: busyHabitIds.has(habit.id) ? 0.6 : 1,
                               flexShrink: 0
                             }}
                           >

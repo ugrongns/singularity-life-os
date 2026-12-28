@@ -15,7 +15,7 @@ interface DashboardCustomizeModalProps {
   isOpen: boolean;
   currentLayout: DashboardWidgetConfig[];
   onClose: () => void;
-  onSave: (nextLayout: DashboardWidgetConfig[]) => Promise<void>;
+  onSave: (nextLayout: DashboardWidgetConfig[]) => Promise<boolean | void>;
 }
 
 const SPAN_LABELS: Record<DashboardColSpan, string> = {
@@ -33,10 +33,12 @@ export default function DashboardCustomizeModal({
 }: DashboardCustomizeModalProps) {
   const [draft, setDraft] = useState<DashboardWidgetConfig[]>(currentLayout);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setDraft(currentLayout.map((item) => ({ ...item })));
+      setSaveError(null);
     }
   }, [isOpen, currentLayout]);
 
@@ -74,9 +76,16 @@ export default function DashboardCustomizeModal({
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
+    setSaveError(null);
     try {
-      await onSave(draft);
-      onClose();
+      const ok = await onSave(draft);
+      if (ok !== false) {
+        onClose();
+      } else {
+        setSaveError('Düzen kaydedilemedi. Taslağınız korundu, lütfen tekrar deneyin.');
+      }
+    } catch {
+      setSaveError('Sunucuya bağlanılamadı. Taslağınız korundu, lütfen tekrar deneyin.');
     } finally {
       setSaving(false);
     }
@@ -282,6 +291,24 @@ export default function DashboardCustomizeModal({
             );
           })}
         </div>
+
+        {/* Hata Bildirimi (Taslak Korunur) */}
+        {saveError && (
+          <div
+            role="alert"
+            style={{
+              padding: '8px 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(244, 63, 94, 0.4)',
+              background: 'rgba(244, 63, 94, 0.1)',
+              color: 'var(--rose)',
+              fontSize: '12px',
+              fontWeight: 700
+            }}
+          >
+            ⚠️ {saveError}
+          </div>
+        )}
 
         {/* Alt Aksiyonlar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderTop: '1px solid var(--border)', paddingTop: '12px' }}>

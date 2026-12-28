@@ -21,6 +21,8 @@ export interface FirstStepsInput {
   libraryData?: { books?: unknown[] } | null;
   waterData?: { consumed_ml?: number | string | null } | null;
   wellnessData?: { todayWater?: { amount_ml?: number | string | null } | null } | null;
+  /** Seçici composite'te aktif olan modüller verilirse, kapalı modüllerin adımları yanlışlıkla "eksik" gösterilmez */
+  enabledModules?: ReadonlySet<string>;
 }
 
 export function evaluateFirstSteps(params: FirstStepsInput): FirstStepItem[] {
@@ -48,36 +50,49 @@ export function evaluateFirstSteps(params: FirstStepsInput): FirstStepItem[] {
   );
   const hasLibraryOrHealth = books.length > 0 || waterConsumed > 0;
 
-  return [
+  const allSteps: Array<FirstStepItem & { visible: boolean }> = [
     {
       id: 'account_balance',
       label: 'İlk hesabına bakiye gir',
       href: '/budget',
       done: hasBalance,
+      visible: !params.enabledModules || params.enabledModules.has('budget'),
     },
     {
       id: 'first_transaction',
       label: 'İlk gelir veya gider kaydını ekle',
       href: '/budget',
       done: hasTransaction,
+      visible: !params.enabledModules || params.enabledModules.has('budget'),
     },
     {
       id: 'first_task',
       label: 'İlk görevini oluştur',
       href: '/tasks',
       done: hasTask,
+      visible: !params.enabledModules || params.enabledModules.has('tasks'),
     },
     {
       id: 'first_habit',
       label: 'İlk alışkanlığını tanımla',
       href: '/tasks?tab=habits',
       done: hasHabit,
+      visible: !params.enabledModules || params.enabledModules.has('habits'),
     },
     {
       id: 'first_book_or_health',
       label: 'İlk kitabını veya su kaydını ekle',
       href: '/library',
       done: hasLibraryOrHealth,
+      visible:
+        !params.enabledModules ||
+        params.enabledModules.has('library') ||
+        params.enabledModules.has('water') ||
+        params.enabledModules.has('wellness'),
     },
   ];
+
+  return allSteps
+    .filter((step) => step.visible)
+    .map(({ visible: _visible, ...item }) => item);
 }
