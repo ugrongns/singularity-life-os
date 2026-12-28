@@ -59,4 +59,12 @@ Bu dosya, projede **hiç başlanmamış ve yapılacak olarak tanımlanmış tüm
 
 ## 3. Bilinen Teknik Açıklar & Bakım İşleri
 
+- **[BEKLEMEDE] [HATA] Canlıda "Bir Hata Oluştu" — Minified React error #306:**
+  - **Kayıt tarihi:** 2026-12-28 (canlı Vercel / PWA penceresi)
+  - **Referans görsel:** `media_1798456727693_216105f6.png`
+  - **Hata metni:** `Minified React error #306; args[]=[object Object]&args[]=` → *"Element type is invalid. Received a promise that resolves to: [object Object]. Lazy element type must resolve to a class or function."*
+  - **Olası kök neden:** `React.lazy()` / `next/dynamic` ile yüklenen bir bileşen modülünün `default` export yerine adlandırılmış export (veya nesne) döndürmesi; ya da eski önbellekli chunk (Service Worker) ile yeni deploy arasındaki uyumsuzluk.
+  - **Netleştirilecekler:** Hatanın hangi sayfada / hangi tıklamadan sonra oluştuğu; `Yeniden Dene` veya sayfa yenileme ile geçip geçmediği.
+  - **İnceleme noktaları:** `src/` altındaki tüm `dynamic(() => import(...))` / `lazy(() => import(...))` çağrılarında `.then(m => m.X)` eşlemesi; `public/sw.js` önbellek sürümü.
+
 - **[BEKLEMEDE] Tip Sıkılaştırma — Faz 3B (`src/app/` sayfaları & `src/components/`):** `src/lib/` ve `src/app/api/` için `@typescript-eslint/no-explicit-any: 'error'` aktif edildi (0 hata, 0 uyarı). Kalan `src/app/` sayfaları (57 `any`, 8 dosya) ve `src/components/` (231 `any`, 59 dosya) sıkılaştırılıp kural tüm `src/` geneline yayılacak.
