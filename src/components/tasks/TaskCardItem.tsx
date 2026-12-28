@@ -54,6 +54,7 @@ export interface TaskCardItemProps {
   onStartFocus: (taskId: string, durationMinutes?: number) => void;
   onPauseFocus: (taskId: string) => void;
   onToggleMit: (taskId: string) => void;
+  onViewTask?: (task: TaskItem) => void;
   onEditTask: (task: TaskItem) => void;
   onDeleteTask: (taskId: string) => void;
 }
@@ -80,6 +81,7 @@ export default function TaskCardItem({
   onStartFocus,
   onPauseFocus,
   onToggleMit,
+  onViewTask,
   onEditTask,
   onDeleteTask
 }: TaskCardItemProps) {
@@ -155,8 +157,32 @@ export default function TaskCardItem({
             {isDone ? <CheckCircle2 size={22} color="#10B981" /> : <Circle size={22} />}
           </button>
 
-          <div style={{ minWidth: 0, flex: 1 }}>
+          <div
+            style={{ minWidth: 0, flex: 1, cursor: onViewTask ? 'pointer' : 'default' }}
+            onClick={
+              onViewTask
+                ? (e) => {
+                    const target = e.target as HTMLElement;
+                    if (target.closest('button, a')) return;
+                    onViewTask(task);
+                  }
+                : undefined
+            }
+          >
             <div
+              role={onViewTask ? 'button' : undefined}
+              tabIndex={onViewTask ? 0 : undefined}
+              aria-label={onViewTask ? `${task.title} detaylarını gör` : undefined}
+              onKeyDown={
+                onViewTask
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onViewTask(task);
+                      }
+                    }
+                  : undefined
+              }
               style={{
                 fontSize: '14px',
                 fontWeight: 800,

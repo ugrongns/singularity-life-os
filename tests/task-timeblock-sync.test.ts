@@ -37,6 +37,7 @@ vi.mock('@/lib/task-habit-sync', () => ({
 }));
 
 import {
+  buildTimeBlockNotesFromTask,
   syncTimeBlocksFromTaskToggle,
   syncTaskFromTimeBlockToggle,
   upsertTimeBlockForTask,
@@ -624,6 +625,237 @@ describe('Görevler ↔ Zaman Bloklama Çift Yönlü Senkronizasyon', () => {
 
       expect(mockSelect).not.toHaveBeenCalled();
       expect(mockInsert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('5. buildTimeBlockNotesFromTask & Zaman Bloğu Not Aktarımı', () => {
+    it('açıklama ve alt görevleri birlikte çok satırlı metne çevirir', () => {
+      const notes = buildTimeBlockNotesFromTask({
+        description: '  4 cm lik iade olacak, 4.5 cm lik gri sipariş edilecek.  ',
+        subtasksJson: JSON.stringify([
+          { id: 's1', title: '4.5 cm lik gri', is_completed: false },
+          { id: 's2', title: '4 cm lik iade', is_completed: true },
+        ]),
+      });
+
+      expect(notes).toBe(
+        '4 cm lik iade olacak, 4.5 cm lik gri sipariş edilecek.\n\nAlt Görevler:\n☐ 4.5 cm lik gri\n☑ 4 cm lik iade'
+      );
+    });
+
+    it('sadece açıklama veya sadece alt görev varsa ilgili bölümü döner, boşsa null döner', () => {
+      expect(
+        buildTimeBlockNotesFromTask({ description: 'Sadece not', subtasksJson: '[]' })
+      ).toBe('Sadece not');
+      expect(
+        buildTimeBlockNotesFromTask({
+          description: '   ',
+          subtasksJson: JSON.stringify([{ id: 's1', title: 'Tek adım', is_completed: false }]),
+        })
+      ).toBe('Alt Görevler:\n☐ Tek adım');
+      expect(buildTimeBlockNotesFromTask({ description: '  ', subtasksJson: '[]' })).toBeNull();
+      expect(buildTimeBlockNotesFromTask({ description: null, subtasksJson: null })).toBeNull();
+    });
+
+    it('schedule_from_task yeni blokta görev açıklamasını ve alt görevlerini notes alanına yazar', async () => {
+      mockSelect
+        .mockReturnValueOnce(
+          createSelectChain([
+            {
+              id: 'task-notes-1',
+              title: 'Roborge şirketini ara',
+              description: '4 cm iade, 3 cm rampa sipariş.',
+              subtasks_json: JSON.stringify([
+                { id: 's1', title: '4.5 cm gri', is_completed: false },
+                { id: 's2', title: '3 cm gri', is_completed: true },
+              ]),
+              due_date: '2026-12-28',
+              due_time: '10:00',
+              focus_planned_minutes: 30,
+              user_id: 'user-1',
+              family_id: 'fam-1',
+            },
+          ])
+        )
+        .mockReturnValueOnce(createSelectChain([])) // day blocks
+        .mockReturnValueOnce(createSelectChain([])); // no existing linked block
+
+      const insertChain = createInsertChain();
+      mockInsert.mockReturnValueOnce(insertChain);
+
+      const req = new NextRequest('http://localhost/api/time-blocks', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'schedule_from_task',
+          task_id: 'task-notes-1',
+          date: '2026-12-28',
+          auto_slot: true,
+        }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      const res = await postTimeBlocks(req);
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.success).toBe(true);
+      const expectedNotes =
+        '4 cm iade, 3 cm rampa sipariş.\n\nAlt Görevler:\n☐ 4.5 cm gri\n☑ 3 cm gri';
+      expect(json.data.notes).toBe(expectedNotes);
+      expect(insertChain.values).toHaveBeenCalledWith(
+        expect.objectContaining({
+          notes: expectedNotes,
+          linked_task_id: 'task-notes-1',
+        })
+      );
+    });
+
+    it('schedule_from_task mevcut blokta dolu notu korur, boş notu görev detaylarıyla doldurur', async () => {
+      // Senaryo A: mevcut blokta elle yazılmış not var -> korunmalı
+      mockSelect
+        .mockReturnValueOnce(
+          createSelectChain([
+            {
+              id: 'task-notes-keep',
+              title: 'Planlama',
+              description: 'Görevden gelen açıklama',
+              subtasks_json: '[]',
+              due_date: '2026-12-28',
+              due_time: '11:00',
+              focus_planned_minutes: 30,
+              user_id: 'user-1',
+              family_id: 'fam-1',
+            },
+          ])
+        )
+        .mockReturnValueOnce(createSelectChain([]))
+        .mockReturnValueOnce(
+          createSelectChain([
+            {
+              id: 'tb-keep-1',
+              title: 'Planlama',
+              date: '2026-12-28',
+              start_time: '11:00',
+              end_time: '11:30',
+              notes: 'Takvimde elle yazılmış not',
+              linked_task_id: 'task-notes-keep',
+              user_id: 'user-1',
+            },
+          ])
+        );
+
+      const updateKeep = createUpdateChain();
+      mockUpdate.mockReturnValueOnce(updateKeep);
+
+      const reqKeep = new NextRequest('http://localhost/api/time-blocks', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'schedule_from_task',
+          task_id: 'task-notes-keep',
+          date: '2026-12-28',
+          auto_slot: true,
+        }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const jsonKeep = await (await postTimeBlocks(reqKeep)).json();
+      expect(jsonKeep.data.notes).toBe('Takvimde elle yazılmış not');
+      expect(updateKeep.set.mock.calls[0]?.[0]).not.toHaveProperty('notes');
+
+      // Senaryo B: mevcut bloğun notu boş -> doldurulmalı
+      mockSelect
+        .mockReturnValueOnce(
+          createSelectChain([
+            {
+              id: 'task-notes-fill',
+              title: 'Planlama 2',
+              description: 'Görevden gelen açıklama',
+              subtasks_json: '[]',
+              due_date: '2026-12-28',
+              due_time: '12:00',
+              focus_planned_minutes: 30,
+              user_id: 'user-1',
+              family_id: 'fam-1',
+            },
+          ])
+        )
+        .mockReturnValueOnce(createSelectChain([]))
+        .mockReturnValueOnce(
+          createSelectChain([
+            {
+              id: 'tb-fill-1',
+              title: 'Planlama 2',
+              date: '2026-12-28',
+              start_time: '12:00',
+              end_time: '12:30',
+              notes: null,
+              linked_task_id: 'task-notes-fill',
+              user_id: 'user-1',
+            },
+          ])
+        );
+
+      const updateFill = createUpdateChain();
+      mockUpdate.mockReturnValueOnce(updateFill);
+
+      const reqFill = new NextRequest('http://localhost/api/time-blocks', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'schedule_from_task',
+          task_id: 'task-notes-fill',
+          date: '2026-12-28',
+          auto_slot: true,
+        }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const jsonFill = await (await postTimeBlocks(reqFill)).json();
+      expect(jsonFill.data.notes).toBe('Görevden gelen açıklama');
+      expect(updateFill.set).toHaveBeenCalledWith(
+        expect.objectContaining({ notes: 'Görevden gelen açıklama' })
+      );
+    });
+
+    it('upsertTimeBlockForTask yeni blokta notes yazar ve mevcut dolu notu korur', async () => {
+      mockSelect.mockReturnValueOnce(createSelectChain([]));
+      const insertChain = createInsertChain();
+      mockInsert.mockReturnValueOnce(insertChain);
+
+      await upsertTimeBlockForTask({
+        userId: 'user-1',
+        familyId: 'fam-1',
+        taskId: 'task-auto-notes',
+        title: 'Görev',
+        description: 'Detay',
+        subtasksJson: JSON.stringify([{ id: 's1', title: 'Adım', is_completed: false }]),
+        dueDate: '2026-12-29',
+        dueTime: '09:00',
+        plannedMinutes: 45,
+        nowISO: '2026-12-28T00:35:00.000Z',
+      });
+
+      expect(insertChain.values).toHaveBeenCalledWith(
+        expect.objectContaining({ notes: 'Detay\n\nAlt Görevler:\n☐ Adım' })
+      );
+
+      mockSelect.mockReturnValueOnce(
+        createSelectChain([{ id: 'tb-existing-note', notes: 'Elle girilen not' }])
+      );
+      const updateKeep = createUpdateChain();
+      mockUpdate.mockReturnValueOnce(updateKeep);
+
+      await upsertTimeBlockForTask({
+        userId: 'user-1',
+        familyId: 'fam-1',
+        taskId: 'task-auto-notes',
+        title: 'Görev',
+        description: 'Yeni detay',
+        subtasksJson: '[]',
+        dueDate: '2026-12-29',
+        dueTime: '09:00',
+        plannedMinutes: 45,
+        nowISO: '2026-12-28T00:36:00.000Z',
+      });
+
+      expect(updateKeep.set.mock.calls[0]?.[0]).not.toHaveProperty('notes');
     });
   });
 });

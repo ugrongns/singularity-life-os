@@ -15,6 +15,7 @@ import {
   resolveCrossModuleFollowUp,
   validateMitConstraint,
   type CrossModuleFollowUp,
+  type Subtask,
   type TaskRecurrence
 } from '@/lib/tasks-engine';
 import { eventBus, EVENTS } from '@/lib/events';
@@ -359,16 +360,53 @@ export async function syncTaskFromTimeBlockToggle(params: {
 }
 
 /**
+ * Görevin açıklama ve alt görev (checklist) bilgilerini zaman bloğunun `notes` alanı için
+ * okunaklı, satır sonları korunmuş düz metne dönüştürür.
+ * İçerik yoksa `null` döner.
+ */
+export function buildTimeBlockNotesFromTask(params: {
+  description?: string | null;
+  subtasksJson?: string | null;
+  subtasks?: Subtask[] | null;
+}): string | null {
+  const sections: string[] = [];
+  const cleanDescription = typeof params.description === 'string' ? params.description.trim() : '';
+  if (cleanDescription) {
+    sections.push(cleanDescription);
+  }
+
+  const rawSubtasks = Array.isArray(params.subtasks)
+    ? params.subtasks
+    : parseSubtasks(params.subtasksJson);
+  const subtaskLines = rawSubtasks
+    .map((item) => {
+      const title = typeof item?.title === 'string' ? item.title.trim() : '';
+      if (!title) return null;
+      return `${item.is_completed ? '☑' : '☐'} ${title}`;
+    })
+    .filter((line): line is string => line !== null);
+
+  if (subtaskLines.length > 0) {
+    sections.push(`Alt Görevler:\n${subtaskLines.join('\n')}`);
+  }
+
+  return sections.length > 0 ? sections.join('\n\n') : null;
+}
+
+/**
  * Görev oluşturulurken veya güncellenirken başlangıç saati (`due_time`) ve
  * planlı süresi (`focus_planned_minutes > 0`) belirliyse, görevin tam saat aralığına
  * bağlı zaman bloğunu otomatik oluşturur veya mevcut bağlı bloğu günceller (upsert).
  * Çakışma olsa bile görevin tam saatine yerleştirir (Zaman Bloklama ekranı çakışma uyarısını gösterir).
+ * Mevcut bağlı blokta kullanıcı tarafından girilmiş bir `notes` varsa ezilmez; yalnızca boşsa doldurulur.
  */
 export async function upsertTimeBlockForTask(params: {
   userId: string;
   familyId?: string | null;
   taskId: string | null | undefined;
   title: string;
+  description?: string | null;
+  subtasksJson?: string | null;
   dueDate?: string | null;
   dueTime?: string | null;
   plannedMinutes?: number | null;
@@ -397,18 +435,24 @@ export async function upsertTimeBlockForTask(params: {
     ? rawDate
     : getTodayTurkeyDate(new Date(params.nowISO));
   const isShared = Number(params.isFamilyShared) === 1 ? 1 : 0;
+  const builtNotes = buildTimeBlockNotesFromTask({
+    description: params.description,
+    subtasksJson: params.subtasksJson
+  });
 
   try {
     const visibleWhere = getVisibleTimeBlocksCondition(params.userId, params.familyId);
     const existing = (
       await db
-        .select({ id: timeBlocks.id })
+        .select({ id: timeBlocks.id, notes: timeBlocks.notes })
         .from(timeBlocks)
         .where(and(eq(timeBlocks.linked_task_id, cleanTaskId), visibleWhere))
         .limit(1)
     )[0];
 
     if (existing) {
+      const hasExistingNotes =
+        typeof existing.notes === 'string' && existing.notes.trim().length > 0;
       await db
         .update(timeBlocks)
         .set({
@@ -416,6 +460,7 @@ export async function upsertTimeBlockForTask(params: {
           date,
           start_time: cleanDueTime,
           end_time: endTime,
+          ...(!hasExistingNotes && builtNotes ? { notes: builtNotes } : {}),
           ...(params.isCompleted !== undefined ? { is_completed: params.isCompleted ? 1 : 0 } : {}),
           updated_at: params.nowISO
         })
@@ -446,7 +491,7 @@ export async function upsertTimeBlockForTask(params: {
       linked_task_id: cleanTaskId,
       linked_book_id: null,
       linked_habit_id: null,
-      notes: null,
+      notes: builtNotes,
       created_at: params.nowISO,
       updated_at: params.nowISO
     });

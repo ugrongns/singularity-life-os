@@ -1476,7 +1476,16 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                       </div>
 
                       {block.notes && (
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '3px' }}>
+                        <div
+                          style={{
+                            fontSize: '12px',
+                            color: 'var(--text-muted)',
+                            marginTop: '3px',
+                            whiteSpace: 'pre-line',
+                            lineHeight: 1.45,
+                            wordBreak: 'break-word',
+                          }}
+                        >
                           {block.notes}
                         </div>
                       )}
@@ -2037,7 +2046,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                   Notlar
                 </label>
                 <textarea
-                  rows={2}
+                  rows={4}
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
                   placeholder="Opsiyonel detay veya hedef..."
@@ -2047,6 +2056,8 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                     borderRadius: '10px',
                     border: '1px solid var(--border)',
                     fontSize: '13px',
+                    lineHeight: 1.45,
+                    resize: 'vertical',
                   }}
                 />
               </div>

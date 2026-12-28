@@ -38,6 +38,7 @@ import MitHeroSection from '@/components/tasks/MitHeroSection';
 import CrossModuleBridgeList from '@/components/tasks/CrossModuleBridgeList';
 import TaskCardItem from '@/components/tasks/TaskCardItem';
 import TaskDeleteModal from '@/components/tasks/TaskDeleteModal';
+import TaskDetailModal from '@/components/tasks/TaskDetailModal';
 
 const AddTaskModal = dynamic(() => import('@/components/modals/AddTaskModal'), { ssr: false });
 const TaskCalendarPanel = dynamic(() => import('@/components/tasks/TaskCalendarPanel'), { ssr: false });
@@ -95,6 +96,8 @@ export default function TasksClient({
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
+  const [viewingTaskId, setViewingTaskId] = useState<string | null>(null);
+  const viewingTask = viewingTaskId ? tasks.find(t => t.id === viewingTaskId) ?? null : null;
 
   // Açık alt görev kutuları ve gecikmiş bölüm katlama durumu
   const [expandedTaskIds, setExpandedTaskIds] = useState<Set<string>>(new Set());
@@ -968,6 +971,7 @@ export default function TasksClient({
         }}
         onToggleComplete={handleToggleComplete}
         onToggleMit={handleToggleMit}
+        onViewTask={(t) => setViewingTaskId(t.id)}
         onStartFocus={handleStartFocus}
         onPauseFocus={handlePauseFocus}
       />
@@ -1521,6 +1525,7 @@ export default function TasksClient({
               onPauseFocus={handlePauseFocus}
               onRescheduleTask={handleRescheduleTask}
               onQuickCreateInColumn={handleQuickCreateInColumn}
+              onViewTask={t => setViewingTaskId(t.id)}
               onEditTask={t => {
                 setEditingTask(t);
                 setIsModalOpen(true);
@@ -1595,6 +1600,7 @@ export default function TasksClient({
                 onStartFocus={handleStartFocus}
                 onPauseFocus={handlePauseFocus}
                 onToggleMit={handleToggleMit}
+                onViewTask={(t) => setViewingTaskId(t.id)}
                 onEditTask={(t) => {
                   setEditingTask(t);
                   setIsModalOpen(true);
@@ -1726,6 +1732,27 @@ export default function TasksClient({
           })()}
         </div>
       )}
+
+      {/* Görev Detay Modalı */}
+      <TaskDetailModal
+        task={viewingTask}
+        todayStr={todayStr}
+        habitsById={habitsById}
+        schedulingTaskId={schedulingTaskId}
+        focusSubmittingId={focusSubmittingId}
+        focusDurationMinutes={focusDurationMinutes}
+        onClose={() => setViewingTaskId(null)}
+        onToggleComplete={handleToggleComplete}
+        onToggleSubtask={handleToggleSubtask}
+        onQuickScheduleToday={(t) => void handleQuickScheduleToday(t)}
+        onStartFocus={handleStartFocus}
+        onPauseFocus={handlePauseFocus}
+        onEditTask={(t) => {
+          setEditingTask(t);
+          setIsModalOpen(true);
+        }}
+        onDeleteTask={handleDeleteTask}
+      />
 
       {/* Görev Ekleme / Düzenleme Modalı */}
       <AddTaskModal

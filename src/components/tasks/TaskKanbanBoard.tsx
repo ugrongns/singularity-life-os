@@ -26,6 +26,7 @@ interface TaskKanbanBoardProps {
   onPauseFocus: (taskId: string, options?: { dueDate?: string | null }) => Promise<void>;
   onRescheduleTask: (taskId: string, dueDate: string) => Promise<void>;
   onQuickCreateInColumn: (title: string, col: KanbanColumnId) => Promise<void>;
+  onViewTask?: (task: TaskItem) => void;
   onEditTask: (task: TaskItem) => void;
 }
 
@@ -82,6 +83,7 @@ export default function TaskKanbanBoard({
   onPauseFocus,
   onRescheduleTask,
   onQuickCreateInColumn,
+  onViewTask,
   onEditTask
 }: TaskKanbanBoardProps) {
   const [mobileColumn, setMobileColumn] = useState<KanbanColumnId>('todo');
@@ -324,7 +326,7 @@ export default function TaskKanbanBoard({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
                     <button
                       type="button"
-                      onClick={() => onEditTask(task)}
+                      onClick={() => (onViewTask ? onViewTask(task) : onEditTask(task))}
                       style={{
                         background: 'transparent',
                         border: 'none',

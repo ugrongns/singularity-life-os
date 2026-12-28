@@ -12,6 +12,7 @@ import {
   parseTimeToMinutes,
 } from '@/lib/time-blocks-engine';
 import {
+  buildTimeBlockNotesFromTask,
   syncTaskFromTimeBlockToggle,
   type LinkedTaskSyncResult,
 } from '@/lib/task-timeblock-sync';
@@ -648,13 +649,22 @@ export async function POST(req: NextRequest) {
         )
         .limit(1);
 
+      const taskNotes = buildTimeBlockNotesFromTask({
+        description: task.description,
+        subtasksJson: task.subtasks_json,
+      });
+
       if (existingLinked) {
+        const hasExistingNotes =
+          typeof existingLinked.notes === 'string' && existingLinked.notes.trim().length > 0;
+        const resolvedNotes = hasExistingNotes ? existingLinked.notes : taskNotes;
         const updatedBlock = {
           ...existingLinked,
           title: task.title,
           date,
           start_time: slot.start_time,
           end_time: slot.end_time,
+          notes: resolvedNotes,
           updated_at: now,
         };
         await db
@@ -664,6 +674,7 @@ export async function POST(req: NextRequest) {
             date,
             start_time: slot.start_time,
             end_time: slot.end_time,
+            ...(!hasExistingNotes && taskNotes ? { notes: taskNotes } : {}),
             updated_at: now,
           })
           .where(
@@ -690,7 +701,7 @@ export async function POST(req: NextRequest) {
         linked_task_id: task.id,
         linked_book_id: null,
         linked_habit_id: null,
-        notes: null,
+        notes: taskNotes,
         created_at: now,
         updated_at: now,
       };

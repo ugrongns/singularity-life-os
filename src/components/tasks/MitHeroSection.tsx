@@ -26,6 +26,7 @@ export interface MitHeroSectionProps {
   onOpenSlotModal: () => void;
   onToggleComplete: (taskId: string) => void;
   onToggleMit: (taskId: string) => void;
+  onViewTask?: (task: TaskItem) => void;
   onStartFocus: (taskId: string, durationMinutes?: number) => void;
   onPauseFocus: (taskId: string) => void;
 }
@@ -44,6 +45,7 @@ export default function MitHeroSection({
   onOpenSlotModal,
   onToggleComplete,
   onToggleMit,
+  onViewTask,
   onStartFocus,
   onPauseFocus
 }: MitHeroSectionProps) {
@@ -260,7 +262,23 @@ export default function MitHeroSection({
                   >
                     {isDone ? <CheckCircle2 size={20} color="#10B981" /> : <Circle size={20} />}
                   </button>
-                  <div style={{ minWidth: 0 }}>
+                  <div
+                    style={{ minWidth: 0, flex: 1, cursor: onViewTask ? 'pointer' : 'default' }}
+                    role={onViewTask ? 'button' : undefined}
+                    tabIndex={onViewTask ? 0 : undefined}
+                    aria-label={onViewTask ? `${task.title} detaylarını gör` : undefined}
+                    onClick={onViewTask ? () => onViewTask(task) : undefined}
+                    onKeyDown={
+                      onViewTask
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onViewTask(task);
+                            }
+                          }
+                        : undefined
+                    }
+                  >
                     <div
                       style={{
                         fontSize: '13px',
