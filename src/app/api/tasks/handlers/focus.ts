@@ -18,12 +18,13 @@ import {
   getVisibleTasksWhere,
   notifyTaskCompleted,
   resolveRescheduleTargetDate,
-  spawnNextRecurringTask
+  spawnNextRecurringTask,
+  type TaskActionBody
 } from '../helpers';
 
 export async function handleFocusAction(params: {
   action: 'start_focus' | 'pause_focus' | 'complete_focus';
-  body: any;
+  body: TaskActionBody;
   userId: string;
   familyId: string;
   nowISO: string;

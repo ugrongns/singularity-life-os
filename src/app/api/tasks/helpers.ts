@@ -101,7 +101,33 @@ export function normalizeSubtasksInput(raw: unknown): { error?: string; subtasks
   return { subtasks: normalized };
 }
 
-export function normalizeValidatedTaskFields(body: any): {
+export interface TaskActionBody {
+  task_id?: string;
+  task_ids?: string[];
+  title?: string;
+  subtitle?: string;
+  description?: string | null;
+  priority?: string;
+  pillar?: string;
+  recurrence?: string;
+  start_date?: string | null;
+  due_date?: string | null;
+  target_date?: string | null;
+  recurrence_end_date?: string | null;
+  recurrence_limit?: number | string | null;
+  due_time?: string | null;
+  focus_planned_minutes?: number | string | null;
+  duration_minutes?: number | string | null;
+  source_module?: string | null;
+  source_ref_id?: string | null;
+  is_family_shared?: number | boolean | null;
+  is_mit?: number | boolean | null;
+  reopen_if_completed?: boolean;
+  complete_task?: boolean;
+  [key: string]: unknown;
+}
+
+export function normalizeValidatedTaskFields(body: TaskActionBody): {
   error?: string;
   priority?: string;
   pillar?: string;

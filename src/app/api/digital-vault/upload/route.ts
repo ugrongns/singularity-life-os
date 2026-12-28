@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import path from 'path';
 import { getAuthUser } from '@/lib/auth';
 
@@ -79,8 +80,8 @@ export async function POST(req: Request) {
       fileName: file.name,
       message: '📁 Belge kalıcı dijital kasaya başarıyla yüklendi!'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Upload Vault Document Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { getStravaConfig } from '@/lib/strava';
 import { getAuthUser } from '@/lib/auth';
 import crypto from 'crypto';
@@ -37,8 +38,8 @@ export async function GET(req: Request) {
       maxAge: 600 // 10 dakika geçerli
     });
     return res;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Strava Auth Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

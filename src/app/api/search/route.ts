@@ -445,7 +445,7 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json({ success: true, data: { results } });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Global Search API Error:', error);
     return NextResponse.json({ success: false, error: 'Arama yapılırken bir hata oluştu.' }, { status: 500 });
   }

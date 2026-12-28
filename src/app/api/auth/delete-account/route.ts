@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { getAuthUser, verifyPassword, clearAuthSessionCache } from '@/lib/auth';
 import {
@@ -212,8 +213,8 @@ export async function POST(req: Request) {
       success: true,
       message: '✅ Hesabınız ve tüm verileriniz kalıcı ve güvenli olarak silindi. Singularity OS deneyiminiz için teşekkür ederiz.'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete Account Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { transactions, categories } from '@/db/schema';
 import { eq, desc, and, gte, or } from 'drizzle-orm';
@@ -57,8 +58,8 @@ export async function GET(req: Request) {
       success: true,
       data: summary
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Financial Habits API Error:', error);
-    return NextResponse.json({ success: false, error: error.message ?? 'Harcama alışkanlıkları analitiği alınamadı.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error, 'Harcama alışkanlıkları analitiği alınamadı.') }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { books, userReadingProfile, readingSessions, bookQuotes, bookCovers } from '@/db/schema';
 import { eq, desc, or, and, sql } from 'drizzle-orm';
@@ -79,14 +80,14 @@ export async function GET() {
       calibratedAvgWpm: profile.calibrated_avg_wpm
     });
 
-    const completedBooks = (allBooks).filter((b: any) => b.status === 'completed');
+    const completedBooks = allBooks.filter((b) => b.status === 'completed');
 
     // Her kitap için özel okuma seansları, hız (WPM) ve süre hesabı
-    const booksWithStats = (allBooks).map((b: any) => {
-      const bookSessions = (allSessions).filter((s: any) => s.book_id === b.id);
+    const booksWithStats = allBooks.map((b) => {
+      const bookSessions = allSessions.filter((s) => s.book_id === b.id);
       const sessionCount = bookSessions.length;
-      const totalPagesRead = (bookSessions).reduce((acc: number, s: any) => acc + (s.pages_read || 0), 0);
-      const totalDurationMinutes = (bookSessions).reduce((acc: number, s: any) => acc + (s.duration_minutes || 0), 0);
+      const totalPagesRead = bookSessions.reduce((acc: number, s) => acc + (s.pages_read || 0), 0);
+      const totalDurationMinutes = bookSessions.reduce((acc: number, s) => acc + (s.duration_minutes || 0), 0);
       
       const wordsPerPage = b.words_per_page && b.words_per_page > 0 ? b.words_per_page : 250;
       const totalWordsRead = totalPagesRead * wordsPerPage;
@@ -110,7 +111,7 @@ export async function GET() {
         ? (hours > 0 ? `${hours} sa ${mins} dk` : `${mins} dk`)
         : '0 dk';
 
-      const lastSessionAt = bookSessions.reduce((latest: string, s: any) => {
+      const lastSessionAt = bookSessions.reduce((latest: string, s) => {
         const stamp = String(s.created_at || s.session_date || '');
         return stamp > latest ? stamp : latest;
       }, '');
@@ -145,11 +146,11 @@ export async function GET() {
       };
     });
 
-    const readingCandidates = booksWithStats.filter((b: any) => b.status === 'reading' && !b.is_lent_out);
+    const readingCandidates = booksWithStats.filter((b) => b.status === 'reading' && !b.is_lent_out);
     const activeReadingBooks = (readingCandidates.length > 0
       ? readingCandidates
-      : booksWithStats.filter((b: any) => b.status === 'reading')
-    ).sort((a: any, b: any) => {
+      : booksWithStats.filter((b) => b.status === 'reading')
+    ).sort((a, b) => {
       const aLast = String(a.stats?.lastSessionAt || '');
       const bLast = String(b.stats?.lastSessionAt || '');
       if (aLast !== bLast) return bLast.localeCompare(aLast);
@@ -176,9 +177,9 @@ export async function GET() {
         queueRunway
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Library API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -754,11 +755,11 @@ export async function POST(req: Request) {
       }).from(books).where(getVisibleBooksCondition(user.id, familyId));
 
       const existingTitles = new Set(
-        existingVisibleBooks.map((b: any) => (b.title || '').trim().toLowerCase()).filter(Boolean)
+        existingVisibleBooks.map((b) => (b.title || '').trim().toLowerCase()).filter(Boolean)
       );
       const existingIsbns = new Set(
         existingVisibleBooks
-          .map((b: any) => (b.isbn || '').replace(/[^0-9X]/gi, '').trim())
+          .map((b) => (b.isbn || '').replace(/[^0-9X]/gi, '').trim())
           .filter((s: string) => s.length >= 9)
       );
 
@@ -891,9 +892,9 @@ export async function POST(req: Request) {
         ? `🏆 Tebrikler! "${targetBook.title}" kitabını tamamladınız!` 
         : `📖 "${targetBook.title}" ${newPage}. sayfaya güncellendi!`
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Update Book Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -933,8 +934,8 @@ export async function DELETE(req: Request) {
     await db.delete(books).where(eq(books.id, id));
 
     return NextResponse.json({ success: true, message: '🗑️ Kitap kütüphaneden silindi.' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete Book Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

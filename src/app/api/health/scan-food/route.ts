@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { packagedFoodScans } from '@/db/schema';
 import { desc, eq, or, and, ilike } from 'drizzle-orm';
@@ -35,8 +36,8 @@ export async function GET(req: Request) {
       .orderBy(desc(packagedFoodScans.created_at))
       .limit(10);
     return NextResponse.json({ success: true, data: scans });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -71,7 +72,21 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Seçilen aile üyesine erişim yetkiniz yok.' }, { status: 403 });
       }
       // Paketli Gıda Barkod & Pestisit / Katkı Maddesi Analizi
-      let foodAnalysis: any = null;
+      type ScannedFoodAnalysis = {
+        id?: string;
+        product_name: string;
+        brand?: string | null;
+        barcode?: string | null;
+        health_score: number;
+        risk_level: string;
+        additives_detected?: string | null;
+        pesticide_risk_summary?: string | null;
+        alternative_suggestions?: string | null;
+        micronutrient_profile?: string | null;
+        macros_per_100g?: { calories: number; protein: number; carbs: number; fat: number } | null;
+        confidence?: number;
+      };
+      let foodAnalysis: ScannedFoodAnalysis | null = null;
 
       if (base64) {
         foodAnalysis = await parsePackagedFoodImage(base64, mimeType);
@@ -222,6 +237,9 @@ SADECE aşağıdaki JSON formatında yanıt ver:
 
       const now = new Date().toISOString();
       const scanId = `scan-${Date.now()}`;
+      if (!foodAnalysis) {
+        return NextResponse.json({ success: false, error: 'Ürün analizi oluşturulamadı.' }, { status: 422 });
+      }
       foodAnalysis.id = scanId;
 
       await db.insert(packagedFoodScans).values({
@@ -245,9 +263,9 @@ SADECE aşağıdaki JSON formatında yanıt ver:
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz analiz tipi.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Scan Food API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -272,9 +290,9 @@ export async function PATCH(req: Request) {
       .where(and(eq(packagedFoodScans.id, id), eq(packagedFoodScans.user_id, user.id)));
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Patch Food Scan API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -322,8 +340,8 @@ export async function DELETE(req: Request) {
 
     await db.delete(packagedFoodScans).where(and(eq(packagedFoodScans.id, id), eq(packagedFoodScans.user_id, user.id)));
     return NextResponse.json({ success: true, message: 'Ürün tarama kaydı kalıcı olarak silindi.' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete Food Scan API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

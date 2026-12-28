@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import fs from 'fs';
 import path from 'path';
 import { getAuthUser } from '@/lib/auth';
@@ -35,7 +36,7 @@ export async function GET(req: Request) {
     const { digitalVaultItems } = await import('@/db/schema');
     const { eq, like } = await import('drizzle-orm');
 
-    let vaultRecord: any = null;
+    let vaultRecord: typeof digitalVaultItems.$inferSelect | null = null;
 
     if (id) {
       const records = await db.select().from(digitalVaultItems).where(eq(digitalVaultItems.id, id)).limit(1);
@@ -136,8 +137,8 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Belge dosyası bulunamadı.' }, { status: 404 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Serve Vault File Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

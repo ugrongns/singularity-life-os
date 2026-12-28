@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
 import { users } from '@/db/schema';
@@ -122,8 +123,8 @@ async function handleCronDispatch(req: Request) {
         details
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 

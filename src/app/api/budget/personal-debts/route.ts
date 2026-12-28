@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { personalDebtsReceivables, walletsAccounts, transactions } from '@/db/schema';
 import { eq, or, and } from 'drizzle-orm';
@@ -72,11 +73,11 @@ export async function GET() {
           )
         : and(eq(walletsAccounts.is_active, 1), eq(walletsAccounts.user_id, userId))
     );
-    const walletMap = new Map((wallets).map((w: any) => [w.id, w.name]));
+    const walletMap = new Map(wallets.map((w) => [w.id, w.name]));
 
     const rates = await fetchLiveExchangeRates();
     const todayTurkeyStr = getTodayTurkeyDate();
-    const enriched = (records).map((r: any) => {
+    const enriched = records.map((r) => {
       const currentTL = calcCurrentTLValue(r.index_type, r.index_amount, rates);
       const maturityTL = calcMaturityValue(
         r.index_type, r.index_amount,
@@ -100,12 +101,12 @@ export async function GET() {
     });
 
     const totalDebt = enriched
-      .filter((r: any) => r.type === 'debt' && r.status !== 'closed')
-      .reduce((s: number, r: any) => s + r.remaining_tl, 0);
+      .filter((r) => r.type === 'debt' && r.status !== 'closed')
+      .reduce((s: number, r) => s + r.remaining_tl, 0);
 
     const totalReceivable = enriched
-      .filter((r: any) => r.type === 'receivable' && r.status !== 'closed')
-      .reduce((s: number, r: any) => s + r.remaining_tl, 0);
+      .filter((r) => r.type === 'receivable' && r.status !== 'closed')
+      .reduce((s: number, r) => s + r.remaining_tl, 0);
 
     return NextResponse.json({
       success: true,
@@ -115,8 +116,8 @@ export async function GET() {
         rates
       }
     });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(err) }, { status: 500 });
   }
 }
 
@@ -243,8 +244,8 @@ export async function POST(req: Request) {
       success: true,
       message: `✅ ${person_name.trim()} kaydı başarıyla eklendi! ${origTL.toLocaleString('tr-TR')} ₺ ${typeLabel} kaydedildi.`
     });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(err) }, { status: 500 });
   }
 }
 
@@ -366,8 +367,8 @@ export async function PATCH(req: Request) {
       success: true,
       message: `✅ ${record.person_name} - ${payAmt.toLocaleString('tr-TR')} ₺ ödeme kaydedildi. Kayıt ${label}.`
     });
-  } catch (err: any) {
-    const msg = err?.message || 'İşlem sırasında hata oluştu.';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'İşlem sırasında hata oluştu.');
     if (msg.startsWith('FORBIDDEN:')) {
       return NextResponse.json({ success: false, error: msg.replace('FORBIDDEN: ', '') }, { status: 403 });
     }
@@ -442,7 +443,7 @@ export async function DELETE(req: Request) {
     });
 
     return NextResponse.json({ success: true, message: 'Kayıt ve ilişkili finansal etkiler başarıyla silindi/geri alındı.' });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(err) }, { status: 500 });
   }
 }

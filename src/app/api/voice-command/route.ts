@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
 import { transactions, walletsAccounts, books, shoppingListItems, supplementRoutines, supplementIntakeLogs, users, tasks } from '@/db/schema';
@@ -14,19 +15,20 @@ interface ParsedAction {
   type: 'expense' | 'water' | 'reading' | 'shopping' | 'supplement' | 'mood' | 'fasting' | 'task';
   title: string;
   icon: string;
-  details: Record<string, any>;
+  details: Record<string, unknown>;
 }
 
 // Bulgu 6: Tip koruyucu (Type Guard)
-function isValidParsedAction(act: any): act is ParsedAction {
+function isValidParsedAction(act: unknown): act is ParsedAction {
   if (!act || typeof act !== 'object') return false;
+  const record = act as Record<string, unknown>;
   const validTypes = ['expense', 'water', 'reading', 'shopping', 'supplement', 'mood', 'fasting', 'task'];
   return (
-    validTypes.includes(act.type) &&
-    typeof act.title === 'string' &&
-    typeof act.icon === 'string' &&
-    act.details &&
-    typeof act.details === 'object'
+    typeof record.type === 'string' &&
+    validTypes.includes(record.type) &&
+    typeof record.title === 'string' &&
+    typeof record.icon === 'string' &&
+    Boolean(record.details && typeof record.details === 'object')
   );
 }
 
@@ -120,12 +122,12 @@ export async function POST(req: Request) {
               )
             );
             const spendableWallets = userWallets.filter(
-              (w: any) => w.type !== 'loan' && w.type !== 'time_deposit'
+              (w) => w.type !== 'loan' && w.type !== 'time_deposit'
             );
             const candidateWallets = spendableWallets.length > 0 ? spendableWallets : userWallets;
             const hint = String(act.details.wallet_hint || '').toLowerCase();
             const matchedWallet = hint && candidateWallets.length > 0
-              ? (candidateWallets.find((w: any) => w.name.toLowerCase().includes(hint) || (hint === 'nakit' && w.type === 'cash')) || candidateWallets[0])
+              ? (candidateWallets.find((w) => w.name.toLowerCase().includes(hint) || (hint === 'nakit' && w.type === 'cash')) || candidateWallets[0])
               : (candidateWallets[0] || null);
 
             if (!matchedWallet) {
@@ -137,7 +139,7 @@ export async function POST(req: Request) {
             walletId = matchedWallet.id;
           }
 
-          const rawCatId = act.details.category_id || 'cat-market';
+          const rawCatId = typeof act.details.category_id === 'string' && act.details.category_id ? act.details.category_id : 'cat-market';
           const resolvedCatId = currentFamilyId
             ? resolveCategoryIdForFamily(currentFamilyId, rawCatId)
             : rawCatId;
@@ -195,7 +197,7 @@ export async function POST(req: Request) {
                 category_id: resolvedCatId,
                 user_id: currentUserId,
                 family_id: currentFamilyId,
-                merchant: act.details.merchant || 'Sesli Harcama',
+                merchant: typeof act.details.merchant === 'string' && act.details.merchant ? act.details.merchant : 'Sesli Harcama',
                 amount,
                 currency: lockedWallet.currency || 'TRY',
                 transaction_date: today,
@@ -218,8 +220,8 @@ export async function POST(req: Request) {
 
             executedCount++;
             results.push(`💳 ${act.details.merchant || 'Sesli Harcama'} (${amount} ₺)`);
-          } catch (expErr: any) {
-            const errMsg = expErr?.message || 'Harcama kaydedilemedi.';
+          } catch (expErr: unknown) {
+            const errMsg = getErrorMessage(expErr, 'Harcama kaydedilemedi.');
             errors.push(errMsg);
             results.push(`⚠️ ${errMsg}`);
           }
@@ -265,10 +267,10 @@ export async function POST(req: Request) {
           const id = `shop-voice-${Date.now()}`;
           await db.insert(shoppingListItems).values({
             id,
-            name: act.details.name || 'Alışveriş Ürünü',
-            quantity: act.details.quantity || '1',
-            unit: act.details.unit || 'adet',
-            category: act.details.category || 'Market',
+            name: typeof act.details.name === 'string' && act.details.name ? act.details.name : 'Alışveriş Ürünü',
+            quantity: String(act.details.quantity || '1'),
+            unit: typeof act.details.unit === 'string' && act.details.unit ? act.details.unit : 'adet',
+            category: typeof act.details.category === 'string' && act.details.category ? act.details.category : 'Market',
             is_checked: 0,
             source: 'voice_command',
             user_id: currentUserId,
@@ -326,7 +328,7 @@ export async function POST(req: Request) {
           }
         } else if (act.type === 'task') {
           const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          const taskDueDate = act.details.due_date || today;
+          const taskDueDate = typeof act.details.due_date === 'string' && act.details.due_date ? act.details.due_date : today;
           let finalIsMit = act.details.is_mit ? 1 : 0;
           let mitNotice = '';
 
@@ -351,14 +353,14 @@ export async function POST(req: Request) {
 
           await db.insert(tasks).values({
             id: taskId,
-            title: act.details.title || act.title,
-            description: act.details.description || null,
+            title: typeof act.details.title === 'string' && act.details.title ? act.details.title : act.title,
+            description: typeof act.details.description === 'string' ? act.details.description : null,
             status: 'pending',
-            priority: act.details.priority || 'medium',
-            pillar: act.details.pillar || 'general',
+            priority: typeof act.details.priority === 'string' && act.details.priority ? act.details.priority : 'medium',
+            pillar: typeof act.details.pillar === 'string' && act.details.pillar ? act.details.pillar : 'general',
             is_mit: finalIsMit,
             due_date: taskDueDate,
-            recurrence: act.details.recurrence || 'none',
+            recurrence: typeof act.details.recurrence === 'string' && act.details.recurrence ? act.details.recurrence : 'none',
             subtasks_json: '[]',
             is_family_shared: 0,
             completed_at: null,
@@ -396,9 +398,9 @@ export async function POST(req: Request) {
       actions_count: actions.length,
       actions
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Voice Command API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 

@@ -1,15 +1,26 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import * as schema from '@/db/schema';
-import { eq, or, and, inArray, isNull, sql } from 'drizzle-orm';
+import { eq, or, and, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import crypto from 'crypto';
 import { getAuthUser } from '@/lib/auth';
 
 import { SAFE_EXPORT_TABLES, CHILD_TABLE_PARENT_REFS } from '@/lib/backup-tables';
 
+type DynamicBackupTable = PgTable & {
+  id?: PgColumn;
+  user_id?: PgColumn;
+  family_id?: PgColumn;
+  is_family_shared?: PgColumn;
+  vehicle_id?: PgColumn;
+  meal_id?: PgColumn;
+  book_id?: PgColumn;
+};
 
 async function fetchSafeData(userId: string, familyId: string) {
-  const exportData: Record<string, any[]> = {};
+  const exportData: Record<string, Array<Record<string, unknown>>> = {};
 
   // İlgili ailenin paylaşılan/kişisel araçlarını ve öğünlerini tespit et (İlişkisel filtreleme & mahremiyet için)
   const userVehicles = await db.select({ id: schema.vehicles.id }).from(schema.vehicles)
@@ -29,14 +40,14 @@ async function fetchSafeData(userId: string, familyId: string) {
   // 1. Güvenli genel tablolar (Kullanıcı ve Aile İzolasyonlu)
   for (const { name, table } of SAFE_EXPORT_TABLES) {
     try {
-      const t = table as any;
+      const t = table as DynamicBackupTable;
 
       // Aile ana tablosu (1. Sırada bağımlılık çözümü)
-      if (name === 'families') {
+      if (name === 'families' && t.id) {
         exportData[name] = await db.select().from(t).where(eq(t.id, familyId));
       }
       // Araç alt tabloları (yalnızca bu ailenin araçlarına ait olanlar)
-      else if (name === 'vehicle_maintenance_records' || name === 'vehicle_fuel_logs' || name === 'vehicle_legal_reminders') {
+      else if ((name === 'vehicle_maintenance_records' || name === 'vehicle_fuel_logs' || name === 'vehicle_legal_reminders') && t.vehicle_id) {
         if (vIds.length > 0) {
           exportData[name] = await db.select().from(t).where(inArray(t.vehicle_id, vIds));
         } else {
@@ -44,7 +55,7 @@ async function fetchSafeData(userId: string, familyId: string) {
         }
       }
       // Beslenme alt kalemleri (yalnızca bu kullanıcı/ailenin öğünlerine ait olanlar)
-      else if (name === 'nutrition_meal_items') {
+      else if (name === 'nutrition_meal_items' && t.meal_id) {
         if (mIds.length > 0) {
           exportData[name] = await db.select().from(t).where(inArray(t.meal_id, mIds));
         } else {
@@ -52,12 +63,12 @@ async function fetchSafeData(userId: string, familyId: string) {
         }
       }
       // Kişisel okuma seansları ve okuma profili yalnızca oturum sahibine aittir
-      else if (name === 'reading_sessions' || name === 'user_reading_profile') {
+      else if ((name === 'reading_sessions' || name === 'user_reading_profile') && t.user_id) {
         exportData[name] = await db.select().from(t).where(eq(t.user_id, userId));
       }
       // Kitap alıntıları yalnızca kullanıcının kendi alıntıları veya görülebilen aile kitaplarına aittir
-      else if (name === 'book_quotes') {
-        const bIds = (exportData['books'] || []).map((b: any) => b.id).filter(Boolean);
+      else if (name === 'book_quotes' && t.user_id && t.book_id) {
+        const bIds = (exportData['books'] || []).map((b) => String(b.id || '')).filter(Boolean);
         exportData[name] = bIds.length > 0
           ? await db.select().from(t).where(or(eq(t.user_id, userId), inArray(t.book_id, bIds)))
           : await db.select().from(t).where(eq(t.user_id, userId));
@@ -143,20 +154,20 @@ async function fetchBackupSummary(userId: string, familyId: string): Promise<{ t
 
   const countPromises = SAFE_EXPORT_TABLES.map(async ({ name, table }) => {
     try {
-      const t = table as any;
-      let whereExpr: any = null;
+      const t = table as DynamicBackupTable;
+      let whereExpr: SQL | undefined;
 
-      if (name === 'families') {
+      if (name === 'families' && t.id) {
         whereExpr = eq(t.id, familyId);
-      } else if (name === 'vehicle_maintenance_records' || name === 'vehicle_fuel_logs' || name === 'vehicle_legal_reminders') {
+      } else if ((name === 'vehicle_maintenance_records' || name === 'vehicle_fuel_logs' || name === 'vehicle_legal_reminders') && t.vehicle_id) {
         if (vIds.length === 0) return 0;
         whereExpr = inArray(t.vehicle_id, vIds);
-      } else if (name === 'nutrition_meal_items') {
+      } else if (name === 'nutrition_meal_items' && t.meal_id) {
         if (mIds.length === 0) return 0;
         whereExpr = inArray(t.meal_id, mIds);
-      } else if (name === 'reading_sessions' || name === 'user_reading_profile') {
+      } else if ((name === 'reading_sessions' || name === 'user_reading_profile') && t.user_id) {
         whereExpr = eq(t.user_id, userId);
-      } else if (name === 'book_quotes') {
+      } else if (name === 'book_quotes' && t.user_id && t.family_id) {
         whereExpr = or(eq(t.user_id, userId), eq(t.family_id, familyId));
       } else if (t.family_id && t.user_id) {
         whereExpr = t.is_family_shared
@@ -265,8 +276,8 @@ export async function GET(req: Request) {
         message: 'Veritabanı 7/24 Supabase bulutunda aktif ve güvenli.'
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -389,7 +400,7 @@ export async function POST(request: Request) {
 
       // 1. AES-256 Şifreli Yedek Çözme Desteği (Bulgu 2 & 9)
       const encCandidate = body.encryptedPayload || body.encryptedData || incomingData;
-      let encObj: any = null;
+      let encObj: { salt: string; iv: string; data: string } | null = null;
       if (typeof encCandidate === 'string') {
         try {
           const parsed = JSON.parse(encCandidate);
@@ -467,7 +478,7 @@ export async function POST(request: Request) {
       const allowedUserIdList = Array.from(allowedUserIds);
 
       // Güvenlik: Alt tablo restore işlemlerinde üst kayıtların bu aileye ait olduğunu doğrulamak için mevcut üst ID'leri yükle
-      const trackedParentTables: Record<string, any> = {
+      const trackedParentTables: Record<string, DynamicBackupTable> = {
         vehicles: schema.vehicles,
         nutrition_meals: schema.nutritionMeals,
         workout_sessions: schema.workoutSessions,
@@ -494,14 +505,14 @@ export async function POST(request: Request) {
 
       for (const parentName of neededParents) {
         const parentTable = trackedParentTables[parentName];
-        if (!parentTable) continue;
+        if (!parentTable || !parentTable.id) continue;
         try {
           const whereClause =
-            'family_id' in parentTable && 'user_id' in parentTable
+            parentTable.family_id && parentTable.user_id
               ? or(eq(parentTable.family_id, familyId), inArray(parentTable.user_id, allowedUserIdList))
-              : 'family_id' in parentTable
+              : parentTable.family_id
                 ? eq(parentTable.family_id, familyId)
-                : 'user_id' in parentTable
+                : parentTable.user_id
                   ? inArray(parentTable.user_id, allowedUserIdList)
                   : undefined;
 
@@ -512,7 +523,7 @@ export async function POST(request: Request) {
               .where(whereClause);
             if (Array.isArray(existingParents)) {
               for (const ep of existingParents) {
-                if (ep?.id) allowedParentIds[parentName].add(ep.id);
+                if (typeof ep?.id === 'string') allowedParentIds[parentName].add(ep.id);
               }
             }
           }
@@ -541,9 +552,9 @@ export async function POST(request: Request) {
           const rows = incomingData[name];
           if (!Array.isArray(rows) || rows.length === 0) continue;
 
-          const t = table as any;
+          const t = table as DynamicBackupTable;
           const parentRef = CHILD_TABLE_PARENT_REFS[name];
-          const preparedRows: any[] = [];
+          const preparedRows: Array<Record<string, unknown>> = [];
 
           for (const rawRow of rows) {
             if (!rawRow || typeof rawRow !== 'object') continue;
@@ -592,12 +603,12 @@ export async function POST(request: Request) {
             for (let i = 0; i < preparedRows.length; i += CHUNK_SIZE) {
               const chunk = preparedRows.slice(i, i + CHUNK_SIZE);
               try {
-                await tx.insert(table).values(chunk).onConflictDoNothing();
+                await tx.insert(table).values(chunk as never).onConflictDoNothing();
                 tableRestored += chunk.length;
               } catch {
                 for (const singleRow of chunk) {
                   try {
-                    await tx.insert(table).values(singleRow).onConflictDoNothing();
+                    await tx.insert(table).values(singleRow as never).onConflictDoNothing();
                     tableRestored++;
                   } catch (rowErr) {
                     console.warn(`Restore row error in ${name}:`, rowErr);
@@ -624,8 +635,8 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz işlem' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Backup API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

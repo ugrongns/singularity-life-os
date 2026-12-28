@@ -16,10 +16,10 @@ import {
   validateMitConstraint
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
-import { getVisibleTasksWhere } from '../helpers';
+import { getVisibleTasksWhere, type TaskActionBody } from '../helpers';
 
 export async function handleImportCrossModuleAction(params: {
-  body: any;
+  body: TaskActionBody;
   userId: string;
   familyId: string;
   nowISO: string;

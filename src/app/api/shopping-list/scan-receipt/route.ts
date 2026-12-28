@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { parseReceiptImage } from '@/lib/ai-vision';
 import { db, initDatabase } from '@/db';
 import { shoppingListItems } from '@/db/schema';
@@ -109,7 +110,7 @@ export async function POST(req: Request) {
       : [];
 
     for (const receiptItem of receiptItems) {
-      const matched = (currentItems).find((i: any) => isReceiptItemMatch(i.name, receiptItem.name));
+      const matched = currentItems.find((i) => isReceiptItemMatch(i.name, receiptItem.name));
 
       if (matched) {
         await db.update(shoppingListItems).set({
@@ -134,8 +135,8 @@ export async function POST(req: Request) {
         ? `🎉 Fiş tarandı! ${matchedCount} adet ürün listede eşleştirilerek "Alındı ✓" işaretlendi.`
         : `📸 Fiş tarandı (Toplam: ₺${parsedReceipt.amount}). Listede doğrudan eşleşen ürün bulunamadı.`
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Scan Shopping Receipt Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

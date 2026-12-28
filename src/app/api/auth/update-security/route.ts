@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { users, authSessions } from '@/db/schema';
 import { eq, and, ne } from 'drizzle-orm';
@@ -178,9 +179,9 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz işlem.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Update Security API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 

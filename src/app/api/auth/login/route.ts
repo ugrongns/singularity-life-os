@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { users, authSessions } from '@/db/schema';
 import { verifyPassword, generateSessionToken } from '@/lib/auth';
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
           eq(users.id, rawIdentifier.toString().trim()),
           sql`lower(${users.id}) = ${identifier}`
         ))
-        .limit(1).then((r: any) => r[0]);
+        .limit(1).then((r) => r[0]);
 
       const isValidPass = targetUser
         ? await verifyPassword(password, targetUser.password_hash, targetUser.password_salt)
@@ -90,8 +91,8 @@ export async function POST(req: Request) {
         }
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Login API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import path from 'path';
 import { parseReceiptImage } from '@/lib/ai-vision';
 import { fetchAndParseEBelge, parseGibKarekodText, parseUblTrXml } from '@/lib/ebelge-parser';
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
 
       if (files.length > 0) {
         for (const file of files) {
-          if (!file || typeof (file as any).arrayBuffer !== 'function') continue;
+          if (!file || typeof file.arrayBuffer !== 'function') continue;
           if (file.size > MAX_FILE_SIZE) {
             return NextResponse.json({
               success: false,
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
             }, { status: 400 });
           }
 
-          const buffer = Buffer.from(await (file as any).arrayBuffer());
+          const buffer = Buffer.from(await file.arrayBuffer());
 
           // XML e-Fatura / e-Arşiv Dosyası Doğrudan Ayrıştırma (Bulgu 21)
           if (ext === '.xml' || fMime.includes('xml')) {
@@ -131,8 +132,8 @@ export async function POST(req: Request) {
       success: true,
       data: parsedDraft
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Scan Receipt Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

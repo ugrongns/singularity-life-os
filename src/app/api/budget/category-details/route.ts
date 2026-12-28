@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { categories, transactions, walletsAccounts, familyMembers } from '@/db/schema';
 import { eq, desc, sql, or, and } from 'drizzle-orm';
@@ -47,7 +48,7 @@ export async function GET(req: Request) {
         )
       : await db.select().from(walletsAccounts).where(eq(walletsAccounts.user_id, user.id));
 
-    const walletMap = new Map((wallets).map((w: any) => [w.id, {
+    const walletMap = new Map(wallets.map((w) => [w.id, {
       name: w.name,
       type: w.type,
       color: w.color || '#111827'
@@ -58,7 +59,7 @@ export async function GET(req: Request) {
       ? await db.select().from(familyMembers).where(eq(familyMembers.family_id, familyId))
       : await db.select().from(familyMembers).where(eq(familyMembers.user_id, user.id));
 
-    const memberMap = new Map((members).map((m: any) => [m.id, {
+    const memberMap = new Map(members.map((m) => [m.id, {
       name: m.name,
       avatar: m.avatar || '👤',
       role: m.role || 'Üye'
@@ -83,7 +84,7 @@ export async function GET(req: Request) {
       )
       .orderBy(desc(transactions.transaction_date), desc(transactions.created_at));
 
-    const formattedTxList = (txList).map((tx: any) => {
+    const formattedTxList = txList.map((tx) => {
       const walletObj = walletMap.get(tx.wallet_id);
       const memberObj = tx.member_id ? memberMap.get(tx.member_id) : null;
       return {
@@ -97,7 +98,7 @@ export async function GET(req: Request) {
       };
     });
 
-    const totalSpent = Math.round((txList).reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0) * 100) / 100;
+    const totalSpent = Math.round(txList.reduce((sum: number, t) => sum + (Number(t.amount) || 0), 0) * 100) / 100;
     const txCount = txList.length;
     const averageSpent = txCount > 0 ? Math.round((totalSpent / txCount) * 100) / 100 : 0;
     const limit = category.monthly_budget_limit || 0;
@@ -136,8 +137,8 @@ export async function GET(req: Request) {
         transactions: formattedTxList
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Category Details API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

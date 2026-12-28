@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { walletsAccounts, transactions } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -89,8 +90,8 @@ export async function GET(req: Request) {
         deposited_account_id: account.deposited_account_id
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -270,7 +271,7 @@ export async function POST(req: Request) {
       success: true,
       message: `Vadeli mevduat kapatıldı! Toplam ${finalTotalReturn.toLocaleString('tr-TR')} ${depositAcc.currency} (${finalPrincipal.toLocaleString('tr-TR')} anapara + ${interest.toLocaleString('tr-TR')} faiz) ${targetAcc.name} hesabına aktarıldı.`
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

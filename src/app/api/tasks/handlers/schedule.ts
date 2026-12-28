@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { tasks } from '@/db/schema';
 import { eq, and, inArray } from 'drizzle-orm';
 import {
+  TaskItem,
   TaskRecurrence,
   parseSubtasks,
   calculateNextRecurrenceDate,
@@ -10,11 +11,11 @@ import {
   sortTasksForDisplay
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
-import { getVisibleTasksWhere, resolveRescheduleTargetDate } from '../helpers';
+import { getVisibleTasksWhere, resolveRescheduleTargetDate, type TaskActionBody } from '../helpers';
 
 export async function handleScheduleAction(params: {
   action: 'reschedule' | 'skip_occurrence' | 'reschedule_overdue';
-  body: any;
+  body: TaskActionBody;
   userId: string;
   familyId: string;
   nowISO: string;
@@ -219,7 +220,7 @@ export async function handleScheduleAction(params: {
   ).length;
 
   let remainingMitSlots = Math.max(0, 3 - existingTargetMitCount);
-  const sortedCandidates = sortTasksForDisplay(overdueCandidates as any[], 'today');
+  const sortedCandidates = sortTasksForDisplay(overdueCandidates as unknown as TaskItem[], 'today');
   const keepMitIds: string[] = [];
   const downgradeMitIds: string[] = [];
 

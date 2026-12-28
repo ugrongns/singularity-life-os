@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
 import { users, transactions, userHealthProfile, books, walletsAccounts, tasks } from '@/db/schema';
@@ -134,8 +135,8 @@ export async function GET() {
         ]
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -152,7 +153,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Yetkisiz erişim' }, { status: 401 });
       }
 
-      const updateData: Record<string, any> = {
+      const updateData: Record<string, unknown> = {
         updated_at: new Date().toISOString()
       };
       const trimmedBotToken = typeof body.bot_token === 'string' ? body.bot_token.trim() : '';
@@ -256,8 +257,8 @@ export async function POST(req: Request) {
         } else {
           return NextResponse.json({ success: false, error: `Geçersiz Bot Token: ${meJson.description}` }, { status: 400 });
         }
-      } catch (err: any) {
-        return NextResponse.json({ success: false, error: `Telegram bağlantı hatası: ${err.message}` }, { status: 400 });
+      } catch (err: unknown) {
+        return NextResponse.json({ success: false, error: `Telegram bağlantı hatası: ${getErrorMessage(err)}` }, { status: 400 });
       }
 
       // 2. Gelen Mesajlardan Chat ID'yi Otomatik Yakala (getUpdates) - Bulgu 20: Webhook çakışma kontrolü
@@ -334,8 +335,8 @@ export async function POST(req: Request) {
         });
         const teleJson = await teleRes.json();
         if (!teleJson.ok) throw new Error(teleJson.description);
-      } catch (err: any) {
-        return NextResponse.json({ success: false, error: `Telegram API Hatası: ${err.message}` }, { status: 400 });
+      } catch (err: unknown) {
+        return NextResponse.json({ success: false, error: `Telegram API Hatası: ${getErrorMessage(err)}` }, { status: 400 });
       }
 
       return NextResponse.json({
@@ -591,9 +592,9 @@ export async function POST(req: Request) {
               replyText = `📸 Fotoğraf alındı ancak fiş/fatura bilgisi net okunamadı. Lütfen tutarı ve işletmeyi metin olarak yazın.`;
             }
           }
-        } catch (photoErr: any) {
+        } catch (photoErr: unknown) {
           console.warn('[Telegram Photo Error]:', photoErr);
-          replyText = `⚠️ Fotoğraf işlenirken bir hata oluştu: ${photoErr.message}`;
+          replyText = `⚠️ Fotoğraf işlenirken bir hata oluştu: ${getErrorMessage(photoErr)}`;
         }
       }
       // Bulgu 8: Ses (msg.voice) İşleme
@@ -720,12 +721,12 @@ export async function POST(req: Request) {
                 target_family_id: targetUser.family_id || `fam-${targetUser.id}`
               })
             });
-            replyText = `✅ *${voiceJson.actions.length} İşlem İşlendi:*\n` + voiceJson.actions.map((a: any) => `• ${a.icon} ${a.title}`).join('\n');
+            replyText = `✅ *${voiceJson.actions.length} İşlem İşlendi:*\n` + (voiceJson.actions as Array<{ icon?: string; title?: string }>).map((a) => `• ${a.icon} ${a.title}`).join('\n');
           } else {
             replyText = `📝 Notunuz alındı: "${text}"`;
           }
-        } catch (err: any) {
-          replyText = `⚠️ Komut işlenirken bir hata oluştu: ${err.message}`;
+        } catch (err: unknown) {
+          replyText = `⚠️ Komut işlenirken bir hata oluştu: ${getErrorMessage(err)}`;
         }
       }
 
@@ -742,8 +743,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, message: 'Update processed' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Telegram API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

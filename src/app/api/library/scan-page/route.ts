@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { getAuthUser } from '@/lib/auth';
 import { RESILIENT_GEMINI_MODELS, buildGeminiGenerationConfig } from '@/lib/ai-vision';
 
@@ -108,8 +109,8 @@ SADECE şu geçerli JSON formatında yanıt ver:
 
         const candidate = jsonResult.candidates?.[0];
         const finishReason = candidate?.finishReason || jsonResult.promptFeedback?.blockReason || '';
-        const rawText = (candidate?.content?.parts || [])
-          .map((p: any) => p.text || '')
+        const rawText = ((candidate?.content?.parts || []) as Array<{ text?: string }>)
+          .map((p) => p.text || '')
           .join('');
         const trimmedText = rawText.trim();
 
@@ -184,16 +185,20 @@ SADECE şu geçerli JSON formatında yanıt ver:
 
         if (countRes.ok) {
           const countJson = await countRes.json();
-          const countRaw = (countJson.candidates?.[0]?.content?.parts || [])
-            .map((p: any) => p.text || '')
+          const countRaw = ((countJson.candidates?.[0]?.content?.parts || []) as Array<{ text?: string }>)
+            .map((p) => p.text || '')
             .join('')
             .trim();
           if (countRaw) {
             try {
               const cleanedJson = countRaw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-              const parsed = JSON.parse(cleanedJson);
+              const parsed = JSON.parse(cleanedJson) as {
+                line_word_counts?: unknown[];
+                unreadable_count?: unknown;
+                first_five_words?: unknown;
+              };
               const lineCounts = Array.isArray(parsed?.line_word_counts)
-                ? parsed.line_word_counts.map((n: any) => Number(n)).filter((n: number) => Number.isFinite(n) && n > 0 && n <= 40)
+                ? parsed.line_word_counts.map((n) => Number(n)).filter((n: number) => Number.isFinite(n) && n > 0 && n <= 40)
                 : [];
               const totalWords = Math.round(lineCounts.reduce((acc: number, n: number) => acc + n, 0));
 
@@ -224,16 +229,18 @@ SADECE şu geçerli JSON formatında yanıt ver:
         lastError = finishReason === 'RECITATION'
           ? 'Sayfa telif filtresine takıldı ve satır sayımı tamamlanamadı. Lütfen sayfayı biraz daha dik ve net çekerek tekrar deneyin.'
           : 'Sayfadaki metin net okunamadı. Lütfen ışığın iyi olduğu bir ortamda sayfayı düz tutarak tekrar deneyin.';
-      } catch (mErr: any) {
+      } catch (mErr: unknown) {
         console.warn(`[AI Vision Page Scan Model ${modelName} Error]`, mErr);
+        const errName = mErr instanceof Error ? mErr.name : '';
+        const errMessage = getErrorMessage(mErr, '');
         if (
-          mErr?.name === 'TimeoutError' ||
-          mErr?.name === 'AbortError' ||
-          String(mErr?.message || '').toLowerCase().includes('timeout')
+          errName === 'TimeoutError' ||
+          errName === 'AbortError' ||
+          errMessage.toLowerCase().includes('timeout')
         ) {
           lastError = 'Sayfa analizi zaman aşımına uğradı (15 sn). Lütfen internet bağlantınızı kontrol edip tekrar deneyin.';
         } else {
-          lastError = mErr.message || lastError;
+          lastError = errMessage || lastError;
         }
       }
     }
@@ -243,7 +250,7 @@ SADECE şu geçerli JSON formatında yanıt ver:
       source: 'heuristic',
       error: lastError
     }, { status: 502 });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

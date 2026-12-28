@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { parseBookCoverOrISBNImage, RESILIENT_GEMINI_MODELS, buildGeminiGenerationConfig } from '@/lib/ai-vision';
 import { getAuthUser } from '@/lib/auth';
 import { normalizeBookCategory } from '@/lib/book-categories';
@@ -207,8 +208,9 @@ async function fetchFromGoogleBooksByQuery(title: string, author?: string): Prom
         const resolvedCategory = normalizeBookCategory(rawCat, info.title, info.description);
         let foundIsbn = '';
         if (info.industryIdentifiers) {
-          const isbn13 = info.industryIdentifiers.find((id: any) => id.type === 'ISBN_13')?.identifier;
-          const isbn10 = info.industryIdentifiers.find((id: any) => id.type === 'ISBN_10')?.identifier;
+          const ids = info.industryIdentifiers as Array<{ type?: string; identifier?: string }>;
+          const isbn13 = ids.find((id) => id.type === 'ISBN_13')?.identifier;
+          const isbn10 = ids.find((id) => id.type === 'ISBN_10')?.identifier;
           foundIsbn = isbn13 || isbn10 || '';
         }
 
@@ -246,13 +248,13 @@ async function fetchFromOpenLibrary(cleanIsbn: string): Promise<BookSearchResult
     if (json[key]) {
       const item = json[key];
       if (item.title) {
-        const rawSubject = item.subjects ? item.subjects.map((s: any) => s.name).join(' / ') : '';
+        const rawSubject = item.subjects ? (item.subjects as Array<{ name?: string }>).map((s) => s.name).join(' / ') : '';
         const resolvedCategory = normalizeBookCategory(rawSubject, item.title);
 
         return {
           title: item.title,
-          author: item.authors ? item.authors.map((a: any) => a.name).join(', ') : '',
-          publisher: item.publishers ? item.publishers.map((p: any) => p.name).join(', ') : '',
+          author: item.authors ? (item.authors as Array<{ name?: string }>).map((a) => a.name).join(', ') : '',
+          publisher: item.publishers ? (item.publishers as Array<{ name?: string }>).map((p) => p.name).join(', ') : '',
           total_pages: Number(item.number_of_pages) > 0 ? Math.round(Number(item.number_of_pages)) : 0,
           category: resolvedCategory,
           language: item.languages?.[0]?.key ? normalizeBookLanguage(item.languages[0].key) : undefined,
@@ -268,12 +270,13 @@ async function fetchFromOpenLibrary(cleanIsbn: string): Promise<BookSearchResult
   return null;
 }
 
-function extractJsonFromText(text: string): any {
+function extractJsonFromText(text: string): Record<string, unknown> | null {
   if (!text) return null;
   const jsonMatch = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/```\s*([\s\S]*?)\s*```/);
   const raw = jsonMatch ? jsonMatch[1] : text;
   try {
-    return JSON.parse(raw.trim());
+    const parsed: unknown = JSON.parse(raw.trim());
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
   } catch {
     const firstBrace = text.indexOf('{');
     const lastBrace = text.lastIndexOf('}');
@@ -379,7 +382,7 @@ async function queryGeminiBookMetadata(
       const generationConfig = buildGeminiGenerationConfig(modelName, {
         temperature: 0.0
       });
-      const body: any = {
+      const body: Record<string, unknown> = {
         contents: [{ parts: [{ text: promptText }] }],
         generationConfig
       };
@@ -403,22 +406,24 @@ async function queryGeminiBookMetadata(
 
       if (response.ok) {
         const json = await response.json();
-        const parts = json.candidates?.[0]?.content?.parts || [];
-        const text = parts.map((p: any) => p.text || '').join('');
+        const parts = (json.candidates?.[0]?.content?.parts || []) as Array<{ text?: string }>;
+        const text = parts.map((p) => p.text || '').join('');
         if (text) {
           const parsed = extractJsonFromText(text);
-          const cleanTitle = cleanMetadataField(parsed?.title, /Kitap Tam Adı/i);
+          const cleanTitle = cleanMetadataField(typeof parsed?.title === 'string' ? parsed.title : undefined, /Kitap Tam Adı/i);
           if (parsed && cleanTitle && cleanTitle.length >= 2) {
-            const resolvedCategory = normalizeBookCategory(parsed.category, cleanTitle, parsed.summary);
+            const rawCat = typeof parsed.category === 'string' ? parsed.category : undefined;
+            const rawSummary = typeof parsed.summary === 'string' ? parsed.summary : '';
+            const resolvedCategory = normalizeBookCategory(rawCat, cleanTitle, rawSummary);
             const parsedPages = Number(parsed.total_pages);
             return {
               title: cleanTitle,
-              author: cleanMetadataField(parsed.author, /Yazar Adı/i) || cleanMetadataField(defaults.author),
-              publisher: cleanMetadataField(parsed.publisher, /Yayınevi Adı/i) || cleanMetadataField(defaults.publisher),
-              ...(defaults.includeIsbn ? { isbn: cleanIsbnString(parsed.isbn || '') } : {}),
+              author: cleanMetadataField(typeof parsed.author === 'string' ? parsed.author : undefined, /Yazar Adı/i) || cleanMetadataField(defaults.author),
+              publisher: cleanMetadataField(typeof parsed.publisher === 'string' ? parsed.publisher : undefined, /Yayınevi Adı/i) || cleanMetadataField(defaults.publisher),
+              ...(defaults.includeIsbn ? { isbn: cleanIsbnString(typeof parsed.isbn === 'string' ? parsed.isbn : '') } : {}),
               total_pages: Number.isFinite(parsedPages) && parsedPages > 0 ? Math.round(parsedPages) : 0,
               category: resolvedCategory,
-              summary: decodeHtmlEntities(parsed.summary || ''),
+              summary: decodeHtmlEntities(rawSummary),
               cover_url: null,
               source: withSearch ? 'Gemini AI (Google Search Grounding)' : 'Gemini AI'
             };
@@ -797,12 +802,14 @@ export async function POST(req: Request) {
         : `ISBN (${cleanIsbn}) uluslararası kataloglarda bulunamadı. Kitap adını yazıp "🔍 İsimle Künye Ara" butonunu kullanarak künyeyi otomatik bulabilir veya bilgileri manuel tamamlayabilirsiniz.`
     }, { status: 444 });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('ISBN tarama genel hatası:', error);
-    const isFetchFail = error?.message?.toLowerCase().includes('fetch failed') || error?.name === 'TypeError';
+    const errMsg = getErrorMessage(error, '');
+    const errName = error instanceof Error ? error.name : '';
+    const isFetchFail = errMsg.toLowerCase().includes('fetch failed') || errName === 'TypeError';
     const errorMsg = isFetchFail
       ? 'Dış katalog servisleri geçici olarak yanıt vermedi (bağlantı zaman aşımı). Lütfen birkaç saniye sonra tekrar deneyin veya kitap bilgilerini manuel girin.'
-      : (error?.message || 'Sorgulama sırasında bir hata oluştu.');
+      : (errMsg || 'Sorgulama sırasında bir hata oluştu.');
     return NextResponse.json({ success: false, error: errorMsg }, { status: 500 });
   }
 }

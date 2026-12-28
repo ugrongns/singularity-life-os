@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { vehicles, vehicleMaintenanceRecords, vehicleFuelLogs, vehicleLegalReminders, walletsAccounts, transactions } from '@/db/schema';
 import { desc, eq, and, or, sql } from 'drizzle-orm';
@@ -45,14 +46,14 @@ function getVisibleWalletsWhere(userId: string, familyId?: string | null) {
   );
 }
 
-function isWalletAccessibleByUser(wallet: any, userId: string, familyId?: string | null): boolean {
+function isWalletAccessibleByUser(wallet: typeof walletsAccounts.$inferSelect | undefined, userId: string, familyId?: string | null): boolean {
   if (!wallet || wallet.is_active === 0) return false;
   if (wallet.user_id === userId) return true;
   const isSameFamily = wallet.family_id ? Boolean(familyId && wallet.family_id === familyId) : false;
   return isSameFamily && (wallet.is_family_shared === 1 || !wallet.user_id);
 }
 
-function validateWalletSpendLimit(wallet: any, amount: number): { ok: boolean; error?: string; newBalance: number } {
+function validateWalletSpendLimit(wallet: typeof walletsAccounts.$inferSelect, amount: number): { ok: boolean; error?: string; newBalance: number } {
   const currentBalance = Number(wallet.balance) || 0;
   if (wallet.type === 'credit_card') {
     const creditLimit = Number(wallet.credit_limit) || 0;
@@ -153,20 +154,36 @@ export async function GET(req: Request) {
     const recentFuels = allRecentFuels.slice(0, 10);
 
     // Yasal Hatırlatıcılar
-    let legalReminders = await db.select()
+    let legalReminders: Array<{
+      id: string;
+      vehicle_id: string;
+      type: string;
+      title?: string;
+      due_date: string;
+      remind_days_before?: number | null;
+      status?: string | null;
+      policy_no?: string | null;
+      provider?: string | null;
+      cost?: number | null;
+      cost_estimate?: number | null;
+      is_completed?: number;
+      notes?: string | null;
+      created_at?: string;
+      updated_at?: string;
+    }> = await db.select()
       .from(vehicleLegalReminders)
       .where(eq(vehicleLegalReminders.vehicle_id, primaryVehicle.id));
 
     // Eğer henüz yasal hatırlatıcı tanımlanmamışsa takvimi bellek içinde hesapla (GET rotasında db.insert yan etkisini önle)
     if (legalReminders.length === 0) {
       try {
-        legalReminders = generateAutoLegalReminders(primaryVehicle.id, primaryVehicle.year || 2022) as any;
+        legalReminders = generateAutoLegalReminders(primaryVehicle.id, primaryVehicle.year || 2022);
       } catch (autoErr) {
         console.warn('Auto legal reminder generation notice:', autoErr);
       }
     }
 
-    const enrichedLegalReminders = legalReminders.map((rem: any) => ({
+    const enrichedLegalReminders = legalReminders.map((rem) => ({
       ...rem,
       days_left: diffTurkeyCalendarDays(rem.due_date, todayTr)
     }));
@@ -190,9 +207,9 @@ export async function GET(req: Request) {
         }
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Vehicles API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -232,7 +249,7 @@ export async function POST(req: Request) {
         device_id: 'web-client',
         user_id: user.id,
         family_id: familyId
-      } as any);
+      });
 
       // Otomatik veya özel yasal hatırlatıcıları (Muayene, MTV, Sigorta) oluştur
       try {
@@ -328,7 +345,7 @@ export async function POST(req: Request) {
       const isFullTank = data.is_full_tank === 0 || data.is_full_tank === false ? 0 : 1;
 
       // Cüzdan seçilmişse kayıttan önce cüzdan sahipliğini (özel cüzdan BOLA dahil) ve limit/bakiyeyi doğrula
-      let authorizedWallet: any = null;
+      let authorizedWallet: typeof walletsAccounts.$inferSelect | null = null;
       if (walletId) {
         const walletCandidate = (await db.select().from(walletsAccounts).where(
           and(
@@ -468,7 +485,7 @@ export async function POST(req: Request) {
       }
 
       // Cüzdan seçilmişse kayıttan önce cüzdan sahipliğini (özel cüzdan BOLA dahil) ve limit/bakiyeyi doğrula
-      let authorizedWallet: any = null;
+      let authorizedWallet: typeof walletsAccounts.$inferSelect | null = null;
       if (data.wallet_id && cost > 0) {
         const walletCandidate = (await db.select().from(walletsAccounts).where(
           and(
@@ -692,7 +709,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Bilinmeyen işlem' }, { status: 400 });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

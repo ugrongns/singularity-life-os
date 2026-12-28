@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { walletsAccounts, transactions, familyMembers } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
@@ -211,7 +212,7 @@ export async function POST(req: Request) {
           : 1;
 
         // BOLA: Yalnızca yeni kredide ve aktarım hesabı seçildiyse vadesiz hesabı doğrula
-        let bankAcc: any = null;
+        let bankAcc: typeof walletsAccounts.$inferSelect | undefined;
         if (effectiveDepositAccId && origAmt > 0) {
           bankAcc = (await db.select().from(walletsAccounts).where(eq(walletsAccounts.id, effectiveDepositAccId)))[0];
           if (!bankAcc) {
@@ -481,9 +482,9 @@ export async function POST(req: Request) {
 
       return NextResponse.json({ success: true, message: 'Yeni hesap başarıyla eklendi!' });
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Account API Error:', error);
-    const msg = error?.message || 'Hesap işlemi sırasında hata oluştu.';
+    const msg = getErrorMessage(error, 'Hesap işlemi sırasında hata oluştu.');
     if (msg.startsWith('NOT_FOUND:')) {
       return NextResponse.json({ success: false, error: msg.replace('NOT_FOUND: ', '') }, { status: 404 });
     }
@@ -537,8 +538,8 @@ export async function DELETE(req: Request) {
       .where(eq(walletsAccounts.id, id));
 
     return NextResponse.json({ success: true, message: 'Hesap başarıyla silindi.' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete Account API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

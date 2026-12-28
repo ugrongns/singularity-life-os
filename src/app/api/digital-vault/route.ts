@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { digitalVaultItems, importantDates, petRecords } from '@/db/schema';
 import { desc, eq, or, and, sql } from 'drizzle-orm';
@@ -75,7 +76,7 @@ export async function GET() {
     const pets = userId ? await db.select().from(petRecords).where(familyId ? eq(petRecords.family_id, familyId) : eq(petRecords.user_id, userId)) : [];
 
     // Yaklaşan bitiş uyarıları ve Vize (6 ay) uyarısı hesapla
-    const vaultWithAlerts = (vaultItems).map((item: any) => {
+    const vaultWithAlerts = vaultItems.map((item) => {
       let daysLeft: number | null = null;
       let alertLevel: 'ok' | 'warning' | 'critical' = 'ok';
       let visaWarning = false;
@@ -119,7 +120,7 @@ export async function GET() {
     });
 
     // Önemli günler — bu yıl veya gelecek yıl için gün farkı
-    const datesWithCountdown = (dates).map((d: any) => {
+    const datesWithCountdown = dates.map((d) => {
       if (!d.event_date) return { ...d, days_left: 999, next_date: '' };
       const parts = d.event_date.trim().split(/[-/.]/);
       let mm: number, dd: number;
@@ -162,8 +163,8 @@ export async function GET() {
         pets
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -243,8 +244,8 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, id, message: 'Kayıt eklendi!' });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -268,7 +269,7 @@ export async function PUT(request: Request) {
         typeof data.document_image_url === 'string' &&
         data.document_image_url.startsWith('/api/digital-vault/file');
       const parsedRemind = parseInt(data.remind_days_before, 10);
-      const vaultUpdatePayload: Record<string, any> = {
+      const vaultUpdatePayload: Record<string, unknown> = {
         title: data.title,
         type: data.type,
         owner: data.owner,
@@ -337,8 +338,8 @@ export async function PUT(request: Request) {
     }
 
     return NextResponse.json({ success: true, message: 'Güncellendi!' });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -378,7 +379,7 @@ export async function DELETE(request: Request) {
     }
 
     return NextResponse.json({ success: true, message: 'Silindi!' });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

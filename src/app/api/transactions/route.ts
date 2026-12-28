@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { getAuthUser } from '@/lib/auth';
 import { db, initDatabase } from '@/db';
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
     }
 
     // 1. İşlemin Gelir mi Gider mi Olduğunu Belirle (Yalnızca aileye ait izole kategoriler)
-    let category: any = null;
+    let category: typeof categories.$inferSelect | null | undefined;
     if (category_id) {
       const targetCatId = familyId ? resolveCategoryIdForFamily(familyId, category_id) : category_id;
       category = (await db.select().from(categories).where(
@@ -246,9 +247,9 @@ export async function POST(req: Request) {
         : 'İşlem başarıyla kaydedildi.',
       createdIds: createdTxIds
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Transaction API Error:', error);
-    const msg = error?.message || 'İşlem sırasında hata oluştu.';
+    const msg = getErrorMessage(error, 'İşlem sırasında hata oluştu.');
     if (msg.startsWith('NOT_FOUND:')) {
       return NextResponse.json({ success: false, error: msg.replace('NOT_FOUND: ', '') }, { status: 404 });
     }
@@ -468,8 +469,8 @@ export async function DELETE(req: Request) {
         ? `${txsToDelete.length} taksit kaydı silindi ve bakiye eksiksiz güncellendi.` 
         : 'Harcama kaydı silindi ve bakiye güncellendi.' 
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete Transaction API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

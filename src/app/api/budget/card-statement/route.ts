@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { walletsAccounts, transactions, categories } from '@/db/schema';
 import { eq, desc } from 'drizzle-orm';
@@ -40,18 +41,18 @@ export async function GET(req: Request) {
     }
 
     // Bu karta ait tüm işlemleri getir
-    const allCardTx = (await db.select()
+    const allCardTx = await db.select()
       .from(transactions)
       .where(eq(transactions.wallet_id, accountId))
-      .orderBy(desc(transactions.transaction_date))) as any[];
+      .orderBy(desc(transactions.transaction_date));
 
     // Kategorileri çek (Yalnızca aileye ait kategoriler)
     const allCategories = familyId
       ? await db.select().from(categories).where(eq(categories.family_id, familyId))
       : [];
-    const categoryMap = new Map((allCategories).map((c: any) => [c.id, { name: c.name, type: c.type }]));
+    const categoryMap = new Map(allCategories.map((c) => [c.id, { name: c.name, type: c.type }]));
 
-    const enrichedCardTx = allCardTx.map((tx: any) => {
+    const enrichedCardTx = allCardTx.map((tx) => {
       const cat = tx.category_id ? categoryMap.get(tx.category_id) : null;
       return {
         ...tx,
@@ -59,6 +60,7 @@ export async function GET(req: Request) {
         categoryType: cat?.type || null
       };
     });
+    type EnrichedCardTx = (typeof enrichedCardTx)[number];
 
     const today = parseTurkeyCalendarDate(getTodayTurkeyDate());
     const ccSchedule = calculateCreditCardSchedule(cardAccount, enrichedCardTx, today);
@@ -69,22 +71,22 @@ export async function GET(req: Request) {
 
     // 1. Tek Çekim Harcamalar (is_installment === 0, ödeme/virman/gelir mutabakatı hariç)
     const closedSingleTransactions = enrichedCardTx
-      .filter((tx: any) =>
+      .filter((tx) =>
         (!tx.is_installment || tx.is_installment === 0) &&
         !isCardNonPurchaseTx(tx) &&
         tx.transaction_date >= closedStartISO &&
         tx.transaction_date <= closedEndISO
       )
-      .map((tx: any) => ({ ...tx, cycle_period: 'closed' as const }));
+      .map((tx) => ({ ...tx, cycle_period: 'closed' as const }));
 
     const openSingleTransactions = enrichedCardTx
-      .filter((tx: any) =>
+      .filter((tx) =>
         (!tx.is_installment || tx.is_installment === 0) &&
         !isCardNonPurchaseTx(tx) &&
         tx.transaction_date >= cycleStartISO &&
         tx.transaction_date <= cycleEndISO
       )
-      .map((tx: any) => ({ ...tx, cycle_period: 'open' as const }));
+      .map((tx) => ({ ...tx, cycle_period: 'open' as const }));
 
     const singleTransactions = [...openSingleTransactions, ...closedSingleTransactions];
 
@@ -96,7 +98,7 @@ export async function GET(req: Request) {
       merchant: string;
       total_installments: number;
       category_name: string;
-      rows: any[];
+      rows: EnrichedCardTx[];
     }>();
 
     for (const tx of enrichedCardTx) {
@@ -107,7 +109,7 @@ export async function GET(req: Request) {
           installmentGroupMap.set(groupKey, {
             id: groupKey,
             parent_id: groupKey,
-            merchant: tx.merchant,
+            merchant: tx.merchant || 'Taksitli Harcama',
             total_installments: tx.total_installments || 1,
             category_name: tx.category_name || 'Taksitli Harcama',
             rows: [tx]
@@ -169,26 +171,26 @@ export async function GET(req: Request) {
       })
       .filter(inst => {
         const hasPending = inst.completed_installments < inst.total_installments || inst.remaining_amount > 0;
-        const hasThisCycleTx = inst._rows.some((r: any) => r.transaction_date >= cycleStartISO && r.transaction_date <= cycleEndISO);
-        const hasClosedCycleTx = ccSchedule.closed_statement_debt > 0 && inst._rows.some((r: any) => r.transaction_date >= closedStartISO && r.transaction_date <= closedEndISO);
+        const hasThisCycleTx = inst._rows.some((r) => r.transaction_date >= cycleStartISO && r.transaction_date <= cycleEndISO);
+        const hasClosedCycleTx = ccSchedule.closed_statement_debt > 0 && inst._rows.some((r) => r.transaction_date >= closedStartISO && r.transaction_date <= closedEndISO);
         return hasPending || hasThisCycleTx || hasClosedCycleTx;
       })
       .map(({ _rows, ...rest }) => rest);
 
     // Hesaplama Özeti (Kesilmiş Ekstre vs Açık Dönem ayrımı)
-    const closedSingleTotal = Math.round(closedSingleTransactions.reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0) * 100) / 100;
-    const openSingleTotal = Math.round(openSingleTransactions.reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0) * 100) / 100;
+    const closedSingleTotal = Math.round(closedSingleTransactions.reduce((sum: number, t) => sum + (Number(t.amount) || 0), 0) * 100) / 100;
+    const openSingleTotal = Math.round(openSingleTransactions.reduce((sum: number, t) => sum + (Number(t.amount) || 0), 0) * 100) / 100;
 
     const closedInstallmentTotal = Math.round(
       enrichedCardTx
-        .filter((tx: any) => tx.is_installment === 1 && !isCardNonPurchaseTx(tx) && tx.transaction_date >= closedStartISO && tx.transaction_date <= closedEndISO)
-        .reduce((sum: number, tx: any) => sum + (Number(tx.amount) || 0), 0) * 100
+        .filter((tx) => tx.is_installment === 1 && !isCardNonPurchaseTx(tx) && tx.transaction_date >= closedStartISO && tx.transaction_date <= closedEndISO)
+        .reduce((sum: number, tx) => sum + (Number(tx.amount) || 0), 0) * 100
     ) / 100;
 
     const openInstallmentTotal = Math.round(
       enrichedCardTx
-        .filter((tx: any) => tx.is_installment === 1 && !isCardNonPurchaseTx(tx) && tx.transaction_date >= cycleStartISO && tx.transaction_date <= cycleEndISO)
-        .reduce((sum: number, tx: any) => sum + (Number(tx.amount) || 0), 0) * 100
+        .filter((tx) => tx.is_installment === 1 && !isCardNonPurchaseTx(tx) && tx.transaction_date >= cycleStartISO && tx.transaction_date <= cycleEndISO)
+        .reduce((sum: number, tx) => sum + (Number(tx.amount) || 0), 0) * 100
     ) / 100;
 
     const singleTotal = ccSchedule.closed_statement_debt > 0 ? closedSingleTotal : openSingleTotal;
@@ -247,8 +249,8 @@ export async function GET(req: Request) {
         activeInstallments
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Card Statement API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

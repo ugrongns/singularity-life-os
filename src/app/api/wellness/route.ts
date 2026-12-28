@@ -10,7 +10,7 @@ import {
   smartScaleLogs,
   userHealthProfile
 } from '@/db/schema';
-import { desc, eq, and, sql, or, ne, isNull } from 'drizzle-orm';
+import { desc, eq, and, sql, or, ne, isNull, type AnyColumn } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate, getDaysAgoTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
 import { resolveOptionalHealthMemberScope } from '@/lib/nutrition-memory';
@@ -46,7 +46,7 @@ function clampInt(val: unknown, min: number, max: number, fallback: number): num
   return Math.max(min, Math.min(max, Math.round(num)));
 }
 
-function buildNullableMemberCondition(column: any, effectiveMemberId: string | null) {
+function buildNullableMemberCondition(column: AnyColumn, effectiveMemberId: string | null) {
   return effectiveMemberId ? eq(column, effectiveMemberId) : isNull(column);
 }
 

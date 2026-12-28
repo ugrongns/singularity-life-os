@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { initDatabase } from '@/db';
 import { getAuthUser } from '@/lib/auth';
 import { resolveMealTextWithMemory, searchNutritionMemory } from '@/lib/nutrition-memory';
@@ -38,9 +39,9 @@ export async function GET(req: Request) {
         quotaUsed: false
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Nutrition Memory Lookup GET Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -80,8 +81,8 @@ export async function POST(req: Request) {
       success: true,
       data: result
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Nutrition Memory Lookup POST Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import {
   walletsAccounts,
@@ -55,9 +56,11 @@ export async function GET() {
     let totalMonthlyPassiveIncome = 0;
     let walletsCount = 0;
     let thisMonthIncome = 0;
-    let txsList: any[] = [];
+    type AnalyticsTx = typeof transactions.$inferSelect;
+    type AnalyticsCategory = typeof categories.$inferSelect;
+    let txsList: AnalyticsTx[] = [];
     let incomeCatIds = new Set<string>();
-    let categoryMap = new Map<string, any>();
+    let categoryMap = new Map<string, AnalyticsCategory>();
 
     const liveRates = await fetchLiveExchangeRates();
     const getTryValue = (balance: number, currency?: string | null) => {
@@ -70,7 +73,7 @@ export async function GET() {
       return balance;
     };
 
-    const isAnalyticsTransferTx = (t: any) => {
+    const isAnalyticsTransferTx = (t: AnalyticsTx) => {
       const merchant = t.merchant || '';
       const merchantLower = merchant.toLowerCase();
       const notes = t.notes || '';
@@ -96,7 +99,7 @@ export async function GET() {
       );
     };
 
-    const isAnalyticsIncomeTx = (t: any) => {
+    const isAnalyticsIncomeTx = (t: AnalyticsTx) => {
       const cat = t.category_id ? categoryMap.get(t.category_id) : null;
       if (cat) return cat.type === 'income';
       if (t.category_id && incomeCatIds.has(t.category_id)) return true;
@@ -133,12 +136,12 @@ export async function GET() {
       
       walletsCount = wallets.length;
       // Kredi ve kredi kartı hesapları borç olarak toplanır; nakit, vadesiz, vadeli ve yatırım hesapları varlık sayılır
-      liquidBalance = wallets.reduce((sum: number, w: any) => {
+      liquidBalance = wallets.reduce((sum: number, w) => {
         if (w.type === 'credit_card' || w.type === 'loan') return sum;
         return sum + getTryValue(Number(w.balance) || 0, w.currency);
       }, 0);
 
-      ccDebt = wallets.reduce((sum: number, w: any) => {
+      ccDebt = wallets.reduce((sum: number, w) => {
         if (w.type === 'credit_card' || w.type === 'loan') {
           return sum + getTryValue(Math.abs(Number(w.balance) || 0), w.currency);
         }
@@ -146,8 +149,8 @@ export async function GET() {
       }, 0);
 
       // Vadeli mevduat veya pasif getiri hesaplama (dövizli mevduatlar TRY'ye çevrilir)
-      const timeDeposits = wallets.filter((w: any) => w.type === 'time_deposit');
-      totalMonthlyPassiveIncome = timeDeposits.reduce((sum: number, w: any) => {
+      const timeDeposits = wallets.filter((w) => w.type === 'time_deposit');
+      totalMonthlyPassiveIncome = timeDeposits.reduce((sum: number, w) => {
         const principalTry = getTryValue(Number(w.balance) || 0, w.currency);
         const interestRate = Number(w.interest_rate) || 0;
         const monthlyYield = (principalTry * (interestRate / 100)) / 12;
@@ -166,10 +169,10 @@ export async function GET() {
         ? await db.select().from(categories).where(eq(categories.family_id, familyId))
         : [];
       totalBudgetLimit = allCats
-        .filter((c: any) => c.type !== 'income')
-        .reduce((sum: number, c: any) => sum + (Number(c.monthly_budget_limit) || 0), 0);
-      categoryMap = new Map(allCats.map((c: any) => [c.id, c]));
-      incomeCatIds = new Set(allCats.filter((c: any) => c.type === 'income').map((c: any) => c.id));
+        .filter((c) => c.type !== 'income')
+        .reduce((sum: number, c) => sum + (Number(c.monthly_budget_limit) || 0), 0);
+      categoryMap = new Map(allCats.map((c) => [c.id, c]));
+      incomeCatIds = new Set(allCats.filter((c) => c.type === 'income').map((c) => c.id));
 
       const txs = await db.select().from(transactions)
         .where(
@@ -178,7 +181,7 @@ export async function GET() {
             : eq(transactions.user_id, userId)
         );
       txsList = txs;
-      const thisMonthTxs = txs.filter((t: any) => t.transaction_date && t.transaction_date.startsWith(currentMonth));
+      const thisMonthTxs = txs.filter((t) => t.transaction_date && t.transaction_date.startsWith(currentMonth));
       txCountThisMonth = thisMonthTxs.length;
 
       let thisMonthExpense = 0;
@@ -278,7 +281,7 @@ export async function GET() {
       
       if (sleepList.length > 0) {
         wellnessScore += 5;
-        const avgSleep = sleepList.reduce((acc: number, s: any) => acc + (s.duration_hours || 0), 0) / sleepList.length;
+        const avgSleep = sleepList.reduce((acc: number, s) => acc + (s.duration_hours || 0), 0) / sleepList.length;
         if (avgSleep >= 7 && avgSleep <= 9) wellnessScore += 5;
         else if (avgSleep >= 6) wellnessScore += 3;
       }
@@ -290,7 +293,7 @@ export async function GET() {
 
       if (moodList.length > 0) {
         wellnessScore += 5;
-        const avgMood = moodList.reduce((acc: number, m: any) => acc + (m.mood_score || 0), 0) / moodList.length;
+        const avgMood = moodList.reduce((acc: number, m) => acc + (m.mood_score || 0), 0) / moodList.length;
         if (avgMood >= 4) wellnessScore += 3;
         else if (avgMood >= 3) wellnessScore += 2;
       }
@@ -299,7 +302,7 @@ export async function GET() {
       const supps = await db.select().from(supplementRoutines).where(and(eq(supplementRoutines.user_id, userId), eq(supplementRoutines.is_active, 1)));
       if (supps.length > 0) {
         wellnessScore += 4;
-        const takenToday = supps.filter((s: any) => s.is_taken_today === 1 && s.last_taken_date === today).length;
+        const takenToday = supps.filter((s) => s.is_taken_today === 1 && s.last_taken_date === today).length;
         if (takenToday > 0) wellnessScore += 3;
       } else {
         const activeHabits = await db.select().from(habits).where(and(eq(habits.user_id, userId), eq(habits.is_archived, 0)));
@@ -324,7 +327,7 @@ export async function GET() {
       const allBooks = await db.select().from(books).where(eq(books.user_id, userId));
       if (allBooks.length > 0) mindScore += 5; // Kitaplıkta kitap var
 
-      const activeBooks = allBooks.filter((b: any) => b.status === 'reading');
+      const activeBooks = allBooks.filter((b) => b.status === 'reading');
       if (activeBooks.length > 0) mindScore += 8; // Aktif okunan kitap var
 
       const sessions = await db.select().from(readingSessions)
@@ -476,8 +479,8 @@ export async function GET() {
         const pastDate = new Date(Date.UTC(curYear, curMonth - 1 - back, 1, 12, 0, 0));
         const pastMonth = `${pastDate.getUTCFullYear()}-${String(pastDate.getUTCMonth() + 1).padStart(2, '0')}`;
         const pastMonthIncome = txsList
-          .filter((t: any) => t.transaction_date && t.transaction_date.startsWith(pastMonth) && !isAnalyticsTransferTx(t) && isAnalyticsIncomeTx(t))
-          .reduce((s: number, t: any) => s + getTryValue(Number(t.amount) || 0, t.currency), 0);
+          .filter((t) => t.transaction_date && t.transaction_date.startsWith(pastMonth) && !isAnalyticsTransferTx(t) && isAnalyticsIncomeTx(t))
+          .reduce((s: number, t) => s + getTryValue(Number(t.amount) || 0, t.currency), 0);
         if (pastMonthIncome > 0) {
           incomeSum += pastMonthIncome;
           incomeMonths++;
@@ -486,9 +489,10 @@ export async function GET() {
       fallbackAvgIncome = incomeMonths > 0 ? Math.round(incomeSum / incomeMonths) : 0;
     }
 
+    const userMonthlyIncome = (user as { monthly_income?: number | string | null } | null)?.monthly_income;
     const effectiveMonthlyIncome = thisMonthIncome > 0
       ? thisMonthIncome
-      : (Number((user as any)?.monthly_income) || fallbackAvgIncome);
+      : (Number(userMonthlyIncome) || fallbackAvgIncome);
     const monthlySavingsEst = Math.max(0, Math.round((effectiveMonthlyIncome - totalSpentThisMonth) * 100) / 100);
     const savingsRatePercent = effectiveMonthlyIncome > 0
       ? Math.max(0, Math.min(100, Math.round((monthlySavingsEst / effectiveMonthlyIncome) * 100)))
@@ -514,8 +518,8 @@ export async function GET() {
     const prevMonthDate = new Date(Date.UTC(curYear, curMonth - 2, 1, 12, 0, 0));
     const prevMonthStr = `${prevMonthDate.getUTCFullYear()}-${String(prevMonthDate.getUTCMonth() + 1).padStart(2, '0')}`;
     const prevMonthExpense = txsList
-      .filter((t: any) => t.transaction_date && t.transaction_date.startsWith(prevMonthStr) && !isAnalyticsTransferTx(t) && !isAnalyticsIncomeTx(t))
-      .reduce((sum: number, t: any) => sum + getTryValue(Number(t.amount) || 0, t.currency), 0);
+      .filter((t) => t.transaction_date && t.transaction_date.startsWith(prevMonthStr) && !isAnalyticsTransferTx(t) && !isAnalyticsIncomeTx(t))
+      .reduce((sum: number, t) => sum + getTryValue(Number(t.amount) || 0, t.currency), 0);
 
     let personalInflationRate = 0;
     const hasComparableInflation = prevMonthExpense > 0 && totalSpentThisMonth > 0;
@@ -601,9 +605,9 @@ export async function GET() {
         }
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Analytics API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -660,8 +664,8 @@ export async function PATCH(req: Request) {
       message: `Resmi TÜFE referansı %${roundedRate} olarak kaydedildi.`,
       data: { officialTuikRate: roundedRate }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Analytics PATCH Error:', error);
-    return NextResponse.json({ success: false, error: error.message || 'TÜFE ayarı kaydedilemedi.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error, 'TÜFE ayarı kaydedilemedi.') }, { status: 500 });
   }
 }

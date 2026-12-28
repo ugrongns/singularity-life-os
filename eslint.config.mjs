@@ -37,7 +37,7 @@ const eslintConfig = [
     },
   },
   {
-    files: ['src/lib/**/*.ts', 'src/lib/**/*.tsx'],
+    files: ['src/lib/**/*.ts', 'src/lib/**/*.tsx', 'src/app/api/**/*.ts', 'src/app/api/**/*.tsx'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
     },

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import path from 'path';
 import { db, initDatabase } from '@/db';
 import { books } from '@/db/schema';
@@ -93,9 +94,9 @@ export async function POST(req: Request) {
       url: internalUrl,
       message: '📷 Kapak fotoğrafı veritabanınıza kaydedildi!'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Upload Cover Error:', error);
-    const msg = error?.message || 'Kapak yüklenirken hata oluştu.';
+    const msg = getErrorMessage(error, 'Kapak yüklenirken hata oluştu.');
     if (msg.startsWith('FORBIDDEN_COVER_OWNER:')) {
       return NextResponse.json({ success: false, error: msg.replace('FORBIDDEN_COVER_OWNER:', '').trim() }, { status: 403 });
     }

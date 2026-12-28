@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { getAuthUser } from '@/lib/auth';
 import { generateGeminiContent } from '@/lib/ai-vision';
 
@@ -121,7 +122,7 @@ SADECE aşağıdaki JSON formatında çıktı üret, başka hiçbir açıklama y
         requires_manual_macros: true
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

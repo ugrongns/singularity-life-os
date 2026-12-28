@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { dietMealOptions, nutritionMeals } from '@/db/schema';
 import { getAuthUser } from '@/lib/auth';
@@ -6,9 +7,9 @@ import { eq, asc, and, or, isNull } from 'drizzle-orm';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { resolveAuthorizedMemberId } from '@/lib/nutrition-memory';
 
-function parseNum(v: any, fallback = 0): number {
+function parseNum(v: unknown, fallback = 0): number {
   if (v === undefined || v === null || v === '') return fallback;
-  const n = typeof v === 'number' ? v : parseFloat(v);
+  const n = typeof v === 'number' ? v : parseFloat(String(v));
   return isNaN(n) ? fallback : n;
 }
 
@@ -29,7 +30,7 @@ export async function GET() {
       )
     ).orderBy(asc(dietMealOptions.option_number));
 
-    const parsedOptions = options.map((opt: any) => {
+    const parsedOptions = options.map((opt) => {
       let checklist: string[] = [];
       try {
         checklist = JSON.parse(opt.items_checklist || '[]');
@@ -46,8 +47,8 @@ export async function GET() {
       success: true,
       data: parsedOptions
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -160,8 +161,8 @@ export async function POST(req: Request) {
       success: true,
       message: `📋 "${custom_title}" diyetisyen menüsünden seçilerek beslenmenize işlendi!`
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -227,8 +228,8 @@ export async function PUT(req: Request) {
       success: true,
       message: '✅ Diyet menüsü başarıyla güncellendi!'
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -258,7 +259,7 @@ export async function DELETE(req: Request) {
       success: true,
       message: '🗑️ Diyet menüsü silindi.'
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
 import { users, families, authSessions, userHealthProfile, userReadingProfile, walletsAccounts, familyInvites, familyMembers } from '@/db/schema';
@@ -82,7 +83,7 @@ export async function POST(req: Request) {
     let isMaster = 1;
 
     // 4. DAVET KODU KONTROLÜ VE ATOMİK TÜKETİM (Eğer girildiyse)
-    let validInvite: any = null;
+    let validInvite: typeof familyInvites.$inferSelect | null = null;
     if (invite_code && String(invite_code).trim()) {
       const cleanCode = String(invite_code).trim().toUpperCase();
 
@@ -154,14 +155,15 @@ export async function POST(req: Request) {
     });
 
     // Aile Üyesi Profilini Bağla veya Oluştur
-    let existingMember: any = null;
+    let existingMember: typeof familyMembers.$inferSelect | undefined;
     if (validInvite) {
       const familyMemberList = await db.select().from(familyMembers).where(eq(familyMembers.family_id, familyId));
       if (validInvite.target_name) {
-        existingMember = familyMemberList.find((m: any) => !m.user_id && m.name.toLowerCase().trim() === validInvite.target_name.toLowerCase().trim());
+        const targetLower = validInvite.target_name.toLowerCase().trim();
+        existingMember = familyMemberList.find((m) => !m.user_id && m.name.toLowerCase().trim() === targetLower);
       }
       if (!existingMember) {
-        existingMember = familyMemberList.find((m: any) => !m.user_id && (m.relationship_type === userRelationship || m.role === userRole));
+        existingMember = familyMemberList.find((m) => !m.user_id && (m.relationship_type === userRelationship || m.role === userRole));
       }
     }
 
@@ -293,8 +295,8 @@ export async function POST(req: Request) {
         }
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Register API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

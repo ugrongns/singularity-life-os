@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { nutritionMeals, nutritionMealItems, userHealthProfile, waterIntakeLogs } from '@/db/schema';
 import { eq, desc, and, or } from 'drizzle-orm';
@@ -64,10 +65,14 @@ export async function GET(req: Request) {
         daily_water_target_ml: 2500,
         consumed_water_ml: 0,
         active_fasting_protocol: '16:8',
+        gender: null,
+        height_cm: null,
+        age_years: null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-        user_id: userId
-      } as any;
+        user_id: userId,
+        family_id: familyId
+      };
     }
 
     let todayMeals = await db.select()
@@ -145,9 +150,9 @@ export async function GET(req: Request) {
         meals: sanitizedMeals
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Nutrition API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -173,7 +178,7 @@ export async function POST(req: Request) {
       }
       const effectiveMemberId = resolveProfileEffectiveMemberId(scope);
       const existing = await findScopedHealthProfile(user.id, scope);
-      const toSafeTarget = (raw: any, fallback: number, minVal: number) => {
+      const toSafeTarget = (raw: unknown, fallback: number, minVal: number) => {
         if (raw === undefined || raw === null || raw === '') return fallback;
         const n = Number(raw);
         return Number.isFinite(n) && n >= minVal ? n : fallback;
@@ -310,9 +315,9 @@ export async function POST(req: Request) {
       success: true,
       message: `🥗 ${name} (${calories} kcal - ${protein_g}g Protein) günlük beslenmenize eklendi!`
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Save Meal Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -354,8 +359,8 @@ export async function DELETE(req: Request) {
       success: true,
       message: 'Öğün kaydı silindi.'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete Meal Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

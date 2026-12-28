@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { eq } from 'drizzle-orm';
 import { db, initDatabase } from '@/db';
 import { appSettings } from '@/db/schema';
@@ -40,9 +41,9 @@ export async function GET() {
       success: true,
       data: { layout }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Ana sayfa düzeni okunamadı.' },
+      { success: false, error: getErrorMessage(error, 'Ana sayfa düzeni okunamadı.') },
       { status: 500 }
     );
   }
@@ -88,9 +89,9 @@ export async function PUT(req: Request) {
       message: '🎛️ Ana sayfa kokpit düzeniniz kaydedildi.',
       data: { layout: nextLayout }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Ana sayfa düzeni kaydedilemedi.' },
+      { success: false, error: getErrorMessage(error, 'Ana sayfa düzeni kaydedilemedi.') },
       { status: 500 }
     );
   }

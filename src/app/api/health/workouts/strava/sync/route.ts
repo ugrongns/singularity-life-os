@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { workoutSessions } from '@/db/schema';
-import { getValidStravaAccessToken, mapStravaActivityToWorkout, getStravaConfig } from '@/lib/strava';
+import { getValidStravaAccessToken, mapStravaActivityToWorkout, getStravaConfig, type StravaActivityInput } from '@/lib/strava';
 import { getAuthUser } from '@/lib/auth';
 import { eq, inArray, and } from 'drizzle-orm';
 
@@ -21,8 +22,8 @@ export async function GET() {
         hasClientId: !!config.clientId
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Strava aktiviteleri alınamadı. Lütfen daha sonra tekrar deneyin.' }, { status: 502 });
     }
 
-    const activities: any[] = await stravaRes.json();
+    const activities: StravaActivityInput[] = await stravaRes.json();
     if (!Array.isArray(activities) || activities.length === 0) {
       return NextResponse.json({ success: true, message: 'Senkronize edilecek yeni Strava aktivitesi bulunamadı.', importedCount: 0 });
     }
@@ -95,8 +96,8 @@ export async function POST(req: Request) {
         : 'Tüm Strava antrenmanlarınız zaten güncel.',
       importedCount
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Strava Sync Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

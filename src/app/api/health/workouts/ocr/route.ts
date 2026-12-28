@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { parseWorkoutImage } from '@/lib/workout-ocr';
 import { getAuthUser } from '@/lib/auth';
 
@@ -48,8 +49,8 @@ export async function POST(req: Request) {
       success: true,
       data: parsedDraft
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Workout OCR Route Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

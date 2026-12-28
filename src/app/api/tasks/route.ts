@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import {
   tasks,
@@ -17,6 +18,10 @@ import { getAuthUser } from '@/lib/auth';
 import {
   TaskItem,
   TaskStatus,
+  TaskPriority,
+  TaskPillar,
+  TaskRecurrence,
+  CrossModuleAction,
   Subtask,
   parseSubtasks,
   calculateSubtaskProgress,
@@ -93,14 +98,14 @@ export async function GET(req: Request) {
         id: t.id,
         title: t.title,
         description: t.description,
-        status: (t.status as any) || 'pending',
-        priority: (t.priority as any) || 'medium',
-        pillar: (t.pillar as any) || 'general',
+        status: (t.status as TaskStatus) || 'pending',
+        priority: (t.priority as TaskPriority) || 'medium',
+        pillar: (t.pillar as TaskPillar) || 'general',
         is_mit: t.is_mit ?? 0,
         start_date: t.start_date ?? null,
         due_date: t.due_date,
         due_time: t.due_time,
-        recurrence: (t.recurrence as any) || 'none',
+        recurrence: (t.recurrence as TaskRecurrence) || 'none',
         recurrence_end_date: t.recurrence_end_date ?? null,
         recurrence_limit: t.recurrence_limit ?? null,
         recurrence_count: t.recurrence_count ?? 1,
@@ -148,7 +153,7 @@ export async function GET(req: Request) {
     const { activeMitCount, completedMitCount, maxMit } = summarizeTodayMit(enrichedTasks, todayStr);
 
     // 6. Modüller Arası Aksiyon Köprüsü (Cross-Module Action Bridge)
-    let crossModuleActions: any[] = [];
+    let crossModuleActions: CrossModuleAction[] = [];
     if (includeBridge) try {
       const [billsData, accountsData, vehiclesData, homeMaintData, vaultData] = await Promise.all([
         db.select().from(recurringBills).where(
@@ -351,9 +356,9 @@ export async function GET(req: Request) {
         members: activeMembers.map(m => ({ id: m.id, name: m.name, avatar: m.avatar || '👤' }))
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Tasks GET error:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Görevler alınamadı.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error, 'Görevler alınamadı.') }, { status: 500 });
   }
 }
 
@@ -930,7 +935,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: validated.error }, { status: 400 });
       }
 
-      const updateData: Record<string, any> = {
+      const updateData: Record<string, unknown> = {
         updated_at: nowISO
       };
 
@@ -1088,7 +1093,7 @@ export async function POST(req: Request) {
       const followUpAction = subtaskTransition === 'completed'
         ? await notifyTaskCompleted(
             updatedTaskRow,
-            updateData.focus_logged_minutes ?? (existing.focus_logged_minutes ?? 0),
+            Number(updateData.focus_logged_minutes ?? existing.focus_logged_minutes ?? 0),
             nowISO,
             userId,
             familyId
@@ -1199,8 +1204,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Bilinmeyen aksiyon.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Tasks POST error:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Görev işlemi sırasında hata oluştu.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error, 'Görev işlemi sırasında hata oluştu.') }, { status: 500 });
   }
 }

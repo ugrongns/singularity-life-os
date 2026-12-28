@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { bookQuotes, books } from '@/db/schema';
 import { desc, eq, or, and } from 'drizzle-orm';
@@ -38,9 +39,9 @@ export async function GET() {
     .orderBy(desc(bookQuotes.created_at));
 
     return NextResponse.json({ success: true, data: quotes });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Quotes API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -102,9 +103,9 @@ export async function POST(req: Request) {
       message: 'Alıntı ve çıkarım notu kütüphane defterine eklendi! 📖',
       id: quoteId
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Add Quote Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -142,8 +143,8 @@ export async function DELETE(req: Request) {
       success: true,
       message: '🗑️ Alıntı başarıyla silindi.'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete Quote Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { walletsAccounts, categories, transactions, vehicleLegalReminders, familyMembers, recurringBills, vehicles, sinkingFunds } from '@/db/schema';
 import { calculateSafeDailySpendLimit } from '@/lib/debt-simulators';
@@ -59,9 +60,9 @@ export async function GET(req: Request) {
           .limit(600)
       ]);
 
-      const dupCatMap = new Map(dupCats.map((c: any) => [c.id, c]));
+      const dupCatMap = new Map(dupCats.map((c) => [c.id, c]));
       const duplicateCheckTransactions = dupTxs
-        .filter((tx: any) => {
+        .filter((tx) => {
           const cat = tx.category_id ? dupCatMap.get(tx.category_id) : null;
           const isNonPurchase = isCardNonPurchaseTx({
             categoryType: cat?.type || null,
@@ -83,7 +84,7 @@ export async function GET(req: Request) {
           return !isTransfer;
         })
         .slice(0, 500)
-        .map((tx: any) => ({
+        .map((tx) => ({
           transaction_date: tx.transaction_date,
           amount: tx.amount,
           merchant: tx.merchant
@@ -220,10 +221,30 @@ export async function GET(req: Request) {
     const GOLD_GRAM_RATE = liveRates.GOLD_GRAM_TRY || 0;
     const BTC_RATE = liveRates.BTC_TRY || 0;
 
-    const familyMap = new Map((allFamilyMembers).map((fm: any) => [fm.id, fm]));
-    const userToMemberMap = new Map((allFamilyMembers).filter((fm: any) => fm.user_id).map((fm: any) => [fm.user_id, fm]));
+    const familyMap = new Map(allFamilyMembers.map((fm) => [fm.id, fm]));
+    const userToMemberMap = new Map(
+      allFamilyMembers.filter((fm): fm is typeof fm & { user_id: string } => Boolean(fm.user_id)).map((fm) => [fm.user_id, fm])
+    );
 
-    const accounts = rawAccounts.map((acc: any) => {
+    type EnrichedBudgetAccount = typeof walletsAccounts.$inferSelect & {
+      owner_name: string;
+      owner_avatar: string;
+      is_mine: boolean;
+      is_joint: boolean;
+      can_edit: boolean;
+      is_overdue?: boolean;
+      overdue_amount?: number;
+      days_overdue?: number;
+      estimated_late_interest?: number;
+      next_due_date?: string;
+      days_until_due?: number;
+      current_cycle_spending?: number;
+      closed_statement_debt?: number;
+      closed_due_date?: string;
+      active_due_date?: string;
+    };
+
+    const accounts: EnrichedBudgetAccount[] = rawAccounts.map((acc) => {
       const ownerMember = acc.user_id ? userToMemberMap.get(acc.user_id) : null;
       const isMine = Boolean(userId && acc.user_id === userId);
       const isJoint = !acc.user_id;
@@ -243,10 +264,12 @@ export async function GET(req: Request) {
     if (allCategories.length === 0 && familyId) {
       allCategories = await ensureFamilyCategories(familyId);
     }
-    const categoryMap = new Map((allCategories).map((c: any) => [c.id, c]));
-    const accountMap = new Map((accounts).map((a: any) => [a.id, a]));
+    const categoryMap = new Map(allCategories.map((c) => [c.id, c]));
+    const accountMap = new Map(accounts.map((a) => [a.id, a]));
 
-    const isTransferOrPaymentTx = (tx: any) => {
+    type BudgetTx = (typeof allFamilyTxs)[number];
+
+    const isTransferOrPaymentTx = (tx: BudgetTx) => {
       const cat = tx.category_id ? categoryMap.get(tx.category_id) : null;
       const merchantLower = (tx.merchant || '').toLowerCase();
       const notesLower = (tx.notes || '').toLowerCase();
@@ -277,7 +300,7 @@ export async function GET(req: Request) {
       );
     };
 
-    const isBudgetIncomeTx = (tx: any) => {
+    const isBudgetIncomeTx = (tx: BudgetTx) => {
       const cat = tx.category_id ? categoryMap.get(tx.category_id) : null;
       if (cat) return cat.type === 'income';
       const merchantLower = (tx.merchant || '').toLowerCase();
@@ -295,9 +318,9 @@ export async function GET(req: Request) {
     };
 
     // 3. O(1) erişim için Cüzdan bazlı, Takvim Ayı (YYYY-MM) bazlı ve Tahmini Ekstre Ayı bazlı işlem indeksleri
-    const cardTxByWallet = new Map<string, any[]>();
-    const txByMonth = new Map<string, any[]>();
-    const forecastTxByMonth = new Map<string, any[]>();
+    const cardTxByWallet = new Map<string, BudgetTx[]>();
+    const txByMonth = new Map<string, BudgetTx[]>();
+    const forecastTxByMonth = new Map<string, BudgetTx[]>();
     for (const tx of allFamilyTxs) {
       if (tx.wallet_id) {
         const wList = cardTxByWallet.get(tx.wallet_id);
@@ -321,15 +344,15 @@ export async function GET(req: Request) {
     }
 
     // Gelir ve Transfer/Ödeme olan tüm işlemleri harcamalar listesinden çıkar (Sadece gerçek 3. şahıs giderleri görünsün)
-    const recentTx = (allFamilyTxs)
-      .filter((tx: any) => {
+    const recentTx = allFamilyTxs
+      .filter((tx) => {
         const isIncome = isBudgetIncomeTx(tx) || tx.notes?.toLowerCase().includes('gelir');
         const isTransfer = isTransferOrPaymentTx(tx);
 
         return !isIncome && !isTransfer && (!tx.is_installment || tx.installment_number === 1);
       })
       .slice(0, 15)
-      .map((tx: any) => {
+      .map((tx) => {
         const fm = tx.member_id ? familyMap.get(tx.member_id) : (tx.user_id ? userToMemberMap.get(tx.user_id) : null);
         const cat = tx.category_id ? categoryMap.get(tx.category_id) : null;
         const acc = tx.wallet_id ? accountMap.get(tx.wallet_id) : null;
@@ -361,7 +384,7 @@ export async function GET(req: Request) {
     for (const acc of accounts) {
       if (acc.type === 'credit_card') {
         const rawCardTx = cardTxByWallet.get(acc.id) || [];
-        const cardTx = rawCardTx.map((t: any) => ({
+        const cardTx = rawCardTx.map((t) => ({
           ...t,
           categoryType: t.category_id ? categoryMap.get(t.category_id)?.type || null : null
         }));
@@ -523,7 +546,7 @@ export async function GET(req: Request) {
       };
     }).sort((a, b) => b.totalSpent - a.totalSpent);
 
-    const categoriesWithSpending = (allCategories).map((cat: any) => ({
+    const categoriesWithSpending = allCategories.map((cat) => ({
       ...cat,
       spent_this_month: categorySpending[cat.id] || 0,
       percentage: cat.monthly_budget_limit ? Math.min(Math.round(((categorySpending[cat.id] || 0) / cat.monthly_budget_limit) * 100), 100) : 0
@@ -546,9 +569,9 @@ export async function GET(req: Request) {
         const pastDate = new Date(today.getFullYear(), today.getMonth() - back, 1);
         const pastMonth = localYYYYMM(pastDate);
         const pastTxs = txByMonth.get(pastMonth) || [];
-        const pastIncome = (pastTxs)
-          .filter((t: any) => !isTransferOrPaymentTx(t) && isBudgetIncomeTx(t))
-          .reduce((s: number, t: any) => s + t.amount, 0);
+        const pastIncome = pastTxs
+          .filter((t) => !isTransferOrPaymentTx(t) && isBudgetIncomeTx(t))
+          .reduce((s: number, t) => s + t.amount, 0);
         if (pastIncome > 0) { incomeSum += pastIncome; incomeMonths++; }
       }
       effectiveIncome = incomeMonths > 0 ? Math.round(incomeSum / incomeMonths) : 0;
@@ -559,11 +582,11 @@ export async function GET(req: Request) {
     let plannedWants = 0;
     let plannedSavings = 0;
 
-    const expenseCategoriesOnly = (categoriesWithSpending).filter((c: any) => c.type !== 'income');
-    const totalBudgetLimitSum = (expenseCategoriesOnly).reduce((sum: number, c: any) => sum + (c.monthly_budget_limit || 0), 0);
+    const expenseCategoriesOnly = categoriesWithSpending.filter((c) => c.type !== 'income');
+    const totalBudgetLimitSum = expenseCategoriesOnly.reduce((sum: number, c) => sum + (c.monthly_budget_limit || 0), 0);
 
     for (const cat of expenseCategoriesOnly) {
-      const group = (cat as any).group_50_30_20 || 'needs';
+      const group = cat.group_50_30_20 || 'needs';
       const lim = cat.monthly_budget_limit || 0;
       if (group === 'wants') plannedWants += lim;
       else if (group === 'savings') plannedSavings += lim;
@@ -694,12 +717,12 @@ export async function GET(req: Request) {
       // Kredi kartı harcamaları kesim ve son ödeme gününe göre gerçek ekstre ödeme ayına gruplanır
       const monthTxs = forecastTxByMonth.get(fMonthStr) || [];
 
-      const installmentTxs = (monthTxs).filter((t: any) => {
+      const installmentTxs = monthTxs.filter((t) => {
         if (t.is_installment !== 1 || isTransferOrPaymentTx(t)) return false;
         const tCat = t.category_id ? categoryMap.get(t.category_id) : null;
         return tCat?.type !== 'income';
       });
-      const committedAmount = (installmentTxs).reduce((sum: number, t: any) => sum + t.amount, 0);
+      const committedAmount = installmentTxs.reduce((sum: number, t) => sum + t.amount, 0);
 
       // O aya ait toplam harcama (transfer/kart ödemeleri hariç)
       let fTotalExpense = 0;
@@ -731,7 +754,7 @@ export async function GET(req: Request) {
     const isColdStart = accounts.length === 0 && effectiveIncome === 0 && allFamilyTxs.length === 0;
 
     // Birikim Hedefleri (Sinking Funds — üstte paralel çekildi)
-    const sinkingFundsRows: any[] = Array.isArray(sinkingFundsRes) ? sinkingFundsRes : [];
+    const sinkingFundsRows: Array<typeof sinkingFunds.$inferSelect> = Array.isArray(sinkingFundsRes) ? sinkingFundsRes : [];
 
     // Güvenli Günlük Harcama Limiti (TR takvim gününe göre ayın kalan günü)
     const [selYear, selMonth] = currentMonthStr.split('-').map(Number);
@@ -744,8 +767,8 @@ export async function GET(req: Request) {
         : daysInSelectedMonth;
 
     const unpaidBillsSum = (top5Upcoming || [])
-      .filter((u: any) => !u.is_paid)
-      .reduce((acc: number, u: any) => acc + (Number(u.amount) || 0), 0);
+      .filter((u) => !('is_paid' in u && u.is_paid))
+      .reduce((acc: number, u) => acc + (Number(u.amount) || 0), 0);
 
     const safeDailyLimit = calculateSafeDailySpendLimit({
       monthlyIncome: totalMonthlyIncome,
@@ -775,7 +798,7 @@ export async function GET(req: Request) {
           budgetScore,
           futureForecast,
           memberBreakdown,
-          familyMembers: allFamilyMembers.map((m: any) => ({
+          familyMembers: allFamilyMembers.map((m) => ({
             id: m.id,
             user_id: m.user_id,
             name: m.name,
@@ -790,8 +813,8 @@ export async function GET(req: Request) {
         }
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Budget API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

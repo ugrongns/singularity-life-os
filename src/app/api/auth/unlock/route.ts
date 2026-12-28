@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { cookies } from 'next/headers';
 import { eq } from 'drizzle-orm';
 import { db, initDatabase } from '@/db';
@@ -83,8 +84,8 @@ export async function POST(req: Request) {
         user: sanitizeUser(user)
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Unlock API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

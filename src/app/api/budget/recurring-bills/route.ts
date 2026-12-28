@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
 import { recurringBills, walletsAccounts, categories, transactions } from '@/db/schema';
@@ -46,12 +47,12 @@ export async function GET(req: Request) {
             eq(walletsAccounts.user_id, userId)
           )
         );
-    const walletMap = new Map((rawWallets).map((w: any) => [w.id, w.name]));
+    const walletMap = new Map(rawWallets.map((w) => [w.id, w.name]));
 
     const rawCats = familyId
       ? await db.select().from(categories).where(eq(categories.family_id, familyId))
       : [];
-    const categoryMap = new Map((rawCats).map((c: any) => [c.id, { name: c.name, icon: c.icon, color: c.color }]));
+    const categoryMap = new Map(rawCats.map((c) => [c.id, { name: c.name, icon: c.icon, color: c.color }]));
 
     let totalMonthly = 0;
     let fixedTotal = 0;
@@ -61,7 +62,7 @@ export async function GET(req: Request) {
     let paidCount = 0;
     let pendingCount = 0;
 
-    const enrichedBills = (rawBills).map((bill: any) => {
+    const enrichedBills = rawBills.map((bill) => {
       const schedule = calculateBillSchedule(bill, today);
       const amountType = bill.amount_type || 'fixed';
       const amount = Number(bill.amount) || 0;
@@ -113,9 +114,9 @@ export async function GET(req: Request) {
         }
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Recurring bills GET error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -200,9 +201,9 @@ export async function POST(req: Request) {
       message: `✅ ${name.trim()} (${amount_type === 'variable' ? 'Tahmini' : 'Sabit'}) ${is_paid_current_period ? 'bu ay ödendi olarak' : ''} takvime eklendi!`,
       data: { id: newId }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Recurring bills POST error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -273,7 +274,7 @@ export async function PUT(req: Request) {
     const currentMonth = localYYYYMM(today);
     const now = new Date().toISOString();
 
-    const updateFields: any = {
+    const updateFields: Partial<typeof recurringBills.$inferInsert> = {
       name: name.trim(),
       type: type || 'utility',
       billing_day: billing_day ? Number(billing_day) : null,
@@ -303,9 +304,9 @@ export async function PUT(req: Request) {
       success: true,
       message: `✅ ${name.trim()} başarıyla güncellendi!`
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Recurring bills PUT error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -444,9 +445,9 @@ export async function PATCH(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz işlem.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Recurring bills PATCH error:', error);
-    const msg = error?.message || 'Fatura ödeme işlemi sırasında hata oluştu.';
+    const msg = getErrorMessage(error, 'Fatura ödeme işlemi sırasında hata oluştu.');
     if (msg.startsWith('NOT_FOUND:')) {
       return NextResponse.json({ success: false, error: msg.replace('NOT_FOUND: ', '') }, { status: 404 });
     }
@@ -489,8 +490,8 @@ export async function DELETE(req: Request) {
     await db.delete(recurringBills).where(eq(recurringBills.id, id));
 
     return NextResponse.json({ success: true, message: 'Fatura/Abonelik kaydı silindi.' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Recurring bills DELETE error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

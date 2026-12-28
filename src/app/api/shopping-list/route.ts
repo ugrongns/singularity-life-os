@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { shoppingListItems, walletsAccounts, transactions, categories } from '@/db/schema';
 import { eq, and, or, sql } from 'drizzle-orm';
@@ -17,12 +18,12 @@ export async function GET() {
     const items = userId ? await db.select().from(shoppingListItems).where(familyId ? eq(shoppingListItems.family_id, familyId) : eq(shoppingListItems.user_id, userId)) : [];
     const wallets = userId ? await db.select().from(walletsAccounts).where(and(eq(walletsAccounts.is_active, 1), familyId ? eq(walletsAccounts.family_id, familyId) : eq(walletsAccounts.user_id, userId))) : [];
 
-    const unchecked = (items).filter((i: any) => i.is_checked === 0);
-    const checked   = (items).filter((i: any) => i.is_checked === 1);
+    const unchecked = items.filter((i) => i.is_checked === 0);
+    const checked   = items.filter((i) => i.is_checked === 1);
 
-    const totalEstimated = (items).reduce((sum: number, i: any) => sum + (i.estimated_price || 0), 0);
-    const remainingEstimated = (unchecked).reduce((sum: number, i: any) => sum + (i.estimated_price || 0), 0);
-    const checkedEstimated = (checked).reduce((sum: number, i: any) => sum + (i.estimated_price || 0), 0);
+    const totalEstimated = items.reduce((sum: number, i) => sum + (i.estimated_price || 0), 0);
+    const remainingEstimated = unchecked.reduce((sum: number, i) => sum + (i.estimated_price || 0), 0);
+    const checkedEstimated = checked.reduce((sum: number, i) => sum + (i.estimated_price || 0), 0);
 
     // Kategorilere göre grupla ve kategori tutarlarını hesapla
     const byCategory: Record<string, typeof items> = {};
@@ -54,8 +55,8 @@ export async function GET() {
         }
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
         : await db.select().from(shoppingListItems).where(eq(shoppingListItems.user_id, user.id));
 
       const nameTrimmed = (data.name || '').trim();
-      const existing = (currentItems).find((i: any) => i.name.toLowerCase() === nameTrimmed.toLowerCase());
+      const existing = currentItems.find((i) => i.name.toLowerCase() === nameTrimmed.toLowerCase());
 
       if (existing) {
         // Çift ürün eklemek yerine var olanı güncelle ve unchecked yap
@@ -244,7 +245,7 @@ export async function POST(request: Request) {
             throw new Error('BAD_REQUEST: Sepette ödenecek işaretli ürün bulunamadı veya zaten işlendi.');
           }
 
-          const totalAmount = deletedItems.reduce((sum: number, i: any) => sum + (Number(i.estimated_price) || 0), 0);
+          const totalAmount = deletedItems.reduce((sum: number, i) => sum + (Number(i.estimated_price) || 0), 0);
           if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
             throw new Error('BAD_REQUEST: Alınan ürün tutarı 0 TL. Harcama kaydedilemedi.');
           }
@@ -265,7 +266,7 @@ export async function POST(request: Request) {
           }
 
           const isCreditCard = lockedWallet.type === 'credit_card';
-          const itemNames = deletedItems.map((i: any) => i.name).join(', ');
+          const itemNames = deletedItems.map((i) => i.name).join(', ');
 
           // 4. Cüzdan bakiyesini atomik SQL ifadesi ile güncelle
           await tx.update(walletsAccounts).set({
@@ -300,8 +301,8 @@ export async function POST(request: Request) {
             walletName: lockedWallet.name || 'Cüzdan'
           };
         });
-      } catch (txErr: any) {
-        const msg = txErr?.message || '';
+      } catch (txErr: unknown) {
+        const msg = getErrorMessage(txErr, '');
         if (msg.startsWith('FORBIDDEN: ')) {
           return NextResponse.json({ success: false, error: msg.slice('FORBIDDEN: '.length) }, { status: 403 });
         }
@@ -331,7 +332,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Bilinmeyen işlem' }, { status: 400 });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

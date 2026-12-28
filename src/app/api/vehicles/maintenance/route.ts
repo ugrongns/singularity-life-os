@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { vehicleMaintenanceRecords, vehicles } from '@/db/schema';
 import { desc, eq, or, and, inArray } from 'drizzle-orm';
@@ -49,8 +50,8 @@ export async function GET(req: Request) {
       .orderBy(desc(vehicleMaintenanceRecords.km_at_service), desc(vehicleMaintenanceRecords.service_date));
 
     return NextResponse.json({ success: true, data: records });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -152,7 +153,7 @@ export async function POST(req: Request) {
       success: true,
       message: `Bakım defterine kaydedildi. Gelecek bakım: ${nextServiceKm.toLocaleString('tr-TR')} KM olarak kuruldu.`
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

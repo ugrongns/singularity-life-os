@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { fastingSessions } from '@/db/schema';
 import { eq, desc, and } from 'drizzle-orm';
@@ -29,11 +30,11 @@ export async function GET(req?: Request) {
       ? and(eq(fastingSessions.is_active, 1), eq(fastingSessions.user_id, userId), memberCondition)
       : and(eq(fastingSessions.is_active, 1), eq(fastingSessions.user_id, userId));
 
-    let activeSession = (await db.select()
+    let activeSession: typeof fastingSessions.$inferSelect | null = (await db.select()
       .from(fastingSessions)
       .where(activeConditions)
       .orderBy(desc(fastingSessions.created_at))
-      .limit(1))[0];
+      .limit(1))[0] ?? null;
 
     const now = Date.now();
 
@@ -51,7 +52,7 @@ export async function GET(req?: Request) {
             updated_at: new Date().toISOString()
           })
           .where(and(eq(fastingSessions.id, activeSession.id), eq(fastingSessions.user_id, userId)));
-        activeSession = null as any;
+        activeSession = null;
       }
     }
 
@@ -111,9 +112,9 @@ export async function GET(req?: Request) {
         history: pastSessions
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Fasting API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -193,7 +194,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz işlem.' }, { status: 400 });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

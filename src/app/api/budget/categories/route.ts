@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { getAuthUser } from '@/lib/auth';
 import { db, initDatabase } from '@/db';
 import { categories, walletsAccounts } from '@/db/schema';
@@ -129,9 +130,9 @@ export async function POST(req: Request) {
 
       return NextResponse.json({ success: true, message: 'Yeni kategori başarıyla eklendi!' });
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Categories API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -169,8 +170,8 @@ export async function DELETE(req: Request) {
     await db.delete(categories).where(and(eq(categories.id, targetId), eq(categories.family_id, familyId)));
 
     return NextResponse.json({ success: true, message: 'Kategori başarıyla silindi.' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete Category API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

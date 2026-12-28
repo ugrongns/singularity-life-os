@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { notes, noteFolders, books, tasks, sinkingFunds, readingSessions } from '@/db/schema';
 import { eq, and, or, desc, asc } from 'drizzle-orm';
@@ -170,9 +171,9 @@ export async function GET() {
         linkableFunds: fundRows
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Notes GET Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -226,7 +227,7 @@ export async function POST(req: Request) {
 
       const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : 'Başlıksız Not';
       const content = typeof body.content === 'string' ? body.content : '';
-      const tags = Array.isArray(body.tags) ? body.tags.map((t: any) => String(t).trim()).filter(Boolean) : [];
+      const tags = Array.isArray(body.tags) ? body.tags.map((t: unknown) => String(t).trim()).filter(Boolean) : [];
       const id = `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
       const newNote = {
@@ -369,7 +370,7 @@ export async function POST(req: Request) {
       const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : targetNote.title;
       const content = typeof body.content === 'string' ? body.content : targetNote.content;
       const tagsJson = Array.isArray(body.tags)
-        ? JSON.stringify(body.tags.map((t: any) => String(t).trim()).filter(Boolean))
+        ? JSON.stringify(body.tags.map((t: unknown) => String(t).trim()).filter(Boolean))
         : targetNote.tags_json;
 
       await db
@@ -447,8 +448,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz işlem.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Notes POST Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

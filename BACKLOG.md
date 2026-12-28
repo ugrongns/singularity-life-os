@@ -37,4 +37,4 @@ Bu dosya, projede **hiç başlanmamış ve yapılacak olarak tanımlanmış tüm
 
 ## 3. Bilinen Teknik Açıklar & Bakım İşleri
 
-- **[BEKLEMEDE] Tip Sıkılaştırma — Faz 3 (`src/app/` & `src/components/`):** Mevcut 214 ESLint uyarısı sıfırlandı ve `src/lib/` için `@typescript-eslint/no-explicit-any: 'error'` aktif edildi. Kalan `src/app/api/`, `src/app/`, `src/components/` (ve isteğe bağlı `tests/`) içindeki legacy `any` kullanımları kademeli olarak sıkılaştırılıp kural tüm `src/` geneline yayılabilir.
+- **[BEKLEMEDE] Tip Sıkılaştırma — Faz 3B (`src/app/` sayfaları & `src/components/`):** `src/lib/` ve `src/app/api/` için `@typescript-eslint/no-explicit-any: 'error'` aktif edildi (0 hata, 0 uyarı). Kalan `src/app/` sayfaları (57 `any`, 8 dosya) ve `src/components/` (231 `any`, 59 dosya) sıkılaştırılıp kural tüm `src/` geneline yayılacak.

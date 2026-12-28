@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { sinkingFunds, walletsAccounts, transactions } from '@/db/schema';
 import { eq, and, or, desc } from 'drizzle-orm';
@@ -28,9 +29,9 @@ export async function GET() {
       .orderBy(desc(sinkingFunds.created_at));
 
     return NextResponse.json({ success: true, data: rows });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Sinking Funds GET Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -155,8 +156,8 @@ export async function POST(req: Request) {
 
         const famCats = await ensureFamilyCategories(familyId);
         const defaultCat = delta < 0
-          ? (famCats.find((c: any) => c.type === 'income') || famCats[0])
-          : (famCats.find((c: any) => c.type !== 'income') || famCats[0]);
+          ? (famCats.find((c) => c.type === 'income') || famCats[0])
+          : (famCats.find((c) => c.type !== 'income') || famCats[0]);
 
         try {
           await db.transaction(async (tx) => {
@@ -211,8 +212,8 @@ export async function POST(req: Request) {
               .set({ current_amount: nextAmount, updated_at: now })
               .where(eq(sinkingFunds.id, targetFund.id));
           });
-        } catch (txErr: any) {
-          const msg = txErr?.message || 'Birikim aktarımı sırasında hata oluştu.';
+        } catch (txErr: unknown) {
+          const msg = getErrorMessage(txErr, 'Birikim aktarımı sırasında hata oluştu.');
           if (msg.startsWith('INSUFFICIENT_FUNDS:')) {
             return NextResponse.json({ success: false, error: msg.replace('INSUFFICIENT_FUNDS: ', '') }, { status: 400 });
           }
@@ -269,8 +270,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz işlem.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Sinking Funds POST Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

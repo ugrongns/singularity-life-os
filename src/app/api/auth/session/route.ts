@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { users, authSessions } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -35,7 +36,7 @@ export async function GET() {
     const now = new Date().toISOString();
     const session = await db.select().from(authSessions)
       .where(eq(authSessions.token, sessionToken))
-      .limit(1).then((r: any) => r[0]);
+      .limit(1).then((r) => r[0]);
 
     if (!session || session.expires_at < now) {
       return NextResponse.json({
@@ -80,8 +81,8 @@ export async function GET() {
         }
       }
     }, { headers: NO_STORE_HEADERS });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Auth Session Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500, headers: NO_STORE_HEADERS });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

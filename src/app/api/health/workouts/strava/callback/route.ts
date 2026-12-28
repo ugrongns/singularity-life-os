@@ -82,7 +82,7 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.redirect(`${url.origin}/health?strava=connected`);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Strava Callback Error:', error);
     return NextResponse.redirect(new URL('/health?strava_error=exception', req.url));
   }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import {
   fastingSessions,
@@ -92,7 +93,7 @@ export async function GET(req: Request) {
       )
       .limit(1500);
 
-    const hasForeignCurrencyTx = rawTransactions.some((t: any) => {
+    const hasForeignCurrencyTx = rawTransactions.some((t) => {
       const c = (t.currency || 'TRY').toUpperCase();
       return c !== 'TRY' && c !== 'TL';
     });
@@ -108,7 +109,7 @@ export async function GET(req: Request) {
       if (c === 'BTC') return num * (liveRates.BTC_TRY || 0);
       return num;
     };
-    const normalizedTransactions = rawTransactions.map((t: any) => ({
+    const normalizedTransactions = rawTransactions.map((t) => ({
       ...t,
       amount: Math.round(toTryAmount(t.amount, t.currency) * 100) / 100
     }));
@@ -179,8 +180,8 @@ export async function GET(req: Request) {
       success: true,
       data: summary
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Life Calendar Heatmap API Error:', error);
-    return NextResponse.json({ success: false, error: error.message ?? 'Yaşam takvimi verisi alınamadı.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error, 'Yaşam takvimi verisi alınamadı.') }, { status: 500 });
   }
 }

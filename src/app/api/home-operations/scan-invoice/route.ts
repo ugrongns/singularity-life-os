@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { parseApplianceInvoiceImage } from '@/lib/ai-vision';
 import path from 'path';
 import { getAuthUser } from '@/lib/auth';
@@ -58,8 +59,8 @@ export async function POST(request: Request) {
       data: parsedData,
       message: '🧾 Fatura/Garanti belgesi başarıyla okundu!'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Scan invoice error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { getAuthUser } from '@/lib/auth';
 import { generateGeminiContent } from '@/lib/ai-vision';
 
@@ -97,7 +98,7 @@ Kurallar:
     const rawText = jsonResult.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const cleanJsonText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
 
-    let parsedData: any = null;
+    let parsedData: Record<string, unknown> | null = null;
     try {
       const jsonMatch = cleanJsonText.match(/\{[\s\S]*\}/);
       parsedData = JSON.parse(jsonMatch ? jsonMatch[0] : cleanJsonText);
@@ -113,8 +114,8 @@ Kurallar:
       success: true,
       data: parsedData
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Scan Smart Scale Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

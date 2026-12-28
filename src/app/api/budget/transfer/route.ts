@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
 import { walletsAccounts, transactions } from '@/db/schema';
@@ -184,9 +185,9 @@ export async function POST(req: Request) {
         ? `✅ ${toAccName} kartına ${numAmount.toLocaleString('tr-TR')} ₺ ödeme yapıldı ve borcu düşüldü!`
         : `✅ ${fromAccName} hesabından ${toAccName} hesabına ${numAmount.toLocaleString('tr-TR')} ₺ transfer edildi!`
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Transfer API Error:', error);
-    const msg = error.message || 'Transfer sırasında hata oluştu.';
+    const msg = getErrorMessage(error, 'Transfer sırasında hata oluştu.');
     if (msg.startsWith('NOT_FOUND:')) {
       return NextResponse.json({ success: false, error: msg.replace('NOT_FOUND: ', '') }, { status: 404 });
     }

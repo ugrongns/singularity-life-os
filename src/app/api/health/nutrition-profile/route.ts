@@ -11,7 +11,25 @@ export const dynamic = 'force-dynamic';
 // =========================================================================
 // 🏛️ TÜRKOMP & USDA 20+ Temel Gıda Resmi Veritabanı Portföyü (Anında 2ms Yanıt)
 // =========================================================================
-const STATIC_PROFILES: Record<string, any> = {
+interface NutrientRowItem {
+  label: string;
+  value: string;
+  daily_percent: number | null;
+}
+
+interface NutrientProfileData {
+  food_name: string;
+  portion_g: number;
+  macros?: NutrientRowItem[];
+  vitamins?: NutrientRowItem[];
+  minerals?: NutrientRowItem[];
+  special_compounds?: NutrientRowItem[];
+  summary?: string;
+  health_benefits?: string[];
+  [key: string]: unknown;
+}
+
+const STATIC_PROFILES: Record<string, NutrientProfileData> = {
   yumurta: {
     food_name: "Taze Köy Yumurtası (Bütün / Haşlanmış)",
     portion_g: 100,
@@ -897,13 +915,13 @@ export async function GET(req: Request) {
         .limit(300);
 
       // Kullanıcının kendi kaydını ve birebir normalize edilmiş anahtar eşleşmesini öncelikle seç
-      const ownCandidates = candidates.filter((p: any) => p.user_id === user.id);
-      const publicCandidates = candidates.filter((p: any) => !p.user_id);
+      const ownCandidates = candidates.filter((p) => p.user_id === user.id);
+      const publicCandidates = candidates.filter((p) => !p.user_id);
       const ordered = [...ownCandidates, ...publicCandidates];
 
       const profile =
-        ordered.find((p: any) => normalizeFoodKey(p.food_name) === targetKey) ||
-        ordered.find((p: any) => normalizeFoodKey(p.food_name).includes(targetKey));
+        ordered.find((p) => normalizeFoodKey(p.food_name) === targetKey) ||
+        ordered.find((p) => normalizeFoodKey(p.food_name).includes(targetKey));
 
       if (profile) {
         const categoriesData = JSON.parse(profile.categories_data || '{}');
@@ -926,7 +944,7 @@ export async function GET(req: Request) {
     }
 
     // 3. ÇOKLU MODEL AI FALLBACK ZİNCİRİ (Multi-Model Resilience)
-    let parsed: any = null;
+    let parsed: NutrientProfileData | null = null;
     const apiKey = process.env.GEMINI_API_KEY;
     
     if (apiKey) {
@@ -1028,7 +1046,7 @@ SADECE aşağıdaki esnek JSON formatında yanıt ver:
       }
     }
 
-    const baseCategories = parsed.categories || parsed;
+    const baseCategories = (parsed.categories as NutrientProfileData | undefined) || parsed;
     const responseCategories = isFallback ? baseCategories : scaleNutrientData(baseCategories, grams);
 
     return NextResponse.json({
@@ -1040,7 +1058,7 @@ SADECE aşağıdaki esnek JSON formatında yanıt ver:
         categories: responseCategories
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Nutrition Profile API Error:', error);
     return NextResponse.json({
       success: true,
@@ -1064,15 +1082,16 @@ SADECE aşağıdaki esnek JSON formatında yanıt ver:
   }
 }
 
-function scaleNutrientData(data: any, targetGrams: number) {
+function scaleNutrientData(data: NutrientProfileData | null, targetGrams: number): NutrientProfileData | null {
   if (!data || data.portion_g === targetGrams) return data;
   const ratio = targetGrams / (data.portion_g || 100);
 
-  const scaled = { ...data, portion_g: targetGrams };
+  const scaled: NutrientProfileData = { ...data, portion_g: targetGrams };
 
-  ['macros', 'vitamins', 'minerals', 'special_compounds'].forEach(catKey => {
-    if (Array.isArray(scaled[catKey])) {
-      scaled[catKey] = scaled[catKey].map((item: any) => {
+  (['macros', 'vitamins', 'minerals', 'special_compounds'] as const).forEach(catKey => {
+    const arr = scaled[catKey];
+    if (Array.isArray(arr)) {
+      scaled[catKey] = arr.map((item) => {
         let valStr = item.value || '';
         const numMatch = valStr.match(/([\d.]+)/);
         if (numMatch) {

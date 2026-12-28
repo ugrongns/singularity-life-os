@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { walletsAccounts, transactions, categories } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
@@ -183,8 +184,8 @@ export async function POST(req: Request) {
         ? `⚖️ ${account.name} bakiyesi zaten birebir eşleşiyor! Mutabakat onaylandı.`
         : `⚖️ ${account.name} bakiyesi ${targetBalance.toLocaleString('tr-TR')} ${account.currency} olarak güncellendi ve ${Math.abs(diff).toLocaleString('tr-TR')} ${account.currency} mutabakat işlemi kaydedildi!`
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Reconcile Account Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

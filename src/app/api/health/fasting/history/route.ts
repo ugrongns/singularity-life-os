@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { fastingSessions } from '@/db/schema';
 import { eq, desc, and } from 'drizzle-orm';
@@ -46,8 +47,8 @@ export async function GET(req: Request) {
       success: true,
       data: summary
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Fasting History API Error:', error);
-    return NextResponse.json({ success: false, error: error.message ?? 'Geçmiş analitiği alınamadı.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error, 'Geçmiş analitiği alınamadı.') }, { status: 500 });
   }
 }

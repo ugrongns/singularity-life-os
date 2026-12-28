@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { readingSessions, books, userReadingProfile } from '@/db/schema';
 import { eq, desc, and } from 'drizzle-orm';
@@ -197,9 +198,9 @@ export async function POST(req: Request) {
       success: true,
       message: `${pagesRead} sayfa (${duration} dk) okundu. Hızınız: ${calculatedAvgWpm} WPM (${(calculatedSecPerPage / 60).toFixed(1)} dk/sayfa) olarak kalibre edildi! 🎯`
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Session API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -312,8 +313,8 @@ export async function DELETE(req: Request) {
       success: true,
       message: 'Okuma seansı silindi ve kitap ilerlemesi güncellendi.'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Session DELETE API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

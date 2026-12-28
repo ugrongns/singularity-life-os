@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { eq } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { db, initDatabase } from '@/db';
@@ -34,7 +35,7 @@ const NO_STORE_HEADERS = {
   Pragma: 'no-cache'
 };
 
-async function safeInvoke(promise: Promise<Response>): Promise<any> {
+async function safeInvoke(promise: Promise<Response>): Promise<unknown> {
   try {
     const res = await promise;
     const json = await res.json();
@@ -166,15 +167,15 @@ export async function GET(req: Request) {
         analytics,
         okr,
         notifications: notifications || { notifications: [], critical: 0, warning: 0 },
-        market_rates: marketRates || budget?.marketRates || null,
+        market_rates: marketRates || (budget as { marketRates?: unknown } | null)?.marketRates || null,
         timestamp: new Date().toISOString()
       }
     }, { headers: NO_STORE_HEADERS });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Composite Dashboard API Error:', error);
     return NextResponse.json({
       success: false,
-      error: error.message || 'Dashboard verileri derlenirken hata oluştu.'
+      error: getErrorMessage(error, 'Dashboard verileri derlenirken hata oluştu.')
     }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { workoutSessions, workoutExerciseLogs } from '@/db/schema';
 import { getAuthUser } from '@/lib/auth';
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
 
     const sessionIds = sessions.map(s => s.id);
 
-    let exerciseLogs: any[] = [];
+    let exerciseLogs: Array<typeof workoutExerciseLogs.$inferSelect> = [];
     if (sessionIds.length > 0) {
       exerciseLogs = await db.select().from(workoutExerciseLogs).where(inArray(workoutExerciseLogs.workout_id, sessionIds));
     }
@@ -57,9 +58,9 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({ success: true, data: fullWorkouts });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Workouts GET API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -71,7 +72,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Yetkisiz erişim.' }, { status: 401 });
     }
     const body = await req.json();
-    const parseNum = (val: any): number | null => {
+    const parseNum = (val: unknown): number | null => {
       if (val === undefined || val === null || val === '') return null;
       if (typeof val === 'number') return isNaN(val) ? null : val;
       const cleaned = String(val).replace(',', '.').trim();
@@ -79,7 +80,7 @@ export async function POST(req: Request) {
       return isNaN(n) ? null : n;
     };
 
-    const parseIntNum = (val: any): number | null => {
+    const parseIntNum = (val: unknown): number | null => {
       const n = parseNum(val);
       return n !== null ? Math.round(n) : null;
     };
@@ -321,8 +322,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz işlem.' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Workouts POST API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

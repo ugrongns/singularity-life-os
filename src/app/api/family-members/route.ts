@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { familyMembers, familyInvites, transactions } from '@/db/schema';
 import { getAuthUser } from '@/lib/auth';
@@ -73,7 +74,7 @@ export async function GET() {
     }
 
     // Her üyenin toplam harcama adedini ve tutarını tek bir GROUP BY sorgusuyla hesapla (N+1 önleme)
-    const memberIds = members.map((m: any) => m.id).filter(Boolean);
+    const memberIds = members.map((m) => m.id).filter(Boolean);
     const memberTxStats = new Map<string, { count: number; total: number }>();
     if (memberIds.length > 0) {
       const grouped = await db
@@ -101,15 +102,15 @@ export async function GET() {
       }
     }
 
-    const membersWithStats = members.map((m: any) => {
+    const membersWithStats = members.map((m) => {
       const stats = memberTxStats.get(m.id) || { count: 0, total: 0 };
 
       // Bu üyeye ait bekleyen davet kodunu bul (Kayıt olmamışsa)
       let matchingInvite = null;
       if (!m.user_id) {
-        matchingInvite = activeInvites.find((inv: any) =>
+        matchingInvite = activeInvites.find((inv) =>
           inv.target_name && inv.target_name.toLowerCase().trim() === m.name.toLowerCase().trim()
-        ) || activeInvites.find((inv: any) => inv.relationship_type === (m.relationship_type || m.role));
+        ) || activeInvites.find((inv) => inv.relationship_type === (m.relationship_type || m.role));
       }
 
       return {
@@ -127,9 +128,9 @@ export async function GET() {
       success: true,
       data: membersWithStats
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Family Members GET API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -204,9 +205,9 @@ export async function POST(req: Request) {
         expires_at: expiresAt
       }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Family Members POST API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -251,9 +252,9 @@ export async function PUT(req: Request) {
       success: true,
       message: 'Üye bilgileri güncellendi.'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Family Members PUT API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -303,8 +304,8 @@ export async function DELETE(req: Request) {
       success: true,
       message: 'Aile üyesi deaktif edildi.'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Family Members DELETE API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { homeMaintenanceRecords, homeAppliances, walletsAccounts, transactions } from '@/db/schema';
 import { eq, and, or, sql } from 'drizzle-orm';
@@ -20,14 +21,14 @@ function getVisibleWalletsWhere(userId: string, familyId?: string | null) {
   );
 }
 
-function isWalletAccessibleByUser(wallet: any, userId: string, familyId?: string | null): boolean {
+function isWalletAccessibleByUser(wallet: typeof walletsAccounts.$inferSelect | undefined, userId: string, familyId?: string | null): boolean {
   if (!wallet || wallet.is_active === 0) return false;
   if (wallet.user_id === userId) return true;
   const isSameFamily = wallet.family_id ? Boolean(familyId && wallet.family_id === familyId) : false;
   return isSameFamily && (wallet.is_family_shared === 1 || !wallet.user_id);
 }
 
-function validateWalletSpendLimit(wallet: any, amount: number): { ok: boolean; error?: string } {
+function validateWalletSpendLimit(wallet: typeof walletsAccounts.$inferSelect, amount: number): { ok: boolean; error?: string } {
   const currentBalance = Number(wallet.balance) || 0;
   if (wallet.type === 'credit_card') {
     const creditLimit = Number(wallet.credit_limit) || 0;
@@ -91,7 +92,7 @@ export async function GET() {
         : eq(homeMaintenanceRecords.user_id, userId)
     );
 
-    const processedMaintenance = records.map((rec: any) => {
+    const processedMaintenance = records.map((rec) => {
       let daysLeft: number | null = null;
       let status: 'urgent' | 'warning' | 'ok' = 'ok';
 
@@ -116,7 +117,7 @@ export async function GET() {
         ? or(eq(homeAppliances.family_id, familyId), eq(homeAppliances.user_id, userId))
         : eq(homeAppliances.user_id, userId)
     );
-    const processedAppliances = appliances.map((app: any) => {
+    const processedAppliances = appliances.map((app) => {
       let daysLeftWarranty: number | null = null;
       let isWarrantyActive = false;
 
@@ -145,8 +146,8 @@ export async function GET() {
         wallets
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -190,7 +191,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Geçerli bir bakım tutarı girin.' }, { status: 400 });
       }
 
-      let authorizedWallet: any = null;
+      let authorizedWallet: typeof walletsAccounts.$inferSelect | null = null;
       if (walletId && numericCost > 0) {
         const walletCandidate = (await db.select().from(walletsAccounts).where(
           and(
@@ -373,7 +374,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: 'Bilinmeyen işlem' }, { status: 400 });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
   }
 }
