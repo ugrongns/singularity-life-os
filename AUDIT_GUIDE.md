@@ -39,13 +39,13 @@ Bu doküman, Singularity Life OS için belirlenen **13 Modül × 8 Başlık** pe
 | 6 | **✅ Notlar & İkinci Beyin** | `/notes` | Orta |
 | 7 | **✅ Araç & Ev Operasyonları** | `/vehicles` | Orta |
 | 8 | **✅ Alışveriş / Market Listesi** | `/shopping` | Kompakt |
-| 9 | **Dijital Kasa** | `/vault` | Kompakt |
+| 9 | **✅ Dijital Kasa** | `/vault` | Kompakt |
 | 10 | **Vizyon & Analitik** | `/analytics` (`/okr`) | Orta-Ağır |
 
 ### B) 3 Yatay / Altyapı Modülü
 | # | Modül | Kapsam | Yoğunluk |
 |---|---|---|---|
-| 11 | **Kimlik, Oturum, PIN Kilidi & Giriş** | `/auth/*`, `/welcome`, `src/middleware.ts`, `/api/auth/*` | Ağır |
+| 11 | **✅ Kimlik, Oturum, PIN Kilidi & Giriş** | `/auth/*`, `/welcome`, `src/middleware.ts`, `/api/auth/*` | Ağır |
 | 12 | **Ayarlar, Aile, Yedekleme & Otomasyon** | `/settings`, `family-members`, `backup`, `notifications`, `telegram`, `cron` | Orta-Ağır |
 | 13 | **Paylaşımlı PWA Kabuğu & Çapraz Motorlar** | `SharedLayout`, `public/sw.js`, `/api/search`, `/api/voice-command`, `events.ts`, `date-utils.ts`, `db/index.ts` | Orta |
 
@@ -191,7 +191,7 @@ Rapordaki P2 maddelerinden şu numaraları BACKLOG.md dosyasına uygun başlık 
 !denetle notlar — #6 Notlar & İkinci Beyin modülünü (/notes; Markdown editör/önizleme, auto-save, [[Wiki-Links]]/backlinks, Bugünün Notu, checklist→görev köprüsü, .md/A4 PDF çıktısı, AI analiz ve Vault soru-cevap) 8 başlık altında salt-okunur denetle. Özellikle Markdown/PDF XSS güvenliğini, BOLA/klasör izolasyonunu, AI analiz onay kalkanını ve mobil/bölünmüş editör deneyimini kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### ✅ 7. Araç & Ev Operasyonları (`/vehicles`) — *Tamamlandı (2026-12-28, `d399ab4+`)*
+### ✅ 7. Araç & Ev Operasyonları (`/vehicles`) — *Tamamlandı (2026-12-28, `0aa3f6b`)*
 > **Önerilen Model:** **Gemini 4 Neon (Medium / High)**
 
 ```text
@@ -205,7 +205,7 @@ Rapordaki P2 maddelerinden şu numaraları BACKLOG.md dosyasına uygun başlık 
 !denetle alışveriş — #8 Alışveriş / Market Listesi modülünü (/shopping; liste CRUD, reyon gruplama, fiş tarama ve cüzdana aktarım) 8 başlık altında salt-okunur denetle. Özellikle familyId izolasyonunu, cüzdana aktarım (CheckoutToWallet) atomikliğini ve bütçe tutarlılığını, fiş OCR onay kalkanını ve mobil dock/hata durumlarını kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 9. Dijital Kasa (`/vault`)
+### ✅ 9. Dijital Kasa (`/vault`) — *Tamamlandı (2026-12-28, `0aa3f6b+`)*
 > **Önerilen Model:** **Gemini 4 Neon (Medium / High)**
 
 ```text
@@ -219,7 +219,7 @@ Rapordaki P2 maddelerinden şu numaraları BACKLOG.md dosyasına uygun başlık 
 !denetle analitik — #10 Vizyon & Analitik modülünü (/analytics, /okr; 5x20 Holistik Skor, FIRE & TÜFE analizi, Yaşam Takvimi Isı Haritası ve OKR hedef/KR + görev köprüsü) 8 başlık altında salt-okunur denetle. Özellikle kişisel/aile veri mahremiyetini (su/alışkanlık/bütçe), FIRE/enflasyon/gelir-gider sınıflandırma matematiğini, Europe/Istanbul ısı haritası gün eşlemesini ve OKR→Görev köprüsünü kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 11. Kimlik, Oturum, PIN Kilidi & Giriş (`/auth/*`, `/welcome`)
+### ✅ 11. Kimlik, Oturum, PIN Kilidi & Giriş (`/auth/*`, `/welcome`) — *Tamamlandı (2026-12-28, `0aa3f6b+`)*
 > **Önerilen Model:** **Gemini 4 Carbon (High)** veya **Gemini 4 Neon (High / XHigh)**
 
 ```text

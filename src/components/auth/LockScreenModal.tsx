@@ -126,14 +126,25 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: pinToTest })
       });
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
         setFailedAttempts(0);
         setCooldown(0);
         onSuccess(json.data.user);
       } else if (json.code === 'UNAUTHORIZED') {
         setErrorMsg('Oturum süresi dolmuş. Lütfen Master Parolanızla giriş yapın.');
         setUsePasswordMode(true);
+      } else if (res.status === 429 || json.code === 'RATE_LIMITED') {
+        const retryHeader = Number(res.headers.get('Retry-After'));
+        const waitSec = Number.isFinite(retryHeader) && retryHeader > 0 ? Math.min(900, Math.ceil(retryHeader)) : 60;
+        setIsShaking(true);
+        setFailedAttempts(0);
+        setCooldown(waitSec);
+        setErrorMsg(json.error || `Çok fazla PIN denemesi yapıldı. Lütfen ${Math.ceil(waitSec / 60)} dakika sonra tekrar deneyin veya Master Parola ile giriş yapın.`);
+        setTimeout(() => {
+          setIsShaking(false);
+          setPin('');
+        }, 550);
       } else {
         const nextAttempts = failedAttempts + 1;
         setFailedAttempts(nextAttempts);

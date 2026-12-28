@@ -2,6 +2,7 @@ import { db } from '@/db';
 import {
   digitalVaultItems,
   importantDates,
+  petRecords,
   vehicleLegalReminders,
   homeMaintenanceRecords,
   walletsAccounts,
@@ -137,7 +138,8 @@ export async function computeUserNotifications({
     bills,
     readingProfiles,
     userSessions,
-    userBooks
+    userBooks,
+    pets
   ] = await Promise.all([
     vehicleIds.length > 0
       ? db.select().from(vehicleLegalReminders).where(
@@ -177,7 +179,18 @@ export async function computeUserNotifications({
       : Promise.resolve([]),
     (async () => { try { return await db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, userId)).limit(1); } catch { return []; } })(),
     (async () => { try { return await db.select().from(readingSessions).where(eq(readingSessions.user_id, userId)); } catch { return []; } })(),
-    (async () => { try { return await db.select().from(books).where(eq(books.user_id, userId)); } catch { return []; } })()
+    (async () => { try { return await db.select().from(books).where(eq(books.user_id, userId)); } catch { return []; } })(),
+    (async () => {
+      try {
+        return await db.select().from(petRecords).where(
+          effectiveFamilyId
+            ? or(eq(petRecords.family_id, effectiveFamilyId), eq(petRecords.user_id, userId))
+            : eq(petRecords.user_id, userId)
+        );
+      } catch {
+        return [];
+      }
+    })()
   ]);
 
   // 1. Dijital Kasa — Evrak bitiş uyarıları (yalnızca kullanıcının ailesine ait)
@@ -212,13 +225,22 @@ export async function computeUserNotifications({
   // 2. Önemli Günler — Yaklaşan doğum günleri / yıldönümleri
   for (const d of dates) {
     if (!d.event_date) continue;
-    const parts = d.event_date.split(/[-/.]/);
+    const parts = d.event_date.trim().split(/[-/.]/);
     let mm: number;
     let dd: number;
     if (parts.length >= 3) {
-      // YYYY-MM-DD formatı
-      mm = parseInt(parts[1], 10);
-      dd = parseInt(parts[2], 10);
+      if (parts[0].length === 4) {
+        // YYYY-MM-DD formatı
+        mm = parseInt(parts[1], 10);
+        dd = parseInt(parts[2], 10);
+      } else if (parts[2].length === 4) {
+        // DD.MM.YYYY formatı (Türkiye standardı)
+        dd = parseInt(parts[0], 10);
+        mm = parseInt(parts[1], 10);
+      } else {
+        mm = parseInt(parts[1], 10);
+        dd = parseInt(parts[2], 10);
+      }
     } else {
       // MM-DD formatı
       mm = parseInt(parts[0] || '1', 10);
@@ -254,6 +276,24 @@ export async function computeUserNotifications({
         days_left: daysLeft,
         priority: daysLeft <= 1 ? 'critical' : daysLeft <= 3 ? 'warning' : 'info',
         due_date: candidateDateStr
+      });
+    }
+  }
+
+  // 2b. Evcil Hayvan Veteriner / Aşı Randevuları (14 gün içinde yaklaşan veya geçmiş)
+  for (const pet of pets) {
+    if (!pet.vet_next_date) continue;
+    const daysLeft = diffTurkeyCalendarDays(pet.vet_next_date, todayStr);
+    if (daysLeft !== null && daysLeft <= 14) {
+      notifications.push({
+        id: `pet-${pet.id}`,
+        title: `${pet.name} — Veteriner / Aşı`,
+        subtitle: daysLeft <= 0 ? 'Randevu günü geldi!' : `${daysLeft} gün kaldı`,
+        module: 'Evcil Hayvan',
+        icon: '🐾',
+        days_left: daysLeft,
+        priority: daysLeft <= 1 ? 'critical' : daysLeft <= 5 ? 'warning' : 'info',
+        due_date: pet.vet_next_date
       });
     }
   }

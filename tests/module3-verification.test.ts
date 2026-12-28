@@ -541,6 +541,7 @@ describe('🎯 Modül 3 Denetim Raporu Doğrulama Testleri (TDD Verification)', 
         is_master_account: 1
       });
 
+      mockSelect.mockReturnValueOnce(createSelectChain([{ id: 'v-1', user_id: 'usr-1', family_id: 'fam-1', is_family_shared: 1 }]));
       const chainPreserve = createUpdateChain();
       mockUpdate.mockReturnValueOnce(chainPreserve);
 
@@ -562,6 +563,7 @@ describe('🎯 Modül 3 Denetim Raporu Doğrulama Testleri (TDD Verification)', 
       expect(chainPreserve.lastSet.remind_days_before).toBe(0);
       expect('document_image_url' in chainPreserve.lastSet).toBe(false);
 
+      mockSelect.mockReturnValueOnce(createSelectChain([{ id: 'v-1', user_id: 'usr-1', family_id: 'fam-1', is_family_shared: 1 }]));
       const chainClear = createUpdateChain();
       mockUpdate.mockReturnValueOnce(chainClear);
 

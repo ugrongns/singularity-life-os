@@ -1,11 +1,13 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import SharedLayout from '@/components/layout/SharedLayout';
 import DigitalVaultCard from '@/components/vault/DigitalVaultCard';
-import AddVaultItemModal from '@/components/modals/AddVaultItemModal';
-import AddImportantDateModal from '@/components/modals/AddImportantDateModal';
-import AddPetModal from '@/components/modals/AddPetModal';
 import PageLoadingState from '@/components/ui/PageLoadingState';
+
+const AddVaultItemModal = dynamic(() => import('@/components/modals/AddVaultItemModal'), { ssr: false });
+const AddImportantDateModal = dynamic(() => import('@/components/modals/AddImportantDateModal'), { ssr: false });
+const AddPetModal = dynamic(() => import('@/components/modals/AddPetModal'), { ssr: false });
 
 export default function VaultPage() {
   const [data, setData] = useState<any>(null);
@@ -28,13 +30,14 @@ export default function VaultPage() {
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const vaultRes = await fetch('/api/digital-vault');
-      const vaultJ = await vaultRes.json();
+      const vaultJ = await vaultRes.json().catch(() => ({ success: false }));
 
-      if (vaultJ.success) {
+      if (vaultRes.ok && vaultJ.success) {
         setData(vaultJ.data);
+        setError(null);
       } else {
         setError(vaultJ.error || 'Kasa verileri yüklenemedi.');
       }
@@ -44,21 +47,19 @@ export default function VaultPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchData();
+    void fetchData();
 
     const handleRefresh = () => {
-      fetchData();
+      void fetchData();
     };
     window.addEventListener('singularity-refresh', handleRefresh);
     return () => window.removeEventListener('singularity-refresh', handleRefresh);
-  }, []);
+  }, [fetchData]);
 
   const handleUpdate = (msg?: string) => {
-    fetchData();
-    window.dispatchEvent(new CustomEvent('singularity-refresh'));
     if (msg) showToast(msg);
   };
 
@@ -127,7 +128,7 @@ export default function VaultPage() {
                 setPetEditItem(item || null);
                 setIsPetOpen(true);
               }}
-              onRefresh={fetchData}
+              onRefresh={() => {}}
               onToast={showToast}
             />
           )}

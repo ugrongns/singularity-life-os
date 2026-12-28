@@ -1403,7 +1403,7 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
 
       const resetRes = await postResetUserData(new Request('http://localhost/api/auth/reset-user-data', {
         method: 'POST',
-        body: JSON.stringify({ scope: 'personal' })
+        body: JSON.stringify({ scope: 'personal', password: 'ValidPassword123!' })
       }));
       expect(resetRes.status).toBe(200);
       const taskResetDelete = deletedCalls.find(d => d.table === tasks);

@@ -330,7 +330,7 @@ export async function parseVaultDocumentImage(
               {
                 inlineData: {
                   mimeType: mimeType,
-                  data: base64Image.replace(/^data:image\/\w+;base64,/, '')
+                  data: base64Image.replace(/^data:[^;]+;base64,/i, '')
                 }
               }
             ]
@@ -433,7 +433,7 @@ Sadece geçerli JSON yanıtı döndür.`
               {
                 inlineData: {
                   mimeType: mimeType,
-                  data: base64Image.replace(/^data:image\/\w+;base64,/, '')
+                  data: base64Image.replace(/^data:[^;]+;base64,/i, '')
                 }
               }
             ]
@@ -513,7 +513,7 @@ export async function parsePlateImage(
               {
                 inlineData: {
                   mimeType: mimeType,
-                  data: base64Image.replace(/^data:image\/\w+;base64,/, '')
+                  data: base64Image.replace(/^data:[^;]+;base64,/i, '')
                 }
               }
             ]
@@ -604,7 +604,7 @@ export async function parseBookCoverOrISBNImage(
               {
                 inlineData: {
                   mimeType: mimeType,
-                  data: base64Image.replace(/^data:image\/\w+;base64,/, '')
+                  data: base64Image.replace(/^data:[^;]+;base64,/i, '')
                 }
               }
             ]
@@ -720,7 +720,7 @@ SADECE aşağıdaki JSON formatında yanıt ver, başka açıklama ekleme:
               {
                 inlineData: {
                   mimeType: mimeType,
-                  data: base64Image.replace(/^data:image\/\w+;base64,/, '')
+                  data: base64Image.replace(/^data:[^;]+;base64,/i, '')
                 }
               }
             ]

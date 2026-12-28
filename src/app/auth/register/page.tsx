@@ -1,10 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { seedClientSessionCache } from '@/components/layout/SharedLayout';
 
 export default function RegisterPage() {
-  const router = useRouter();
 
   // Adımlar: 1 = Profil, 2 = Güvenlik (PIN & Master Parola), 3 = Başlangıç Tercihleri
   const [step, setStep] = useState(1);
@@ -124,14 +123,19 @@ export default function RegisterPage() {
           quick_pin: quickPin,
           avatar_emoji: avatarEmoji,
           daily_water_target_ml: dailyWater,
+          yearly_target_books: yearlyBooks,
           currency
         })
       });
 
-      const json = await res.json();
-      if (json.success) {
-        router.push('/');
-        setTimeout(() => window.location.href = '/', 300);
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
+        seedClientSessionCache({
+          is_initialized: true,
+          is_authenticated: true,
+          user: json.data?.user || null
+        });
+        window.location.replace('/');
       } else {
         setErrorMsg(json.error || 'Kayıt sırasında bir hata oluştu.');
       }
@@ -179,7 +183,7 @@ export default function RegisterPage() {
             Yeni Hesap Oluşturun
           </h1>
           <p style={{ fontSize: '12px', color: '#94A3B8', margin: 0 }}>
-            Singularity Life OS • %100 Yerel Cihazınızda Güvenli
+            Singularity Life OS • Kişisel &amp; Aile Yaşam İşletim Sistemi
           </p>
         </div>
 
@@ -403,7 +407,7 @@ export default function RegisterPage() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
-                  placeholder="En az 6 karakter"
+                  placeholder="En az 8 karakter"
                   value={password}
                   onChange={e => {
                     setPassword(e.target.value);

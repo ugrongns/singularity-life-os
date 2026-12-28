@@ -2,13 +2,16 @@ import { NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { users, authSessions } from '@/db/schema';
-import { eq, and, ne } from 'drizzle-orm';
+import { eq, and, ne, sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
-import { hashPassword, hashPin, verifyPassword, verifyPin, getAuthUser } from '@/lib/auth';
+import { hashPassword, hashPin, verifyPassword, verifyPin, getAuthUser, clearAuthSessionCache } from '@/lib/auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const PIN_CHANGE_MAX = 5;
 const PIN_CHANGE_WINDOW_MS = 15 * 60 * 1000; // 15 dakika
+const PASSWORD_CHANGE_MAX = 5;
+const PASSWORD_CHANGE_WINDOW_MS = 15 * 60 * 1000; // 15 dakika
+const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store, no-cache, must-revalidate', Pragma: 'no-cache' };
 
 export async function POST(req: Request) {
   try {
@@ -31,19 +34,40 @@ export async function POST(req: Request) {
 
     // 1. MASTER PAROLA DEĞİŞTİRME
     if (action === 'change_password') {
+      const ip = getClientIp(req);
+      const { allowed, retryAfterMs } = checkRateLimit(
+        `password-change:${user.id}:${ip}`,
+        PASSWORD_CHANGE_MAX,
+        PASSWORD_CHANGE_WINDOW_MS
+      );
+      if (!allowed) {
+        const retryAfterSec = Math.ceil(retryAfterMs / 1000);
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Çok fazla parola değiştirme denemesi yapıldı. Lütfen ${Math.ceil(retryAfterSec / 60)} dakika sonra tekrar deneyin.`,
+            code: 'RATE_LIMITED'
+          },
+          {
+            status: 429,
+            headers: { ...NO_STORE_HEADERS, 'Retry-After': String(retryAfterSec) }
+          }
+        );
+      }
+
       const { current_password, new_password } = body;
 
       if (!current_password || !new_password) {
-        return NextResponse.json({ success: false, error: 'Mevcut ve yeni parola zorunludur.' }, { status: 400 });
+        return NextResponse.json({ success: false, error: 'Mevcut ve yeni parola zorunludur.' }, { status: 400, headers: NO_STORE_HEADERS });
       }
 
       if (new_password.length < 8) {
-        return NextResponse.json({ success: false, error: 'Yeni parola en az 8 karakter olmalıdır.' }, { status: 400 });
+        return NextResponse.json({ success: false, error: 'Yeni parola en az 8 karakter olmalıdır.' }, { status: 400, headers: NO_STORE_HEADERS });
       }
 
       const isCurrentValid = await verifyPassword(current_password, user.password_hash, user.password_salt);
       if (!isCurrentValid) {
-        return NextResponse.json({ success: false, error: 'Mevcut master parola hatalı.' }, { status: 400 });
+        return NextResponse.json({ success: false, error: 'Mevcut master parola hatalı.' }, { status: 400, headers: NO_STORE_HEADERS });
       }
 
       // PIN ile aynı olamaz kontrolü
@@ -51,15 +75,18 @@ export async function POST(req: Request) {
         return NextResponse.json({
           success: false,
           error: 'Yeni Master Parola, mevcut 6 haneli PIN kodunuzla aynı olamaz! Güvenliğiniz için farklı bir parola belirleyin.'
-        }, { status: 400 });
+        }, { status: 400, headers: NO_STORE_HEADERS });
       }
 
-      // Mevcut salt ile yeni parola hash'i üret (asenkron)
-      const newHashRes = await hashPassword(new_password, user.password_salt);
+      // Bağımsız pin_salt mevcutsa kriptografik yeni parola salt'ı üret; legacy hesaplarda PIN uyumluluğu için eski salt'ı koru
+      const newHashRes = user.pin_salt
+        ? await hashPassword(new_password)
+        : await hashPassword(new_password, user.password_salt);
 
       await db.update(users)
         .set({
           password_hash: newHashRes.hash,
+          password_salt: newHashRes.salt,
           updated_at: now
         })
         .where(eq(users.id, user.id));
@@ -72,10 +99,13 @@ export async function POST(req: Request) {
         )
       );
 
+      // İptal edilen diğer cihaz oturumlarının ve mevcut oturumun önbelleğini derhal temizle
+      clearAuthSessionCache();
+
       return NextResponse.json({
         success: true,
         message: 'Master parola başarıyla güncellendi ve diğer aktif cihazlardaki oturumlar kapatıldı!'
-      });
+      }, { headers: NO_STORE_HEADERS });
     }
 
     // 2. 6 HANELİ HIZLI PIN DEĞİŞTİRME
@@ -138,10 +168,12 @@ export async function POST(req: Request) {
         })
         .where(eq(users.id, user.id));
 
+      clearAuthSessionCache(sessionToken);
+
       return NextResponse.json({
         success: true,
         message: '6 Haneli Hızlı PIN başarıyla güncellendi!'
-      });
+      }, { headers: NO_STORE_HEADERS });
     }
 
     // 3. PROFİL BİLGİLERİ GÜNCELLEME (İsim, E-posta, Avatar)
@@ -149,33 +181,36 @@ export async function POST(req: Request) {
       const { full_name, email, avatar_emoji } = body;
 
       if (!full_name || !full_name.trim()) {
-        return NextResponse.json({ success: false, error: 'Ad Soyad alanı boş bırakılamaz.' }, { status: 400 });
+        return NextResponse.json({ success: false, error: 'Ad Soyad alanı boş bırakılamaz.' }, { status: 400, headers: NO_STORE_HEADERS });
       }
 
-      // E-posta benzersizlik kontrolü
-      if (email && email.trim()) {
-        const existingEmailUser = (await db.select().from(users).where(eq(users.email, email.toLowerCase().trim())).limit(1))[0];
+      // E-posta benzersizlik kontrolü (büyük/küçük harf duyarsız)
+      const normalizedEmail = email && email.trim() ? email.toLowerCase().trim() : null;
+      if (normalizedEmail) {
+        const existingEmailUser = (await db.select().from(users).where(sql`lower(${users.email}) = ${normalizedEmail}`).limit(1))[0];
         if (existingEmailUser && existingEmailUser.id !== user.id) {
           return NextResponse.json({
             success: false,
             error: 'Bu e-posta adresi başka bir kullanıcı tarafından kullanılmaktadır.'
-          }, { status: 400 });
+          }, { status: 400, headers: NO_STORE_HEADERS });
         }
       }
 
       await db.update(users)
         .set({
           full_name: full_name.trim(),
-          email: email ? email.toLowerCase().trim() : user.email,
+          email: normalizedEmail ?? user.email,
           avatar_emoji: avatarEmojiValid(avatar_emoji) ? avatar_emoji : user.avatar_emoji,
           updated_at: now
         })
         .where(eq(users.id, user.id));
 
+      clearAuthSessionCache(sessionToken);
+
       return NextResponse.json({
         success: true,
         message: 'Profil bilgileri başarıyla güncellendi!'
-      });
+      }, { headers: NO_STORE_HEADERS });
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz işlem.' }, { status: 400 });

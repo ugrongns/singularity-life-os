@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
-import { getAuthUser } from '@/lib/auth';
+import { getAuthUser, verifyPassword, clearAuthSessionCache } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import {
   // Child tables
   readingSessions,
@@ -60,19 +61,58 @@ import {
 } from '@/db/schema';
 import { ensureFamilyCategories } from '@/lib/budget-categories';
 import { getDashboardLayoutSettingKey } from '@/lib/dashboard-widgets';
-import { eq, and, or } from 'drizzle-orm';
+import { eq, and, or, like, inArray } from 'drizzle-orm';
+
+const RESET_DATA_MAX = 5;
+const RESET_DATA_WINDOW_MS = 15 * 60 * 1000;
+const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store, no-cache, must-revalidate', Pragma: 'no-cache' };
 
 export async function POST(req: Request) {
   try {
     await initDatabase();
-    const user = await getAuthUser();
+    const user = await getAuthUser({ includeSecrets: true });
 
     if (!user || !user.id) {
-      return NextResponse.json({ success: false, error: 'Oturum bulunamadı. Lütfen giriş yapın.' }, { status: 401 });
+      return NextResponse.json({ success: false, error: 'Oturum bulunamadı. Lütfen giriş yapın.' }, { status: 401, headers: NO_STORE_HEADERS });
+    }
+
+    const ip = getClientIp(req);
+    const { allowed, retryAfterMs } = checkRateLimit(
+      `reset-data:${user.id}:${ip}`,
+      RESET_DATA_MAX,
+      RESET_DATA_WINDOW_MS
+    );
+    if (!allowed) {
+      const retryAfterSec = Math.ceil(retryAfterMs / 1000);
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Çok fazla sıfırlama denemesi yapıldı. Lütfen ${Math.ceil(retryAfterSec / 60)} dakika sonra tekrar deneyin.`,
+          code: 'RATE_LIMITED'
+        },
+        { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(retryAfterSec) } }
+      );
     }
 
     const body = await req.json().catch(() => ({}));
-    const scope = body.scope || (user.role === 'admin' ? 'family' : 'personal'); // 'personal' | 'family'
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!password) {
+      return NextResponse.json(
+        { success: false, error: 'Verileri sıfırlamak için mevcut Master Parolanızı girmelisiniz.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const isPasswordValid = await verifyPassword(password, user.password_hash, user.password_salt);
+    if (!isPasswordValid) {
+      return NextResponse.json(
+        { success: false, error: 'Girdiğiniz Master Parola hatalı. Sıfırlama işlemi iptal edildi.' },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const isMasterAdmin = user.is_master_account === 1 || (user.is_master_account === undefined && user.role === 'admin');
+    const scope = body.scope || (isMasterAdmin ? 'family' : 'personal'); // 'personal' | 'family'
     const userId = user.id;
     const familyId = user.family_id || `fam-${userId}`;
     const now = new Date().toISOString();
@@ -107,7 +147,7 @@ export async function POST(req: Request) {
       await tx.delete(packagedFoodScans).where(eq(packagedFoodScans.user_id, userId));
       await tx.delete(foodNutrientProfiles).where(eq(foodNutrientProfiles.user_id, userId));
       await tx.delete(dietMealOptions).where(
-        scope === 'family' && user.role === 'admin'
+        scope === 'family' && isMasterAdmin
           ? or(eq(dietMealOptions.user_id, userId), eq(dietMealOptions.family_id, familyId))
           : eq(dietMealOptions.user_id, userId)
       );
@@ -133,7 +173,12 @@ export async function POST(req: Request) {
       await tx.delete(okrCheckIns).where(eq(okrCheckIns.user_id, userId));
       await tx.delete(okrKeyResults).where(eq(okrKeyResults.user_id, userId));
       await tx.delete(okrObjectives).where(eq(okrObjectives.user_id, userId));
-      await tx.delete(appSettings).where(eq(appSettings.key, getDashboardLayoutSettingKey(userId)));
+      await tx.delete(appSettings).where(
+        or(
+          eq(appSettings.key, getDashboardLayoutSettingKey(userId)),
+          like(appSettings.key, `strava_%_${userId}`)
+        )
+      );
 
       // Kişisel profilleri sıfır değerlerle yeniden başlat
       try {
@@ -162,8 +207,8 @@ export async function POST(req: Request) {
         });
       } catch {}
 
-      // 2. ORTAK AİLE VERİLERİNİN SIFIRLANMASI (Sadece Aile Admini ve scope === 'family' ise çalışır)
-      if (scope === 'family' && user.role === 'admin') {
+      // 2. ORTAK AİLE VERİLERİNİN SIFIRLANMASI (Sadece Aile Master Lideri ve scope === 'family' ise çalışır)
+      if (scope === 'family' && isMasterAdmin) {
         // Bu ailenin araçları ve bakım kayıtları
         const familyVehicles = await tx.select({ id: vehicles.id }).from(vehicles).where(eq(vehicles.family_id, familyId));
         for (const v of familyVehicles) {
@@ -182,17 +227,39 @@ export async function POST(req: Request) {
         await tx.delete(importantDates).where(eq(importantDates.family_id, familyId));
         await tx.delete(petRecords).where(eq(petRecords.family_id, familyId));
 
-        // Market listesi, Kumbaralar, Kütüphane & Görevler
+        // Market listesi, Kumbaralar, Kütüphane, Notlar, OKR & Görevler
+        const familyBooks = await tx.select({ id: books.id }).from(books).where(eq(books.family_id, familyId));
+        const familyBookIds = familyBooks.map(b => b.id);
+        if (familyBookIds.length > 0) {
+          await tx.delete(bookBookmarks).where(inArray(bookBookmarks.book_id, familyBookIds));
+        }
         await tx.delete(readingSessions).where(eq(readingSessions.family_id, familyId));
         await tx.delete(bookQuotes).where(eq(bookQuotes.family_id, familyId));
         await tx.delete(bookCovers).where(eq(bookCovers.family_id, familyId));
         await tx.delete(books).where(eq(books.family_id, familyId));
         await tx.delete(shoppingListItems).where(eq(shoppingListItems.family_id, familyId));
         await tx.delete(sinkingFunds).where(eq(sinkingFunds.family_id, familyId));
+        await tx.delete(personalDebtsReceivables).where(eq(personalDebtsReceivables.family_id, familyId));
         await tx.delete(tasks).where(or(eq(tasks.user_id, userId), eq(tasks.family_id, familyId)));
         await tx.delete(timeBlocks).where(or(eq(timeBlocks.user_id, userId), eq(timeBlocks.family_id, familyId)));
+        const familyObjectives = await tx.select({ id: okrObjectives.id }).from(okrObjectives).where(
+          or(eq(okrObjectives.user_id, userId), eq(okrObjectives.family_id, familyId))
+        );
+        const familyObjectiveIds = familyObjectives.map(o => o.id);
+        if (familyObjectiveIds.length > 0) {
+          const familyKrs = await tx.select({ id: okrKeyResults.id }).from(okrKeyResults).where(
+            inArray(okrKeyResults.objective_id, familyObjectiveIds)
+          );
+          const familyKrIds = familyKrs.map(k => k.id);
+          if (familyKrIds.length > 0) {
+            await tx.delete(okrCheckIns).where(inArray(okrCheckIns.key_result_id, familyKrIds));
+          }
+          await tx.delete(okrKeyResults).where(inArray(okrKeyResults.objective_id, familyObjectiveIds));
+        }
         await tx.delete(okrObjectives).where(or(eq(okrObjectives.user_id, userId), eq(okrObjectives.family_id, familyId)));
         await tx.delete(notes).where(or(eq(notes.user_id, userId), eq(notes.family_id, familyId)));
+        await tx.delete(noteFolders).where(or(eq(noteFolders.user_id, userId), eq(noteFolders.family_id, familyId)));
+        await tx.delete(appSettings).where(eq(appSettings.key, `tuik_tufe_rate_${familyId}`));
 
         // Bütçe işlemleri, Periyodik Faturalar, Kategoriler ve Cüzdanlar (Önce transactions & bills, sonra kategoriler & cüzdanlar)
         await tx.delete(transactions).where(eq(transactions.family_id, familyId));
@@ -228,19 +295,21 @@ export async function POST(req: Request) {
       }
     });
 
-    if (scope === 'family' && user.role === 'admin') {
+    clearAuthSessionCache();
+
+    if (scope === 'family' && isMasterAdmin) {
       return NextResponse.json({
         success: true,
         message: '🎉 Ailenize ait tüm veriler güvenli bir transaction ile sıfırlandı. Diğer aileler kesinlikle etkilenmedi!'
-      });
+      }, { headers: NO_STORE_HEADERS });
     }
 
     return NextResponse.json({
       success: true,
       message: '🎉 Kişisel verileriniz (Sağlık, Kütüphane, Bireysel Kayıtlar) başarıyla sıfırlandı. Aile ortak havuzu korundu!'
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error: unknown) {
     console.error('Reset User Data Error:', error);
-    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

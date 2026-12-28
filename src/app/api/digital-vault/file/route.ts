@@ -58,12 +58,12 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: 'Belge bulunamadı.' }, { status: 404 });
     }
 
-    // 2. OWASP BOLA / Gizlilik Doğrulaması
+    // 2. OWASP BOLA / Gizlilik Doğrulaması (Özel belgeleri yalnızca sahibi görüntüleyebilir)
     const isSameFamily = vaultRecord.family_id === familyId || vaultRecord.user_id === user.id;
     if (!isSameFamily) {
       return NextResponse.json({ success: false, error: 'Yetkisiz erişim: Bu belge ailenize ait değil.' }, { status: 403 });
     }
-    const canView = vaultRecord.user_id === user.id || vaultRecord.is_family_shared === 1 || user.is_master_account === 1;
+    const canView = vaultRecord.user_id === user.id || vaultRecord.is_family_shared === 1;
     if (!canView) {
       return NextResponse.json({ success: false, error: 'Bu özel kasadaki belgeyi görüntüleme yetkiniz yok.' }, { status: 403 });
     }

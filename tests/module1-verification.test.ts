@@ -46,6 +46,7 @@ vi.mock('@/db', () => {
 vi.mock('@/lib/auth', () => ({
   verifyPassword: vi.fn().mockResolvedValue(true),
   generateSessionToken: vi.fn().mockReturnValue('mock-session-token-12345'),
+  clearAuthSessionCache: vi.fn(),
   getAuthUser: vi.fn().mockResolvedValue({
     id: 'user-uuid-1234',
     username: 'admin',

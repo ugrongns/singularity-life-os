@@ -107,7 +107,15 @@ export default function DigitalVaultCard({
   const [activeLightboxItem, setActiveLightboxItem] = useState<VaultItem | null>(null);
   const [lightboxImageError, setLightboxImageError] = useState(false);
   const [zoomScale, setZoomScale] = useState<number>(1);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const touchStartDistRef = useRef<number | null>(null);
+
+  const openLightbox = (item: VaultItem) => {
+    setLightboxImageError(false);
+    setZoomScale(1);
+    setActiveLightboxItem(item);
+  };
 
   // Klavye Escape ile Lightbox Kapatma
   useEffect(() => {
@@ -176,9 +184,10 @@ export default function DigitalVaultCard({
   // İndirme Yardımcısı
   const handleDownload = async (item: VaultItem) => {
     if (!item.document_image_url) return;
-    const isPdf = item.document_image_url.startsWith('data:application/pdf') || item.document_image_url.endsWith('.pdf');
+    const isPdf = Boolean(item.is_pdf) || item.document_image_url.startsWith('data:application/pdf') || item.document_image_url.toLowerCase().endsWith('.pdf');
     const isPng = item.document_image_url.startsWith('data:image/png');
-    const ext = isPdf ? 'pdf' : isPng ? 'png' : 'jpg';
+    const isWebp = item.document_image_url.startsWith('data:image/webp');
+    const ext = isPdf ? 'pdf' : isPng ? 'png' : isWebp ? 'webp' : 'jpg';
     const cleanTitle = (item.title || 'kasa-belge').toLowerCase().replace(/[^a-z0-9]/gi, '-');
     const filename = `${cleanTitle}.${ext}`;
 
@@ -208,13 +217,16 @@ export default function DigitalVaultCard({
     }
   };
 
-  // Silme Fonksiyonu
+  // Silme Fonksiyonu (Satır içi onay sonrası çalışır)
   const handleDelete = async (id: string, section: 'vault' | 'date' | 'pet') => {
-    if (!confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
+    const key = `${section}:${id}`;
+    if (deletingKey) return;
+    setDeletingKey(key);
     try {
-      const res = await fetch(`/api/digital-vault?id=${id}&section=${section}`, { method: 'DELETE' });
+      const res = await fetch(`/api/digital-vault?id=${encodeURIComponent(id)}&section=${section}`, { method: 'DELETE' });
       const j = await res.json().catch(() => ({ success: false }));
       if (res.ok && j.success) {
+        setConfirmDeleteKey(null);
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         if (onRefresh) onRefresh();
         if (onToast) onToast('Kayıt başarıyla silindi.');
@@ -223,6 +235,8 @@ export default function DigitalVaultCard({
       }
     } catch {
       if (onToast) onToast('❌ Kayıt silinirken bağlantı hatası oluştu.');
+    } finally {
+      setDeletingKey(null);
     }
   };
 
@@ -548,7 +562,7 @@ export default function DigitalVaultCard({
               }
 
               const hasImage = Boolean(item.document_image_url);
-              const isPdf = item.document_image_url?.startsWith('data:application/pdf') || item.document_image_url?.endsWith('.pdf');
+              const isPdf = Boolean(item.is_pdf) || item.document_image_url?.startsWith('data:application/pdf') || item.document_image_url?.toLowerCase().endsWith('.pdf');
 
               return (
                 <div key={item.id} className="vault-item-card">
@@ -563,7 +577,7 @@ export default function DigitalVaultCard({
                   {/* Belge Önizleme Kapağı (Varsa Görsel/PDF, Yoksa Şık 1Password Deseni) */}
                   <div
                     className="vault-preview-banner"
-                    onClick={() => hasImage && setActiveLightboxItem(item)}
+                    onClick={() => hasImage && openLightbox(item)}
                     style={{ cursor: hasImage ? 'pointer' : 'default' }}
                   >
                     {hasImage ? (
@@ -699,7 +713,7 @@ export default function DigitalVaultCard({
                       {hasImage ? (
                         <button
                           type="button"
-                          onClick={() => setActiveLightboxItem(item)}
+                          onClick={() => openLightbox(item)}
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: '4px',
                             background: 'var(--surface)', color: 'var(--blue)', border: '1px solid var(--border)',
@@ -714,7 +728,7 @@ export default function DigitalVaultCard({
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', gap: '6px' }}>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                       <button
                         type="button"
                         onClick={() => onOpenAddVault(item)}
@@ -726,17 +740,43 @@ export default function DigitalVaultCard({
                       >
                         ✏️ Düzenle
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(item.id, 'vault')}
-                        style={{
-                          fontSize: '11px', padding: '4px 10px', background: 'var(--rose-bg)',
-                          color: 'var(--rose)', border: '1px solid var(--rose)', borderRadius: '6px',
-                          fontWeight: 700, cursor: 'pointer'
-                        }}
-                      >
-                        🗑️
-                      </button>
+                      {confirmDeleteKey === `vault:${item.id}` ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={deletingKey === `vault:${item.id}`}
+                            onClick={() => handleDelete(item.id, 'vault')}
+                            style={{
+                              fontSize: '11px', padding: '4px 9px', background: 'var(--rose)',
+                              color: '#FFFFFF', border: 'none', borderRadius: '6px',
+                              fontWeight: 800, cursor: 'pointer'
+                            }}
+                          >
+                            {deletingKey === `vault:${item.id}` ? '...' : 'Sil'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteKey(null)}
+                            className="btn-subtle"
+                            style={{ fontSize: '11px', padding: '4px 8px', borderRadius: '6px', fontWeight: 700 }}
+                          >
+                            Vazgeç
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteKey(`vault:${item.id}`)}
+                          style={{
+                            fontSize: '11px', padding: '4px 10px', background: 'var(--rose-bg)',
+                            color: 'var(--rose)', border: '1px solid var(--rose)', borderRadius: '6px',
+                            fontWeight: 700, cursor: 'pointer'
+                          }}
+                          title="Belgeyi Sil"
+                        >
+                          🗑️
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -806,13 +846,34 @@ export default function DigitalVaultCard({
                     >
                       ✏️ Düzenle / Hediye Ekle
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item.id, 'date')}
-                      style={{ fontSize: '11px', padding: '4px 10px', background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid var(--rose)', borderRadius: '4px', fontWeight: 700, cursor: 'pointer' }}
-                    >
-                      🗑️ Sil
-                    </button>
+                    {confirmDeleteKey === `date:${item.id}` ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={deletingKey === `date:${item.id}`}
+                          onClick={() => handleDelete(item.id, 'date')}
+                          style={{ fontSize: '11px', padding: '4px 10px', background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '4px', fontWeight: 800, cursor: 'pointer' }}
+                        >
+                          {deletingKey === `date:${item.id}` ? '...' : 'Onayla'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteKey(null)}
+                          className="btn-subtle"
+                          style={{ fontSize: '11px', padding: '4px 8px', borderRadius: '4px', fontWeight: 700 }}
+                        >
+                          Vazgeç
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteKey(`date:${item.id}`)}
+                        style={{ fontSize: '11px', padding: '4px 10px', background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid var(--rose)', borderRadius: '4px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        🗑️ Sil
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -881,13 +942,34 @@ export default function DigitalVaultCard({
                     >
                       ✏️ Düzenle
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(pet.id, 'pet')}
-                      style={{ fontSize: '11px', padding: '4px 10px', background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid var(--rose)', borderRadius: '4px', fontWeight: 700, cursor: 'pointer' }}
-                    >
-                      🗑️ Sil
-                    </button>
+                    {confirmDeleteKey === `pet:${pet.id}` ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={deletingKey === `pet:${pet.id}`}
+                          onClick={() => handleDelete(pet.id, 'pet')}
+                          style={{ fontSize: '11px', padding: '4px 10px', background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '4px', fontWeight: 800, cursor: 'pointer' }}
+                        >
+                          {deletingKey === `pet:${pet.id}` ? '...' : 'Onayla'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteKey(null)}
+                          className="btn-subtle"
+                          style={{ fontSize: '11px', padding: '4px 8px', borderRadius: '4px', fontWeight: 700 }}
+                        >
+                          Vazgeç
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteKey(`pet:${pet.id}`)}
+                        style={{ fontSize: '11px', padding: '4px 10px', background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid var(--rose)', borderRadius: '4px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        🗑️ Sil
+                      </button>
+                    )}
                   </div>
                 </div>
               );

@@ -2,9 +2,14 @@ import { NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import { users, authSessions } from '@/db/schema';
-import { verifyPassword, generateSessionToken } from '@/lib/auth';
+import { verifyPassword, generateSessionToken, clearAuthSessionCache } from '@/lib/auth';
 import { eq, or, lt, sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store, no-cache, must-revalidate', Pragma: 'no-cache' };
+// Kullanıcı bulunamadığında yanıt süresini eşitlemek için sabit zamanlı dummy PBKDF2 doğrulama değerleri
+const DUMMY_PBKDF2_HASH = '0'.repeat(64);
+const DUMMY_PBKDF2_SALT = '1'.repeat(32);
 
 export async function POST(req: Request) {
   try {
@@ -31,13 +36,13 @@ export async function POST(req: Request) {
 
       const isValidPass = targetUser
         ? await verifyPassword(password, targetUser.password_hash, targetUser.password_salt)
-        : false;
+        : await verifyPassword(password, DUMMY_PBKDF2_HASH, DUMMY_PBKDF2_SALT).then(() => false);
 
       if (!targetUser || !isValidPass) {
         return NextResponse.json({
           success: false,
           error: 'E-posta, kullanıcı adı veya parola hatalı.'
-        }, { status: 401 });
+        }, { status: 401, headers: NO_STORE_HEADERS });
       }
     }
     // Geçersiz giriş isteği
@@ -45,13 +50,21 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: false,
         error: 'Lütfen E-posta adresinizi (veya Kullanıcı Adınızı) ve Master Parolanızı girin.'
-      }, { status: 400 });
+      }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
-    // ── Eski Oturumları Temizle (Session Birikmesini Önle) ─────────────────────
-    // Süresi dolmuş tüm oturumları sil (expires_at < now)
+    // ── Eski Oturumları Temizle (Session Birikmesini & Eski Kilitli Oturumları Önle) ──
+    const cookieStore = await cookies();
+    const previousToken = typeof cookieStore.get === 'function' ? cookieStore.get('singularity_session')?.value : undefined;
     const nowISO = new Date().toISOString();
-    await db.delete(authSessions).where(lt(authSessions.expires_at, nowISO));
+    if (previousToken) {
+      await db.delete(authSessions).where(
+        or(lt(authSessions.expires_at, nowISO), eq(authSessions.token, previousToken))
+      );
+      clearAuthSessionCache(previousToken);
+    } else {
+      await db.delete(authSessions).where(lt(authSessions.expires_at, nowISO));
+    }
 
     // Başarılı Giriş: Oturum Oluştur
     const token = generateSessionToken();
@@ -66,7 +79,6 @@ export async function POST(req: Request) {
       created_at: now
     });
 
-    const cookieStore = await cookies();
     cookieStore.set('singularity_session', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -90,9 +102,9 @@ export async function POST(req: Request) {
           is_master_account: targetUser.is_master_account === 1
         }
       }
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error: unknown) {
     console.error('Login API Error:', error);
-    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

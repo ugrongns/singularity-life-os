@@ -9,6 +9,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const PIN_UNLOCK_MAX = 5;
 const PIN_UNLOCK_WINDOW_MS = 15 * 60 * 1000; // 15 dakika
+const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store, no-cache, must-revalidate', Pragma: 'no-cache' };
 
 export async function POST(req: Request) {
   try {
@@ -83,9 +84,9 @@ export async function POST(req: Request) {
       data: {
         user: sanitizeUser(user)
       }
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error: unknown) {
     console.error('Unlock API Error:', error);
-    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

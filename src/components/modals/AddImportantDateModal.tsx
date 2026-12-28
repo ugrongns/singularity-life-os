@@ -30,6 +30,7 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
   const [giftIdeas, setGiftIdeas] = useState(item?.gift_ideas || '');
   const [notes, setNotes] = useState(item?.notes || '');
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -40,6 +41,7 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
     setRemindDaysBefore(String(item?.remind_days_before ?? 7));
     setGiftIdeas(item?.gift_ideas || '');
     setNotes(item?.notes || '');
+    setError(null);
     setSubmitting(false);
   }, [isOpen, item]);
 
@@ -48,6 +50,7 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setError(null);
 
     try {
       const method = isEditing ? 'PUT' : 'POST';
@@ -67,16 +70,16 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
         })
       });
 
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         onSuccess(isEditing ? '🎂 Önemli gün güncellendi!' : '🎂 Yeni önemli gün eklendi!');
         onClose();
       } else {
-        alert(json.error || 'İşlem başarısız.');
+        setError(json.error || 'İşlem başarısız.');
       }
     } catch {
-      alert('Kayıt hatası.');
+      setError('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
     } finally {
       setSubmitting(false);
     }
@@ -97,6 +100,12 @@ export default function AddImportantDateModal({ isOpen, item, onClose, onSuccess
           </div>
           <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer' }}>✕</button>
         </div>
+
+        {error && (
+          <div style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', color: 'var(--rose)', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+            ⚠️ {error}
+          </div>
+        )}
 
         <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>

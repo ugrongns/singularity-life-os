@@ -4,6 +4,7 @@ import { db, initDatabase } from '@/db';
 import { digitalVaultItems, importantDates, petRecords } from '@/db/schema';
 import { desc, eq, or, and, sql } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
+import { getTodayTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
 
 const ALLOWED_VAULT_MIME_TYPES = new Set([
   'application/pdf',
@@ -12,30 +13,37 @@ const ALLOWED_VAULT_MIME_TYPES = new Set([
   'image/webp'
 ]);
 
+const MAX_VAULT_DATA_URI_LENGTH = 6.5 * 1024 * 1024; // ~4.5 MB ikili dosya (Base64)
+
 function isValidVaultDocumentUrl(url: unknown): boolean {
   if (url === null || url === undefined || url === '') return true;
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
   if (!trimmed) return true;
-  if (trimmed.startsWith('data:')) {
-    const match = trimmed.match(/^data:([^;]+);base64,/i);
-    if (!match) return false;
-    return ALLOWED_VAULT_MIME_TYPES.has(match[1].toLowerCase());
-  }
-  return true;
+  if (trimmed.length > MAX_VAULT_DATA_URI_LENGTH) return false;
+  // Yalnızca izinli Base64 Data URI formatına izin ver (javascript:, harici URL, SVG/HTML engelli)
+  const match = trimmed.match(/^data:([^;]+);base64,[a-z0-9+/=\s]+$/i);
+  if (!match) return false;
+  return ALLOWED_VAULT_MIME_TYPES.has(match[1].toLowerCase());
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
 }
 
 export async function GET() {
   try {
     await initDatabase();
     const user = await getAuthUser();
-    const userId = user?.id;
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Yetkisiz erişim. Lütfen giriş yapın.' }, { status: 401 });
+    }
+    const userId = user.id;
 
-    const today = new Date();
-    const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const familyId = user?.family_id || (userId ? `fam-${userId}` : null);
-    const vaultItems = userId
-      ? await db.select({
+    const todayStr = getTodayTurkeyDate();
+    const trYear = Number(todayStr.slice(0, 4));
+    const familyId = user.family_id || `fam-${userId}`;
+    const vaultItems = await db.select({
           id: digitalVaultItems.id,
           title: digitalVaultItems.title,
           type: digitalVaultItems.type,
@@ -70,31 +78,32 @@ export async function GET() {
           familyId
             ? and(eq(digitalVaultItems.family_id, familyId), or(eq(digitalVaultItems.user_id, userId), eq(digitalVaultItems.is_family_shared, 1)))
             : eq(digitalVaultItems.user_id, userId)
-        ).orderBy(desc(digitalVaultItems.created_at))
-      : [];
-    const dates = userId ? await db.select().from(importantDates).where(familyId ? eq(importantDates.family_id, familyId) : eq(importantDates.user_id, userId)) : [];
-    const pets = userId ? await db.select().from(petRecords).where(familyId ? eq(petRecords.family_id, familyId) : eq(petRecords.user_id, userId)) : [];
+        ).orderBy(desc(digitalVaultItems.created_at));
+    const dates = await db.select().from(importantDates).where(familyId ? eq(importantDates.family_id, familyId) : eq(importantDates.user_id, userId));
+    const pets = await db.select().from(petRecords).where(familyId ? eq(petRecords.family_id, familyId) : eq(petRecords.user_id, userId));
 
-    // Yaklaşan bitiş uyarıları ve Vize (6 ay) uyarısı hesapla
+    // Yaklaşan bitiş uyarıları ve Vize (6 ay) uyarısı hesapla (Europe/Istanbul takvim günü)
     const vaultWithAlerts = vaultItems.map((item) => {
       let daysLeft: number | null = null;
       let alertLevel: 'ok' | 'warning' | 'critical' = 'ok';
       let visaWarning = false;
 
       if (item.expiry_date) {
-        const expDate = new Date(item.expiry_date);
-        daysLeft = Math.ceil((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        const threshold = item.remind_days_before || 30;
-        
-        if (daysLeft <= 0) {
-          alertLevel = 'critical';
-        } else if (daysLeft <= threshold) {
-          alertLevel = 'warning';
-        }
+        const diff = diffTurkeyCalendarDays(item.expiry_date, todayStr);
+        if (diff !== null) {
+          daysLeft = diff;
+          const threshold = item.remind_days_before || 30;
 
-        // Pasaport için 6 Ay (180 gün) Vize Uyarısı
-        if (item.type === 'passport' && daysLeft <= 180 && daysLeft > 0) {
-          visaWarning = true;
+          if (daysLeft <= 0) {
+            alertLevel = 'critical';
+          } else if (daysLeft <= threshold) {
+            alertLevel = 'warning';
+          }
+
+          // Pasaport için 6 Ay (180 gün) Vize Uyarısı
+          if (item.type === 'passport' && daysLeft <= 180 && daysLeft > 0) {
+            visaWarning = true;
+          }
         }
       }
 
@@ -143,16 +152,19 @@ export async function GET() {
         dd = parseInt(parts[1] || '1', 10);
       }
 
-      if (isNaN(mm) || isNaN(dd)) return { ...d, days_left: 999, next_date: '' };
-      
-      const thisYear = new Date(today.getFullYear(), mm - 1, dd);
-      let eventDate = thisYear;
-      if (thisYear < todayMidnight) {
-        eventDate = new Date(today.getFullYear() + 1, mm - 1, dd);
+      if (isNaN(mm) || isNaN(dd) || mm < 1 || mm > 12 || dd < 1 || dd > 31) {
+        return { ...d, days_left: 999, next_date: '' };
       }
-      const daysLeft = Math.ceil((eventDate.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24));
-      const nextDateStr = `${eventDate.getFullYear()}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-      return { ...d, days_left: daysLeft, next_date: nextDateStr };
+
+      let targetYear = trYear;
+      let nextDateStr = `${targetYear}-${pad2(mm)}-${pad2(dd)}`;
+      let daysLeft = diffTurkeyCalendarDays(nextDateStr, todayStr);
+      if (daysLeft !== null && daysLeft < 0) {
+        targetYear = trYear + 1;
+        nextDateStr = `${targetYear}-${pad2(mm)}-${pad2(dd)}`;
+        daysLeft = diffTurkeyCalendarDays(nextDateStr, todayStr);
+      }
+      return { ...d, days_left: daysLeft ?? 999, next_date: nextDateStr };
     }).sort((a, b) => a.days_left - b.days_left);
 
     return NextResponse.json({
@@ -241,6 +253,8 @@ export async function POST(request: Request) {
         created_at: now,
         updated_at: now
       });
+    } else {
+      return NextResponse.json({ success: false, error: 'Geçersiz kayıt bölümü.' }, { status: 400 });
     }
 
     return NextResponse.json({ success: true, id, message: 'Kayıt eklendi!' });
@@ -267,8 +281,31 @@ export async function PUT(request: Request) {
     if (section === 'vault') {
       const isUnchangedFileProxy =
         typeof data.document_image_url === 'string' &&
-        data.document_image_url.startsWith('/api/digital-vault/file');
+        data.document_image_url.trim() === `/api/digital-vault/file?id=${id}`;
+      if (!isUnchangedFileProxy && !isValidVaultDocumentUrl(data.document_image_url)) {
+        return NextResponse.json({
+          success: false,
+          error: 'Geçersiz belge türü veya boyutu. Yalnızca 4.5 MB altı PDF, JPG, PNG veya WEBP formatları desteklenir.'
+        }, { status: 400 });
+      }
+
+      // Mahremiyet & BOLA: Sahip veya (aynı aile + paylaşımlı) kayıtlar düzenlenebilir; master hesap özel belgeyi değiştiremez
+      const existing = (await db.select().from(digitalVaultItems).where(
+        and(
+          eq(digitalVaultItems.id, id),
+          or(
+            eq(digitalVaultItems.user_id, user.id),
+            and(eq(digitalVaultItems.family_id, familyId), eq(digitalVaultItems.is_family_shared, 1))
+          )
+        )
+      ).limit(1))[0];
+
+      if (!existing) {
+        return NextResponse.json({ success: false, error: 'Belge bulunamadı veya düzenleme yetkiniz yok.' }, { status: 403 });
+      }
+
       const parsedRemind = parseInt(data.remind_days_before, 10);
+      const isOwner = existing.user_id === user.id;
       const vaultUpdatePayload: Record<string, unknown> = {
         title: data.title,
         type: data.type,
@@ -279,28 +316,26 @@ export async function PUT(request: Request) {
         remind_days_before: Number.isNaN(parsedRemind) ? 30 : parsedRemind,
         document_number: data.document_number || null,
         notes: data.notes || null,
-        is_family_shared: data.is_family_shared !== undefined ? Number(data.is_family_shared) : undefined,
+        is_family_shared: isOwner && data.is_family_shared !== undefined ? (Number(data.is_family_shared) === 1 ? 1 : 0) : existing.is_family_shared,
         updated_at: now
       };
       if (!isUnchangedFileProxy) {
-        if (!isValidVaultDocumentUrl(data.document_image_url)) {
-          return NextResponse.json({
-            success: false,
-            error: 'Geçersiz belge türü. Yalnızca PDF, JPG, PNG veya WEBP formatları desteklenir.'
-          }, { status: 400 });
-        }
         vaultUpdatePayload.document_image_url = data.document_image_url || null;
       }
 
-      await db.update(digitalVaultItems).set(vaultUpdatePayload).where(
-        and(
-          eq(digitalVaultItems.id, id),
-          user.is_master_account === 1
-            ? eq(digitalVaultItems.family_id, familyId)
-            : or(eq(digitalVaultItems.user_id, user.id), and(eq(digitalVaultItems.family_id, familyId), eq(digitalVaultItems.is_family_shared, 1)))
-        )
-      );
+      await db.update(digitalVaultItems).set(vaultUpdatePayload).where(eq(digitalVaultItems.id, existing.id));
     } else if (section === 'date') {
+      const existing = (await db.select({ id: importantDates.id }).from(importantDates).where(
+        and(
+          eq(importantDates.id, id),
+          or(eq(importantDates.user_id, user.id), eq(importantDates.family_id, familyId))
+        )
+      ).limit(1))[0];
+
+      if (!existing) {
+        return NextResponse.json({ success: false, error: 'Önemli gün kaydı bulunamadı veya yetkiniz yok.' }, { status: 403 });
+      }
+
       await db.update(importantDates).set({
         title: data.title,
         person_name: data.person_name,
@@ -310,13 +345,19 @@ export async function PUT(request: Request) {
         gift_ideas: data.gift_ideas,
         notes: data.notes,
         updated_at: now
-      }).where(
-        and(
-          eq(importantDates.id, id),
-          user.is_master_account === 1 ? eq(importantDates.family_id, familyId) : eq(importantDates.user_id, user.id)
-        )
-      );
+      }).where(eq(importantDates.id, existing.id));
     } else if (section === 'pet') {
+      const existing = (await db.select({ id: petRecords.id }).from(petRecords).where(
+        and(
+          eq(petRecords.id, id),
+          or(eq(petRecords.user_id, user.id), eq(petRecords.family_id, familyId))
+        )
+      ).limit(1))[0];
+
+      if (!existing) {
+        return NextResponse.json({ success: false, error: 'Evcil hayvan kaydı bulunamadı veya yetkiniz yok.' }, { status: 403 });
+      }
+
       await db.update(petRecords).set({
         name: data.name,
         species: data.species,
@@ -329,12 +370,9 @@ export async function PUT(request: Request) {
         vet_next_date: data.vet_next_date,
         notes: data.notes,
         updated_at: now
-      }).where(
-        and(
-          eq(petRecords.id, id),
-          user.is_master_account === 1 ? eq(petRecords.family_id, familyId) : eq(petRecords.user_id, user.id)
-        )
-      );
+      }).where(eq(petRecords.id, existing.id));
+    } else {
+      return NextResponse.json({ success: false, error: 'Geçersiz kayıt bölümü.' }, { status: 400 });
     }
 
     return NextResponse.json({ success: true, message: 'Güncellendi!' });
@@ -356,26 +394,49 @@ export async function DELETE(request: Request) {
     const familyId = user.family_id || `fam-${user.id}`;
 
     if (section === 'vault') {
-      await db.delete(digitalVaultItems).where(
+      // Mahremiyet & BOLA: Özel belgeyi (is_family_shared=0) yalnızca sahibi silebilir
+      const existing = (await db.select({ id: digitalVaultItems.id }).from(digitalVaultItems).where(
         and(
           eq(digitalVaultItems.id, id),
-          user.is_master_account === 1 ? eq(digitalVaultItems.family_id, familyId) : eq(digitalVaultItems.user_id, user.id)
+          user.is_master_account === 1
+            ? or(
+                eq(digitalVaultItems.user_id, user.id),
+                and(eq(digitalVaultItems.family_id, familyId), eq(digitalVaultItems.is_family_shared, 1))
+              )
+            : eq(digitalVaultItems.user_id, user.id)
         )
-      );
+      ).limit(1))[0];
+
+      if (!existing) {
+        return NextResponse.json({ success: false, error: 'Belge bulunamadı veya silme yetkiniz yok.' }, { status: 403 });
+      }
+      await db.delete(digitalVaultItems).where(eq(digitalVaultItems.id, existing.id));
     } else if (section === 'date') {
-      await db.delete(importantDates).where(
+      const existing = (await db.select({ id: importantDates.id }).from(importantDates).where(
         and(
           eq(importantDates.id, id),
           user.is_master_account === 1 ? eq(importantDates.family_id, familyId) : eq(importantDates.user_id, user.id)
         )
-      );
+      ).limit(1))[0];
+
+      if (!existing) {
+        return NextResponse.json({ success: false, error: 'Önemli gün kaydı bulunamadı veya silme yetkiniz yok.' }, { status: 403 });
+      }
+      await db.delete(importantDates).where(eq(importantDates.id, existing.id));
     } else if (section === 'pet') {
-      await db.delete(petRecords).where(
+      const existing = (await db.select({ id: petRecords.id }).from(petRecords).where(
         and(
           eq(petRecords.id, id),
           user.is_master_account === 1 ? eq(petRecords.family_id, familyId) : eq(petRecords.user_id, user.id)
         )
-      );
+      ).limit(1))[0];
+
+      if (!existing) {
+        return NextResponse.json({ success: false, error: 'Evcil hayvan kaydı bulunamadı veya silme yetkiniz yok.' }, { status: 403 });
+      }
+      await db.delete(petRecords).where(eq(petRecords.id, existing.id));
+    } else {
+      return NextResponse.json({ success: false, error: 'Geçersiz kayıt bölümü.' }, { status: 400 });
     }
 
     return NextResponse.json({ success: true, message: 'Silindi!' });

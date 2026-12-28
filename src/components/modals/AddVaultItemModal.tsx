@@ -15,6 +15,7 @@ interface VaultItem {
   remind_days_before?: number;
   document_image_url?: string;
   is_pdf?: boolean;
+  is_family_shared?: number;
   notes?: string;
 }
 
@@ -36,12 +37,14 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
   const [expiryDate, setExpiryDate] = useState(item?.expiry_date || '');
   const [remindDaysBefore, setRemindDaysBefore] = useState(String(item?.remind_days_before ?? 30));
   const [documentImageUrl, setDocumentImageUrl] = useState(item?.document_image_url || '');
+  const [isFamilyShared, setIsFamilyShared] = useState<number>(item?.is_family_shared === 1 ? 1 : 0);
   const [notes, setNotes] = useState(item?.notes || '');
 
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [scanningAI, setScanningAI] = useState(false);
-  const [aiSuccessMsg, setAiSuccessMsg] = useState<string | null>(null);
+  const [aiFeedback, setAiFeedback] = useState<{ type: 'success' | 'warning'; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -58,11 +61,13 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
     setExpiryDate(item?.expiry_date || '');
     setRemindDaysBefore(String(item?.remind_days_before ?? 30));
     setDocumentImageUrl(item?.document_image_url || '');
+    setIsFamilyShared(item?.is_family_shared === 1 ? 1 : 0);
     setNotes(item?.notes || '');
     setIsDragging(false);
     setUploading(false);
     setScanningAI(false);
-    setAiSuccessMsg(null);
+    setAiFeedback(null);
+    setError(null);
     setSubmitting(false);
   }, [isOpen, item]);
 
@@ -75,7 +80,8 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
 
   const processAndScanFile = async (rawFile: File) => {
     setScanningAI(true);
-    setAiSuccessMsg(null);
+    setAiFeedback(null);
+    setError(null);
     try {
       const file = await compressImageIfNeeded(rawFile);
       const formData = new FormData();
@@ -85,26 +91,30 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
         method: 'POST',
         body: formData
       });
-      const json = await res.json();
-      if (json.success && json.data) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success && json.data) {
         const d = json.data;
         if (d.title) setTitle(d.title);
-        if (d.type) setType(d.type);
+        if (d.type && !json.ocr_fallback) setType(d.type);
         if (d.owner) setOwner(d.owner);
         if (d.issuer) setIssuer(d.issuer);
         if (d.document_number) setDocumentNumber(d.document_number);
         if (d.issue_date) setIssueDate(d.issue_date);
         if (d.expiry_date) setExpiryDate(d.expiry_date);
-        if (d.notes) setNotes(d.notes);
+        if (d.notes && !json.ocr_fallback) setNotes(d.notes);
         if (d.document_image_url) setDocumentImageUrl(d.document_image_url);
 
-        setAiSuccessMsg('✨ Belge başarıyla tarandı ve bilgiler otomatik dolduruldu!');
-        setTimeout(() => setAiSuccessMsg(null), 5000);
+        setAiFeedback({
+          type: json.ocr_fallback ? 'warning' : 'success',
+          text: json.message || (json.ocr_fallback
+            ? '⚠️ Belge yüklendi ancak AI metni okuyamadı. Bilgileri manuel girebilirsiniz.'
+            : '✨ Belge başarıyla tarandı. Lütfen bilgileri kontrol edip kaydedin.')
+        });
       } else {
-        alert(json.error || 'Belge tarama başarısız.');
+        setError(json.error || 'Belge tarama başarısız.');
       }
     } catch {
-      alert('Belge AI tarama hatası.');
+      setError('Belge tarama servisine bağlanılamadı. Lütfen tekrar deneyin.');
     } finally {
       setScanningAI(false);
     }
@@ -130,6 +140,7 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setError(null);
 
     try {
       const method = isEditing ? 'PUT' : 'POST';
@@ -148,20 +159,21 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
           expiry_date: expiryDate,
           remind_days_before: parseInt(remindDaysBefore) || 30,
           document_image_url: documentImageUrl,
+          is_family_shared: isFamilyShared,
           notes
         })
       });
 
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         onSuccess(isEditing ? '📁 Belge güncellendi!' : '📁 Yeni belge kasaya eklendi!');
         onClose();
       } else {
-        alert(json.error || 'İşlem başarısız.');
+        setError(json.error || 'İşlem başarısız.');
       }
     } catch {
-      alert('Kayıt hatası.');
+      setError('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
     } finally {
       setSubmitting(false);
     }
@@ -213,12 +225,27 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
           </button>
         </div>
 
-        {/* AI Başarı Bildirimi */}
-        {aiSuccessMsg && (
+        {/* Hata veya AI Bildirimi */}
+        {error && (
           <div style={{
-            background: 'var(--emerald-bg)',
-            color: 'var(--emerald)',
-            border: '1px solid var(--emerald)',
+            background: 'var(--rose-bg)',
+            color: 'var(--rose)',
+            border: '1px solid var(--rose)',
+            padding: '10px 14px',
+            borderRadius: 'var(--radius-md)',
+            fontSize: '12px',
+            fontWeight: 700,
+            marginBottom: '12px'
+          }}>
+            ⚠️ {error}
+          </div>
+        )}
+
+        {aiFeedback && (
+          <div style={{
+            background: aiFeedback.type === 'success' ? 'var(--emerald-bg)' : 'var(--amber-bg)',
+            color: aiFeedback.type === 'success' ? 'var(--emerald)' : 'var(--amber)',
+            border: `1px solid ${aiFeedback.type === 'success' ? 'var(--emerald)' : 'var(--amber)'}`,
             padding: '10px 14px',
             borderRadius: 'var(--radius-md)',
             fontSize: '12px',
@@ -228,8 +255,8 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
             alignItems: 'center',
             gap: '8px'
           }}>
-            <span>✓</span>
-            <span>{aiSuccessMsg}</span>
+            <span>{aiFeedback.type === 'success' ? '✓' : '⚠️'}</span>
+            <span>{aiFeedback.text}</span>
           </div>
         )}
 
@@ -517,6 +544,44 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
                     onChange={e => setRemindDaysBefore(e.target.value)}
                     style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', background: 'var(--surface)', color: 'var(--text-main)' }}
                   />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800, marginBottom: '4px' }}>GÖRÜNÜRLÜK / MAHREMİYET</label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setIsFamilyShared(0)}
+                    style={{
+                      padding: '8px 10px',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      borderRadius: 'var(--radius-md)',
+                      border: isFamilyShared === 0 ? '1.5px solid var(--blue)' : '1px solid var(--border)',
+                      background: isFamilyShared === 0 ? 'var(--blue-bg)' : 'var(--surface-subtle)',
+                      color: isFamilyShared === 0 ? 'var(--blue)' : 'var(--text-muted)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    🔒 Kişisel (Sadece Ben)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsFamilyShared(1)}
+                    style={{
+                      padding: '8px 10px',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      borderRadius: 'var(--radius-md)',
+                      border: isFamilyShared === 1 ? '1.5px solid var(--emerald)' : '1px solid var(--border)',
+                      background: isFamilyShared === 1 ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+                      color: isFamilyShared === 1 ? 'var(--emerald)' : 'var(--text-muted)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    👥 Aile Ortak
+                  </button>
                 </div>
               </div>
 

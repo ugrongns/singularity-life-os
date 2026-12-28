@@ -23,11 +23,18 @@ export default function SecuritySettingsCard() {
   const [newPin, setNewPin] = useState('');
   const [pinMasterAuth, setPinMasterAuth] = useState('');
 
-  // Hesabı Kalıcı Olarak Silme State
+  // Hesabı Kalıcı Olarak Silme & Verileri Sıfırlama State
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [showDeletePassword, setShowDeletePassword] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetScope, setResetScope] = useState<'personal' | 'family'>('personal');
+  const [resetPassword, setResetPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
 
   // Status message
   const [statusMsg, setStatusMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -170,75 +177,75 @@ export default function SecuritySettingsCard() {
     }
   };
 
-  const handleResetData = async () => {
-    const isAdmin = currentUser?.role === 'admin';
-    let scope = 'personal';
+  const handleResetData = () => {
+    setResetScope(currentUser?.is_master_account ? 'family' : 'personal');
+    setResetPassword('');
+    setResetError(null);
+    setShowResetModal(true);
+  };
 
-    if (isAdmin) {
-      const choice = confirm(
-        '⚠️ SIFIRLAMA SEÇENEĞİ:\n\n[TAMAM] -> Ailenize ait TÜM ORTAK verileri (Araçlar, Faturalar, Ortak Cüzdanlar) ve kendi kişisel verilerinizi sıfırlar.\n[İPTAL] -> Yalnızca kendi KİŞİSEL verilerinizi (Sağlık, Kütüphane) sıfırlamak için İptal butonuna basın.'
-      );
-      scope = choice ? 'family' : 'personal';
+  const handleConfirmResetData = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetPassword) {
+      setResetError('Lütfen verileri sıfırlamak için Master Parolanızı girin.');
+      return;
     }
 
-    const confirmMsg = scope === 'family'
-      ? '🚨 SON ONAY: Ailenizin tüm ortak verileri ve sizin kişisel kayıtlarınız sıfırlanacaktır. Devam edilsin mi?'
-      : '🚨 SON ONAY: Sadece size ait kişisel kayıtlar (Sağlık, Kütüphane, Bireysel Notlar) sıfırlanacaktır. Aile ortak havuzuna dokunulmayacaktır. Onaylıyor musunuz?';
-
-    if (confirm(confirmMsg)) {
-      try {
-        setSaving(true);
-        const res = await fetch('/api/auth/reset-user-data', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scope })
-        });
-        const json = await res.json();
-        if (json.success) {
-          const currentTheme = localStorage.getItem('singularity_theme');
-          localStorage.clear();
-          sessionStorage.clear();
-          if (currentTheme) {
-            localStorage.setItem('singularity_theme', currentTheme);
-          }
-          alert(json.message);
-          window.location.href = '/';
-        } else {
-          alert('❌ Hata: ' + (json.error || 'Sıfırlama başarısız.'));
+    try {
+      setSaving(true);
+      setResetError(null);
+      const res = await fetch('/api/auth/reset-user-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: resetScope, password: resetPassword })
+      });
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
+        const currentTheme = localStorage.getItem('singularity_theme');
+        localStorage.clear();
+        sessionStorage.clear();
+        if (currentTheme) {
+          localStorage.setItem('singularity_theme', currentTheme);
         }
-      } catch {
-        alert('❌ Bağlantı hatası.');
-      } finally {
-        setSaving(false);
+        setShowResetModal(false);
+        setStatusMsg({ text: json.message || 'Veriler başarıyla sıfırlandı.', type: 'success' });
+        window.location.replace('/');
+      } else {
+        setResetError(json.error || 'Sıfırlama başarısız.');
       }
+    } catch {
+      setResetError('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!deletePassword) {
-      alert('Lütfen hesabınızı silmek için master parolanızı girin.');
+      setDeleteError('Lütfen hesabınızı silmek için master parolanızı girin.');
       return;
     }
 
     setDeletingAccount(true);
+    setDeleteError(null);
     try {
       const res = await fetch('/api/auth/delete-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: deletePassword })
       });
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
         localStorage.clear();
         sessionStorage.clear();
-        alert(json.message);
-        window.location.href = '/';
+        setShowDeleteModal(false);
+        window.location.replace('/');
       } else {
-        alert('❌ ' + (json.error || 'Hesap silinemedi.'));
+        setDeleteError(json.error || 'Hesap silinemedi.');
       }
     } catch {
-      alert('❌ Bağlantı hatası.');
+      setDeleteError('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
     } finally {
       setDeletingAccount(false);
     }
@@ -562,6 +569,123 @@ export default function SecuritySettingsCard() {
         </form>
       )}
 
+      {/* VERİLERİ SIFIRLAMA PAROLA ONAY MODALI */}
+      {showResetModal && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 9999, padding: '16px'
+        }}>
+          <div style={{
+            background: 'var(--surface)', border: '1px solid var(--amber)',
+            borderRadius: 'var(--radius-lg)', maxWidth: '440px', width: '100%',
+            padding: '24px', boxShadow: 'var(--shadow-lg)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--amber)', marginBottom: '12px' }}>
+              <span style={{ fontSize: '26px' }}>🧹</span>
+              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Verileri Güvenle Sıfırla</h3>
+            </div>
+
+            {currentUser?.is_master_account && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
+                <button
+                  type="button"
+                  onClick={() => setResetScope('personal')}
+                  style={{
+                    padding: '8px', fontSize: '12px', fontWeight: 800, borderRadius: 'var(--radius-md)', cursor: 'pointer',
+                    border: resetScope === 'personal' ? '1.5px solid var(--blue)' : '1px solid var(--border)',
+                    background: resetScope === 'personal' ? 'var(--blue-bg)' : 'var(--surface-subtle)',
+                    color: resetScope === 'personal' ? 'var(--blue)' : 'var(--text-muted)'
+                  }}
+                >
+                  👤 Sadece Kişisel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetScope('family')}
+                  style={{
+                    padding: '8px', fontSize: '12px', fontWeight: 800, borderRadius: 'var(--radius-md)', cursor: 'pointer',
+                    border: resetScope === 'family' ? '1.5px solid var(--rose)' : '1px solid var(--border)',
+                    background: resetScope === 'family' ? 'var(--rose-bg)' : 'var(--surface-subtle)',
+                    color: resetScope === 'family' ? 'var(--rose)' : 'var(--text-muted)'
+                  }}
+                >
+                  🏠 Tüm Aile Verileri
+                </button>
+              </div>
+            )}
+
+            <div style={{ background: 'var(--amber-bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px', fontSize: '12px', color: 'var(--text-main)', lineHeight: '1.5', marginBottom: '14px' }}>
+              {resetScope === 'family'
+                ? '⚠️ Ailenize ait tüm ortak kayıtlar (Araç, Ev, Bütçe, Kasa, Görev) ve kişisel verileriniz sıfırlanacaktır.'
+                : 'ℹ️ Sadece size ait kişisel kayıtlar (Sağlık, Kütüphane, Bireysel Notlar) sıfırlanır; aile ortak havuzu korunur.'}
+            </div>
+
+            {resetError && (
+              <div style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', color: 'var(--rose)', padding: '9px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+                ⚠️ {resetError}
+              </div>
+            )}
+
+            <form autoComplete="off" onSubmit={handleConfirmResetData} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)' }}>
+                  ONAYLAMAK İÇİN MASTER PAROLANIZI GİRİN:
+                </label>
+                <div style={{ position: 'relative', marginTop: '6px' }}>
+                  <input
+                    type={showResetPassword ? 'text' : 'password'}
+                    required
+                    placeholder="Mevcut Master Parolanız"
+                    value={resetPassword}
+                    onChange={e => setResetPassword(e.target.value)}
+                    style={{
+                      width: '100%', padding: '10px 40px 10px 12px', fontSize: '14px',
+                      border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
+                      background: 'var(--surface-subtle)', color: 'var(--text-main)'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword(!showResetPassword)}
+                    style={{
+                      position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
+                      background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', padding: 0
+                    }}
+                    title={showResetPassword ? 'Şifreyi Gizle' : 'Şifreyi Göster'}
+                  >
+                    {showResetPassword ? '🙈' : '👁️'}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setShowResetModal(false)}
+                  className="btn-subtle"
+                  style={{ flex: 1, padding: '10px', fontSize: '12px', fontWeight: 700 }}
+                >
+                  İptal
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving || !resetPassword}
+                  style={{
+                    flex: 1.5, padding: '10px', fontSize: '12px', fontWeight: 800,
+                    background: 'var(--amber)', color: '#111827', border: 'none',
+                    borderRadius: 'var(--radius-md)', cursor: 'pointer'
+                  }}
+                >
+                  {saving ? 'Sıfırlanıyor...' : '🧹 Verileri Sıfırla'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* HESAP KALICI SİLME ONAY MODALI */}
       {showDeleteModal && (
         <div style={{
@@ -585,6 +709,12 @@ export default function SecuritySettingsCard() {
                 Hesabınız, cüzdanlarınız, işlemleriniz, araçlarınız, sağlık verileriniz ve kütüphaneniz veritabanından kalıcı olarak silinecektir.
               </div>
             </div>
+
+            {deleteError && (
+              <div style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', color: 'var(--rose)', padding: '9px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+                ⚠️ {deleteError}
+              </div>
+            )}
 
             <form autoComplete="off" onSubmit={handleDeleteAccount} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>

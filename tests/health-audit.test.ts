@@ -372,7 +372,7 @@ describe('🩺 Sağlık & Beslenme Modülü (!denetle sağlık) Denetim & Regres
         new Request('http://localhost:3000/api/auth/reset-user-data', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scope: 'family' }),
+          body: JSON.stringify({ scope: 'family', password: 'secret' }),
         })
       );
       expect(resetRes.status).toBe(200);

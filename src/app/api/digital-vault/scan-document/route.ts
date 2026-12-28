@@ -6,8 +6,8 @@ import path from 'path';
 
 const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
-const MAX_BASE64_LENGTH = 15 * 1024 * 1024; // ~10 MB payload in base64
+const MAX_FILE_SIZE = 4.5 * 1024 * 1024; // 4.5 MB (upload/route.ts ve Vercel payload sınırı ile uyumlu)
+const MAX_BASE64_LENGTH = 6.5 * 1024 * 1024; // ~4.5 MB ikili dosya (Base64)
 
 export async function POST(req: Request) {
   try {
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
         if (file.size > MAX_FILE_SIZE) {
           return NextResponse.json({
             success: false,
-            error: 'Dosya boyutu çok yüksek. Lütfen 10 MB altı bir dosya yükleyin.'
+            error: 'Dosya boyutu çok yüksek. Lütfen 4.5 MB altı bir dosya yükleyin.'
           }, { status: 400 });
         }
 
@@ -51,10 +51,25 @@ export async function POST(req: Request) {
         documentImageUrl = `data:${mimeType};base64,${base64Image}`;
       } else if (base64Input) {
         if (base64Input.length > MAX_BASE64_LENGTH) {
-          return NextResponse.json({ success: false, error: 'Base64 veri boyutu sınırı aşıldı.' }, { status: 400 });
+          return NextResponse.json({ success: false, error: 'Base64 veri boyutu sınırı aşıldı (Maks. 4.5 MB).' }, { status: 400 });
         }
-        base64Image = base64Input;
-        documentImageUrl = base64Input.startsWith('data:') ? base64Input : `data:${mimeType};base64,${base64Image}`;
+        const trimmedBase64 = base64Input.trim();
+        if (trimmedBase64.startsWith('data:')) {
+          const dataMatch = trimmedBase64.match(/^data:([^;]+);base64,/i);
+          const detectedMime = dataMatch ? dataMatch[1].trim().toLowerCase() : '';
+          if (!ALLOWED_MIME_TYPES.includes(detectedMime)) {
+            return NextResponse.json({
+              success: false,
+              error: 'Geçersiz belge formatı. Sadece JPG, PNG, WEBP veya PDF yükleyebilirsiniz.'
+            }, { status: 400 });
+          }
+          mimeType = detectedMime;
+          base64Image = trimmedBase64;
+          documentImageUrl = trimmedBase64;
+        } else {
+          base64Image = trimmedBase64;
+          documentImageUrl = `data:${mimeType};base64,${trimmedBase64}`;
+        }
       }
     } else if (contentType.includes('application/json')) {
       const body = await req.json();
@@ -80,14 +95,18 @@ export async function POST(req: Request) {
 
     // AI Vision Pipeline ile Belgeyi Oku ve Ayrıştır
     const parsedDraft = await parseVaultDocumentImage(base64Image, mimeType);
+    const ocrFailed = !parsedDraft.title && (parsedDraft.confidence ?? 0) <= 0.15;
 
     return NextResponse.json({
       success: true,
+      ocr_fallback: ocrFailed,
       data: {
         ...parsedDraft,
         document_image_url: documentImageUrl || null
       },
-      message: '📸 Belge AI ile başarıyla okundu!'
+      message: ocrFailed
+        ? (parsedDraft.notes || '⚠️ Belge yüklendi ancak AI metni okuyamadı. Bilgileri manuel girebilirsiniz.')
+        : '📸 Belge AI ile başarıyla okundu!'
     });
   } catch (error: unknown) {
     console.error('Scan Document Error:', error);
