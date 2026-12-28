@@ -15,6 +15,7 @@ import MarketRatesBar from '@/components/budget/MarketRatesBar';
 import SavingsGoalsCard from '@/components/budget/SavingsGoalsCard';
 import PageLoadingState from '@/components/ui/PageLoadingState';
 import { parseQuickFinanceInput } from '@/lib/finance-quick-parser';
+import { getTodayTurkeyDate } from '@/lib/date-utils';
 
 // Ağır modallar (özellikle @zxing/library içeren ReceiptScanModal) yalnızca açıldığında indirilir
 const ReceiptScanModal = dynamic(() => import('@/components/modals/ReceiptScanModal'), { ssr: false });
@@ -26,9 +27,8 @@ const BankCsvImportModal = dynamic(() => import('@/components/modals/BankCsvImpo
 
 export default function BudgetPage() {
   const [data, setData] = useState<any>(null);
-  // ✅ Timezone-safe başlangıç ayı: toISOString() UTC'ye kaydıracağından getFullYear/getMonth kullanılır
-  const todayLocal = new Date();
-  const initMonth = `${todayLocal.getFullYear()}-${String(todayLocal.getMonth() + 1).padStart(2, '0')}`;
+  // ✅ Europe/Istanbul saat dilimi sabitli başlangıç ayı
+  const initMonth = getTodayTurkeyDate().slice(0, 7);
   const [selectedMonth, setSelectedMonth] = useState<string>(initMonth);
   const [selectedMember, setSelectedMember] = useState<string>('all');
   const [loading, setLoading] = useState(true);

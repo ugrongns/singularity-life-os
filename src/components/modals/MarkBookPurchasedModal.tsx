@@ -57,7 +57,14 @@ export default function MarkBookPurchasedModal({
       .then((res) => res.json())
       .then((j) => {
         if (!active || !j?.success || !j?.data) return;
-        const activeWallets = (j.data.wallets || []).filter((w: any) => w.is_active !== 0);
+        const rawAccounts = Array.isArray(j.data.accounts) ? j.data.accounts : (j.data.wallets || []);
+        const activeWallets = rawAccounts.filter(
+          (w: any) =>
+            w.is_active !== 0 &&
+            w.type !== 'loan' &&
+            w.type !== 'time_deposit' &&
+            (!w.currency || w.currency === 'TRY')
+        );
         const expenseCats = (j.data.categories || []).filter((c: any) => c.type !== 'income');
         setWallets(activeWallets);
         setCategories(expenseCats);

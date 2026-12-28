@@ -31,14 +31,19 @@ export default function CheckoutToWalletModal({
   onClose,
   onSuccess
 }: CheckoutToWalletModalProps) {
-  const [selectedWalletId, setSelectedWalletId] = useState(wallets[0]?.id || '');
+  const eligibleWallets = wallets.filter(
+    (w) => w.type !== 'loan' && w.type !== 'time_deposit' && (!w.currency || w.currency === 'TRY')
+  );
+  const [selectedWalletId, setSelectedWalletId] = useState(eligibleWallets[0]?.id || '');
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (wallets.length > 0 && !selectedWalletId) {
-      setSelectedWalletId(wallets[0].id);
+    if (isOpen) setErrorMsg(null);
+    if (eligibleWallets.length > 0 && (!selectedWalletId || !eligibleWallets.some((w) => w.id === selectedWalletId))) {
+      setSelectedWalletId(eligibleWallets[0].id);
     }
-  }, [wallets, selectedWalletId]);
+  }, [isOpen, eligibleWallets, selectedWalletId]);
 
   if (!isOpen) return null;
 
@@ -46,11 +51,12 @@ export default function CheckoutToWalletModal({
     e.preventDefault();
     if (submitting) return;
     if (!selectedWalletId) {
-      alert('Lütfen harcama yapılacak bir cüzdan veya kart seçin.');
+      setErrorMsg('Lütfen harcama yapılacak uyumlu bir TRY cüzdan veya kart seçin.');
       return;
     }
 
     setSubmitting(true);
+    setErrorMsg(null);
     try {
       const res = await fetch('/api/shopping-list', {
         method: 'POST',
@@ -62,15 +68,15 @@ export default function CheckoutToWalletModal({
       });
 
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         onSuccess(json.message || '💳 Harcama cüzdanınıza işlendi ve alınan ürünler temizlendi!');
         onClose();
       } else {
-        alert(json.error || 'İşlem başarısız.');
+        setErrorMsg(json.error || 'İşlem başarısız.');
       }
     } catch {
-      alert('Harcama aktarma hatası.');
+      setErrorMsg('Harcama aktarılırken bağlantı hatası oluştu.');
     } finally {
       setSubmitting(false);
     }
@@ -137,11 +143,29 @@ export default function CheckoutToWalletModal({
           </div>
         </div>
 
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: '12px',
+              padding: '9px 12px',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--rose-bg)',
+              border: '1px solid var(--rose)',
+              color: 'var(--rose)',
+              fontSize: '12px',
+              fontWeight: 700
+            }}
+          >
+            ⚠️ {errorMsg}
+          </div>
+        )}
+
         <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Cüzdan / Kart Seçimi */}
           <div>
             <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800 }}>
-              HARCAMA YAPILAN CÜZDAN VEYA KART *
+              HARCAMA YAPILAN CÜZDAN VEYA KART (TRY) *
             </label>
             <select
               value={selectedWalletId}
@@ -160,14 +184,18 @@ export default function CheckoutToWalletModal({
                 minHeight: '44px'
               }}
             >
-              {wallets.map((w: any) => {
-                const owner = w.owner_name ? ` • ${w.owner_avatar || '👤'} ${w.owner_name}` : (w.is_joint ? ' • 👥 Ortak' : '');
-                return (
-                  <option key={w.id} value={w.id}>
-                    {w.type === 'credit_card' ? '💳' : '🏦'} {w.name}{owner} ({formatTRY(w.balance)})
-                  </option>
-                );
-              })}
+              {eligibleWallets.length === 0 ? (
+                <option value="">Uyumlu TRY ödeme hesabı bulunamadı</option>
+              ) : (
+                eligibleWallets.map((w: any) => {
+                  const owner = w.owner_name ? ` • ${w.owner_avatar || '👤'} ${w.owner_name}` : (w.is_joint ? ' • 👥 Ortak' : '');
+                  return (
+                    <option key={w.id} value={w.id}>
+                      {w.type === 'credit_card' ? '💳' : '🏦'} {w.name}{owner} ({formatTRY(w.balance)})
+                    </option>
+                  );
+                })
+              )}
             </select>
           </div>
 

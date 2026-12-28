@@ -36,6 +36,7 @@ let cachedRates: MarketRates | null = null;
 let cachedTime = 0;
 let inFlightRatesPromise: Promise<MarketRates> | null = null;
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 dakika
+const MIN_REFRESH_COOLDOWN_MS = 15 * 1000; // Zorla yenilemede dış API spam kalkanı (15 sn)
 
 function parseTRNumber(str: string | undefined | null): number {
   if (!str) return 0;
@@ -51,8 +52,11 @@ export async function fetchLiveExchangeRates(forceRefresh = false): Promise<Mark
   if (!forceRefresh && cachedRates && (now - cachedTime < CACHE_TTL_MS)) {
     return cachedRates;
   }
+  if (forceRefresh && cachedRates && (now - cachedTime < MIN_REFRESH_COOLDOWN_MS)) {
+    return cachedRates;
+  }
 
-  if (!forceRefresh && inFlightRatesPromise) {
+  if (inFlightRatesPromise) {
     return inFlightRatesPromise;
   }
 

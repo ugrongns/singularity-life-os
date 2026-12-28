@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
 import { compressImageIfNeeded } from '@/lib/image-compression';
+import { getTodayTurkeyDate } from '@/lib/date-utils';
 import {
   BrowserMultiFormatReader,
   BarcodeFormat,
@@ -15,6 +16,7 @@ export interface AccountOption {
   id: string;
   name: string;
   type: string;
+  currency?: string;
   owner_name?: string;
   owner_avatar?: string;
   is_mine?: boolean;
@@ -74,11 +76,15 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
     }
   }, [isOpen, accounts.length]);
 
-  const activeAccounts = accounts.length > 0 ? accounts : fetchedAccounts;
+  const rawAccounts = accounts.length > 0 ? accounts : fetchedAccounts;
+  const activeAccounts = rawAccounts.filter(
+    a => a.type !== 'loan' && a.type !== 'time_deposit' && (!a.currency || a.currency === 'TRY')
+  );
 
   const [selectedWalletId, setSelectedWalletId] = useState<string>('');
   const [selectedInstallments, setSelectedInstallments] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeAccounts.length > 0) {
@@ -118,7 +124,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
   }>({
     merchant: '',
     amount: 0,
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayTurkeyDate(),
     category_id: 'cat-market',
     category_name: 'Market & Gıda',
     items: [],
@@ -431,17 +437,19 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const base64 = canvas.toDataURL('image/jpeg', 0.85);
 
+      setModalError(null);
       stopCamera();
       await processReceiptImage([base64]);
     } catch (err: any) {
       console.error('Instant shutter error:', err);
-      alert('Fotoğraf yakalanırken hata oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
+      setModalError('Fotoğraf yakalanırken hata oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
       setStep('scan');
     }
   };
 
   // QR Kod Metnini / Linkini Sunucuya Gönderip Çözümle
   const processReceiptQr = async (qrDataText: string) => {
+    setModalError(null);
     setStep('processing');
     try {
       const res = await fetch('/api/scan-receipt', {
@@ -453,12 +461,12 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       if (json.success && json.data) {
         applyParsedData(json.data);
       } else {
-        alert(json.error || 'Karekod çözümlenemedi. Lütfen görsel yüklemeyi deneyin.');
+        setModalError(json.error || 'Karekod çözümlenemedi. Lütfen görsel yüklemeyi deneyin.');
         setStep('scan');
       }
     } catch (err: any) {
       console.warn('QR parse fallback error:', err);
-      alert('Karekod çözümlenirken sunucu bağlantısında hata oluştu.');
+      setModalError('Karekod çözümlenirken sunucu bağlantısında hata oluştu.');
       setStep('scan');
     }
   };
@@ -468,6 +476,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
+    setModalError(null);
     setStep('processing');
     try {
       const fileArray = Array.from(files);
@@ -514,7 +523,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       await processReceiptImage(base64Images, compressedFiles, detectedQr);
     } catch (err: any) {
       console.error('File upload process error:', err);
-      alert('Dosya yüklenirken bir hata oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
+      setModalError('Dosya yüklenirken bir hata oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
       setStep('scan');
     } finally {
       if (e.target) e.target.value = '';
@@ -523,6 +532,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
 
   // AI Pipeline ile Fişi Çözümle
   const processReceiptImage = async (base64Array: string[], fileObjs?: File[], qrData?: string) => {
+    setModalError(null);
     setStep('processing');
     try {
       const formData = new FormData();
@@ -542,12 +552,12 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       if (json.success && json.data && (json.data.amount > 0 || json.data.merchant || (json.data.items && json.data.items.length > 0))) {
         applyParsedData(json.data);
       } else {
-        alert(json.error || 'Fiş üzerindeki bilgiler okunamadı. Lütfen fişin daha net bir fotoğrafını yükleyin veya manuel giriş yapın.');
+        setModalError(json.error || 'Fiş üzerindeki bilgiler okunamadı. Lütfen fişin daha net bir fotoğrafını yükleyin veya manuel giriş yapın.');
         setStep('scan');
       }
     } catch (err: any) {
       console.warn('AI Receipt parse error:', err);
-      alert('Fiş çözümlenirken bağlantı hatası oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
+      setModalError('Fiş çözümlenirken bağlantı hatası oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
       setStep('scan');
     }
   };
@@ -557,11 +567,12 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
     const isFuel = d.category_id === 'cat-ulasim' || d.category_id === 'cat-arac' || d.merchant.toLowerCase().includes('shell') || d.merchant.toLowerCase().includes('opet') || d.merchant.toLowerCase().includes('petrol');
     const isService = d.merchant.toLowerCase().includes('service') || d.merchant.toLowerCase().includes('oto') || d.merchant.toLowerCase().includes('tamir');
 
+    setModalError(null);
     setScanType(isFuel ? 'fuel' : isService ? 'service' : 'market');
     setParsedData({
       merchant: d.merchant || 'İşletme',
       amount: Number(d.amount) || 0,
-      date: d.date || new Date().toISOString().split('T')[0],
+      date: d.date || getTodayTurkeyDate(),
       category_id: d.category_id || 'cat-market',
       category_name: d.category_name || 'Market & Gıda',
       vehicle_km: undefined,
@@ -603,6 +614,12 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
 
   // Kaydetme
   const handleFinalSave = async () => {
+    if (isSubmitting) return;
+    if (!selectedWalletId) {
+      setModalError('Lütfen ödeme yapılacak bir TRY hesabı veya kredi kartı seçin.');
+      return;
+    }
+    setModalError(null);
     setIsSubmitting(true);
     try {
       const refText = parsedData.reference_number ? ` • Ref: ${parsedData.reference_number}` : '';
@@ -622,6 +639,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
           category_id: parsedData.category_id,
           merchant: parsedData.merchant,
           amount: parsedData.amount,
+          transaction_date: parsedData.date,
           installments: selectedInstallments,
           notes: noteDetails
         })
@@ -629,7 +647,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
 
       const txJson = await txRes.json();
       if (!txJson.success) {
-        alert(txJson.error || 'İşlem kaydedilemedi.');
+        setModalError(txJson.error || 'İşlem kaydedilemedi.');
         setIsSubmitting(false);
         return;
       }
@@ -662,7 +680,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       onSuccess(`✅ "${parsedData.merchant}" faturası başarıyla kaydedildi!`);
       handleModalClose();
     } catch (err: any) {
-      alert('İşlem kaydedilirken hata oluştu: ' + (err.message || 'Bilinmeyen hata'));
+      setModalError('İşlem kaydedilirken hata oluştu: ' + (err.message || 'Bilinmeyen hata'));
     } finally {
       setIsSubmitting(false);
     }
@@ -671,6 +689,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
   const handleModalClose = () => {
     stopCamera();
     setStep('scan');
+    setModalError(null);
     setShowManualQrInput(false);
     setManualQrUrl('');
     onClose();
@@ -698,6 +717,36 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
             ✕
           </button>
         </div>
+
+        {modalError && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: '12px',
+              padding: '10px 12px',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--rose-bg)',
+              border: '1px solid var(--rose)',
+              color: 'var(--rose)',
+              fontSize: '12px',
+              fontWeight: 700,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            <span>⚠️ {modalError}</span>
+            <button
+              type="button"
+              onClick={() => setModalError(null)}
+              aria-label="Uyarıyı kapat"
+              style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 800 }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         {/* 1. ADIM: TARAMA / GÖRSEL SEÇME */}
         {step === 'scan' && (

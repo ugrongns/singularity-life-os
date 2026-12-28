@@ -42,7 +42,10 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [exportingNoteId, setExportingNoteId] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (ownedBooks.length > 0 && (!selectedBookId || !ownedBooks.some(b => b.id === selectedBookId))) {
@@ -53,11 +56,17 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
   const fetchQuotes = async () => {
     try {
       setLoading(true);
+      setFetchError(null);
       const res = await fetch('/api/library/quotes');
       const json = await res.json();
-      if (json.success) setQuotes(json.data);
+      if (res.ok && json.success) {
+        setQuotes(json.data);
+      } else {
+        setFetchError(json.error || 'Alıntılar yüklenemedi.');
+      }
     } catch (err) {
       console.error('Alıntıları çekme hatası:', err);
+      setFetchError('Alıntılar servisine bağlanılamadı.');
     } finally {
       setLoading(false);
     }
@@ -66,6 +75,7 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
   useEffect(() => {
     if (isOpen) {
       setErrorMsg(null);
+      setNoticeMsg(null);
       setConfirmDeleteId(null);
       fetchQuotes();
     }
@@ -274,10 +284,15 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
           </div>
         </div>
 
-        {/* Genel Hata Bildirimi */}
+        {/* Genel Hata ve Bilgilendirme Bildirimleri */}
         {errorMsg && !showAddForm && (
-          <div style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', color: 'var(--rose)', padding: '8px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 600 }}>
+          <div role="alert" style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', color: 'var(--rose)', padding: '8px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 600 }}>
             ⚠️ {errorMsg}
+          </div>
+        )}
+        {noticeMsg && (
+          <div role="status" style={{ background: 'var(--emerald-bg)', border: '1px solid var(--emerald)', color: 'var(--emerald)', padding: '8px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700 }}>
+            {noticeMsg}
           </div>
         )}
 
@@ -462,6 +477,34 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
           <div style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)', fontSize: '13px' }}>
             Alıntılar yükleniyor...
           </div>
+        ) : fetchError ? (
+          <div
+            role="alert"
+            style={{
+              textAlign: 'center',
+              padding: '24px 16px',
+              backgroundColor: 'var(--rose-bg)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--rose)',
+              color: 'var(--rose)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '10px',
+              fontSize: '12px',
+              fontWeight: 700
+            }}
+          >
+            <span>⚠️ {fetchError}</span>
+            <button
+              type="button"
+              onClick={fetchQuotes}
+              className="btn-subtle"
+              style={{ padding: '6px 14px', fontSize: '11px', fontWeight: 800 }}
+            >
+              🔄 Tekrar Dene
+            </button>
+          </div>
         ) : filteredQuotes.length === 0 ? (
           <div
             style={{
@@ -568,7 +611,12 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                     <span>✍️ {q.author}</span>
                     <button
                       type="button"
+                      disabled={exportingNoteId === q.id}
                       onClick={async () => {
+                        if (exportingNoteId) return;
+                        setExportingNoteId(q.id);
+                        setErrorMsg(null);
+                        setNoticeMsg(null);
                         try {
                           const res = await fetch('/api/notes', {
                             method: 'POST',
@@ -582,11 +630,15 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                             })
                           });
                           const json = await res.json();
-                          if (json.success && onQuoteAdded) {
-                            onQuoteAdded();
+                          if (res.ok && json.success) {
+                            setNoticeMsg('📝 Alıntı İkinci Beyin notlarına aktarıldı!');
+                          } else {
+                            setErrorMsg(json.error || 'Alıntı notlara aktarılamadı.');
                           }
                         } catch {
-                          //
+                          setErrorMsg('Notlara aktarılırken bağlantı hatası oluştu.');
+                        } finally {
+                          setExportingNoteId(null);
                         }
                       }}
                       title="İkinci Beyin Notlarına Aktar"
@@ -598,10 +650,11 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                         border: '1px solid rgba(99, 102, 241, 0.35)',
                         background: 'rgba(99, 102, 241, 0.08)',
                         color: '#6366F1',
-                        cursor: 'pointer'
+                        cursor: exportingNoteId === q.id ? 'not-allowed' : 'pointer',
+                        opacity: exportingNoteId === q.id ? 0.6 : 1
                       }}
                     >
-                      📝 Nota Aktar
+                      {exportingNoteId === q.id ? '⏳ Aktarılıyor...' : '📝 Nota Aktar'}
                     </button>
                     {confirmDeleteId === q.id ? (
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>

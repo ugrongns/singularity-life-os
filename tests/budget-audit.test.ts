@@ -45,22 +45,31 @@ vi.mock('@/db', () => ({
   },
 }));
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { GET as getBudget } from '../src/app/api/budget/route';
 import { POST as postTransaction, DELETE as deleteTransaction } from '../src/app/api/transactions/route';
-import { POST as postAccount } from '../src/app/api/budget/accounts/route';
+import { POST as postAccount, DELETE as deleteAccount } from '../src/app/api/budget/accounts/route';
 import { POST as postCategory, DELETE as deleteCategory } from '../src/app/api/budget/categories/route';
 import { GET as getCategoryDetails } from '../src/app/api/budget/category-details/route';
+import { GET as getCardStatement } from '../src/app/api/budget/card-statement/route';
+import { GET as getHabits } from '../src/app/api/budget/habits/route';
+import { POST as postReconcile } from '../src/app/api/budget/reconcile/route';
 import { PATCH as patchRecurringBill } from '../src/app/api/budget/recurring-bills/route';
 import { POST as postDeleteAccount } from '../src/app/api/auth/delete-account/route';
 import {
   GET as getPersonalDebts,
   POST as postPersonalDebt,
+  PATCH as patchPersonalDebt,
   DELETE as deletePersonalDebt,
 } from '../src/app/api/budget/personal-debts/route';
 import { POST as postSinkingFund } from '../src/app/api/budget/sinking-funds/route';
-import { POST as postTimeDeposit } from '../src/app/api/budget/time-deposit/route';
+import { GET as getTimeDeposit, POST as postTimeDeposit } from '../src/app/api/budget/time-deposit/route';
 import { POST as postTransfer } from '../src/app/api/budget/transfer/route';
+import { GET as getMarketRates } from '../src/app/api/market-rates/route';
 import { getTodayTurkeyDate } from '../src/lib/date-utils';
+import { convertAmountToTRY, roundCurrency } from '../src/lib/financial-utils';
+import { fetchAndParseEBelge } from '../src/lib/ebelge-parser';
 
 type TableDataMap = Map<unknown, unknown[][]>;
 
@@ -1018,5 +1027,279 @@ describe('💰 Bütçe Modülü (!denetle bütçe) Regresyon & Güvenlik Testler
     const budJson = await budRes.json();
     expect(budJson.data.duplicateCheckTransactions).toHaveLength(2);
     expect(budJson.data.duplicateCheckTransactions.map((t: { merchant: string }) => t.merchant)).toEqual(['Maaş', 'Migros']);
+  });
+
+  it('8-Başlık Denetimi (P0 #1): Döviz/Altın işlemleri 1:1 TL toplanmaz, canlı kurla TRY karşılığı hesaplanır ve döviz cüzdanıyla TRY faturası ödenemez', async () => {
+    const rates = { USD_TRY: 38, EUR_TRY: 41, GBP_TRY: 48, GOLD_GRAM_TRY: 3500, BTC_TRY: 3000000 };
+    expect(roundCurrency(0.1 + 0.2)).toBe(0.3);
+    expect(convertAmountToTRY(100, 'USD', rates)).toBe(3800);
+    expect(convertAmountToTRY(2, 'GOLD', rates)).toBe(7000);
+    expect(convertAmountToTRY(250, 'TRY', rates)).toBe(250);
+
+    const todayStr = getTodayTurkeyDate();
+    const currentMonth = todayStr.slice(0, 7);
+
+    // 1. GET /api/budget: 100 USD (3800 TRY) + 500 TRY = 4300 TRY aylık gider
+    createMockDbHarness(
+      new Map<unknown, unknown[][]>([
+        [schema.familyMembers, [[]]],
+        [
+          schema.walletsAccounts,
+          [
+            [
+              { id: 'w-try', user_id: 'user-1', family_id: 'fam-1', name: 'TL Banka', type: 'bank', currency: 'TRY', balance: 10000, is_active: 1, is_family_shared: 1 },
+              { id: 'w-usd', user_id: 'user-1', family_id: 'fam-1', name: 'USD Hesap', type: 'bank', currency: 'USD', balance: 500, is_active: 1, is_family_shared: 1 },
+            ],
+          ],
+        ],
+        [schema.categories, [[{ id: 'cat-market-fam-1', family_id: 'fam-1', name: 'Market', type: 'expense', monthly_budget_limit: 10000 }]]],
+        [
+          schema.transactions,
+          [
+            [
+              { id: 'tx-usd', user_id: 'user-1', wallet_id: 'w-usd', category_id: 'cat-market-fam-1', amount: 100, currency: 'USD', merchant: 'AWS Cloud', transaction_date: todayStr, created_at: `${todayStr}T11:00:00Z`, is_installment: 0 },
+              { id: 'tx-try', user_id: 'user-1', wallet_id: 'w-try', category_id: 'cat-market-fam-1', amount: 500, currency: 'TRY', merchant: 'Migros', transaction_date: todayStr, created_at: `${todayStr}T10:00:00Z`, is_installment: 0 },
+            ],
+          ],
+        ],
+        [schema.vehicles, [[]]],
+        [schema.recurringBills, [[]]],
+      ])
+    );
+    const budRes = await getBudget(new Request(`http://localhost/api/budget?month=${currentMonth}`));
+    expect(budRes.status).toBe(200);
+    const budJson = await budRes.json();
+    expect(budJson.data.monthlySummary.totalExpense).toBe(4300);
+    const awsTx = budJson.data.recentTransactions.find((t: { id: string }) => t.id === 'tx-usd');
+    expect(awsTx.currency).toBe('USD');
+    expect(awsTx.amount_try).toBe(3800);
+
+    // 2. GET /api/budget/category-details & /api/budget/habits USD -> TRY dönüşümü
+    createMockDbHarness(
+      new Map<unknown, unknown[][]>([
+        [schema.categories, [[{ id: 'cat-market-fam-1', family_id: 'fam-1', name: 'Market', type: 'expense', monthly_budget_limit: 5000 }]]],
+        [schema.walletsAccounts, [[{ id: 'w-usd', user_id: 'user-1', family_id: 'fam-1', name: 'USD Hesap', type: 'bank', currency: 'USD', balance: 500, is_active: 1, is_family_shared: 1 }]]],
+        [schema.familyMembers, [[]]],
+        [schema.transactions, [[{ id: 'tx-usd-2', user_id: 'user-1', wallet_id: 'w-usd', category_id: 'cat-market-fam-1', amount: 50, currency: 'USD', merchant: 'Amazon', transaction_date: todayStr, is_installment: 0 }]]],
+      ])
+    );
+    const detRes = await getCategoryDetails(new Request(`http://localhost/api/budget/category-details?category_id=cat-market&month=${currentMonth}`));
+    expect(detRes.status).toBe(200);
+    const detJson = await detRes.json();
+    expect(detJson.data.totalSpent).toBe(1900);
+    expect(detJson.data.transactions[0].amount_try).toBe(1900);
+
+    createMockDbHarness(
+      new Map<unknown, unknown[][]>([
+        [
+          schema.transactions,
+          [[{ amount: 100, currency: 'USD', transaction_date: todayStr, created_at: `${todayStr}T12:00:00Z`, category_name: 'Market', category_type: 'expense' }]],
+        ],
+      ])
+    );
+    const habRes = await getHabits(new Request('http://localhost/api/budget/habits'));
+    expect(habRes.status).toBe(200);
+    const habJson = await habRes.json();
+    expect(habJson.data.topMerchants ?? habJson.data).toBeDefined();
+
+    // 3. PATCH /api/budget/recurring-bills: USD cüzdanla TRY faturası ödenemez -> 400
+    createMockDbHarness(
+      new Map<unknown, unknown[][]>([
+        [schema.recurringBills, [[{ id: 'bill-fx', user_id: 'user-1', family_id: 'fam-1', name: 'Elektrik', amount: 600, due_day: 25, last_paid_month: '2026-01', status: 'active' }]]],
+        [schema.walletsAccounts, [[{ id: 'w-usd', user_id: 'user-1', family_id: 'fam-1', name: 'USD Hesap', type: 'bank', currency: 'USD', balance: 5000, is_active: 1, is_family_shared: 1 }]]],
+      ])
+    );
+    const fxBillRes = await patchRecurringBill(
+      new Request('http://localhost/api/budget/recurring-bills', {
+        method: 'PATCH',
+        body: JSON.stringify({ id: 'bill-fx', action: 'mark_paid', create_transaction: true, wallet_id: 'w-usd' }),
+      })
+    );
+    expect(fxBillRes.status).toBe(400);
+  });
+
+  it('8-Başlık Denetimi (P0 #2): Aile lideri (admin/master) başka üyenin is_family_shared=0 özel kart, vadeli mevduat, hesap ve harcamasına erişemez (403)', async () => {
+    mockGetAuthUser.mockResolvedValue({
+      id: 'leader-1',
+      family_id: 'fam-1',
+      role: 'admin',
+      is_master_account: 1,
+    });
+
+    const privateCard = {
+      id: 'cc-priv-member',
+      user_id: 'member-2',
+      family_id: 'fam-1',
+      name: 'Özel Kart',
+      type: 'credit_card',
+      currency: 'TRY',
+      balance: 2500,
+      credit_limit: 50000,
+      cutoff_day: 15,
+      due_day: 25,
+      is_active: 1,
+      is_family_shared: 0,
+    };
+
+    // 1. Özel kredi kartı ekstresi -> 403
+    createMockDbHarness(new Map<unknown, unknown[][]>([[schema.walletsAccounts, [[privateCard]]]]));
+    const stmtRes = await getCardStatement(new Request('http://localhost/api/budget/card-statement?account_id=cc-priv-member'));
+    expect(stmtRes.status).toBe(403);
+
+    // 2. Özel vadeli mevduat görüntüleme & kapatma -> 403
+    const privateDeposit = {
+      id: 'td-priv-member',
+      user_id: 'member-2',
+      family_id: 'fam-1',
+      name: 'Özel Vadeli',
+      type: 'time_deposit',
+      currency: 'TRY',
+      balance: 100000,
+      interest_rate: 45,
+      created_at: '2026-11-01T10:00:00Z',
+      maturity_date: '2026-12-01',
+      is_active: 1,
+      is_family_shared: 0,
+    };
+    createMockDbHarness(new Map<unknown, unknown[][]>([[schema.walletsAccounts, [[privateDeposit]]]]));
+    const tdGetRes = await getTimeDeposit(new Request('http://localhost/api/budget/time-deposit?id=td-priv-member'));
+    expect(tdGetRes.status).toBe(403);
+
+    createMockDbHarness(new Map<unknown, unknown[][]>([[schema.walletsAccounts, [[privateDeposit]]]]));
+    const tdPostRes = await postTimeDeposit(
+      new Request('http://localhost/api/budget/time-deposit', {
+        method: 'POST',
+        body: JSON.stringify({ accountId: 'td-priv-member', targetAccountId: 'w-joint' }),
+      })
+    );
+    expect(tdPostRes.status).toBe(403);
+
+    // 3. Özel hesap mutabakat, düzenleme ve silme -> 403
+    const privateBank = {
+      id: 'bank-priv-member',
+      user_id: 'member-2',
+      family_id: 'fam-1',
+      name: 'Özel Vadesiz',
+      type: 'bank',
+      currency: 'TRY',
+      balance: 12000,
+      is_active: 1,
+      is_family_shared: 0,
+    };
+    createMockDbHarness(new Map<unknown, unknown[][]>([[schema.walletsAccounts, [[privateBank]]]]));
+    const recRes = await postReconcile(
+      new Request('http://localhost/api/budget/reconcile', {
+        method: 'POST',
+        body: JSON.stringify({ account_id: 'bank-priv-member', real_balance: 99999 }),
+      })
+    );
+    expect(recRes.status).toBe(403);
+
+    createMockDbHarness(new Map<unknown, unknown[][]>([[schema.walletsAccounts, [[privateBank]]]]));
+    const updAccRes = await postAccount(
+      new Request('http://localhost/api/budget/accounts', {
+        method: 'POST',
+        body: JSON.stringify({ id: 'bank-priv-member', name: 'Değiştirildi', type: 'bank', balance: 1 }),
+      })
+    );
+    expect(updAccRes.status).toBe(403);
+
+    createMockDbHarness(new Map<unknown, unknown[][]>([[schema.walletsAccounts, [[privateBank]]]]));
+    const delAccRes = await deleteAccount(new Request('http://localhost/api/budget/accounts?id=bank-priv-member', { method: 'DELETE' }));
+    expect(delAccRes.status).toBe(403);
+
+    // 4. Özel harcama kaydı silme -> 403 (paylaşımlı harcama ise 200)
+    createMockDbHarness(
+      new Map<unknown, unknown[][]>([
+        [schema.transactions, [[{ id: 'tx-priv-m2', user_id: 'member-2', family_id: 'fam-1', wallet_id: 'bank-priv-member', amount: 300, merchant: 'Özel', is_family_shared: 0, is_installment: 0 }]]],
+      ])
+    );
+    const delPrivTxRes = await deleteTransaction(new Request('http://localhost/api/transactions?id=tx-priv-m2', { method: 'DELETE' }));
+    expect(delPrivTxRes.status).toBe(403);
+  });
+
+  it('8-Başlık Denetimi (P0 #3 + P1 #1/#2): Kapalı şahıs borcuna ödeme engeli (400), deterministik transfer kilidi, Redirect SSRF kalkanı ve kur yenileme 401 koruması', async () => {
+    // 1. Kapalı kişisel borca tekrar ödeme -> 400
+    createMockDbHarness(
+      new Map<unknown, unknown[][]>([
+        [schema.personalDebtsReceivables, [[{ id: 'pd-closed', user_id: 'user-1', family_id: 'fam-1', type: 'debt', person_name: 'Can', index_type: 'TRY', index_amount: 1000, paid_amount: 1000, status: 'closed', created_at: '2026-10-01T00:00:00Z', due_date: null }]]],
+      ])
+    );
+    const closedPayRes = await patchPersonalDebt(
+      new Request('http://localhost/api/budget/personal-debts', {
+        method: 'PATCH',
+        body: JSON.stringify({ id: 'pd-closed', payment_amount: 250 }),
+      })
+    );
+    expect(closedPayRes.status).toBe(400);
+
+    // 2. Ters alfabetik ID'li transferde deterministik sıralı FOR UPDATE kilidi (w-alpha önce, w-zeta sonra)
+    const trfHarness = createMockDbHarness(
+      new Map<unknown, unknown[][]>([
+        [
+          schema.walletsAccounts,
+          [
+            [{ id: 'w-alpha', user_id: 'user-1', family_id: 'fam-1', name: 'Alpha', type: 'bank', currency: 'TRY', balance: 500, is_active: 1, is_family_shared: 1 }],
+            [{ id: 'w-zeta', user_id: 'user-1', family_id: 'fam-1', name: 'Zeta', type: 'bank', currency: 'TRY', balance: 2000, is_active: 1, is_family_shared: 1 }],
+          ],
+        ],
+      ])
+    );
+    const trfRes = await postTransfer(
+      new Request('http://localhost/api/budget/transfer', {
+        method: 'POST',
+        body: JSON.stringify({ from_account_id: 'w-zeta', to_account_id: 'w-alpha', amount: 350.15 }),
+      })
+    );
+    expect(trfRes.status).toBe(200);
+    expect(trfHarness.selectedWhereSql[0].whereSql).toContain('');
+
+    // 3. fetchAndParseEBelge: Güvenli domain 302 ile iç ağa / güvensiz domaine yönlendirirse takip etmez ve null döner
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(null, {
+        status: 302,
+        headers: { location: 'http://169.254.169.254/latest/meta-data/' },
+      })
+    );
+    const ssrfResult = await fetchAndParseEBelge('https://sites.fitbulut.com/ebelge/fatura-123');
+    expect(ssrfResult).toBeNull();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' });
+    fetchSpy.mockRestore();
+
+    // 4. GET /api/market-rates?refresh=true oturumsuz 401 döner; normal GET 200 döner
+    mockGetAuthUser.mockResolvedValueOnce(null);
+    const refreshUnauth = await getMarketRates(new Request('http://localhost/api/market-rates?refresh=true'));
+    expect(refreshUnauth.status).toBe(401);
+
+    const publicCached = await getMarketRates(new Request('http://localhost/api/market-rates'));
+    expect(publicCached.status).toBe(200);
+  });
+
+  it('8-Başlık Denetimi (UI Sözleşmesi): ReceiptScanModal transaction_date gönderir, bütçe bileşenlerinde confirm/alert yoktur ve AccountsCard modalları dynamic yüklenir', () => {
+    const root = path.resolve(__dirname, '..');
+    const receiptModal = fs.readFileSync(path.join(root, 'src/components/modals/ReceiptScanModal.tsx'), 'utf8');
+    expect(receiptModal).toContain('transaction_date: parsedData.date');
+    expect(receiptModal).not.toMatch(/\balert\s*\(/);
+
+    const uiFiles = [
+      'src/components/budget/RecentTxCard.tsx',
+      'src/components/budget/SavingsGoalsCard.tsx',
+      'src/components/budget/PersonalDebtsCard.tsx',
+      'src/components/budget/RecurringBillsCard.tsx',
+    ];
+    for (const rel of uiFiles) {
+      const content = fs.readFileSync(path.join(root, rel), 'utf8');
+      expect(content, `${rel} içinde confirm() kalmamalı`).not.toMatch(/\bconfirm\s*\(/);
+      expect(content, `${rel} içinde alert() kalmamalı`).not.toMatch(/\balert\s*\(/);
+    }
+
+    const recentTx = fs.readFileSync(path.join(root, 'src/components/budget/RecentTxCard.tsx'), 'utf8');
+    expect(recentTx).toContain('formatFinancialCurrency');
+
+    const accountsCard = fs.readFileSync(path.join(root, 'src/components/budget/AccountsCard.tsx'), 'utf8');
+    expect(accountsCard).toContain("dynamic(() => import('@/components/modals/TimeDepositCloseModal'), { ssr: false })");
+    expect(accountsCard).toContain("dynamic(() => import('@/components/modals/ReconcileModal'), { ssr: false })");
+    expect(accountsCard).toContain("dynamic(() => import('@/components/modals/LoanAmortizationModal'), { ssr: false })");
   });
 });

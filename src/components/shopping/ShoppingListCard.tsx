@@ -90,6 +90,16 @@ export default function ShoppingListCard({
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [presetFilter, setPresetFilter] = useState<'all' | 'diet' | 'grocery' | 'produce'>('all');
   const [scanningAI, setScanningAI] = useState(false);
+  const [applyingReceipt, setApplyingReceipt] = useState(false);
+  const [receiptReview, setReceiptReview] = useState<Array<{
+    itemId: string;
+    itemName: string;
+    receiptName: string;
+    suggestedPrice: number;
+    selected: boolean;
+  }> | null>(null);
+  const [confirmBulkAction, setConfirmBulkAction] = useState<'clear_checked' | 'clear_all' | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [isCartExpanded, setIsCartExpanded] = useState(true);
 
   const quickInputRef = useRef<HTMLInputElement>(null);
@@ -178,7 +188,8 @@ export default function ShoppingListCard({
   };
 
   const handleClearChecked = async () => {
-    if (!confirm('Sepetteki alınan tüm ürünleri listeden temizlemek istediğinize emin misiniz?')) return;
+    if (bulkBusy) return;
+    setBulkBusy(true);
     try {
       const res = await fetch('/api/shopping-list', {
         method: 'POST',
@@ -186,6 +197,7 @@ export default function ShoppingListCard({
         body: JSON.stringify({ action: 'clear_checked' })
       });
       const j = await res.json().catch(() => ({ success: false }));
+      setConfirmBulkAction(null);
       if (res.ok && j.success) {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         if (onRefresh) onRefresh();
@@ -195,11 +207,14 @@ export default function ShoppingListCard({
       }
     } catch {
       if (onToast) onToast('❌ Temizleme sırasında bağlantı hatası oluştu.');
+    } finally {
+      setBulkBusy(false);
     }
   };
 
   const handleClearAll = async () => {
-    if (!confirm('Tüm alışveriş listenizi sıfırlamak istediğinize emin misiniz?')) return;
+    if (bulkBusy) return;
+    setBulkBusy(true);
     try {
       const res = await fetch('/api/shopping-list', {
         method: 'POST',
@@ -207,6 +222,7 @@ export default function ShoppingListCard({
         body: JSON.stringify({ action: 'clear_all' })
       });
       const json = await res.json().catch(() => ({ success: false }));
+      setConfirmBulkAction(null);
       if (res.ok && json.success) {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         if (onRefresh) onRefresh();
@@ -216,6 +232,8 @@ export default function ShoppingListCard({
       }
     } catch {
       if (onToast) onToast('❌ Liste sıfırlanırken bağlantı hatası oluştu.');
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -234,8 +252,18 @@ export default function ShoppingListCard({
       });
       const json = await res.json().catch(() => ({ success: false }));
       if (res.ok && json.success) {
-        window.dispatchEvent(new CustomEvent('singularity-refresh'));
-        if (onRefresh) onRefresh();
+        const suggestions = Array.isArray(json.data?.matchedSuggestions) ? json.data.matchedSuggestions : [];
+        if (suggestions.length > 0) {
+          setReceiptReview(
+            suggestions.map((s: any) => ({
+              itemId: s.itemId,
+              itemName: s.itemName,
+              receiptName: s.receiptName,
+              suggestedPrice: Number(s.suggestedPrice) || 0,
+              selected: true
+            }))
+          );
+        }
         if (onToast) onToast(json.message || '🧾 Fiş tarama tamamlandı.');
       } else {
         if (onToast) onToast(`❌ ${json.error || 'Fiş tarama başarısız oldu.'}`);
@@ -244,6 +272,44 @@ export default function ShoppingListCard({
       if (onToast) onToast('❌ Fiş AI tarama sırasında bağlantı hatası oluştu.');
     } finally {
       setScanningAI(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleApplyReceiptMatches = async () => {
+    if (!receiptReview || applyingReceipt) return;
+    const approved = receiptReview.filter((r) => r.selected);
+    if (approved.length === 0) {
+      setReceiptReview(null);
+      return;
+    }
+
+    setApplyingReceipt(true);
+    try {
+      const res = await fetch('/api/shopping-list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'apply_receipt_matches',
+          matches: approved.map((m) => ({
+            item_id: m.itemId,
+            estimated_price: m.suggestedPrice
+          }))
+        })
+      });
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
+        setReceiptReview(null);
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+        if (onRefresh) onRefresh();
+        if (onToast) onToast(json.message || '✅ Onaylanan ürünler sepete işaretlendi.');
+      } else {
+        if (onToast) onToast(`❌ ${json.error || 'Fiş eşleştirmeleri uygulanamadı.'}`);
+      }
+    } catch {
+      if (onToast) onToast('❌ Fiş onay kaydı sırasında bağlantı hatası oluştu.');
+    } finally {
+      setApplyingReceipt(false);
     }
   };
 
@@ -354,6 +420,115 @@ export default function ShoppingListCard({
               )}
             </div>
           </div>
+
+          {/* 🛡️ AI Fiş Eşleştirme Onay Kalkanı Paneli */}
+          {receiptReview && receiptReview.length > 0 && (
+            <div
+              role="region"
+              aria-label="Fiş Eşleştirme Onay Paneli"
+              style={{
+                padding: '12px',
+                borderRadius: 'var(--radius-md)',
+                background: 'var(--emerald-bg)',
+                border: '1px solid var(--emerald)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
+                  🧾 Fiş Eşleştirme Onayı ({receiptReview.filter((r) => r.selected).length}/{receiptReview.length} seçili)
+                </div>
+                <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--emerald)' }}>
+                  Onayınız olmadan kaydedilmez
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {receiptReview.map((row, idx) => (
+                  <div
+                    key={row.itemId}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '6px 8px',
+                      borderRadius: '8px',
+                      background: 'var(--surface)',
+                      border: '1px solid var(--border)'
+                    }}
+                  >
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0, cursor: 'pointer', fontSize: '12px' }}>
+                      <input
+                        type="checkbox"
+                        checked={row.selected}
+                        onChange={(ev) =>
+                          setReceiptReview((prev) =>
+                            prev ? prev.map((it, i) => (i === idx ? { ...it, selected: ev.target.checked } : it)) : prev
+                          )
+                        }
+                      />
+                      <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {row.itemName}
+                      </span>
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        ({row.receiptName})
+                      </span>
+                    </label>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        value={row.suggestedPrice}
+                        onChange={(ev) => {
+                          const v = Math.max(0, Number(ev.target.value) || 0);
+                          setReceiptReview((prev) =>
+                            prev ? prev.map((it, i) => (i === idx ? { ...it, suggestedPrice: v } : it)) : prev
+                          );
+                        }}
+                        style={{
+                          width: '74px',
+                          padding: '4px 6px',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          textAlign: 'right',
+                          borderRadius: '6px',
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface-subtle)',
+                          color: 'var(--text-main)'
+                        }}
+                      />
+                      <span style={{ fontSize: '11px', fontWeight: 800 }}>₺</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button
+                  type="button"
+                  disabled={applyingReceipt}
+                  onClick={() => setReceiptReview(null)}
+                  className="btn-subtle"
+                  style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 700 }}
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="button"
+                  disabled={applyingReceipt || receiptReview.every((r) => !r.selected)}
+                  onClick={handleApplyReceiptMatches}
+                  className="btn-primary"
+                  style={{ width: 'auto', padding: '6px 14px', fontSize: '11px', fontWeight: 800 }}
+                >
+                  {applyingReceipt ? 'Kaydediliyor...' : '✓ Seçilenleri Sepete İşaretle'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Hızlı Seri Ürün Ekleme Girişi (Inline Quick-Add with Enter) */}
           <form autoComplete="off" 
@@ -931,26 +1106,70 @@ export default function ShoppingListCard({
               </div>
             )}
 
-            {/* Sepet Temizleme Eylemleri */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--border)' }}>
+            {/* Sepet Temizleme Eylemleri (Satır içi 2 adımlı onay) */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: '6px' }}>
               {summary.done > 0 ? (
-                <button
-                  type="button"
-                  onClick={handleClearChecked}
-                  style={{ background: 'none', border: 'none', color: 'var(--rose)', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
-                >
-                  🗑️ Alınanları Temizle
-                </button>
+                confirmBulkAction === 'clear_checked' ? (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--rose)' }}>Alınanlar silinsin mi?</span>
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={handleClearChecked}
+                      style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '10px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      {bulkBusy ? '...' : 'Evet, Sil'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={() => setConfirmBulkAction(null)}
+                      style={{ background: 'var(--surface-subtle)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '6px', padding: '3px 8px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      İptal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmBulkAction('clear_checked')}
+                    style={{ background: 'none', border: 'none', color: 'var(--rose)', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    🗑️ Alınanları Temizle
+                  </button>
+                )
               ) : <div />}
 
               {summary.total > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearAll}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  🧹 Tüm Listeyi Sıfırla
-                </button>
+                confirmBulkAction === 'clear_all' ? (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--rose)' }}>Tüm liste sıfırlansın mı?</span>
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={handleClearAll}
+                      style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '10px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      {bulkBusy ? '...' : 'Evet, Sıfırla'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={() => setConfirmBulkAction(null)}
+                      style={{ background: 'var(--surface-subtle)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '6px', padding: '3px 8px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      İptal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmBulkAction('clear_all')}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    🧹 Tüm Listeyi Sıfırla
+                  </button>
+                )
               )}
             </div>
           </div>

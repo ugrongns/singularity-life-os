@@ -33,9 +33,14 @@ vi.mock('@/db', () => ({
   },
 }));
 
+import fs from 'node:fs';
+import path from 'node:path';
+import dns from 'node:dns';
 import { GET as getLibrary, POST as postLibrary, DELETE as deleteLibrary } from '../src/app/api/library/route';
 import { POST as postSession, DELETE as deleteSession } from '../src/app/api/library/sessions/route';
 import { GET as getQuotes, POST as postQuote, DELETE as deleteQuote } from '../src/app/api/library/quotes/route';
+import { GET as getCoverProxy } from '../src/app/api/library/cover/route';
+import { GET as getStoredCover } from '../src/app/api/library/cover/[id]/route';
 import { POST as scanIsbn } from '../src/app/api/library/scan-isbn/route';
 import { POST as scanPage } from '../src/app/api/library/scan-page/route';
 import { POST as uploadCover } from '../src/app/api/library/upload-cover/route';
@@ -54,6 +59,7 @@ function createSelectChain(data: any[], onWhere?: (expr: any) => void) {
     }),
     orderBy: vi.fn(() => chain),
     limit: vi.fn(() => Promise.resolve(data)),
+    for: vi.fn(() => Promise.resolve(data)),
     then: (onFulfilled: any, onRejected?: any) => Promise.resolve(data).then(onFulfilled, onRejected),
   };
   return chain;
@@ -95,6 +101,14 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
     mockUpdate.mockImplementation(() => createUpdateChain());
     mockInsert.mockImplementation(() => createInsertChain());
     mockDelete.mockImplementation(() => createDeleteChain());
+    mockTransaction.mockImplementation(async (cb: (tx: any) => Promise<any>) =>
+      cb({
+        select: (...args: any[]) => mockSelect(...args),
+        insert: (...args: any[]) => mockInsert(...args),
+        update: (...args: any[]) => mockUpdate(...args),
+        delete: (...args: any[]) => mockDelete(...args),
+      })
+    );
   });
 
   afterEach(() => {
@@ -1161,5 +1175,140 @@ describe('📚 Kütüphane Modülü (!denetle kütüphane) Güvenlik & Veri Büt
         process.env.GEMINI_API_KEY = prevGeminiKey;
       }
     }
+  });
+
+  it('22. 8-Başlık Denetimi (P0 #2): DELETE /api/library/quotes yönetici için dahi is_family_shared=1 filtresi uygular ve /api/library/cover redirect SSRF engeller', async () => {
+    mockGetAuthUser.mockResolvedValue({
+      id: 'usr-admin',
+      family_id: 'fam-1',
+      role: 'admin',
+      is_master_account: 1,
+    });
+
+    // 1. DELETE /api/library/quotes: innerJoin(books) + is_family_shared = 1 kontrolü
+    const dialect = new PgDialect();
+    let capturedWhereSql = '';
+    mockSelect.mockImplementationOnce(() =>
+      createSelectChain([], (expr) => {
+        try {
+          capturedWhereSql = dialect.sqlToQuery(expr).sql;
+        } catch {
+          capturedWhereSql = String(expr);
+        }
+      })
+    );
+
+    const delQuoteRes = await deleteQuote(new Request('http://localhost/api/library/quotes?id=q-priv-other', { method: 'DELETE' }));
+    expect(delQuoteRes.status).toBe(404);
+    expect(capturedWhereSql).toContain('is_family_shared');
+
+    // 2. GET /api/library/cover?url=... 302 ile iç ağa (169.254.169.254) yönlendirildiğinde redirect='manual' ile 400 dönüp engeller
+    const dnsSpy = vi.spyOn(dns.promises, 'lookup').mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as any);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(null, {
+        status: 302,
+        headers: { location: 'http://169.254.169.254/latest/meta-data/' },
+      })
+    );
+
+    try {
+      const proxyRes = await getCoverProxy(
+        new Request('http://localhost/api/library/cover?url=https%3A%2F%2Fimg.kitapyurdu.com%2Fcover.jpg')
+      );
+      expect(proxyRes.status).toBe(400);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' });
+    } finally {
+      dnsSpy.mockRestore();
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('23. 8-Başlık Denetimi (P1 #1): upload-cover kişisel kitabın (is_family_shared=0) kapağını özel kaydeder ve GET /api/library/cover/[id] nosniff başlığı döner', async () => {
+    mockGetAuthUser.mockResolvedValue({
+      id: 'usr-1',
+      family_id: 'fam-1',
+      role: 'member',
+    });
+
+    // 1. Kişisel kitap (is_family_shared=0) için kapak yükleme -> bookCovers insert is_family_shared: 0 olmalı
+    mockSelect
+      .mockImplementationOnce(() => createSelectChain([{ id: 'book-priv', is_family_shared: 0 }]))
+      .mockImplementationOnce(() => createSelectChain([]));
+    const insertChain = createInsertChain();
+    mockInsert.mockImplementationOnce(() => insertChain);
+
+    const formData = new FormData();
+    const fakePng = new File([new Uint8Array(600).fill(1)], 'cover.png', { type: 'image/png' });
+    formData.append('file', fakePng);
+    formData.append('book_id', 'book-priv');
+
+    const uplRes = await uploadCover(
+      new Request('http://localhost/api/library/upload-cover', {
+        method: 'POST',
+        body: formData,
+      })
+    );
+    expect(uplRes.status).toBe(200);
+    expect(insertChain.lastValues.is_family_shared).toBe(0);
+
+    // 2. GET /api/library/cover/[id] -> X-Content-Type-Options: nosniff
+    mockSelect.mockImplementationOnce(() =>
+      createSelectChain([
+        {
+          id: 'bc-book-priv',
+          mime_type: 'image/png',
+          image_base64: Buffer.from('fake-png-bytes').toString('base64'),
+          updated_at: '2026-12-28T10:00:00Z',
+        },
+      ])
+    );
+    const coverRes = await getStoredCover(new Request('http://localhost/api/library/cover/bc-book-priv'), {
+      params: Promise.resolve({ id: 'bc-book-priv' }),
+    });
+    expect(coverRes.status).toBe(200);
+    expect(coverRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  });
+
+  it('24. 8-Başlık Denetimi (P1 #2): DELETE /api/library ve POST /api/library/sessions çok adımlı işlemleri db.transaction ile atomik yürütür', async () => {
+    mockGetAuthUser.mockResolvedValue({
+      id: 'usr-1',
+      family_id: 'fam-1',
+      role: 'member',
+    });
+
+    mockSelect.mockImplementationOnce(() =>
+      createSelectChain([{ id: 'book-del-1', user_id: 'usr-1', family_id: 'fam-1', is_family_shared: 1 }])
+    );
+    const delRes = await deleteLibrary(new Request('http://localhost/api/library?id=book-del-1', { method: 'DELETE' }));
+    expect(delRes.status).toBe(200);
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
+    expect(mockDelete).toHaveBeenCalledTimes(5); // readingSessions, bookQuotes, bookBookmarks, bookCovers, books
+  });
+
+  it('25. 8-Başlık Denetimi (P0 #1 + P1 #3/#4 + P2 #1/#2 UI Sözleşmesi): Bütçe köprüsü accounts okur, AddToBuy already_in_library yakalar, BookDetailModal dynamic & confirm-free olur', () => {
+    const root = path.resolve(__dirname, '..');
+
+    const markPurchased = fs.readFileSync(path.join(root, 'src/components/modals/MarkBookPurchasedModal.tsx'), 'utf8');
+    expect(markPurchased).toContain('j.data.accounts');
+    expect(markPurchased).toContain("w.type !== 'loan'");
+
+    const addToBuy = fs.readFileSync(path.join(root, 'src/components/modals/AddToBuyModal.tsx'), 'utf8');
+    expect(addToBuy).toContain('j.already_in_library && j.existing_book');
+
+    const shelfList = fs.readFileSync(path.join(root, 'src/components/library/BookShelfList.tsx'), 'utf8');
+    expect(shelfList).toContain("dynamic(() => import('@/components/modals/BookDetailModal'), { ssr: false })");
+
+    const detailModal = fs.readFileSync(path.join(root, 'src/components/modals/BookDetailModal.tsx'), 'utf8');
+    expect(detailModal).not.toMatch(/\bconfirm\s*\(/);
+    expect(detailModal).toContain("formData.append('book_id', book.id)");
+
+    const sessionModal = fs.readFileSync(path.join(root, 'src/components/modals/ReadingSessionModal.tsx'), 'utf8');
+    expect(sessionModal).toContain('timerStartedAtRef');
+    expect(sessionModal).toContain('visibilitychange');
+
+    const quotesDrawer = fs.readFileSync(path.join(root, 'src/components/library/QuotesDrawer.tsx'), 'utf8');
+    expect(quotesDrawer).toContain('Tekrar Dene');
+    expect(quotesDrawer).toContain('exportingNoteId');
   });
 });

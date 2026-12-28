@@ -6,6 +6,7 @@ import { eq, and } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { addMonthsSafe, addMonthsDate, parseLocalYYYYMMDD } from '@/lib/bill-schedule';
 import { getTodayTurkeyDate, parseTurkeyCalendarDate } from '@/lib/date-utils';
+import { roundCurrency } from '@/lib/financial-utils';
 
 export async function POST(req: Request) {
   try {
@@ -67,11 +68,15 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Bu hesaba erişim yetkiniz yok.' }, { status: 403 });
       }
 
-      const canEdit = existingAcc.user_id === userId || (belongsToFamily && (user.is_master_account === 1 || user.role === 'admin')) || !existingAcc.user_id;
+      const isSharedOrJoint = existingAcc.is_family_shared === 1 || !existingAcc.user_id;
+      const canEdit =
+        existingAcc.user_id === userId ||
+        (belongsToFamily && isSharedOrJoint && (user.is_master_account === 1 || user.role === 'admin')) ||
+        !existingAcc.user_id;
       if (!canEdit) {
         return NextResponse.json({ 
           success: false, 
-          error: 'Yetkisiz İşlem: Başka bir aile üyesine ait hesabı yalnızca hesap sahibi veya Aile Lideri düzenleyebilir.' 
+          error: 'Yetkisiz İşlem: Başka bir aile üyesine ait kişisel hesabı yalnızca hesap sahibi düzenleyebilir.' 
         }, { status: 403 });
       }
 
@@ -103,9 +108,9 @@ export async function POST(req: Request) {
             : null;
       const resolvedBalance =
         balance !== undefined && balance !== null && balance !== '' && Number.isFinite(Number(balance))
-          ? Number(balance)
+          ? roundCurrency(Number(balance))
           : isLoanUpdate
-            ? existingAcc.balance
+            ? roundCurrency(Number(existingAcc.balance) || 0)
             : 0;
 
       await db.update(walletsAccounts)
@@ -270,7 +275,7 @@ export async function POST(req: Request) {
             const [lockedBankAcc] = await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, effectiveDepositAccId)).for('update');
             if (lockedBankAcc) {
               await tx.update(walletsAccounts)
-                .set({ balance: (Number(lockedBankAcc.balance) || 0) + origAmt, updated_at: nowISO })
+                .set({ balance: roundCurrency((Number(lockedBankAcc.balance) || 0) + origAmt), updated_at: nowISO })
                 .where(eq(walletsAccounts.id, effectiveDepositAccId));
 
               // Nakit Giriş İşlemi
@@ -399,7 +404,7 @@ export async function POST(req: Request) {
             }
 
             await tx.update(walletsAccounts)
-              .set({ balance: (Number(lockedBankAcc.balance) || 0) - principal, updated_at: nowISO })
+              .set({ balance: roundCurrency((Number(lockedBankAcc.balance) || 0) - principal), updated_at: nowISO })
               .where(eq(walletsAccounts.id, deposited_account_id));
 
             // Nakit Çıkış İşlemi - Pozitif tutar (virman)
@@ -463,7 +468,7 @@ export async function POST(req: Request) {
         id: newId,
         name: name.trim(),
         type,
-        balance: Number(balance) || 0,
+        balance: roundCurrency(Number(balance) || 0),
         credit_limit: credit_limit ? Number(credit_limit) : null,
         cutoff_day: cutoff_day ? Number(cutoff_day) : null,
         due_day: due_day ? Number(due_day) : null,
@@ -521,11 +526,14 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ success: false, error: 'Bu hesaba erişim yetkiniz yok.' }, { status: 403 });
     }
 
-    const canDelete = acc.user_id === user.id || (belongsToFamily && (user.is_master_account === 1 || user.role === 'admin'));
+    const isSharedOrJoint = acc.is_family_shared === 1 || !acc.user_id;
+    const canDelete =
+      acc.user_id === user.id ||
+      (belongsToFamily && isSharedOrJoint && (user.is_master_account === 1 || user.role === 'admin'));
     if (!canDelete) {
       return NextResponse.json({ 
         success: false, 
-        error: 'Yetkisiz İşlem: Başka bir aile üyesine ait hesabı yalnızca hesap sahibi veya Aile Lideri silebilir.' 
+        error: 'Yetkisiz İşlem: Başka bir aile üyesine ait kişisel hesabı yalnızca hesap sahibi silebilir.' 
       }, { status: 403 });
     }
 

@@ -41,9 +41,13 @@ export async function POST(req: Request) {
     const belongsToFamily = account.family_id
       ? Boolean(familyId && account.family_id === familyId)
       : account.user_id === user.id;
-    const isOwner = account.user_id === user.id || (belongsToFamily && (user.is_master_account === 1 || user.role === 'admin')) || (belongsToFamily && !account.user_id);
-    if (!belongsToFamily || !isOwner) {
-      return NextResponse.json({ success: false, error: 'Yetkisiz erişim: Bu hesap sizin veya ailenizin hesabına ait değil.' }, { status: 403 });
+    const isSharedOrJoint = account.is_family_shared === 1 || !account.user_id;
+    const canReconcile =
+      account.user_id === user.id ||
+      (belongsToFamily && !account.user_id) ||
+      (belongsToFamily && isSharedOrJoint && (user.is_master_account === 1 || user.role === 'admin'));
+    if (!belongsToFamily || !canReconcile) {
+      return NextResponse.json({ success: false, error: 'Yetkisiz erişim: Bu hesap sizin veya ailenizin paylaşımlı hesabına ait değil.' }, { status: 403 });
     }
 
     const currentBalance = Math.round((account.balance || 0) * 100) / 100;

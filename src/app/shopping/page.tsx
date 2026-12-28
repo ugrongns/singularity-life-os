@@ -1,10 +1,12 @@
 'use client';
 import PageLoadingState from '@/components/ui/PageLoadingState';
 import { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import SharedLayout from '@/components/layout/SharedLayout';
 import ShoppingListCard from '@/components/shopping/ShoppingListCard';
-import AddShoppingItemModal from '@/components/modals/AddShoppingItemModal';
-import CheckoutToWalletModal from '@/components/modals/CheckoutToWalletModal';
+
+const AddShoppingItemModal = dynamic(() => import('@/components/modals/AddShoppingItemModal'), { ssr: false });
+const CheckoutToWalletModal = dynamic(() => import('@/components/modals/CheckoutToWalletModal'), { ssr: false });
 
 export default function ShoppingPage() {
   const [data, setData] = useState<any>(null);

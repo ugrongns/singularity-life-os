@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Search,
   Pin,
@@ -71,9 +72,10 @@ import {
 } from '@/lib/notes-ai-utils';
 import { exportNoteAsPdf } from '@/lib/notes-pdf-export';
 import MarkdownRenderer from '@/components/notes/MarkdownRenderer';
-import NoteAiAnalysisReviewPanel from '@/components/notes/NoteAiAnalysisReviewPanel';
-import VaultAiSearchPanel from '@/components/notes/VaultAiSearchPanel';
 import PageLoadingState from '@/components/ui/PageLoadingState';
+
+const NoteAiAnalysisReviewPanel = dynamic(() => import('@/components/notes/NoteAiAnalysisReviewPanel'), { ssr: false });
+const VaultAiSearchPanel = dynamic(() => import('@/components/notes/VaultAiSearchPanel'), { ssr: false });
 
 interface NoteItem {
   id: string;
@@ -117,6 +119,8 @@ const AUTO_SAVE_DELAY_MS = 1200;
 
 export default function NotesClient() {
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [pendingDeleteNoteId, setPendingDeleteNoteId] = useState<string | null>(null);
   const [notesList, setNotesList] = useState<NoteItem[]>([]);
   const [folders, setFolders] = useState<FolderItem[]>([]);
   const [linkableBooks, setLinkableBooks] = useState<Array<{ id: string; title: string }>>([]);
@@ -233,6 +237,7 @@ export default function NotesClient() {
       setSlashState(null);
       setWikiState(null);
       setAiReview(null);
+      setPendingDeleteNoteId(null);
       setSaveStatus('saved');
     },
     [cancelPendingAutoSave]
@@ -386,10 +391,11 @@ export default function NotesClient() {
   }, [flushSave]);
 
   const fetchNotes = useCallback(async () => {
+    setFetchError(null);
     try {
       const res = await fetch('/api/notes');
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         const fetchedNotes: NoteItem[] = json.data.notes || [];
         setNotesList(fetchedNotes);
         setFolders(json.data.folders || []);
@@ -399,9 +405,15 @@ export default function NotesClient() {
         if (fetchedNotes.length > 0 && !activeNoteId) {
           loadNoteIntoEditor(fetchedNotes[0]);
         }
+      } else {
+        const errMsg = json?.error || 'Notlar yüklenemedi.';
+        setFetchError(errMsg);
+        showToast(errMsg);
       }
     } catch {
-      showToast('Notlar yüklenemedi.');
+      const errMsg = 'Notlar servisine bağlanılamadı. Lütfen bağlantınızı kontrol edin.';
+      setFetchError(errMsg);
+      showToast(errMsg);
     } finally {
       setLoading(false);
     }
@@ -686,6 +698,7 @@ export default function NotesClient() {
           setDraftLinkedTaskId(json.task.id);
         }
         markDirtyAndScheduleSave({ content: nextContent, linkedTaskId: nextLinkedTaskId });
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
         showToast(json.message || '✅ Görevler (/tasks) modülüne aktarıldı!');
       } else {
         showToast(json?.error || 'Göreve dönüştürülemedi.');
@@ -795,6 +808,7 @@ export default function NotesClient() {
         if (!draftLinkedTaskId && firstTaskId) {
           setDraftLinkedTaskId(firstTaskId);
         }
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
         showToast(`✅ Onaylı ${createdCount} aksiyon Görevler (/tasks) modülüne aktarıldı!`);
       } else {
         showToast('Görevler oluşturulamadı.');
@@ -903,7 +917,6 @@ export default function NotesClient() {
 
   const handleDeleteNote = async (noteId: string) => {
     if (actionBusy) return;
-    if (!confirm('Bu notu kalıcı olarak silmek istediğinize emin misiniz?')) return;
     setActionBusy(true);
     try {
       cancelPendingAutoSave();
@@ -915,6 +928,7 @@ export default function NotesClient() {
       const json = await res.json();
       if (res.ok && json.success) {
         showToast(json.message);
+        setPendingDeleteNoteId(null);
         setActiveNoteId(null);
         setSaveStatus('saved');
         setIsMobileEditorOpen(false);
@@ -1356,6 +1370,37 @@ export default function NotesClient() {
         description="Klasörler, Markdown notlar ve çift yönlü bağlantılar hazırlanıyor"
         color="#6366F1"
       />
+    );
+  }
+
+  if (fetchError && notesList.length === 0) {
+    return (
+      <div style={{ padding: '24px 16px', maxWidth: '520px', margin: '40px auto' }}>
+        <div
+          role="alert"
+          className="card"
+          style={{ textAlign: 'center', padding: '28px 20px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}
+        >
+          <div style={{ fontSize: '30px' }}>⚠️</div>
+          <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
+            Notlar Yüklenemedi
+          </h2>
+          <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
+            {fetchError}
+          </p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              setLoading(true);
+              void fetchNotes();
+            }}
+            style={{ width: 'auto', padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}
+          >
+            🔄 Tekrar Dene
+          </button>
+        </div>
+      </div>
     );
   }
 
@@ -1938,9 +1983,48 @@ export default function NotesClient() {
                   <button type="button" disabled={actionBusy} onClick={() => void handleToggleArchive(activeNote.id)} className="btn-subtle" style={{ padding: '6px 8px' }} title="Arşivle">
                     <Archive size={14} />
                   </button>
-                  <button type="button" disabled={actionBusy} onClick={() => void handleDeleteNote(activeNote.id)} className="btn-subtle" style={{ padding: '6px 8px', color: '#DC2626' }} title="Sil">
-                    <Trash2 size={14} />
-                  </button>
+                  {pendingDeleteNoteId === activeNote.id ? (
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => void handleDeleteNote(activeNote.id)}
+                        style={{
+                          padding: '5px 8px',
+                          borderRadius: '7px',
+                          border: 'none',
+                          background: '#DC2626',
+                          color: '#FFFFFF',
+                          fontSize: '11px',
+                          fontWeight: 800,
+                          cursor: actionBusy ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        {actionBusy ? '...' : 'Sil'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => setPendingDeleteNoteId(null)}
+                        className="btn-subtle"
+                        style={{ padding: '5px 7px', fontSize: '11px', fontWeight: 700 }}
+                      >
+                        İptal
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => setPendingDeleteNoteId(activeNote.id)}
+                      className="btn-subtle"
+                      style={{ padding: '6px 8px', color: '#DC2626' }}
+                      title="Sil"
+                      aria-label="Notu sil"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={saveStatus === 'saving'}

@@ -4,8 +4,9 @@ import { db, initDatabase } from '@/db';
 import { personalDebtsReceivables, walletsAccounts, transactions } from '@/db/schema';
 import { eq, or, and } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
-import { diffTurkeyCalendarDays, getTodayTurkeyDate } from '@/lib/date-utils';
+import { diffTurkeyCalendarDays, getTodayTurkeyDate, toTurkeyDay } from '@/lib/date-utils';
 import { fetchLiveExchangeRates, MarketRates } from '@/lib/market-data';
+import { roundCurrency } from '@/lib/financial-utils';
 
 function calcCurrentTLValue(indexType: string, indexAmount: number, rates?: MarketRates): number {
   const usd = rates?.USD_TRY || 0;
@@ -31,9 +32,8 @@ function calcMaturityValue(
   const baseTL = calcCurrentTLValue(indexType, indexAmount, rates);
   if (!interestRate || interestRate === 0 || !dueDate) return baseTL;
 
-  const start = new Date(createdAt);
-  const end = new Date(dueDate);
-  const days = Math.max(0, (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+  const startDay = toTurkeyDay(createdAt) || createdAt.slice(0, 10);
+  const days = Math.max(0, diffTurkeyCalendarDays(dueDate, startDay) ?? 0);
 
   let interestFactor = 1;
   if (interestPeriod === 'monthly') {
@@ -206,8 +206,8 @@ export async function POST(req: Request) {
 
           const currentBalance = Number(wallet.balance) || 0;
           const newBalance = type === 'debt'
-            ? currentBalance + origTL   // Borç aldım → para geldi
-            : currentBalance - origTL;  // Borç verdim → para çıktı
+            ? roundCurrency(currentBalance + origTL)   // Borç aldım → para geldi
+            : roundCurrency(currentBalance - origTL);  // Borç verdim → para çıktı
 
           await tx.update(walletsAccounts)
             .set({ balance: newBalance, updated_at: now })
@@ -257,8 +257,9 @@ export async function PATCH(req: Request) {
     const body = await req.json();
     const { id, payment_amount } = body;
 
-    const payAmt = Number(payment_amount);
-    if (!id || !Number.isFinite(payAmt) || payAmt <= 0) {
+    const rawPayAmt = Number(payment_amount);
+    const payAmt = roundCurrency(rawPayAmt);
+    if (!id || !Number.isFinite(rawPayAmt) || payAmt <= 0) {
       return NextResponse.json({ success: false, error: 'ID ve geçerli pozitif bir ödeme tutarı zorunludur.' }, { status: 400 });
     }
 
@@ -276,28 +277,52 @@ export async function PATCH(req: Request) {
     if (!belongsToFamily) {
       return NextResponse.json({ success: false, error: 'Bu borç/alacak kaydına erişim yetkiniz yok.' }, { status: 403 });
     }
+    if (record.status === 'closed') {
+      return NextResponse.json({ success: false, error: 'Bu borç/alacak kaydı zaten kapatılmış.' }, { status: 400 });
+    }
 
     const now = new Date().toISOString();
     const nowDate = getTodayTurkeyDate();
 
     const rates = await fetchLiveExchangeRates();
-    const maturityTL = calcMaturityValue(
+    let maturityTL = calcMaturityValue(
       record.index_type, record.index_amount,
       record.interest_rate || 0, record.interest_period || 'yearly',
       record.created_at, record.due_date,
       rates
     );
-    const newPaid = (record.paid_amount || 0) + payAmt;
-    const newStatus = newPaid >= maturityTL ? 'closed' : 'partial';
+    let newPaid = roundCurrency((record.paid_amount || 0) + payAmt);
+    let newStatus = newPaid >= maturityTL ? 'closed' : 'partial';
 
     await db.transaction(async (tx) => {
+      const [lockedRecord] = await tx
+        .select()
+        .from(personalDebtsReceivables)
+        .where(eq(personalDebtsReceivables.id, id))
+        .for('update');
+      if (!lockedRecord) {
+        throw new Error('NOT_FOUND: Kayıt bulunamadı.');
+      }
+      if (lockedRecord.status === 'closed') {
+        throw new Error('ALREADY_CLOSED: Bu borç/alacak kaydı zaten kapatılmış.');
+      }
+
+      maturityTL = calcMaturityValue(
+        lockedRecord.index_type, lockedRecord.index_amount,
+        lockedRecord.interest_rate || 0, lockedRecord.interest_period || 'yearly',
+        lockedRecord.created_at, lockedRecord.due_date,
+        rates
+      );
+      newPaid = roundCurrency((Number(lockedRecord.paid_amount) || 0) + payAmt);
+      newStatus = newPaid >= maturityTL ? 'closed' : 'partial';
+
       await tx.update(personalDebtsReceivables)
         .set({ paid_amount: newPaid, status: newStatus, updated_at: now })
         .where(eq(personalDebtsReceivables.id, id));
 
       // Bağlı hesap bakiyesi güncelle
-      if (record.connected_wallet_id) {
-        const [wallet] = await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, record.connected_wallet_id)).for('update');
+      if (lockedRecord.connected_wallet_id) {
+        const [wallet] = await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, lockedRecord.connected_wallet_id)).for('update');
         if (wallet) {
           // Cüzdanın da aynı aileye ait olduğunu doğrula
           const walletBelongs = wallet.family_id
@@ -316,11 +341,11 @@ export async function PATCH(req: Request) {
             throw new Error(`INSUFFICIENT_FUNDS: Bağlı ödeme hesabı TRY olmalıdır (Mevcut: ${wallet.currency}).`);
           }
 
-          if (record.type === 'debt') {
+          if (lockedRecord.type === 'debt') {
             // Borcumu ödedim -> hesaptan para çıkıyor. Kontrol et.
             const availableFunds = wallet.type === 'kmh'
-              ? (Number(wallet.balance) || 0) + (Number(wallet.overdraft_limit) || 0)
-              : (Number(wallet.balance) || 0);
+              ? roundCurrency((Number(wallet.balance) || 0) + (Number(wallet.overdraft_limit) || 0))
+              : roundCurrency(Number(wallet.balance) || 0);
 
             if (availableFunds < payAmt) {
               throw new Error(`INSUFFICIENT_FUNDS: Ödeme yapılacak hesapta yetersiz bakiye! Kullanılabilir: ${availableFunds.toLocaleString('tr-TR')} ₺, Ödenen: ${payAmt.toLocaleString('tr-TR')} ₺`);
@@ -328,29 +353,29 @@ export async function PATCH(req: Request) {
           }
 
           const currentBalance = Number(wallet.balance) || 0;
-          const newBalance = record.type === 'debt'
-            ? currentBalance - payAmt   // Borcumu ödedim → para gitti
-            : currentBalance + payAmt;  // Alacağımı tahsil ettim → para geldi
+          const newBalance = lockedRecord.type === 'debt'
+            ? roundCurrency(currentBalance - payAmt)   // Borcumu ödedim → para gitti
+            : roundCurrency(currentBalance + payAmt);  // Alacağımı tahsil ettim → para geldi
 
           await tx.update(walletsAccounts)
             .set({ balance: newBalance, updated_at: now })
-            .where(eq(walletsAccounts.id, record.connected_wallet_id));
+            .where(eq(walletsAccounts.id, lockedRecord.connected_wallet_id));
 
-          const icon = record.type === 'debt' ? '🤝 Şahıs Borcu Ödendi' : '🤝 Şahıs Alacağı Tahsil Edildi';
+          const icon = lockedRecord.type === 'debt' ? '🤝 Şahıs Borcu Ödendi' : '🤝 Şahıs Alacağı Tahsil Edildi';
           await tx.insert(transactions).values({
             id: `tx-pay-${crypto.randomUUID()}`,
-            wallet_id: record.connected_wallet_id,
+            wallet_id: lockedRecord.connected_wallet_id,
             user_id: user.id,
             family_id: familyId,
-            merchant: `${icon}: ${record.person_name}`,
+            merchant: `${icon}: ${lockedRecord.person_name}`,
             amount: payAmt,
             currency: 'TRY',
             transaction_date: nowDate,
-            notes: `Kısmi / tam ödeme — ${record.person_name}`,
+            notes: `Kısmi / tam ödeme — ${lockedRecord.person_name}`,
             is_installment: 0,
             installment_number: 1,
             total_installments: 1,
-            parent_transaction_id: record.id,
+            parent_transaction_id: lockedRecord.id,
             is_verified: 1,
             is_family_shared: wallet.is_family_shared === 0 ? 0 : 1,
             created_at: now,
@@ -369,11 +394,14 @@ export async function PATCH(req: Request) {
     });
   } catch (err: unknown) {
     const msg = getErrorMessage(err, 'İşlem sırasında hata oluştu.');
+    if (msg.startsWith('NOT_FOUND:')) {
+      return NextResponse.json({ success: false, error: msg.replace('NOT_FOUND: ', '') }, { status: 404 });
+    }
     if (msg.startsWith('FORBIDDEN:')) {
       return NextResponse.json({ success: false, error: msg.replace('FORBIDDEN: ', '') }, { status: 403 });
     }
-    if (msg.startsWith('INSUFFICIENT_FUNDS:')) {
-      return NextResponse.json({ success: false, error: msg.replace('INSUFFICIENT_FUNDS: ', '') }, { status: 400 });
+    if (msg.startsWith('INSUFFICIENT_FUNDS:') || msg.startsWith('ALREADY_CLOSED:')) {
+      return NextResponse.json({ success: false, error: msg.replace(/^[A-Z_]+: /, '') }, { status: 400 });
     }
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }

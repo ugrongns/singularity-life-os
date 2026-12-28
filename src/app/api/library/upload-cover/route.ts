@@ -53,10 +53,13 @@ export async function POST(req: Request) {
     const familyId = user.family_id || `fam-${user.id}`;
 
     // 3. OWASP BOLA: book_id gönderildiyse kitabın bu kullanıcıya veya ailesine ait olduğunu doğrula
+    const rawShared = formData.get('is_family_shared');
+    let coverIsFamilyShared = rawShared === '0' || rawShared === 'false' ? 0 : 1;
+
     if (bookId) {
       const ownedBook = (
         await db
-          .select({ id: books.id })
+          .select({ id: books.id, is_family_shared: books.is_family_shared })
           .from(books)
           .where(
             and(
@@ -76,6 +79,7 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
+      coverIsFamilyShared = ownedBook.is_family_shared === 0 ? 0 : 1;
     }
 
     // Kapak görselini doğrudan book_covers tablosuna kaydet ve kendi iç sunum adresini döndür
@@ -86,7 +90,7 @@ export async function POST(req: Request) {
       sourceUrl: null,
       userId: user.id,
       familyId,
-      isFamilyShared: 1
+      isFamilyShared: coverIsFamilyShared
     });
 
     return NextResponse.json({

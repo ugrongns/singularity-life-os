@@ -57,11 +57,12 @@ export default function ReadingProgressTrendCard({
 
   const fetchAnalytics = () => {
     setLoading(true);
+    setError(null);
     const query = bookId ? `?book_id=${encodeURIComponent(bookId)}` : '';
     fetch(`/api/library/analytics${query}`)
-      .then(res => res.json())
-      .then(json => {
-        if (json.success && json.data) {
+      .then(async res => {
+        const json = await res.json();
+        if (res.ok && json.success && json.data) {
           setSummary(json.data);
         } else {
           setError(json.error ?? 'Okuma analitiği alınamadı.');
@@ -107,17 +108,32 @@ export default function ReadingProgressTrendCard({
           </h2>
         </div>
         <div
+          role={error ? 'alert' : undefined}
           style={{
             padding: '24px 16px',
             textAlign: 'center',
-            color: 'var(--text-muted)',
-            background: 'var(--surface-subtle)',
+            color: error ? 'var(--rose)' : 'var(--text-muted)',
+            background: error ? 'var(--rose-bg)' : 'var(--surface-subtle)',
             borderRadius: 'var(--radius-md)',
-            border: '1px dashed var(--border)',
-            fontSize: '12px'
+            border: error ? '1px solid var(--rose)' : '1px dashed var(--border)',
+            fontSize: '12px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '10px'
           }}
         >
-          {error ? `⚠️ ${error}` : 'Henüz kayıtlı okuma seansı bulunmuyor. Yeni bir seans tamamladığınızda WPM gelişim grafiğiniz burada oluşacaktır. 📚'}
+          <span>{error ? `⚠️ ${error}` : 'Henüz kayıtlı okuma seansı bulunmuyor. Yeni bir seans tamamladığınızda WPM gelişim grafiğiniz burada oluşacaktır. 📚'}</span>
+          {error && (
+            <button
+              type="button"
+              onClick={fetchAnalytics}
+              className="btn-subtle"
+              style={{ padding: '6px 14px', fontSize: '11px', fontWeight: 800 }}
+            >
+              🔄 Tekrar Dene
+            </button>
+          )}
         </div>
       </div>
     );

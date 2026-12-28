@@ -135,7 +135,7 @@ export function calculateReadingAnalytics(
       category: row.book_category ?? 'Kişisel Gelişim',
       pagesRead: row.pages_read ?? 0,
       durationMinutes: Math.round((row.duration_minutes ?? 0) * 10) / 10,
-      sessionDate: row.session_date ?? row.created_at?.slice(0, 10) ?? new Date().toISOString().slice(0, 10),
+      sessionDate: row.session_date ?? row.created_at?.slice(0, 10) ?? getTodayTurkeyDate(referenceDate),
       createdAt: row.created_at ?? row.session_date ?? new Date().toISOString(),
       wpm,
       wordsPerPage: wpp

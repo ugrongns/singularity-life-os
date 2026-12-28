@@ -78,6 +78,8 @@ export default function ReadingSessionModal({
   const [durationMinutes, setDurationMinutes] = useState('');
   const [timerRunning, setTimerRunning] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const timerStartedAtRef = useRef<number | null>(null);
+  const accumulatedSecondsRef = useRef<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isCalibrationOpen, setIsCalibrationOpen] = useState(false);
@@ -93,6 +95,8 @@ export default function ReadingSessionModal({
     prevPreselectedRef.current = preselectedBookId;
 
     if (!isOpen) {
+      timerStartedAtRef.current = null;
+      accumulatedSecondsRef.current = 0;
       setTimerRunning(false);
       return;
     }
@@ -106,6 +110,8 @@ export default function ReadingSessionModal({
       setPagesReadInput('');
       setPercentInput('');
       setDurationMinutes('');
+      timerStartedAtRef.current = null;
+      accumulatedSecondsRef.current = 0;
       setElapsedSeconds(0);
       setTimerRunning(false);
       setErrorMsg(null);
@@ -131,13 +137,62 @@ export default function ReadingSessionModal({
     }
   }, [isOpen, preselectedBookId, eligibleBooks, selectedBookId]);
 
+  // Gerçek zaman damgası (Date.now() delta) bazlı kronometre: arka plan sekmesi veya ekran kilidinde sapmaz
   useEffect(() => {
     if (!timerRunning) return;
-    const id = window.setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
+    if (timerStartedAtRef.current === null) {
+      timerStartedAtRef.current = Date.now();
+    }
+    const syncElapsed = () => {
+      const startedAt = timerStartedAtRef.current;
+      if (startedAt === null) return;
+      const totalSec = accumulatedSecondsRef.current + (Date.now() - startedAt) / 1000;
+      setElapsedSeconds(Math.max(0, Math.floor(totalSec)));
+    };
+    syncElapsed();
+    const id = window.setInterval(syncElapsed, 500);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncElapsed();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [timerRunning]);
+
+  const handleToggleTimer = () => {
+    if (timerRunning) {
+      if (timerStartedAtRef.current !== null) {
+        accumulatedSecondsRef.current += (Date.now() - timerStartedAtRef.current) / 1000;
+        timerStartedAtRef.current = null;
+      }
+      setElapsedSeconds(Math.max(0, Math.floor(accumulatedSecondsRef.current)));
+      setTimerRunning(false);
+    } else {
+      timerStartedAtRef.current = Date.now();
+      setTimerRunning(true);
+    }
+  };
+
+  const handleTransferTimer = () => {
+    let totalSec = accumulatedSecondsRef.current;
+    if (timerRunning && timerStartedAtRef.current !== null) {
+      totalSec += (Date.now() - timerStartedAtRef.current) / 1000;
+      accumulatedSecondsRef.current = totalSec;
+      timerStartedAtRef.current = null;
+    }
+    setElapsedSeconds(Math.max(0, Math.floor(totalSec)));
+    setTimerRunning(false);
+    setDurationMinutes(String(Math.max(0.5, Math.round((totalSec / 60) * 2) / 2)));
+  };
+
+  const handleResetTimer = () => {
+    timerStartedAtRef.current = null;
+    accumulatedSecondsRef.current = 0;
+    setTimerRunning(false);
+    setElapsedSeconds(0);
+  };
 
   const formatTimer = (totalSec: number) => {
     const hrs = Math.floor(totalSec / 3600);
@@ -450,7 +505,7 @@ export default function ReadingSessionModal({
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <button
                 type="button"
-                onClick={() => setTimerRunning((prev) => !prev)}
+                onClick={handleToggleTimer}
                 style={{
                   padding: '5px 10px',
                   borderRadius: '7px',
@@ -470,14 +525,7 @@ export default function ReadingSessionModal({
                 <>
                   <button
                     type="button"
-                    onClick={() => {
-                      setTimerRunning(false);
-                      setDurationMinutes(
-                        String(
-                          Math.max(0.5, Math.round((elapsedSeconds / 60) * 2) / 2)
-                        )
-                      );
-                    }}
+                    onClick={handleTransferTimer}
                     style={{
                       padding: '5px 10px',
                       borderRadius: '7px',
@@ -493,10 +541,7 @@ export default function ReadingSessionModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setTimerRunning(false);
-                      setElapsedSeconds(0);
-                    }}
+                    onClick={handleResetTimer}
                     style={{
                       padding: '5px 8px',
                       borderRadius: '7px',

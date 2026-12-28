@@ -9,6 +9,7 @@ import { eq, and, like } from 'drizzle-orm';
 import { addMonthsSafe, parseLocalYYYYMMDD } from '@/lib/bill-schedule';
 import { ensureFamilyCategories, normalizeCategoryTemplateBaseId, resolveCategoryIdForFamily } from '@/lib/budget-categories';
 import { getTodayTurkeyDate, parseTurkeyCalendarDate } from '@/lib/date-utils';
+import { roundCurrency } from '@/lib/financial-utils';
 
 export async function POST(req: Request) {
   try {
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
       transaction_date
     } = body;
 
-    const numAmount = Number(amount);
+    const numAmount = roundCurrency(Number(amount));
     if (!wallet_id || !Number.isFinite(numAmount) || numAmount <= 0) {
       return NextResponse.json({ success: false, error: 'Lütfen geçerli bir hesap ve 0\'dan büyük bir tutar girin.' }, { status: 400 });
     }
@@ -205,21 +206,21 @@ export async function POST(req: Request) {
         createdTxIds.push(txId);
       }
 
-      // 4. Cüzdan / Kart / KMH Bakiyesini Atomik Olarak Güncelle
-      let newBalance = lockedWallet.balance;
+      // 4. Cüzdan / Kart / KMH Bakiyesini Atomik Olarak Güncelle (IEEE-754 kuruş yuvarlamalı)
+      let newBalance = roundCurrency(lockedWallet.balance);
       if (isIncome) {
         // Gelir: Banka bakiyesini artırır, Kredi Kartı borcunu azaltır
         newBalance = lockedWallet.type === 'credit_card'
-          ? Math.max(0, lockedWallet.balance - numAmount)
-          : lockedWallet.balance + numAmount;
+          ? Math.max(0, roundCurrency(lockedWallet.balance - numAmount))
+          : roundCurrency(lockedWallet.balance + numAmount);
       } else {
         // Gider: Banka bakiyesini azaltır, Kredi Kartı borcunu artırır, KMH eksiye düşebilir
         if (lockedWallet.type === 'credit_card') {
-          newBalance = lockedWallet.balance + numAmount;
+          newBalance = roundCurrency(lockedWallet.balance + numAmount);
         } else if (lockedWallet.type === 'kmh') {
-          newBalance = lockedWallet.balance - numAmount; // KMH eksiye düşebilir
+          newBalance = roundCurrency(lockedWallet.balance - numAmount); // KMH eksiye düşebilir
         } else {
-          newBalance = Math.max(0, lockedWallet.balance - numAmount);
+          newBalance = Math.max(0, roundCurrency(lockedWallet.balance - numAmount));
         }
       }
 
@@ -288,11 +289,13 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ success: false, error: 'Yetkisiz erişim: Bu işlem ailenize ait değil.' }, { status: 403 });
     }
 
-    const canDelete = tx.user_id === user.id || user.is_master_account === 1 || user.role === 'admin';
+    const canDelete =
+      tx.user_id === user.id ||
+      (tx.is_family_shared !== 0 && (user.is_master_account === 1 || user.role === 'admin'));
     if (!canDelete) {
       return NextResponse.json({ 
         success: false, 
-        error: 'Yetkisiz İşlem: Başka bir aile üyesine ait harcama kaydını yalnızca işlemi yapan üye veya Aile Lideri silebilir.' 
+        error: 'Yetkisiz İşlem: Başka bir aile üyesine ait kişisel harcama kaydını yalnızca işlemi yapan üye silebilir.' 
       }, { status: 403 });
     }
 

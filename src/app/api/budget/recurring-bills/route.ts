@@ -3,11 +3,12 @@ import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
 import { recurringBills, walletsAccounts, categories, transactions } from '@/db/schema';
-import { eq, and, or } from 'drizzle-orm';
+import { eq, and, or, sql } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { calculateBillSchedule, localYYYYMM } from '@/lib/bill-schedule';
 import { ensureFamilyCategories, normalizeCategoryTemplateBaseId, resolveCategoryIdForFamily } from '@/lib/budget-categories';
 import { getTodayTurkeyDate, parseTurkeyCalendarDate } from '@/lib/date-utils';
+import { roundCurrency } from '@/lib/financial-utils';
 
 export async function GET(req: Request) {
   try {
@@ -33,12 +34,17 @@ export async function GET(req: Request) {
       )
       .orderBy(recurringBills.due_day);
 
-    // 2. Cüzdan ve Kategori Haritaları (BOLA Koruması: Sadece ailenin cüzdanları)
+    // 2. Cüzdan ve Kategori Haritaları (BOLA Koruması: Yalnızca kullanıcının kendi veya paylaşılan aile cüzdanları)
     const rawWallets = familyId
       ? await db.select().from(walletsAccounts).where(
           and(
             eq(walletsAccounts.is_active, 1),
-            eq(walletsAccounts.family_id, familyId)
+            eq(walletsAccounts.family_id, familyId),
+            or(
+              eq(walletsAccounts.user_id, userId),
+              eq(walletsAccounts.is_family_shared, 1),
+              sql`${walletsAccounts.user_id} IS NULL`
+            )
           )
         )
       : await db.select().from(walletsAccounts).where(
@@ -141,7 +147,7 @@ export async function POST(req: Request) {
 
     const familyId = user.family_id || (user.id ? `fam-${user.id}` : null);
 
-    // Otomatik ödeme cüzdanı seçilmişse, bu aileye ait olduğunu doğrula
+    // Otomatik ödeme cüzdanı seçilmişse, bu aileye ait ve TRY ödeme hesabı olduğunu doğrula
     if (auto_pay_wallet_id) {
       const wallet = (await db.select().from(walletsAccounts).where(eq(walletsAccounts.id, auto_pay_wallet_id)))[0];
       const walletBelongs = wallet && (
@@ -151,6 +157,12 @@ export async function POST(req: Request) {
       );
       if (!walletBelongs) {
         return NextResponse.json({ success: false, error: 'Seçilen otomatik ödeme hesabına erişim yetkiniz yok.' }, { status: 403 });
+      }
+      if (wallet.type === 'loan' || wallet.type === 'time_deposit') {
+        return NextResponse.json({ success: false, error: 'Kredi veya vadeli mevduat hesabı otomatik fatura ödemesine bağlanamaz.' }, { status: 400 });
+      }
+      if (wallet.currency && wallet.currency !== 'TRY') {
+        return NextResponse.json({ success: false, error: `Faturalar TRY cinsindendir; seçilen hesap (${wallet.currency}) uyumlu değil.` }, { status: 400 });
       }
     }
 
@@ -243,7 +255,7 @@ export async function PUT(req: Request) {
       return NextResponse.json({ success: false, error: 'Bu faturayı düzenleme yetkiniz yok.' }, { status: 403 });
     }
 
-    // Otomatik ödeme cüzdanı seçilmişse, bu aileye ait olduğunu doğrula
+    // Otomatik ödeme cüzdanı seçilmişse, bu aileye ait ve TRY ödeme hesabı olduğunu doğrula
     if (auto_pay_wallet_id) {
       const wallet = (await db.select().from(walletsAccounts).where(eq(walletsAccounts.id, auto_pay_wallet_id)))[0];
       const walletBelongs = wallet && (
@@ -253,6 +265,12 @@ export async function PUT(req: Request) {
       );
       if (!walletBelongs) {
         return NextResponse.json({ success: false, error: 'Seçilen otomatik ödeme hesabına erişim yetkiniz yok.' }, { status: 403 });
+      }
+      if (wallet.type === 'loan' || wallet.type === 'time_deposit') {
+        return NextResponse.json({ success: false, error: 'Kredi veya vadeli mevduat hesabı otomatik fatura ödemesine bağlanamaz.' }, { status: 400 });
+      }
+      if (wallet.currency && wallet.currency !== 'TRY') {
+        return NextResponse.json({ success: false, error: `Faturalar TRY cinsindendir; seçilen hesap (${wallet.currency}) uyumlu değil.` }, { status: 400 });
       }
     }
 
@@ -346,16 +364,29 @@ export async function PATCH(req: Request) {
       }
 
       const targetWalletId = wallet_id || bill.auto_pay_wallet_id;
-      const paymentAmount = amount !== undefined && amount !== null && amount !== '' ? Number(amount) : bill.amount;
-      if (create_transaction && targetWalletId && (!Number.isFinite(paymentAmount) || paymentAmount < 0)) {
+      const rawPaymentAmount = amount !== undefined && amount !== null && amount !== '' ? Number(amount) : bill.amount;
+      const paymentAmount = roundCurrency(rawPaymentAmount);
+      if (create_transaction && targetWalletId && (!Number.isFinite(rawPaymentAmount) || paymentAmount < 0)) {
         return NextResponse.json({ success: false, error: 'Ödeme tutarı geçerli olmalıdır.' }, { status: 400 });
       }
 
-      // Atomik Veritabanı İşlemi (db.transaction)
+      let finalPaidMonth = targetPaidMonth;
+
+      // Atomik Veritabanı İşlemi (db.transaction + FOR UPDATE satır kilidi)
       await db.transaction(async (tx) => {
+        const lockedBill = (await tx.select().from(recurringBills).where(eq(recurringBills.id, id)).for('update'))[0];
+        if (!lockedBill) {
+          throw new Error('NOT_FOUND: Fatura bulunamadı.');
+        }
+        const lockedSchedule = calculateBillSchedule(lockedBill, today);
+        if (lockedSchedule.is_paid_this_month) {
+          throw new Error('ALREADY_PAID: Bu dönem faturası zaten ödendi olarak işaretlenmiş.');
+        }
+        finalPaidMonth = lockedSchedule.next_due_date.slice(0, 7) || localYYYYMM(today);
+
         await tx.update(recurringBills)
           .set({
-            last_paid_month: targetPaidMonth,
+            last_paid_month: finalPaidMonth,
             last_paid_date: todayISO,
             updated_at: now
           })
@@ -378,25 +409,31 @@ export async function PATCH(req: Request) {
           if (!walletBelongs || (wallet.user_id !== user.id && wallet.is_family_shared !== 1 && !(!wallet.user_id && walletBelongs))) {
             throw new Error('FORBIDDEN: Seçilen ödeme hesabına erişim yetkiniz yok.');
           }
+          if (wallet.type === 'loan' || wallet.type === 'time_deposit') {
+            throw new Error('INVALID_WALLET: Kredi veya vadeli mevduat hesabıyla fatura ödemesi yapılamaz.');
+          }
+          if (wallet.currency && wallet.currency !== 'TRY') {
+            throw new Error(`CURRENCY_MISMATCH: Faturalar TRY cinsindendir; ${wallet.currency} para birimli hesaptan doğrudan fatura ödenemez.`);
+          }
 
           let newBalance: number;
           if (wallet.type === 'credit_card') {
-            const availableLimit = Math.max(0, (wallet.credit_limit || 0) - wallet.balance);
+            const availableLimit = Math.max(0, roundCurrency((wallet.credit_limit || 0) - wallet.balance));
             if (paymentAmount > availableLimit) {
               throw new Error(`LIMIT_EXCEEDED: Kredi kartı limiti aşıldı! Kullanılabilir limit: ${availableLimit.toLocaleString('tr-TR')} ₺`);
             }
-            newBalance = wallet.balance + paymentAmount;
+            newBalance = roundCurrency(wallet.balance + paymentAmount);
           } else if (wallet.type === 'kmh') {
-            const availableKMH = wallet.balance + (wallet.overdraft_limit || 0);
+            const availableKMH = roundCurrency(wallet.balance + (wallet.overdraft_limit || 0));
             if (paymentAmount > availableKMH) {
               throw new Error(`LIMIT_EXCEEDED: KMH (Ek Hesap) limiti aşıldı! Kullanılabilir limit: ${availableKMH.toLocaleString('tr-TR')} ₺`);
             }
-            newBalance = wallet.balance - paymentAmount; // [K-06 Düzeltmesi]: KMH eksiye düşebilir
+            newBalance = roundCurrency(wallet.balance - paymentAmount); // [K-06 Düzeltmesi]: KMH eksiye düşebilir
           } else {
             if (paymentAmount > wallet.balance) {
               throw new Error(`INSUFFICIENT_FUNDS: Yetersiz bakiye! Kullanılabilir bakiye: ${wallet.balance.toLocaleString('tr-TR')} ₺`);
             }
-            newBalance = wallet.balance - paymentAmount;
+            newBalance = roundCurrency(wallet.balance - paymentAmount);
           }
 
           await tx.update(walletsAccounts)
@@ -406,14 +443,14 @@ export async function PATCH(req: Request) {
           await tx.insert(transactions).values({
             id: `tx_bill_${crypto.randomUUID()}`,
             wallet_id: targetWalletId,
-            category_id: bill.category_id || null,
+            category_id: lockedBill.category_id || null,
             user_id: user.id,
             family_id: familyId,
-            merchant: `🧾 Fatura Ödemesi: ${bill.name}`,
+            merchant: `🧾 Fatura Ödemesi: ${lockedBill.name}`,
             amount: paymentAmount,
-            currency: wallet.currency || 'TRY',
+            currency: 'TRY',
             transaction_date: todayISO,
-            notes: `${bill.name} - ${targetPaidMonth} dönemi faturası ödendi${bill.amount_type === 'variable' ? ' (Net Tutar)' : ''}`,
+            notes: `${lockedBill.name} - ${finalPaidMonth} dönemi faturası ödendi${lockedBill.amount_type === 'variable' ? ' (Net Tutar)' : ''}`,
             is_installment: 0,
             is_verified: 1,
             is_family_shared: wallet.is_family_shared === 0 ? 0 : 1,
@@ -427,7 +464,7 @@ export async function PATCH(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `✅ ${bill.name} faturası ${targetPaidMonth} dönemi için ödendi işaretlendi!`
+        message: `✅ ${bill.name} faturası ${finalPaidMonth} dönemi için ödendi işaretlendi!`
       });
     } else if (action === 'unmark_paid') {
       await db.update(recurringBills)
@@ -454,7 +491,14 @@ export async function PATCH(req: Request) {
     if (msg.startsWith('FORBIDDEN:')) {
       return NextResponse.json({ success: false, error: msg.replace('FORBIDDEN: ', '') }, { status: 403 });
     }
-    if (msg.startsWith('LIMIT_EXCEEDED:') || msg.startsWith('INSUFFICIENT_FUNDS:') || msg.startsWith('INACTIVE:')) {
+    if (
+      msg.startsWith('LIMIT_EXCEEDED:') ||
+      msg.startsWith('INSUFFICIENT_FUNDS:') ||
+      msg.startsWith('INACTIVE:') ||
+      msg.startsWith('ALREADY_PAID:') ||
+      msg.startsWith('CURRENCY_MISMATCH:') ||
+      msg.startsWith('INVALID_WALLET:')
+    ) {
       return NextResponse.json({ success: false, error: msg.replace(/^[A-Z_]+: /, '') }, { status: 400 });
     }
     return NextResponse.json({ success: false, error: msg }, { status: 500 });

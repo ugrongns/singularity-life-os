@@ -1,4 +1,5 @@
 import { ParsedReceipt } from './ai-vision';
+import { getTodayTurkeyDate } from './date-utils';
 
 /**
  * Türkiye GİB / e-Belge / e-Arşiv Fiş & Fatura Karekod Çözümleme Modülü
@@ -103,7 +104,7 @@ export function parseGibKarekodText(text: string): EBelgeParseResult | null {
 
   const amount = parseTurkishNumber(dict['TOPLAM']);
   const tax = parseTurkishNumber(dict['KDV']);
-  const rawDate = dict['TARIH'] || new Date().toISOString().split('T')[0];
+  const rawDate = dict['TARIH'] || getTodayTurkeyDate();
   let formattedDate = rawDate;
   if (/^\d{2}[-/.]\d{2}[-/.]\d{4}$/.test(rawDate)) {
     const [d, m, y] = rawDate.split(/[-/.]/);
@@ -162,7 +163,7 @@ export function parseEBelgeHtml(html: string, originalUrl: string = ''): EBelgeP
   }
 
   // 2. Fatura Tarihi
-  let date = new Date().toISOString().split('T')[0];
+  let date = getTodayTurkeyDate();
   const dateMatch = html.match(/Fatura Tarihi:[\s\S]*?<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/i);
   if (dateMatch) {
     const rawDate = dateMatch[1].replace(/<[^>]+>/g, '').trim();
@@ -286,7 +287,7 @@ export function parseUblTrXml(xmlText: string, originalUrl: string = ''): EBelge
   const vkn = vknMatch ? vknMatch[1].trim() : undefined;
 
   // 3. Fatura Tarihi
-  let date = new Date().toISOString().split('T')[0];
+  let date = getTodayTurkeyDate();
   const dateMatch = xmlText.match(/<cbc:IssueDate>([\s\S]*?)<\/cbc:IssueDate>/i);
   if (dateMatch) {
     date = dateMatch[1].trim();
@@ -439,23 +440,50 @@ export async function fetchAndParseEBelge(url: string): Promise<EBelgeParseResul
     return null;
   }
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    let currentUrl = url.trim();
+    let response: Response | null = null;
+    const MAX_REDIRECTS = 3;
 
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7'
+    // Redirect SSRF Kalkanı: redirect='manual' ile her yönlendirme hedefini isSafeEBelgeUrl üzerinden doğrula
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      if (!isSafeEBelgeUrl(currentUrl)) {
+        console.warn(`[eBelge Parser] Güvensiz yönlendirme hedefi engellendi: ${currentUrl}`);
+        return null;
       }
-    });
 
-    clearTimeout(timeoutId);
+      const hopResponse = await fetch(currentUrl, {
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7'
+        }
+      });
 
-    if (!response.ok) {
-      console.warn(`[eBelge Parser] HTTP ${response.status} URL: ${url}`);
+      if (hopResponse.status >= 300 && hopResponse.status < 400) {
+        if (hop === MAX_REDIRECTS) {
+          console.warn(`[eBelge Parser] Azami yönlendirme sınırı (${MAX_REDIRECTS}) aşıldı: ${url}`);
+          return null;
+        }
+        const locationHeader = hopResponse.headers.get('location');
+        if (!locationHeader) {
+          return null;
+        }
+        currentUrl = new URL(locationHeader, currentUrl).toString();
+        continue;
+      }
+
+      response = hopResponse;
+      break;
+    }
+
+    if (!response || !response.ok) {
+      console.warn(`[eBelge Parser] HTTP ${response?.status ?? 'ERR'} URL: ${currentUrl}`);
       return null;
     }
 
@@ -471,14 +499,16 @@ export async function fetchAndParseEBelge(url: string): Promise<EBelgeParseResul
     const text = rawText.slice(0, 2 * 1024 * 1024);
 
     if (text.trim().startsWith('<?xml') || text.includes('<Invoice') || text.includes(':Invoice')) {
-      const xmlRes = parseUblTrXml(text, url);
+      const xmlRes = parseUblTrXml(text, currentUrl);
       if (xmlRes) return xmlRes;
     }
 
-    return parseEBelgeHtml(text, url);
+    return parseEBelgeHtml(text, currentUrl);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.warn(`[eBelge Parser] Fetch error for ${url}:`, msg);
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

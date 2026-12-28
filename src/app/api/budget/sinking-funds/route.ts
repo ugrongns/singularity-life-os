@@ -6,6 +6,7 @@ import { eq, and, or, desc } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { ensureFamilyCategories } from '@/lib/budget-categories';
+import { roundCurrency } from '@/lib/financial-utils';
 
 function getVisibleFundsCondition(userId: string, familyId: string) {
   return or(
@@ -114,7 +115,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Geçerli bir katkı tutarı giriniz.' }, { status: 400 });
       }
 
-      const currentFundAmount = Math.round((Number(targetFund.current_amount) || 0) * 100) / 100;
+      const currentFundAmount = roundCurrency(Number(targetFund.current_amount) || 0);
       if (delta < 0 && Math.abs(delta) > currentFundAmount) {
         return NextResponse.json(
           { success: false, error: `Çekmek istediğiniz tutar mevcut birikimden (${currentFundAmount.toLocaleString('tr-TR')} ₺) fazla olamaz.` },
@@ -122,7 +123,6 @@ export async function POST(req: Request) {
         );
       }
 
-      const nextAmount = Math.max(0, Math.round((currentFundAmount + delta) * 100) / 100);
       const walletId = typeof body.wallet_id === 'string' && body.wallet_id.trim() ? body.wallet_id.trim() : null;
 
       // İsteğe bağlı: Cüzdandan gerçek para düşümü / iade ve atomik işlem kaydı
@@ -147,8 +147,8 @@ export async function POST(req: Request) {
         if (wallet.is_active === 0) {
           return NextResponse.json({ success: false, error: 'Arşivlenmiş veya pasif hesapla birikim aktarımı yapılamaz.' }, { status: 400 });
         }
-        if (wallet.type === 'credit_card' || wallet.type === 'loan') {
-          return NextResponse.json({ success: false, error: 'Kredi kartı veya kredi hesabından birikim aktarımı yapılamaz.' }, { status: 400 });
+        if (wallet.type === 'credit_card' || wallet.type === 'loan' || wallet.type === 'time_deposit') {
+          return NextResponse.json({ success: false, error: 'Kredi kartı, kredi veya vadeli mevduat hesabından birikim aktarımı yapılamaz.' }, { status: 400 });
         }
         if (wallet.currency && wallet.currency !== 'TRY') {
           return NextResponse.json({ success: false, error: `Birikim hedefleri TRY cinsindendir; seçilen hesap (${wallet.currency}) uyumlu değil.` }, { status: 400 });
@@ -161,6 +161,20 @@ export async function POST(req: Request) {
 
         try {
           await db.transaction(async (tx) => {
+            const [lockedFund] = await tx
+              .select()
+              .from(sinkingFunds)
+              .where(eq(sinkingFunds.id, targetFund.id))
+              .for('update');
+            if (!lockedFund) {
+              throw new Error('NOT_FOUND: Birikim hedefi bulunamadı.');
+            }
+            const lockedFundAmount = roundCurrency(Number(lockedFund.current_amount) || 0);
+            if (delta < 0 && Math.abs(delta) > lockedFundAmount) {
+              throw new Error(`INSUFFICIENT_GOAL: Çekmek istediğiniz tutar mevcut birikimden (${lockedFundAmount.toLocaleString('tr-TR')} ₺) fazla olamaz.`);
+            }
+            const lockedNextAmount = Math.max(0, roundCurrency(lockedFundAmount + delta));
+
             const [lockedWallet] = await tx
               .select()
               .from(walletsAccounts)
@@ -172,14 +186,14 @@ export async function POST(req: Request) {
 
             if (delta > 0) {
               const availableFunds = lockedWallet.type === 'kmh'
-                ? (Number(lockedWallet.balance) || 0) + (Number(lockedWallet.overdraft_limit) || 0)
-                : (Number(lockedWallet.balance) || 0);
+                ? roundCurrency((Number(lockedWallet.balance) || 0) + (Number(lockedWallet.overdraft_limit) || 0))
+                : roundCurrency(Number(lockedWallet.balance) || 0);
               if (delta > availableFunds) {
                 throw new Error(`INSUFFICIENT_FUNDS: Yetersiz bakiye! ${lockedWallet.name} hesabınızda kullanılabilir bakiye ${availableFunds.toLocaleString('tr-TR')} ₺.`);
               }
             }
 
-            const newBalance = Math.round(((Number(lockedWallet.balance) || 0) - delta) * 100) / 100;
+            const newBalance = roundCurrency((Number(lockedWallet.balance) || 0) - delta);
             await tx
               .update(walletsAccounts)
               .set({ balance: newBalance, updated_at: now })
@@ -189,16 +203,16 @@ export async function POST(req: Request) {
               id: `tx-sf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               wallet_id: wallet.id,
               category_id: defaultCat?.id || null,
-              merchant: `🎯 Birikim: ${targetFund.name}`,
+              merchant: `🎯 Birikim: ${lockedFund.name}`,
               amount: Math.abs(delta),
               currency: lockedWallet.currency || 'TRY',
               transaction_date: todayTr,
-              notes: delta > 0 ? `Birikim hedefine aktarım (${targetFund.name})` : `Birikim hedefinden iade (${targetFund.name})`,
+              notes: delta > 0 ? `Birikim hedefine aktarım (${lockedFund.name})` : `Birikim hedefinden iade (${lockedFund.name})`,
               is_installment: 0,
               installment_number: 1,
               total_installments: 1,
               is_verified: 1,
-              is_family_shared: lockedWallet.is_family_shared === 0 ? 0 : targetFund.is_family_shared,
+              is_family_shared: lockedWallet.is_family_shared === 0 ? 0 : lockedFund.is_family_shared,
               user_id: user.id,
               family_id: familyId,
               created_at: now,
@@ -209,13 +223,13 @@ export async function POST(req: Request) {
 
             await tx
               .update(sinkingFunds)
-              .set({ current_amount: nextAmount, updated_at: now })
+              .set({ current_amount: lockedNextAmount, updated_at: now })
               .where(eq(sinkingFunds.id, targetFund.id));
           });
         } catch (txErr: unknown) {
           const msg = getErrorMessage(txErr, 'Birikim aktarımı sırasında hata oluştu.');
-          if (msg.startsWith('INSUFFICIENT_FUNDS:')) {
-            return NextResponse.json({ success: false, error: msg.replace('INSUFFICIENT_FUNDS: ', '') }, { status: 400 });
+          if (msg.startsWith('INSUFFICIENT_FUNDS:') || msg.startsWith('INSUFFICIENT_GOAL:')) {
+            return NextResponse.json({ success: false, error: msg.replace(/^[A-Z_]+: /, '') }, { status: 400 });
           }
           if (msg.startsWith('NOT_FOUND:')) {
             return NextResponse.json({ success: false, error: msg.replace('NOT_FOUND: ', '') }, { status: 404 });
@@ -223,10 +237,36 @@ export async function POST(req: Request) {
           throw txErr;
         }
       } else {
-        await db
-          .update(sinkingFunds)
-          .set({ current_amount: nextAmount, updated_at: now })
-          .where(eq(sinkingFunds.id, targetFund.id));
+        try {
+          await db.transaction(async (tx) => {
+            const [lockedFund] = await tx
+              .select()
+              .from(sinkingFunds)
+              .where(eq(sinkingFunds.id, targetFund.id))
+              .for('update');
+            if (!lockedFund) {
+              throw new Error('NOT_FOUND: Birikim hedefi bulunamadı.');
+            }
+            const lockedFundAmount = roundCurrency(Number(lockedFund.current_amount) || 0);
+            if (delta < 0 && Math.abs(delta) > lockedFundAmount) {
+              throw new Error(`INSUFFICIENT_GOAL: Çekmek istediğiniz tutar mevcut birikimden (${lockedFundAmount.toLocaleString('tr-TR')} ₺) fazla olamaz.`);
+            }
+            const lockedNextAmount = Math.max(0, roundCurrency(lockedFundAmount + delta));
+            await tx
+              .update(sinkingFunds)
+              .set({ current_amount: lockedNextAmount, updated_at: now })
+              .where(eq(sinkingFunds.id, targetFund.id));
+          });
+        } catch (txErr: unknown) {
+          const msg = getErrorMessage(txErr, 'Birikim güncellenirken hata oluştu.');
+          if (msg.startsWith('INSUFFICIENT_GOAL:')) {
+            return NextResponse.json({ success: false, error: msg.replace('INSUFFICIENT_GOAL: ', '') }, { status: 400 });
+          }
+          if (msg.startsWith('NOT_FOUND:')) {
+            return NextResponse.json({ success: false, error: msg.replace('NOT_FOUND: ', '') }, { status: 404 });
+          }
+          throw txErr;
+        }
       }
 
       return NextResponse.json({

@@ -124,14 +124,23 @@ export async function DELETE(req: Request) {
 
     const familyId = user.family_id || `fam-${user.id}`;
     const isAdmin = user.is_master_account === 1 || user.role === 'admin';
-    const quote = (await db.select().from(bookQuotes).where(
-      and(
-        eq(bookQuotes.id, id),
-        isAdmin
-          ? or(eq(bookQuotes.user_id, user.id), eq(bookQuotes.family_id, familyId))
-          : eq(bookQuotes.user_id, user.id)
+    // BOLA & Aile İçi Mahremiyet: Yönetici dahi başka üyenin kişisel (is_family_shared = 0) kitabının alıntısını silemez
+    const quote = (await db
+      .select({ id: bookQuotes.id })
+      .from(bookQuotes)
+      .innerJoin(books, eq(bookQuotes.book_id, books.id))
+      .where(
+        and(
+          eq(bookQuotes.id, id),
+          isAdmin
+            ? or(
+                eq(bookQuotes.user_id, user.id),
+                and(eq(books.family_id, familyId), eq(books.is_family_shared, 1))
+              )
+            : eq(bookQuotes.user_id, user.id)
+        )
       )
-    ).limit(1))[0];
+      .limit(1))[0];
 
     if (!quote) {
       return NextResponse.json({ success: false, error: 'Alıntı bulunamadı veya silme yetkiniz yok.' }, { status: 404 });

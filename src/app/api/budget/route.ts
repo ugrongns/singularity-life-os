@@ -16,6 +16,7 @@ import {
 import { diffTurkeyCalendarDays, getTodayTurkeyDate, parseTurkeyCalendarDate } from '@/lib/date-utils';
 import { ensureFamilyCategories } from '@/lib/budget-categories';
 import { fetchLiveExchangeRates } from '@/lib/market-data';
+import { convertAmountToTRY, roundCurrency } from '@/lib/financial-utils';
 
 export async function GET(req: Request) {
   try {
@@ -255,7 +256,7 @@ export async function GET(req: Request) {
         owner_avatar: ownerMember?.avatar || (isJoint ? '👥' : (isMine ? (user?.avatar_emoji || '👑') : '👥')),
         is_mine: isMine,
         is_joint: isJoint,
-        can_edit: isMine || user?.role === 'admin' || user?.is_master_account === 1 || isJoint
+        can_edit: isMine || isJoint || (acc.is_family_shared === 1 && (user?.role === 'admin' || user?.is_master_account === 1))
       };
     });
 
@@ -356,15 +357,18 @@ export async function GET(req: Request) {
         const fm = tx.member_id ? familyMap.get(tx.member_id) : (tx.user_id ? userToMemberMap.get(tx.user_id) : null);
         const cat = tx.category_id ? categoryMap.get(tx.category_id) : null;
         const acc = tx.wallet_id ? accountMap.get(tx.wallet_id) : null;
+        const txCurrency = tx.currency || acc?.currency || 'TRY';
         return {
           ...tx,
+          currency: txCurrency,
+          amount_try: convertAmountToTRY(tx.amount, txCurrency, liveRates),
           category_name: cat?.name || null,
           category_icon: cat?.icon || null,
           wallet_name: acc?.name || null,
           member_avatar: fm?.avatar || (tx.user_id === userId ? (user?.avatar_emoji || '👑') : '👤'),
           member_name: fm?.name || (tx.user_id === userId ? (user?.full_name || 'Ben') : null),
           is_mine: Boolean(userId && tx.user_id === userId),
-          can_delete: Boolean(userId && tx.user_id === userId) || user?.role === 'admin' || user?.is_master_account === 1
+          can_delete: Boolean(userId && tx.user_id === userId) || (tx.is_family_shared !== 0 && (user?.role === 'admin' || user?.is_master_account === 1))
         };
       });
 
@@ -500,22 +504,29 @@ export async function GET(req: Request) {
 
     const monthlyTx = txByMonth.get(currentMonthStr) || [];
 
+    const toTxAmountTRY = (tx: BudgetTx) => {
+      const acc = tx.wallet_id ? accountMap.get(tx.wallet_id) : null;
+      const cur = tx.currency || acc?.currency || 'TRY';
+      return convertAmountToTRY(tx.amount, cur, liveRates);
+    };
+
     for (const tx of monthlyTx) {
       // Transfer ve Kart Borç Ödemeleri (Virman) Harcama veya Gelir Sayılamaz!
       if (isTransferOrPaymentTx(tx)) {
         continue;
       }
 
+      const txTry = toTxAmountTRY(tx);
       if (isBudgetIncomeTx(tx)) {
-        totalMonthlyIncome += tx.amount;
+        totalMonthlyIncome = roundCurrency(totalMonthlyIncome + txTry);
       } else {
-        totalMonthlyExpense += tx.amount;
+        totalMonthlyExpense = roundCurrency(totalMonthlyExpense + txTry);
         if (tx.category_id) {
-          categorySpending[tx.category_id] = (categorySpending[tx.category_id] || 0) + tx.amount;
+          categorySpending[tx.category_id] = roundCurrency((categorySpending[tx.category_id] || 0) + txTry);
         }
         // Kişi bazlı harcama hesabı (member_id veya user_id)
         const memberKey = tx.member_id || (tx.user_id ? `user-${tx.user_id}` : 'other');
-        memberSpending[memberKey] = (memberSpending[memberKey] || 0) + tx.amount;
+        memberSpending[memberKey] = roundCurrency((memberSpending[memberKey] || 0) + txTry);
       }
     }
 
@@ -571,7 +582,7 @@ export async function GET(req: Request) {
         const pastTxs = txByMonth.get(pastMonth) || [];
         const pastIncome = pastTxs
           .filter((t) => !isTransferOrPaymentTx(t) && isBudgetIncomeTx(t))
-          .reduce((s: number, t) => s + t.amount, 0);
+          .reduce((s: number, t) => roundCurrency(s + toTxAmountTRY(t)), 0);
         if (pastIncome > 0) { incomeSum += pastIncome; incomeMonths++; }
       }
       effectiveIncome = incomeMonths > 0 ? Math.round(incomeSum / incomeMonths) : 0;
@@ -722,15 +733,16 @@ export async function GET(req: Request) {
         const tCat = t.category_id ? categoryMap.get(t.category_id) : null;
         return tCat?.type !== 'income';
       });
-      const committedAmount = installmentTxs.reduce((sum: number, t) => sum + t.amount, 0);
+      const committedAmount = installmentTxs.reduce((sum: number, t) => roundCurrency(sum + toTxAmountTRY(t)), 0);
 
       // O aya ait toplam harcama (transfer/kart ödemeleri hariç)
       let fTotalExpense = 0;
       let fTotalIncome = 0;
       for (const t of (monthTxs)) {
         if (isTransferOrPaymentTx(t)) continue;
-        if (isBudgetIncomeTx(t)) fTotalIncome += t.amount;
-        else fTotalExpense += t.amount;
+        const tTry = toTxAmountTRY(t);
+        if (isBudgetIncomeTx(t)) fTotalIncome = roundCurrency(fTotalIncome + tTry);
+        else fTotalExpense = roundCurrency(fTotalExpense + tTry);
       }
 
       const isColdStart = accounts.length === 0 && effectiveIncome === 0 && allFamilyTxs.length === 0;

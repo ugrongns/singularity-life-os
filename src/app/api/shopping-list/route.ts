@@ -7,16 +7,49 @@ import { getAuthUser } from '@/lib/auth';
 import { eventBus, EVENTS } from '@/lib/events';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { ensureFamilyCategories, getFamilySeedCategoryId } from '@/lib/budget-categories';
+import { roundCurrency } from '@/lib/financial-utils';
 
 export async function GET() {
   try {
     await initDatabase();
     const user = await getAuthUser();
-    const userId = user?.id;
+    if (!user || !user.id) {
+      return NextResponse.json({ success: false, error: 'Yetkisiz erişim.' }, { status: 401 });
+    }
+    const userId = user.id;
 
-    const familyId = user?.family_id || (userId ? `fam-${userId}` : null);
-    const items = userId ? await db.select().from(shoppingListItems).where(familyId ? eq(shoppingListItems.family_id, familyId) : eq(shoppingListItems.user_id, userId)) : [];
-    const wallets = userId ? await db.select().from(walletsAccounts).where(and(eq(walletsAccounts.is_active, 1), familyId ? eq(walletsAccounts.family_id, familyId) : eq(walletsAccounts.user_id, userId))) : [];
+    const familyId = user.family_id || `fam-${userId}`;
+    const items = await db
+      .select()
+      .from(shoppingListItems)
+      .where(familyId ? eq(shoppingListItems.family_id, familyId) : eq(shoppingListItems.user_id, userId));
+
+    // BOLA & Para Birimi İzolasyonu: Yalnızca kullanıcının kendi veya paylaşımlı/ortak aktif TRY ödeme hesapları
+    const rawWallets = await db
+      .select()
+      .from(walletsAccounts)
+      .where(
+        and(
+          eq(walletsAccounts.is_active, 1),
+          familyId
+            ? and(
+                eq(walletsAccounts.family_id, familyId),
+                or(
+                  eq(walletsAccounts.user_id, userId),
+                  eq(walletsAccounts.is_family_shared, 1),
+                  sql`${walletsAccounts.user_id} IS NULL`
+                )
+              )
+            : eq(walletsAccounts.user_id, userId)
+        )
+      );
+
+    const wallets = rawWallets.filter(
+      (w) =>
+        w.type !== 'loan' &&
+        w.type !== 'time_deposit' &&
+        (!w.currency || w.currency === 'TRY')
+    );
 
     const unchecked = items.filter((i) => i.is_checked === 0);
     const checked   = items.filter((i) => i.is_checked === 1);
@@ -72,11 +105,22 @@ export async function POST(request: Request) {
     const familyId = user.family_id || (user.id ? `fam-${user.id}` : null);
 
     if (action === 'add') {
+      const nameTrimmed = typeof data.name === 'string' ? data.name.trim() : '';
+      if (!nameTrimmed) {
+        return NextResponse.json({ success: false, error: 'Ürün adı zorunludur.' }, { status: 400 });
+      }
+      const rawEstPrice = data.estimated_price !== undefined && data.estimated_price !== null && data.estimated_price !== ''
+        ? Number(data.estimated_price)
+        : 0;
+      if (!Number.isFinite(rawEstPrice) || rawEstPrice < 0) {
+        return NextResponse.json({ success: false, error: 'Tahmini fiyat geçerli ve 0 veya pozitif olmalıdır.' }, { status: 400 });
+      }
+      const safePrice = roundCurrency(rawEstPrice);
+
       const currentItems = familyId
         ? await db.select().from(shoppingListItems).where(eq(shoppingListItems.family_id, familyId))
         : await db.select().from(shoppingListItems).where(eq(shoppingListItems.user_id, user.id));
 
-      const nameTrimmed = (data.name || '').trim();
       const existing = currentItems.find((i) => i.name.toLowerCase() === nameTrimmed.toLowerCase());
 
       if (existing) {
@@ -84,7 +128,7 @@ export async function POST(request: Request) {
         await db.update(shoppingListItems).set({
           quantity: data.quantity || existing.quantity,
           unit: data.unit || existing.unit,
-          estimated_price: Number(data.estimated_price) || existing.estimated_price,
+          estimated_price: safePrice > 0 ? safePrice : existing.estimated_price,
           is_checked: 0,
           updated_at: now
         }).where(eq(shoppingListItems.id, existing.id));
@@ -92,14 +136,14 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true, id: existing.id, message: 'Ürün zaten listenizde vardı, güncellendi!' });
       }
 
-      const id = `shop-${Date.now()}`;
+      const id = `shop-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
       await db.insert(shoppingListItems).values({
         id,
         name: nameTrimmed,
         quantity: data.quantity || '1',
         unit: data.unit || 'adet',
         category: data.category || 'Market',
-        estimated_price: Number(data.estimated_price) || 0,
+        estimated_price: safePrice,
         is_checked: 0,
         user_id: user.id,
         family_id: familyId,
@@ -113,13 +157,23 @@ export async function POST(request: Request) {
       if (!data.id) {
         return NextResponse.json({ success: false, error: 'Ürün ID zorunludur.' }, { status: 400 });
       }
+      const nameTrimmed = typeof data.name === 'string' ? data.name.trim() : '';
+      if (!nameTrimmed) {
+        return NextResponse.json({ success: false, error: 'Ürün adı boş olamaz.' }, { status: 400 });
+      }
+      const rawEstPrice = data.estimated_price !== undefined && data.estimated_price !== null && data.estimated_price !== ''
+        ? Number(data.estimated_price)
+        : 0;
+      if (!Number.isFinite(rawEstPrice) || rawEstPrice < 0) {
+        return NextResponse.json({ success: false, error: 'Tahmini fiyat geçerli ve 0 veya pozitif olmalıdır.' }, { status: 400 });
+      }
 
       await db.update(shoppingListItems).set({
-        name: data.name,
+        name: nameTrimmed,
         quantity: data.quantity,
         unit: data.unit,
         category: data.category,
-        estimated_price: Number(data.estimated_price) || 0,
+        estimated_price: roundCurrency(rawEstPrice),
         updated_at: now
       }).where(and(
         eq(shoppingListItems.id, data.id),
@@ -158,12 +212,51 @@ export async function POST(request: Request) {
     }
 
     if (action === 'clear_checked') {
-      const checked = await db.select().from(shoppingListItems)
-        .where(and(eq(shoppingListItems.is_checked, 1), familyId ? eq(shoppingListItems.family_id, familyId) : eq(shoppingListItems.user_id, user.id)));
-      for (const item of checked) {
-        await db.delete(shoppingListItems).where(eq(shoppingListItems.id, item.id));
+      const deleted = await db
+        .delete(shoppingListItems)
+        .where(
+          and(
+            eq(shoppingListItems.is_checked, 1),
+            familyId ? eq(shoppingListItems.family_id, familyId) : eq(shoppingListItems.user_id, user.id)
+          )
+        )
+        .returning({ id: shoppingListItems.id });
+      return NextResponse.json({ success: true, deleted: deleted.length });
+    }
+
+    if (action === 'apply_receipt_matches') {
+      const rawMatches = Array.isArray(data.matches) ? data.matches : [];
+      if (rawMatches.length === 0) {
+        return NextResponse.json({ success: false, error: 'Onaylanacak eşleşen ürün bulunamadı.' }, { status: 400 });
       }
-      return NextResponse.json({ success: true, deleted: checked.length });
+
+      let updatedCount = 0;
+      await db.transaction(async (tx) => {
+        for (const m of rawMatches.slice(0, 100)) {
+          if (!m || typeof m !== 'object' || typeof m.item_id !== 'string' || !m.item_id.trim()) continue;
+          const rawPrice = Number(m.estimated_price);
+          const safePrice = Number.isFinite(rawPrice) && rawPrice >= 0 ? roundCurrency(rawPrice) : undefined;
+          const itemScope = and(
+            eq(shoppingListItems.id, m.item_id.trim()),
+            familyId ? eq(shoppingListItems.family_id, familyId) : eq(shoppingListItems.user_id, user.id)
+          );
+          await tx
+            .update(shoppingListItems)
+            .set({
+              is_checked: 1,
+              ...(safePrice !== undefined ? { estimated_price: safePrice } : {}),
+              updated_at: now
+            })
+            .where(itemScope);
+          updatedCount++;
+        }
+      });
+
+      return NextResponse.json({
+        success: true,
+        updatedCount,
+        message: `✅ Onaylanan ${updatedCount} ürün sepete işaretlendi ve fiyatları güncellendi!`
+      });
     }
 
     if (action === 'clear_all') {
@@ -232,6 +325,12 @@ export async function POST(request: Request) {
           if (lockedWallet.is_active === 0) {
             throw new Error('BAD_REQUEST: Arşivlenmiş veya pasif bir hesapta işlem yapılamaz.');
           }
+          if (lockedWallet.type === 'loan' || lockedWallet.type === 'time_deposit') {
+            throw new Error('BAD_REQUEST: Kredi veya vadeli mevduat hesabından market ödemesi yapılamaz.');
+          }
+          if (lockedWallet.currency && lockedWallet.currency !== 'TRY') {
+            throw new Error(`BAD_REQUEST: Market sepeti TRY cinsindendir; ${lockedWallet.currency} hesabından doğrudan ödeme yapılamaz.`);
+          }
 
           // 2. Sepetteki işaretli ürünleri atomik DELETE ... RETURNING ile tüket (eşzamanlı çift ödemeyi engeller)
           const deletedItems = await tx.delete(shoppingListItems)
@@ -245,7 +344,9 @@ export async function POST(request: Request) {
             throw new Error('BAD_REQUEST: Sepette ödenecek işaretli ürün bulunamadı veya zaten işlendi.');
           }
 
-          const totalAmount = deletedItems.reduce((sum: number, i) => sum + (Number(i.estimated_price) || 0), 0);
+          const totalAmount = roundCurrency(
+            deletedItems.reduce((sum: number, i) => sum + (Number(i.estimated_price) || 0), 0)
+          );
           if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
             throw new Error('BAD_REQUEST: Alınan ürün tutarı 0 TL. Harcama kaydedilemedi.');
           }
@@ -287,7 +388,7 @@ export async function POST(request: Request) {
             transaction_date: today,
             notes: `Market Listesi Alışverişi: ${itemNames.substring(0, 100)}...`,
             is_verified: 1,
-            is_family_shared: 1,
+            is_family_shared: lockedWallet.is_family_shared === 0 ? 0 : 1,
             sync_status: 'synced',
             device_id: 'web-client',
             user_id: user.id,

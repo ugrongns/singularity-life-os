@@ -7,6 +7,7 @@ import { eq, sql } from 'drizzle-orm';
 import { eventBus, EVENTS } from '@/lib/events';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
+import { formatFinancialCurrency, roundCurrency } from '@/lib/financial-utils';
 
 export async function POST(req: Request) {
   try {
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { from_account_id, to_account_id, amount, note, transaction_date } = body;
 
-    const numAmount = Number(amount);
+    const numAmount = roundCurrency(Number(amount));
     if (!from_account_id || !to_account_id || !Number.isFinite(numAmount) || numAmount <= 0) {
       return NextResponse.json({ success: false, error: 'Lütfen çıkış hesabı, hedef hesap ve 0\'dan büyük geçerli bir tutar girin.' }, { status: 400 });
     }
@@ -38,12 +39,17 @@ export async function POST(req: Request) {
     let isCardPayment = false;
     let fromAccName = '';
     let toAccName = '';
+    let transferCurrency = 'TRY';
 
-    // Atomik Veritabanı İşlemi (db.transaction + FOR UPDATE satır kilitleme)
+    // Atomik Veritabanı İşlemi (db.transaction + deterministik sıralı FOR UPDATE satır kilitleme)
     await db.transaction(async (tx) => {
-      // 1. Hesapları FOR UPDATE ile kilitleyerek çek (Lost Update / Concurrency Race Condition önleme)
-      const fromAcc = (await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, from_account_id)).for('update'))[0];
-      const toAcc = (await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, to_account_id)).for('update'))[0];
+      // 1. Hesapları alfabetik ID sırasıyla FOR UPDATE kilitleyerek çek (A↔B eşzamanlı transfer deadlock önleme)
+      const [firstLockId, secondLockId] = [String(from_account_id), String(to_account_id)].sort();
+      const firstRow = (await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, firstLockId)).for('update'))[0];
+      const secondRow = (await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, secondLockId)).for('update'))[0];
+      const lockedRows = [firstRow, secondRow].filter(Boolean);
+      const fromAcc = lockedRows.find((a) => a.id === from_account_id);
+      const toAcc = lockedRows.find((a) => a.id === to_account_id);
 
       if (!fromAcc || !toAcc) {
         throw new Error('NOT_FOUND: Hesaplardan biri bulunamadı.');
@@ -54,6 +60,7 @@ export async function POST(req: Request) {
 
       fromAccName = fromAcc.name;
       toAccName = toAcc.name;
+      transferCurrency = fromAcc.currency || 'TRY';
       isCardPayment = toAcc.type === 'credit_card';
 
       // OWASP BOLA Yetki Kontrolü: Transfer yapılacak hesaplar kullanıcıya veya ailesinin paylaşımlı hesaplarına ait olmalıdır
@@ -179,11 +186,12 @@ export async function POST(req: Request) {
       familyId: userFamilyId
     });
 
+    const formattedAmount = formatFinancialCurrency(numAmount, transferCurrency, 2);
     return NextResponse.json({
       success: true,
       message: isCardPayment 
-        ? `✅ ${toAccName} kartına ${numAmount.toLocaleString('tr-TR')} ₺ ödeme yapıldı ve borcu düşüldü!`
-        : `✅ ${fromAccName} hesabından ${toAccName} hesabına ${numAmount.toLocaleString('tr-TR')} ₺ transfer edildi!`
+        ? `✅ ${toAccName} kartına ${formattedAmount} ödeme yapıldı ve borcu düşüldü!`
+        : `✅ ${fromAccName} hesabından ${toAccName} hesabına ${formattedAmount} transfer edildi!`
     });
   } catch (error: unknown) {
     console.error('Transfer API Error:', error);

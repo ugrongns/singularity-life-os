@@ -1,13 +1,14 @@
 'use client';
 import { useState, useMemo } from 'react';
 import { generateCSVContent, downloadCSV, CSVColumn } from '@/lib/export-csv';
-import { formatDateSafe } from '@/lib/financial-utils';
-import { localYYYYMMDD } from '@/lib/bill-schedule';
+import { formatDateSafe, formatFinancialCurrency } from '@/lib/financial-utils';
+import { getTodayTurkeyDate } from '@/lib/date-utils';
 
 interface Transaction {
   id: string;
   merchant: string;
   amount: number;
+  amount_try?: number;
   currency: string;
   transaction_date: string;
   is_installment: number;
@@ -46,9 +47,15 @@ interface RecentTxProps {
 export default function RecentTxCard({ transactions, upcomingPayments = [], onUpdate, onOpenCardStatement }: RecentTxProps) {
   const [activeTab, setActiveTab] = useState<'recent' | 'upcoming'>('recent');
   const [searchQuery, setSearchQuery] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const formatTRY = (val: number) =>
     new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(val);
+
+  const formatTxAmount = (tx: Transaction) =>
+    formatFinancialCurrency(tx.amount, tx.currency || 'TRY', 2);
 
   const formatDate = (dateStr: string) => {
     return formatDateSafe(dateStr);
@@ -77,28 +84,34 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
       { header: 'Harcayan', accessor: t => t.member_name || (t.is_mine ? 'Ben' : 'Ortak') },
       { header: 'Taksit', accessor: t => t.is_installment ? `${t.installment_number || 1}/${t.total_installments || 1}` : 'Tek Çekim' },
       { header: 'KDV Oranı (%)', accessor: t => t.vat_rate ? `%${t.vat_rate}` : '—' },
-      { header: 'Tutar (TL)', accessor: t => t.amount },
+      { header: 'Tutar', accessor: t => t.amount },
       { header: 'Para Birimi', accessor: t => t.currency || 'TRY' },
+      { header: 'TL Karşılığı', accessor: t => t.amount_try ?? t.amount },
       { header: 'Notlar', accessor: t => t.notes || '' }
     ];
     const csv = generateCSVContent(columns, filteredTransactions);
-    const dateStr = localYYYYMMDD(new Date());
+    const dateStr = getTodayTurkeyDate();
     downloadCSV(`harcamalar_${dateStr}.csv`, csv);
   };
 
-  const handleDeleteTx = async (txId: string, merchant: string) => {
-    if (!confirm(`"${merchant}" harcama kaydını silmek istediğinize emin misiniz? Bakiye hesabınıza iade edilecektir.`)) return;
+  const handleDeleteTx = async (txId: string) => {
+    if (deletingId) return;
+    setDeletingId(txId);
+    setDeleteError(null);
 
     try {
       const res = await fetch(`/api/transactions?id=${txId}`, { method: 'DELETE' });
       const json = await res.json();
       if (res.ok && json.success) {
+        setConfirmDeleteId(null);
         if (onUpdate) onUpdate(json.message);
       } else {
-        alert(json.error || 'Silme işlemi başarısız.');
+        setDeleteError(json.error || 'Silme işlemi başarısız.');
       }
     } catch {
-      alert('Silme işlemi başarısız.');
+      setDeleteError('Silme işlemi sırasında bağlantı hatası oluştu.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -193,6 +206,33 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
       {/* 1. SEKME: SON HARCAMALAR */}
       {activeTab === 'recent' && (
         <div>
+          {deleteError && (
+            <div
+              role="alert"
+              style={{
+                marginBottom: '10px',
+                padding: '8px 12px',
+                borderRadius: 'var(--radius-md)',
+                background: 'var(--rose-bg)',
+                border: '1px solid var(--rose)',
+                color: 'var(--rose)',
+                fontSize: '12px',
+                fontWeight: 700,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <span>⚠️ {deleteError}</span>
+              <button
+                type="button"
+                onClick={() => setDeleteError(null)}
+                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 800 }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
           {filteredTransactions.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '13px' }}>
               {searchQuery ? 'Aramanıza uygun harcama kaydı bulunamadı.' : 'Henüz harcama kaydı bulunmuyor.'}
@@ -246,9 +286,16 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                         </div>
 
                         <div className="tabular-nums" style={{
-                          fontSize: '15px', fontWeight: 900, color: 'var(--text-main)', whiteSpace: 'nowrap', flexShrink: 0
+                          textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0
                         }}>
-                          -{formatTRY(tx.amount)}
+                          <div style={{ fontSize: '15px', fontWeight: 900, color: 'var(--text-main)' }}>
+                            -{formatTxAmount(tx)}
+                          </div>
+                          {tx.currency && tx.currency !== 'TRY' && tx.amount_try && tx.amount_try > 0 ? (
+                            <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                              ≈ {formatTRY(tx.amount_try)}
+                            </div>
+                          ) : null}
                         </div>
                       </div>
 
@@ -276,13 +323,35 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                             {tx.wallet_name || 'Cüzdan'}
                           </span>
                           {tx.can_delete !== false && (
-                            <button
-                              onClick={() => handleDeleteTx(tx.id, tx.merchant)}
-                              title="Harcamayı Sil"
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', opacity: 0.6, padding: '2px 4px' }}
-                            >
-                              🗑️
-                            </button>
+                            confirmDeleteId === tx.id ? (
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <button
+                                  type="button"
+                                  disabled={deletingId === tx.id}
+                                  onClick={() => handleDeleteTx(tx.id)}
+                                  style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
+                                >
+                                  {deletingId === tx.id ? '...' : 'Sil'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingId === tx.id}
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  style={{ background: 'var(--surface)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                  İptal
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(tx.id)}
+                                title="Harcamayı Sil"
+                                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', opacity: 0.6, padding: '2px 4px' }}
+                              >
+                                🗑️
+                              </button>
+                            )
                           )}
                         </div>
                       </div>
@@ -296,10 +365,10 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left', tableLayout: 'fixed' }}>
                   <thead>
                     <tr style={{ background: 'var(--surface-subtle)', borderBottom: '1px solid var(--border)', color: 'var(--text-muted)' }}>
-                      <th style={{ padding: '10px', fontWeight: 700, width: '44%' }}>İşlem / Tarih</th>
-                      <th style={{ padding: '10px', fontWeight: 700, width: '28%' }}>Kategori & Hesap</th>
+                      <th style={{ padding: '10px', fontWeight: 700, width: '42%' }}>İşlem / Tarih</th>
+                      <th style={{ padding: '10px', fontWeight: 700, width: '26%' }}>Kategori & Hesap</th>
                       <th style={{ padding: '10px', fontWeight: 700, textAlign: 'right', width: '20%' }}>Net Tutar</th>
-                      <th style={{ padding: '10px 6px', fontWeight: 700, textAlign: 'center', width: '8%' }}></th>
+                      <th style={{ padding: '10px 6px', fontWeight: 700, textAlign: 'center', width: '12%' }}></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -347,17 +416,44 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                             </div>
                           </td>
                           <td className="tabular-nums" style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: 'var(--text-main)', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                            -{formatTRY(tx.amount)}
+                            <div>-{formatTxAmount(tx)}</div>
+                            {tx.currency && tx.currency !== 'TRY' && tx.amount_try && tx.amount_try > 0 ? (
+                              <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                                ≈ {formatTRY(tx.amount_try)}
+                              </div>
+                            ) : null}
                           </td>
                           <td style={{ padding: '10px 6px', textAlign: 'center', verticalAlign: 'middle' }}>
                             {tx.can_delete !== false && (
-                              <button
-                                onClick={() => handleDeleteTx(tx.id, tx.merchant)}
-                                title="Harcamayı Sil"
-                                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', opacity: 0.65, padding: '2px' }}
-                              >
-                                🗑️
-                              </button>
+                              confirmDeleteId === tx.id ? (
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                  <button
+                                    type="button"
+                                    disabled={deletingId === tx.id}
+                                    onClick={() => handleDeleteTx(tx.id)}
+                                    style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '4px', padding: '2px 5px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
+                                  >
+                                    {deletingId === tx.id ? '...' : 'Sil'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={deletingId === tx.id}
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    style={{ background: 'var(--surface)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '4px', padding: '2px 5px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(tx.id)}
+                                  title="Harcamayı Sil"
+                                  style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', opacity: 0.65, padding: '2px' }}
+                                >
+                                  🗑️
+                                </button>
+                              )
                             )}
                           </td>
                         </tr>

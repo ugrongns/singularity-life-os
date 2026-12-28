@@ -8,6 +8,7 @@ interface Account {
   name: string;
   type: string;
   balance: number;
+  currency?: string;
 }
 
 interface PersonalDebtRecord {
@@ -41,6 +42,9 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
   const [records, setRecords] = useState<PersonalDebtRecord[]>([]);
   const [summary, setSummary] = useState({ totalDebt: 0, totalReceivable: 0, netPosition: 0 });
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [liveRates, setLiveRates] = useState<MarketRates | null>(marketRates || null);
 
   useEffect(() => {
@@ -83,16 +87,24 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
 
   const fetchRecords = async () => {
     setLoading(true);
-    const res = await fetch('/api/budget/personal-debts');
-    const json = await res.json();
-    if (json.success) {
-      setRecords(json.data.records);
-      setSummary(json.data.summary);
-      if (json.data.rates) {
-        setLiveRates(json.data.rates);
+    setFetchError(null);
+    try {
+      const res = await fetch('/api/budget/personal-debts');
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setFetchError(json.error || 'Borç ve alacak kayıtları yüklenemedi.');
+      } else {
+        setRecords(json.data.records);
+        setSummary(json.data.summary);
+        if (json.data.rates) {
+          setLiveRates(json.data.rates);
+        }
       }
+    } catch {
+      setFetchError('Borç/alacak servisine bağlanılamadı.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => { fetchRecords(); }, []);
@@ -173,14 +185,30 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
     }
   };
 
-  const handleDelete = async (id: string, personName: string) => {
-    if (!confirm(`"${personName}" kaydını silmek istediğinize emin misiniz?`)) return;
-    const res = await fetch(`/api/budget/personal-debts?id=${id}`, { method: 'DELETE' });
-    const json = await res.json();
-    if (res.ok && json.success) { onToast(json.message); fetchRecords(); } else { onToast('❌ ' + (json.error || 'Silme işlemi başarısız.')); }
+  const handleDelete = async (id: string) => {
+    if (deletingId) return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/budget/personal-debts?id=${id}`, { method: 'DELETE' });
+      const json = await res.json();
+      setConfirmDeleteId(null);
+      if (res.ok && json.success) {
+        onToast(json.message);
+        fetchRecords();
+        if (onUpdate) onUpdate();
+      } else {
+        onToast('❌ ' + (json.error || 'Silme işlemi başarısız.'));
+      }
+    } catch {
+      onToast('❌ Silme işlemi sırasında bağlantı hatası oluştu.');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
-  const bankAccounts = accounts.filter(a => a.type === 'bank' || a.type === 'cash');
+  const bankAccounts = accounts.filter(
+    a => (a.type === 'bank' || a.type === 'cash' || a.type === 'kmh') && (!a.currency || a.currency === 'TRY')
+  );
   const activeDebts = records.filter(r => r.type === 'debt' && r.status !== 'closed');
   const activeReceivables = records.filter(r => r.type === 'receivable' && r.status !== 'closed');
   const closed = records.filter(r => r.status === 'closed');
@@ -226,7 +254,28 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
           >
             {r.type === 'debt' ? '💸 Öde' : '💰 Tahsil'}
           </button>
-          <button onClick={() => handleDelete(r.id, r.person_name)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', opacity: 0.5 }}>🗑️</button>
+          {confirmDeleteId === r.id ? (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <button
+                type="button"
+                disabled={deletingId === r.id}
+                onClick={() => handleDelete(r.id)}
+                style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '4px 7px', fontSize: '10px', fontWeight: 800, cursor: deletingId === r.id ? 'not-allowed' : 'pointer' }}
+              >
+                {deletingId === r.id ? '...' : 'Sil'}
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === r.id}
+                onClick={() => setConfirmDeleteId(null)}
+                style={{ background: 'var(--surface)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '6px', padding: '4px 7px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                İptal
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirmDeleteId(r.id)} aria-label={`${r.person_name} kaydını sil`} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', opacity: 0.5 }}>🗑️</button>
+          )}
         </div>
       </div>
     </div>
@@ -270,6 +319,34 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
 
       {loading ? (
         <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '13px' }}>Yükleniyor...</div>
+      ) : fetchError ? (
+        <div
+          role="alert"
+          style={{
+            padding: '14px',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--rose-bg)',
+            border: '1px solid var(--rose)',
+            color: 'var(--rose)',
+            fontSize: '12px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span>⚠️ {fetchError}</span>
+          <button
+            type="button"
+            onClick={fetchRecords}
+            className="btn-subtle"
+            style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 800 }}
+          >
+            🔄 Tekrar Dene
+          </button>
+        </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Borçlar */}

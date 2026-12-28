@@ -8,6 +8,28 @@ Bu dosya, projede **hiç başlanmamış ve yapılacak olarak tanımlanmış tüm
 
 ## 1. Ürün & Özellik İstekleri
 
+### [BEKLEMEDE] Görevler & Odak — Göreve Tıklayınca Detay Modalının Açılması
+- **Kayıt tarihi:** 2026-12-28
+- **Referans görsel:** `media_1798445581186_6df6d15c.png` (`/tasks` — **Planlama & İcra Merkezi > Görevler & Odak** listesi).
+- **İstenen davranış:** Görevler & Odak ekranında bir işin/görevin üzerine tıklandığında, tüm detaylarını gösteren bir pencere (modal) açılsın. Tam sayfa olmasına gerek yok; mevcut **"Görevi Düzenle"** formuna benzer boyutlarda olması yeterli.
+- **İlgili mevcut kod noktaları:**
+  - `src/components/tasks/TaskCardItem.tsx` (liste satır kartları)
+  - `src/components/tasks/MitHeroSection.tsx` (Günün 3 Odak Görevi kartları)
+  - `src/components/tasks/TasksClient.tsx` (durum yönetimi ve modal açılışı)
+- **Uygulama öncesi netleştirilecekler:**
+  - Açılan pencerenin salt-okunur detay görünümü (+ `Düzenle` butonu / alt görev işaretleme) olarak mı yoksa doğrudan düzenlenebilir görünüm olarak mı çalışacağı netleştirilmeli.
+  - Satır içi aksiyon butonlarına (`Yarına`, `Zamanla`, `Odak`, `MIT`, `Düzenle`, `Sil`) tıklamaların detay penceresini yanlışlıkla açmaması için tıklama alanı ayrımı korunmalı.
+
+### [BEKLEMEDE] Zaman Bloklamaya Alınan Görevlerin Detaylarının (`notes`) Otomatik Aktarılması
+- **Kayıt tarihi:** 2026-12-28
+- **Referans görsel:** `media_1798436411355_07e3d91e.png` (`Görevi Düzenle` penceresindeki açıklama/notlar ve alt görev checklist alanları).
+- **İstenen davranış:** Tanımlanmış bir görev zaman bloklamaya alındığında, görevin detayları (açıklama/notlar ve varsa alt görevler/checklist maddeleri) zaman bloğunun ilgili `notes` alanına otomatik olarak eklensin.
+- **İlgili mevcut kod noktaları:**
+  - `src/app/api/time-blocks/route.ts` (`schedule_from_task` akışı — şu an `notes: null` oluşturuyor ve güncellemede `notes` alanını aktarmıyor).
+  - `src/lib/task-timeblock-sync.ts` (`upsertTimeBlockForTask` — şu an `notes: null` oluşturuyor ve güncellemede `notes` alanını aktarmıyor).
+- **Uygulama öncesi netleştirilecekler:**
+  - Alt görevlerin (`subtasks_json`) metin/checklist formatında `notes` alanına eklenip eklenmeyeceği ve kullanıcının zaman bloğu notunu elle düzenlemiş olması durumunda üzerine yazma/koruma davranışı netleştirilmeli.
+
 ### [BEKLEMEDE] Tema Yenileme — Minimalist Açık/Taş Tonlu Editorial Arayüz
 - **Kayıt tarihi:** 2026-12-24
 - **Referans görsel:** `media_1798109949665_9c7abde2.png` (WinningCircle Intelligence tarzı sade, yüksek okunabilirlikli açık tema).

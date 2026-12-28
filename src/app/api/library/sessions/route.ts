@@ -104,87 +104,92 @@ export async function POST(req: Request) {
     pagesRead = clampedEnd - start;
     const sessionId = `session-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-    // 1. Seans Kaydet
-    await db.insert(readingSessions).values({
-      id: sessionId,
-      book_id,
-      start_page: start,
-      end_page: clampedEnd,
-      pages_read: pagesRead,
-      duration_minutes: duration,
-      session_date: todayTr,
-      user_id: user.id,
-      family_id: familyId,
-      created_at: now,
-      updated_at: now
-    });
+    let calculatedAvgWpm = 220;
+    let calculatedSecPerPage = 120;
 
-    // 2. Kitabın güncel sayfasını ilerlet (total_pages tavanını aşmadan)
-    if (clampedEnd > currentBookPage) {
-      const isFinished = book.total_pages > 0 ? clampedEnd >= book.total_pages : false;
-      const nextStatus = isFinished ? 'completed' : book.status === 'wishlist' ? 'reading' : book.status;
-      await db.update(books)
-        .set({
-          current_page: clampedEnd,
-          status: nextStatus,
-          start_date: book.start_date || todayTr,
-          finish_date: isFinished ? (book.finish_date || todayTr) : book.finish_date,
-          updated_at: now
-        })
-        .where(eq(books.id, book_id));
-    }
-
-    // 3. WPM ve Sayfa Başı Saniye Kalibrasyonu (Kullanıcının Son 100 Seansı)
-    const recentSessionsWithBook = await db.select({
-      pages_read: readingSessions.pages_read,
-      duration_minutes: readingSessions.duration_minutes,
-      words_per_page: books.words_per_page
-    })
-      .from(readingSessions)
-      .leftJoin(books, eq(readingSessions.book_id, books.id))
-      .where(eq(readingSessions.user_id, user.id))
-      .orderBy(desc(readingSessions.created_at))
-      .limit(100);
-
-    let totalWords = 0;
-    let totalMinutes = 0;
-    let totalPages = 0;
-
-    for (const s of recentSessionsWithBook) {
-      const pRead = s.pages_read || 0;
-      const dMin = s.duration_minutes || 0;
-      const wpp = s.words_per_page || 250;
-      totalWords += pRead * wpp;
-      totalMinutes += dMin;
-      totalPages += pRead;
-    }
-
-    const rawAvgWpm = totalMinutes > 0 ? Math.round(totalWords / totalMinutes) : 220;
-    const calculatedAvgWpm = clampWpm(rawAvgWpm);
-    const calculatedSecPerPage = totalPages > 0 ? Math.round((totalMinutes * 60) / totalPages) : 120;
-
-    const profile = (await db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, user.id)).limit(1))[0];
-    if (profile) {
-      await db.update(userReadingProfile)
-        .set({
-          calibrated_avg_wpm: calculatedAvgWpm,
-          avg_seconds_per_page: calculatedSecPerPage,
-          updated_at: now
-        })
-        .where(eq(userReadingProfile.id, profile.id))
-        ;
-    } else {
-      await db.insert(userReadingProfile).values({
-        id: `urp-${user.id}`,
-        yearly_target_books: 24,
-        calibrated_avg_wpm: calculatedAvgWpm,
-        avg_seconds_per_page: calculatedSecPerPage,
+    // Atomik okuma seansı kaydı + kitap sayfa ilerlemesi + WPM kalibrasyonu
+    await db.transaction(async (tx) => {
+      // 1. Seans Kaydet
+      await tx.insert(readingSessions).values({
+        id: sessionId,
+        book_id,
+        start_page: start,
+        end_page: clampedEnd,
+        pages_read: pagesRead,
+        duration_minutes: duration,
+        session_date: todayTr,
         user_id: user.id,
         family_id: familyId,
         created_at: now,
         updated_at: now
       });
-    }
+
+      // 2. Kitabın güncel sayfasını ilerlet (total_pages tavanını aşmadan)
+      if (clampedEnd > currentBookPage) {
+        const isFinished = book.total_pages > 0 ? clampedEnd >= book.total_pages : false;
+        const nextStatus = isFinished ? 'completed' : book.status === 'wishlist' ? 'reading' : book.status;
+        await tx.update(books)
+          .set({
+            current_page: clampedEnd,
+            status: nextStatus,
+            start_date: book.start_date || todayTr,
+            finish_date: isFinished ? (book.finish_date || todayTr) : book.finish_date,
+            updated_at: now
+          })
+          .where(eq(books.id, book_id));
+      }
+
+      // 3. WPM ve Sayfa Başı Saniye Kalibrasyonu (Kullanıcının Son 100 Seansı)
+      const recentSessionsWithBook = await tx.select({
+        pages_read: readingSessions.pages_read,
+        duration_minutes: readingSessions.duration_minutes,
+        words_per_page: books.words_per_page
+      })
+        .from(readingSessions)
+        .leftJoin(books, eq(readingSessions.book_id, books.id))
+        .where(eq(readingSessions.user_id, user.id))
+        .orderBy(desc(readingSessions.created_at))
+        .limit(100);
+
+      let totalWords = 0;
+      let totalMinutes = 0;
+      let totalPages = 0;
+
+      for (const s of recentSessionsWithBook) {
+        const pRead = s.pages_read || 0;
+        const dMin = s.duration_minutes || 0;
+        const wpp = s.words_per_page || 250;
+        totalWords += pRead * wpp;
+        totalMinutes += dMin;
+        totalPages += pRead;
+      }
+
+      const rawAvgWpm = totalMinutes > 0 ? Math.round(totalWords / totalMinutes) : 220;
+      calculatedAvgWpm = clampWpm(rawAvgWpm);
+      calculatedSecPerPage = totalPages > 0 ? Math.round((totalMinutes * 60) / totalPages) : 120;
+
+      const profile = (await tx.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, user.id)).limit(1))[0];
+      if (profile) {
+        await tx.update(userReadingProfile)
+          .set({
+            calibrated_avg_wpm: calculatedAvgWpm,
+            avg_seconds_per_page: calculatedSecPerPage,
+            updated_at: now
+          })
+          .where(eq(userReadingProfile.id, profile.id));
+      } else {
+        await tx.insert(userReadingProfile).values({
+          id: `urp-${user.id}`,
+          yearly_target_books: 24,
+          calibrated_avg_wpm: calculatedAvgWpm,
+          avg_seconds_per_page: calculatedSecPerPage,
+          user_id: user.id,
+          family_id: familyId,
+          created_at: now,
+          updated_at: now
+        });
+      }
+    });
 
     await eventBus.emit(EVENTS.READING_SESSION_COMPLETED, {
       userId: user.id,
@@ -232,76 +237,79 @@ export async function DELETE(req: Request) {
       );
     }
 
-    await db
-      .delete(readingSessions)
-      .where(and(eq(readingSessions.id, sessionId), eq(readingSessions.user_id, user.id)));
-
     const now = new Date().toISOString();
-    const book = (await db.select().from(books).where(eq(books.id, targetSession.book_id)))[0];
 
-    if (book && typeof targetSession.end_page === 'number' && book.current_page === targetSession.end_page) {
-      const revertedPage = Math.max(
-        0,
-        typeof targetSession.start_page === 'number'
-          ? targetSession.start_page
-          : (book.current_page || 0) - (targetSession.pages_read || 0)
-      );
-      const shouldReopen =
-        book.status === 'completed' && (book.total_pages || 0) > 0 && revertedPage < (book.total_pages || 0);
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(readingSessions)
+        .where(and(eq(readingSessions.id, sessionId), eq(readingSessions.user_id, user.id)));
 
-      await db
-        .update(books)
-        .set({
-          current_page: revertedPage,
-          status: shouldReopen ? 'reading' : book.status,
-          finish_date: shouldReopen ? null : book.finish_date,
-          updated_at: now
+      const book = (await tx.select().from(books).where(eq(books.id, targetSession.book_id)))[0];
+
+      if (book && typeof targetSession.end_page === 'number' && book.current_page === targetSession.end_page) {
+        const revertedPage = Math.max(
+          0,
+          typeof targetSession.start_page === 'number'
+            ? targetSession.start_page
+            : (book.current_page || 0) - (targetSession.pages_read || 0)
+        );
+        const shouldReopen =
+          book.status === 'completed' && (book.total_pages || 0) > 0 && revertedPage < (book.total_pages || 0);
+
+        await tx
+          .update(books)
+          .set({
+            current_page: revertedPage,
+            status: shouldReopen ? 'reading' : book.status,
+            finish_date: shouldReopen ? null : book.finish_date,
+            updated_at: now
+          })
+          .where(eq(books.id, book.id));
+      }
+
+      const recentSessionsWithBook = await tx
+        .select({
+          pages_read: readingSessions.pages_read,
+          duration_minutes: readingSessions.duration_minutes,
+          words_per_page: books.words_per_page
         })
-        .where(eq(books.id, book.id));
-    }
+        .from(readingSessions)
+        .leftJoin(books, eq(readingSessions.book_id, books.id))
+        .where(eq(readingSessions.user_id, user.id))
+        .orderBy(desc(readingSessions.created_at))
+        .limit(100);
 
-    const recentSessionsWithBook = await db
-      .select({
-        pages_read: readingSessions.pages_read,
-        duration_minutes: readingSessions.duration_minutes,
-        words_per_page: books.words_per_page
-      })
-      .from(readingSessions)
-      .leftJoin(books, eq(readingSessions.book_id, books.id))
-      .where(eq(readingSessions.user_id, user.id))
-      .orderBy(desc(readingSessions.created_at))
-      .limit(100);
+      let totalWords = 0;
+      let totalMinutes = 0;
+      let totalPages = 0;
 
-    let totalWords = 0;
-    let totalMinutes = 0;
-    let totalPages = 0;
+      for (const s of recentSessionsWithBook) {
+        const pRead = s.pages_read || 0;
+        const dMin = s.duration_minutes || 0;
+        const wpp = s.words_per_page || 250;
+        totalWords += pRead * wpp;
+        totalMinutes += dMin;
+        totalPages += pRead;
+      }
 
-    for (const s of recentSessionsWithBook) {
-      const pRead = s.pages_read || 0;
-      const dMin = s.duration_minutes || 0;
-      const wpp = s.words_per_page || 250;
-      totalWords += pRead * wpp;
-      totalMinutes += dMin;
-      totalPages += pRead;
-    }
+      const rawAvgWpm = totalMinutes > 0 ? Math.round(totalWords / totalMinutes) : 220;
+      const calculatedAvgWpm = clampWpm(rawAvgWpm);
+      const calculatedSecPerPage = totalPages > 0 ? Math.round((totalMinutes * 60) / totalPages) : 84;
 
-    const rawAvgWpm = totalMinutes > 0 ? Math.round(totalWords / totalMinutes) : 220;
-    const calculatedAvgWpm = clampWpm(rawAvgWpm);
-    const calculatedSecPerPage = totalPages > 0 ? Math.round((totalMinutes * 60) / totalPages) : 84;
-
-    const profile = (
-      await db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, user.id)).limit(1)
-    )[0];
-    if (profile) {
-      await db
-        .update(userReadingProfile)
-        .set({
-          calibrated_avg_wpm: calculatedAvgWpm,
-          avg_seconds_per_page: calculatedSecPerPage,
-          updated_at: now
-        })
-        .where(eq(userReadingProfile.id, profile.id));
-    }
+      const profile = (
+        await tx.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, user.id)).limit(1)
+      )[0];
+      if (profile) {
+        await tx
+          .update(userReadingProfile)
+          .set({
+            calibrated_avg_wpm: calculatedAvgWpm,
+            avg_seconds_per_page: calculatedSecPerPage,
+            updated_at: now
+          })
+          .where(eq(userReadingProfile.id, profile.id));
+      }
+    });
 
     await eventBus.emit(EVENTS.READING_SESSION_COMPLETED, {
       userId: user.id,

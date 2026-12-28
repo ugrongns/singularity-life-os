@@ -6,6 +6,7 @@ interface Account {
   name: string;
   type: string;
   balance: number;
+  currency?: string;
 }
 
 interface Category {
@@ -66,6 +67,10 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
     pendingCount: 0
   });
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [cardErrorMsg, setCardErrorMsg] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'pending' | 'utility' | 'subscription'>('all');
 
   // Modal States
@@ -91,9 +96,14 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
   const [createTx, setCreateTx] = useState(true);
   const [customPayAmount, setCustomPayAmount] = useState<number | ''>('');
   const [savingPay, setSavingPay] = useState(false);
+  const [payErrorMsg, setPayErrorMsg] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const payableAccounts = accounts.filter(
+    a => a.type !== 'loan' && a.type !== 'time_deposit' && (!a.currency || a.currency === 'TRY')
+  );
 
   const currentPeriodLabel = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(new Date());
 
@@ -103,9 +113,12 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
   const fetchBills = async () => {
     try {
       setLoading(true);
+      setFetchError(null);
       const res = await fetch('/api/budget/recurring-bills');
       const j = await res.json();
-      if (j.success && j.data) {
+      if (!res.ok || !j.success) {
+        setFetchError(j.error || 'Faturalar ve abonelikler yüklenemedi.');
+      } else if (j.data) {
         setBills(j.data.bills || []);
         setSummary(j.data.summary || {
           totalMonthly: 0, fixedTotal: 0, variableTotal: 0,
@@ -115,6 +128,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
       }
     } catch (err) {
       console.error('Fetch recurring bills error:', err);
+      setFetchError('Fatura takvimi servisine bağlanılamadı.');
     } finally {
       setLoading(false);
     }
@@ -135,7 +149,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
     setAmount('');
     setAmountType('fixed');
     setIsAutoPay(false);
-    setAutoPayWalletId(accounts[0]?.id || '');
+    setAutoPayWalletId(payableAccounts[0]?.id || '');
     setCategoryId(categories[0]?.id || '');
     setNotes('');
     setErrorMsg(null);
@@ -153,7 +167,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
     setAmount(b.amount || '');
     setAmountType(b.amount_type || 'fixed');
     setIsAutoPay(Boolean(b.is_auto_pay));
-    setAutoPayWalletId(b.auto_pay_wallet_id || accounts[0]?.id || '');
+    setAutoPayWalletId(b.auto_pay_wallet_id || payableAccounts[0]?.id || '');
     setCategoryId(b.category_id || '');
     setNotes(b.notes || '');
     setIsPaidCurrentPeriod(Boolean(b.is_paid_this_month));
@@ -213,10 +227,13 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
   };
 
   const handleDelete = async (id: string, billName: string) => {
-    if (!confirm(`"${billName}" faturasını silmek istediğinize emin misiniz?`)) return;
+    if (deletingId) return;
+    setDeletingId(id);
+    setCardErrorMsg(null);
     try {
       const res = await fetch(`/api/budget/recurring-bills?id=${id}`, { method: 'DELETE' });
       const j = await res.json().catch(() => ({ success: false }));
+      setConfirmDeleteId(null);
       if (res.ok && j.success) {
         fetchBills();
         if (onToast) onToast(`🗑️ ${billName} silindi.`);
@@ -224,23 +241,30 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
       } else {
         const errText = j.error || 'Fatura silinemedi.';
         if (onToast) onToast(`❌ ${errText}`);
-        else alert(errText);
+        else setCardErrorMsg(errText);
       }
     } catch {
-      alert('Silme işlemi başarısız.');
+      setCardErrorMsg('Silme işlemi başarısız.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
   const openPayModal = (b: RecurringBill) => {
     setPayModalBill(b);
-    setPayWalletId(b.auto_pay_wallet_id || accounts[0]?.id || '');
+    const preferredWallet = b.auto_pay_wallet_id && payableAccounts.some(a => a.id === b.auto_pay_wallet_id)
+      ? b.auto_pay_wallet_id
+      : (payableAccounts[0]?.id || '');
+    setPayWalletId(preferredWallet);
     setCustomPayAmount(b.amount);
     setCreateTx(true);
+    setPayErrorMsg(null);
   };
 
   const handleConfirmPay = async () => {
     if (!payModalBill || savingPay) return;
     setSavingPay(true);
+    setPayErrorMsg(null);
     try {
       const res = await fetch('/api/budget/recurring-bills', {
         method: 'PATCH',
@@ -262,17 +286,18 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
       } else {
         const errText = j.error || 'Ödeme kaydedilemedi.';
+        setPayErrorMsg(errText);
         if (onToast) onToast(`❌ ${errText}`);
-        alert(errText);
       }
     } catch {
-      alert('Ödeme kaydedilemedi.');
+      setPayErrorMsg('Ödeme kaydedilirken bağlantı hatası oluştu.');
     } finally {
       setSavingPay(false);
     }
   };
 
   const handleUnmarkPaid = async (b: RecurringBill) => {
+    setCardErrorMsg(null);
     try {
       const res = await fetch('/api/budget/recurring-bills', {
         method: 'PATCH',
@@ -287,10 +312,10 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
       } else {
         const errText = j.error || 'Ödeme durumu güncellenemedi.';
         if (onToast) onToast(`❌ ${errText}`);
-        else alert(errText);
+        else setCardErrorMsg(errText);
       }
     } catch {
-      alert('İşlem başarısız.');
+      setCardErrorMsg('İşlem başarısız.');
     }
   };
 
@@ -415,10 +440,60 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
         </button>
       </div>
 
+      {cardErrorMsg && (
+        <div
+          role="alert"
+          style={{
+            marginBottom: '12px',
+            padding: '10px 12px',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--rose-bg)',
+            border: '1px solid var(--rose)',
+            color: 'var(--rose)',
+            fontSize: '12px',
+            fontWeight: 700,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}
+        >
+          <span>⚠️ {cardErrorMsg}</span>
+          <button type="button" onClick={() => setCardErrorMsg(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 800 }}>✕</button>
+        </div>
+      )}
+
       {/* Liste */}
       {loading ? (
         <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '12px' }}>
           Faturalar yükleniyor...
+        </div>
+      ) : fetchError ? (
+        <div
+          role="alert"
+          style={{
+            padding: '14px',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--rose-bg)',
+            border: '1px solid var(--rose)',
+            color: 'var(--rose)',
+            fontSize: '12px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span>⚠️ {fetchError}</span>
+          <button
+            type="button"
+            onClick={fetchBills}
+            className="btn-subtle"
+            style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 800 }}
+          >
+            🔄 Tekrar Dene
+          </button>
         </div>
       ) : filteredBills.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '28px 16px', background: 'var(--surface-subtle)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
@@ -573,18 +648,40 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                         ✏️
                       </button>
 
-                      <button
-                        onClick={() => handleDelete(bill.id, bill.name)}
-                        style={{
-                          padding: '6px 8px', fontSize: '12px',
-                          background: 'var(--surface)', color: '#DC2626',
-                          border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', cursor: 'pointer',
-                          minHeight: '34px'
-                        }}
-                        title="Faturayı Sil"
-                      >
-                        🗑️
-                      </button>
+                      {confirmDeleteId === bill.id ? (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <button
+                            type="button"
+                            disabled={deletingId === bill.id}
+                            onClick={() => handleDelete(bill.id, bill.name)}
+                            style={{ padding: '6px 8px', fontSize: '11px', fontWeight: 800, background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: 'var(--radius-md)', cursor: deletingId === bill.id ? 'not-allowed' : 'pointer', minHeight: '34px' }}
+                          >
+                            {deletingId === bill.id ? '...' : 'Sil'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingId === bill.id}
+                            onClick={() => setConfirmDeleteId(null)}
+                            style={{ padding: '6px 8px', fontSize: '11px', fontWeight: 700, background: 'var(--surface)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', cursor: 'pointer', minHeight: '34px' }}
+                          >
+                            İptal
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(bill.id)}
+                          style={{
+                            padding: '6px 8px', fontSize: '12px',
+                            background: 'var(--surface)', color: '#DC2626',
+                            border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', cursor: 'pointer',
+                            minHeight: '34px'
+                          }}
+                          title="Faturayı Sil"
+                        >
+                          🗑️
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -830,7 +927,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                       onChange={e => setAutoPayWalletId(e.target.value)}
                       style={{ width: '100%', padding: '8px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
                     >
-                      {accounts.map(a => (
+                      {payableAccounts.map(a => (
                         <option key={a.id} value={a.id}>
                           {a.type === 'credit_card' ? '💳' : '🏦'} {a.name} ({formatTRY(a.balance)})
                         </option>
@@ -883,6 +980,12 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
               <button className="modal-close-btn" onClick={() => setPayModalBill(null)}>✕</button>
             </div>
 
+            {payErrorMsg && (
+              <div role="alert" style={{ background: '#FEE2E2', border: '1px solid #FECDD3', color: '#991B1B', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+                {payErrorMsg}
+              </div>
+            )}
+
             <div style={{ background: 'var(--emerald-bg)', border: '1px solid var(--emerald)', borderRadius: 'var(--radius-md)', padding: '14px', marginBottom: '14px' }}>
               <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--emerald)' }}>{payModalBill.name}</div>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -927,7 +1030,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                       onChange={e => setPayWalletId(e.target.value)}
                       style={{ width: '100%', padding: '8px 10px', fontSize: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', color: 'var(--text-main)' }}
                     >
-                      {accounts.map(a => (
+                      {payableAccounts.map(a => (
                         <option key={a.id} value={a.id}>
                           {a.type === 'credit_card' ? '💳' : '🏦'} {a.name} ({formatTRY(a.balance)})
                         </option>

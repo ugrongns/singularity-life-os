@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   LayoutGrid,
   List,
@@ -12,9 +13,10 @@ import {
   CheckCircle2,
   ShoppingCart
 } from 'lucide-react';
-import BookDetailModal from '@/components/modals/BookDetailModal';
 import BookCoverImage from '@/components/library/BookCoverImage';
 import { getBookLanguageShortCode, normalizeBookLanguage } from '@/lib/book-languages';
+
+const BookDetailModal = dynamic(() => import('@/components/modals/BookDetailModal'), { ssr: false });
 
 export interface Book {
   id: string;

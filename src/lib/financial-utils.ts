@@ -59,6 +59,54 @@ export function parseFinancialAmount(val: string | number): number {
 }
 
 /**
+ * Kuruş hassasiyetinde güvenli para yuvarlama (IEEE-754 kayan nokta sapmasını önler).
+ */
+export function roundCurrency(val: number): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 0;
+  return Math.round((num + Number.EPSILON) * 100) / 100;
+}
+
+export interface ExchangeRateSnapshot {
+  USD_TRY?: number | null;
+  EUR_TRY?: number | null;
+  GBP_TRY?: number | null;
+  GOLD_GRAM_TRY?: number | null;
+  BTC_TRY?: number | null;
+}
+
+/**
+ * Verilen tutarı para birimine göre canlı kurlarla TRY karşılığına dönüştürür.
+ * TRY için birebir döndürür; yabancı para biriminde kur 0/mevcut değilse sahte kur uydurmaz (0 döner).
+ */
+export function convertAmountToTRY(
+  amount: number | string | null | undefined,
+  currency?: string | null,
+  rates?: ExchangeRateSnapshot | null
+): number {
+  const num = Number(amount);
+  if (!Number.isFinite(num) || num === 0) return 0;
+  const cur = (currency || 'TRY').toUpperCase().trim();
+  if (cur === 'TRY' || cur === 'TL') return roundCurrency(num);
+  if (!rates) return 0;
+
+  const rate =
+    cur === 'USD'
+      ? Number(rates.USD_TRY) || 0
+      : cur === 'EUR'
+        ? Number(rates.EUR_TRY) || 0
+        : cur === 'GBP'
+          ? Number(rates.GBP_TRY) || 0
+          : cur === 'GOLD'
+            ? Number(rates.GOLD_GRAM_TRY) || 0
+            : cur === 'BTC'
+              ? Number(rates.BTC_TRY) || 0
+              : 1;
+
+  return rate > 0 ? roundCurrency(num * rate) : 0;
+}
+
+/**
  * Formats financial amounts safely without throwing RangeError on non-ISO currencies like 'GOLD'.
  */
 export function formatFinancialCurrency(

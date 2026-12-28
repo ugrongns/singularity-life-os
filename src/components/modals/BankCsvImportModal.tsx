@@ -33,9 +33,13 @@ export default function BankCsvImportModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
+  const eligibleAccounts = accounts.filter(
+    a => a.type !== 'loan' && a.type !== 'time_deposit' && (a.currency || 'TRY') === 'TRY'
+  );
+
   if (!isOpen) return null;
 
-  const activeWalletId = walletId || accounts[0]?.id || '';
+  const activeWalletId = (eligibleAccounts.some(a => a.id === walletId) ? walletId : '') || eligibleAccounts[0]?.id || '';
   const activeExpenseCatId = expenseCatId || categories.find(c => c.type !== 'income')?.id || categories[0]?.id || '';
   const activeIncomeCatId = incomeCatId || categories.find(c => c.type === 'income')?.id || categories[0]?.id || '';
   const selectedRows = rows.filter(r => r.selected);
@@ -141,11 +145,15 @@ export default function BankCsvImportModal({
         <div style={{ padding: '16px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
             <div>
-              <label style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>Hedef Hesap / Cüzdan</label>
+              <label style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>Hedef Hesap / Cüzdan (TRY)</label>
               <select value={activeWalletId} onChange={e => setWalletId(e.target.value)} className="input" style={{ width: '100%', fontSize: '12px', marginTop: '3px' }}>
-                {accounts.map(a => (
-                  <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>
-                ))}
+                {eligibleAccounts.length === 0 ? (
+                  <option value="">Uyumlu TRY hesabı bulunamadı</option>
+                ) : (
+                  eligibleAccounts.map(a => (
+                    <option key={a.id} value={a.id}>{a.name} ({a.currency || 'TRY'})</option>
+                  ))
+                )}
               </select>
             </div>
             <div>
@@ -230,7 +238,7 @@ export default function BankCsvImportModal({
           </button>
           <button
             type="button"
-            disabled={selectedRows.length === 0 || importing}
+            disabled={selectedRows.length === 0 || !activeWalletId || importing}
             onClick={handleConfirmImport}
             className="btn-primary"
             style={{ padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}

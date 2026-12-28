@@ -1,9 +1,11 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
-import TimeDepositCloseModal from '@/components/modals/TimeDepositCloseModal';
-import ReconcileModal from '@/components/modals/ReconcileModal';
-import LoanAmortizationModal from '@/components/modals/LoanAmortizationModal';
+import dynamic from 'next/dynamic';
 import ScopeToggle from '@/components/ui/ScopeToggle';
+
+const TimeDepositCloseModal = dynamic(() => import('@/components/modals/TimeDepositCloseModal'), { ssr: false });
+const ReconcileModal = dynamic(() => import('@/components/modals/ReconcileModal'), { ssr: false });
+const LoanAmortizationModal = dynamic(() => import('@/components/modals/LoanAmortizationModal'), { ssr: false });
 import {
   computeLoanFormSummary,
   LOAN_CATEGORY_CONFIG,

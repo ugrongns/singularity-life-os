@@ -27,9 +27,11 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
   const [category, setCategory] = useState(item?.category || 'Market');
   const [estimatedPrice, setEstimatedPrice] = useState(String(item?.estimated_price || 0));
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
+      setErrorMsg(null);
       if (item) {
         setName(item.name || '');
         setQuantity(item.quantity || '1');
@@ -50,9 +52,10 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || submitting) return;
 
     setSubmitting(true);
+    setErrorMsg(null);
 
     try {
       const action = isEditing ? 'update' : 'add';
@@ -71,15 +74,15 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
       });
 
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         onSuccess(isEditing ? '🛒 Ürün güncellendi!' : '🛒 Ürün listeye eklendi!');
         onClose();
       } else {
-        alert(json.error || 'İşlem başarısız.');
+        setErrorMsg(json.error || 'İşlem başarısız.');
       }
     } catch {
-      alert('Kayıt hatası.');
+      setErrorMsg('Kayıt sırasında bağlantı hatası oluştu.');
     } finally {
       setSubmitting(false);
     }
@@ -120,6 +123,24 @@ export default function AddShoppingItemModal({ isOpen, item, onClose, onSuccess 
             <X size={16} strokeWidth={1.75} />
           </button>
         </div>
+
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: '12px',
+              padding: '9px 12px',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--rose-bg)',
+              border: '1px solid var(--rose)',
+              color: 'var(--rose)',
+              fontSize: '12px',
+              fontWeight: 700
+            }}
+          >
+            ⚠️ {errorMsg}
+          </div>
+        )}
 
         <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Ürün Adı */}

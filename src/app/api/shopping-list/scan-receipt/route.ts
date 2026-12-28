@@ -94,45 +94,58 @@ export async function POST(req: Request) {
     // AI Vision Pipeline ile Fişi Tara
     const parsedReceipt = await parseReceiptImage(base64Image, mimeType);
 
-    // Mevcut alışveriş listesindeki ürünleri al (kullanıcı/aileye özel)
+    // Mevcut alışveriş listesindeki ürünleri al (kullanıcı/aileye özel, salt-okunur önizleme)
     const familyId = user.family_id || `fam-${user.id}`;
     const currentItems = await db.select().from(shoppingListItems)
       .where(familyId ? eq(shoppingListItems.family_id, familyId) : eq(shoppingListItems.user_id, user.id));
-    const now = new Date().toISOString();
-    let matchedCount = 0;
-    const matchedNames: string[] = [];
 
-    // Fişteki ürünlerle alışveriş listesindeki ürünleri tip güvenli eşleştir (Bulgu 6)
+    // Fişteki ürünlerle alışveriş listesindeki ürünleri tip güvenli eşleştir — DB'ye YAZMADAN kullanıcı onayına sun
     const receiptItems = Array.isArray(parsedReceipt.items)
       ? parsedReceipt.items.filter((item): item is { name: string; price: number; quantity?: number; barcode?: string } =>
           Boolean(item && typeof item === 'object' && typeof item.name === 'string' && typeof item.price === 'number')
         )
       : [];
 
+    const seenItemIds = new Set<string>();
+    const matchedSuggestions: Array<{
+      itemId: string;
+      itemName: string;
+      receiptName: string;
+      currentPrice: number;
+      suggestedPrice: number;
+    }> = [];
+
     for (const receiptItem of receiptItems) {
-      const matched = currentItems.find((i) => isReceiptItemMatch(i.name, receiptItem.name));
+      const matched = currentItems.find(
+        (i) => !seenItemIds.has(i.id) && isReceiptItemMatch(i.name, receiptItem.name)
+      );
 
       if (matched) {
-        await db.update(shoppingListItems).set({
-          is_checked: 1,
-          estimated_price: receiptItem.price > 0 ? receiptItem.price : matched.estimated_price,
-          updated_at: now
-        }).where(eq(shoppingListItems.id, matched.id));
-
-        matchedCount++;
-        matchedNames.push(matched.name);
+        seenItemIds.add(matched.id);
+        matchedSuggestions.push({
+          itemId: matched.id,
+          itemName: matched.name,
+          receiptName: receiptItem.name,
+          currentPrice: Number(matched.estimated_price) || 0,
+          suggestedPrice: receiptItem.price > 0 ? Math.round(receiptItem.price * 100) / 100 : (Number(matched.estimated_price) || 0)
+        });
       }
     }
 
+    const matchedCount = matchedSuggestions.length;
+    const matchedNames = matchedSuggestions.map((m) => m.itemName);
+
     return NextResponse.json({
       success: true,
+      requiresApproval: true,
       data: {
         receipt: parsedReceipt,
         matchedCount,
-        matchedNames
+        matchedNames,
+        matchedSuggestions
       },
       message: matchedCount > 0 
-        ? `🎉 Fiş tarandı! ${matchedCount} adet ürün listede eşleştirilerek "Alındı ✓" işaretlendi.`
+        ? `📸 Fiş tarandı! ${matchedCount} eşleşen ürün bulundu. Lütfen kontrol edip onaylayın.`
         : `📸 Fiş tarandı (Toplam: ₺${parsedReceipt.amount}). Listede doğrudan eşleşen ürün bulunamadı.`
     });
   } catch (error: unknown) {

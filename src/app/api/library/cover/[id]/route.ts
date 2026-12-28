@@ -64,6 +64,7 @@ export async function GET(
       headers: {
         'Content-Type': row.mime_type || 'image/jpeg',
         'Content-Length': String(buffer.byteLength),
+        'X-Content-Type-Options': 'nosniff',
         ETag: etag,
         'Cache-Control': 'private, max-age=31536000, immutable'
       }

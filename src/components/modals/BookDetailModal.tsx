@@ -97,6 +97,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
   
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -142,6 +143,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
       setIsLentOut(Boolean(book.is_lent_out));
       setLentToName(book.lent_to_name || '');
       setLentDate(book.lent_date || getTodayTurkeyDate());
+      setConfirmDelete(false);
       setErrorMsg(null);
     }
   }, [isOpen, book]);
@@ -241,6 +243,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
       });
       const formData = new FormData();
       formData.append('file', processedFile);
+      formData.append('book_id', book.id);
 
       const res = await fetch('/api/library/upload-cover', {
         method: 'POST',
@@ -260,13 +263,13 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
   };
 
   const handleDeleteBook = async () => {
-    if (!confirm(`"${book.title}" kitabını kütüphanenizden silmek istediğinize emin misiniz?`)) return;
-
+    if (deleting) return;
     setDeleting(true);
     try {
       const res = await fetch(`/api/library?id=${book.id}`, { method: 'DELETE' });
       const json = await res.json();
       if (json.success) {
+        setConfirmDelete(false);
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         onSuccess(json.message);
         onClose();
@@ -408,14 +411,37 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
             </div>
           </div>
 
-          <button
-            onClick={handleDeleteBook}
-            disabled={deleting}
-            style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '8px', padding: '6px 10px', fontSize: '12px', cursor: 'pointer', fontWeight: 700 }}
-            title="Kitabı Sil"
-          >
-            🗑️
-          </button>
+          {confirmDelete ? (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={handleDeleteBook}
+                disabled={deleting}
+                style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '6px 10px', fontSize: '11px', cursor: deleting ? 'not-allowed' : 'pointer', fontWeight: 800 }}
+              >
+                {deleting ? '...' : 'Sil'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+                style={{ background: 'var(--surface-subtle)', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '8px', padding: '6px 8px', fontSize: '11px', cursor: 'pointer', fontWeight: 700 }}
+              >
+                Vazgeç
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              disabled={deleting}
+              aria-label="Kitabı sil"
+              style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '8px', padding: '6px 10px', fontSize: '12px', cursor: 'pointer', fontWeight: 700 }}
+              title="Kitabı Sil"
+            >
+              🗑️
+            </button>
+          )}
         </div>
 
         {errorMsg && (

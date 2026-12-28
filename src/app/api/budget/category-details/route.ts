@@ -6,6 +6,8 @@ import { eq, desc, sql, or, and } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate, parseTurkeyCalendarDate } from '@/lib/date-utils';
 import { resolveCategoryIdForFamily } from '@/lib/budget-categories';
+import { fetchLiveExchangeRates } from '@/lib/market-data';
+import { convertAmountToTRY, roundCurrency } from '@/lib/financial-utils';
 
 export async function GET(req: Request) {
   try {
@@ -73,22 +75,27 @@ export async function GET(req: Request) {
         )
       : eq(transactions.user_id, user.id);
 
-    const txList = await db.select()
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.category_id, resolvedCategoryId),
-          sql`substr(${transactions.transaction_date}, 1, 7) = ${currentMonthStr}`,
-          familyTxFilter
+    const [txList, liveRates] = await Promise.all([
+      db.select()
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.category_id, resolvedCategoryId),
+            sql`substr(${transactions.transaction_date}, 1, 7) = ${currentMonthStr}`,
+            familyTxFilter
+          )
         )
-      )
-      .orderBy(desc(transactions.transaction_date), desc(transactions.created_at));
+        .orderBy(desc(transactions.transaction_date), desc(transactions.created_at)),
+      fetchLiveExchangeRates()
+    ]);
 
     const formattedTxList = txList.map((tx) => {
       const walletObj = walletMap.get(tx.wallet_id);
       const memberObj = tx.member_id ? memberMap.get(tx.member_id) : null;
+      const amountTry = convertAmountToTRY(tx.amount, tx.currency, liveRates);
       return {
         ...tx,
+        amount_try: amountTry,
         wallet_name: walletObj ? walletObj.name : 'Bilinmeyen Hesap',
         wallet_type: walletObj ? walletObj.type : 'cash',
         wallet_color: walletObj ? walletObj.color : '#111827',
@@ -98,7 +105,9 @@ export async function GET(req: Request) {
       };
     });
 
-    const totalSpent = Math.round(txList.reduce((sum: number, t) => sum + (Number(t.amount) || 0), 0) * 100) / 100;
+    const totalSpent = roundCurrency(
+      formattedTxList.reduce((sum: number, t) => sum + t.amount_try, 0)
+    );
     const txCount = txList.length;
     const averageSpent = txCount > 0 ? Math.round((totalSpent / txCount) * 100) / 100 : 0;
     const limit = category.monthly_budget_limit || 0;

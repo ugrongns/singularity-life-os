@@ -3,7 +3,7 @@ import { getErrorMessage } from '@/lib/error-utils';
 import { getAuthUser } from '@/lib/auth';
 import { db, initDatabase } from '@/db';
 import { categories, walletsAccounts } from '@/db/schema';
-import { eq, and, or } from 'drizzle-orm';
+import { eq, and, or, sql } from 'drizzle-orm';
 import { ensureFamilyCategories, isFamilySeedCategory, resolveCategoryIdForFamily } from '@/lib/budget-categories';
 
 export async function POST(req: Request) {
@@ -27,13 +27,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Bütçe limiti geçerli ve 0 veya pozitif olmalıdır.' }, { status: 400 });
     }
 
-    // 1. Maksimum Bütçe Tavanı Kontrolü (Aylık Toplam Gelir + Kredi Kartı Limitleri Toplamı)
-    // Sadece kullanıcının kendi hane/ailesine ait aktif hesaplar çekilir (İzolasyon)
+    // 1. Maksimum Bütçe Tavanı Kontrolü (Aylık Toplam Gelir + Görünür Kredi Kartı Limitleri Toplamı)
+    // Başka aile üyesinin özel (is_family_shared = 0) kart limitleri havuza sızdırılmaz
     const accounts = await db.select().from(walletsAccounts).where(
       and(
         eq(walletsAccounts.is_active, 1),
         familyId
-          ? or(eq(walletsAccounts.family_id, familyId), eq(walletsAccounts.user_id, userId))
+          ? and(
+              eq(walletsAccounts.family_id, familyId),
+              or(
+                eq(walletsAccounts.user_id, userId),
+                eq(walletsAccounts.is_family_shared, 1),
+                sql`${walletsAccounts.user_id} IS NULL`
+              )
+            )
           : eq(walletsAccounts.user_id, userId)
       )
     );

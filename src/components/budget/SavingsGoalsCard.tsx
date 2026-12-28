@@ -42,8 +42,12 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
   const [contributeAmount, setContributeAmount] = useState('');
   const [selectedWalletId, setSelectedWalletId] = useState<string>('');
   const [contributing, setContributing] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const eligibleWallets = accounts.filter(a => a.type === 'bank' || a.type === 'cash' || a.type === 'time_deposit');
+  const eligibleWallets = accounts.filter(
+    a => (a.type === 'bank' || a.type === 'cash' || a.type === 'kmh') && (a.currency || 'TRY') === 'TRY'
+  );
   const todayTr = getTodayTurkeyDate();
 
   const formatTRY = (v: number) =>
@@ -118,7 +122,8 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
   };
 
   const handleDelete = async (fund: SinkingFundItem) => {
-    if (!confirm(`"${fund.name}" birikim hedefini silmek istiyor musunuz?`)) return;
+    if (deletingId) return;
+    setDeletingId(fund.id);
     try {
       const res = await fetch('/api/budget/sinking-funds', {
         method: 'POST',
@@ -126,9 +131,12 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
         body: JSON.stringify({ action: 'delete', id: fund.id })
       });
       const json = await res.json();
+      setConfirmDeleteId(null);
       onUpdate(json.message || json.error);
     } catch {
       onUpdate('Hedef silinirken hata oluştu.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -220,20 +228,59 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
                       </span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(fund)}
-                    aria-label={`${fund.name} hedefini sil`}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: 'var(--text-muted)',
-                      cursor: 'pointer',
-                      padding: '4px'
-                    }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  {confirmDeleteId === fund.id ? (
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        disabled={deletingId === fund.id}
+                        onClick={() => handleDelete(fund)}
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          padding: '3px 7px',
+                          borderRadius: '6px',
+                          border: '1px solid #DC2626',
+                          background: '#DC2626',
+                          color: '#FFFFFF',
+                          cursor: deletingId === fund.id ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        {deletingId === fund.id ? '...' : 'Sil'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingId === fund.id}
+                        onClick={() => setConfirmDeleteId(null)}
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          padding: '3px 7px',
+                          borderRadius: '6px',
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface)',
+                          color: 'var(--text-muted)',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Vazgeç
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(fund.id)}
+                      aria-label={`${fund.name} hedefini sil`}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--text-muted)',
+                        cursor: 'pointer',
+                        padding: '4px'
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
 
                 <div>

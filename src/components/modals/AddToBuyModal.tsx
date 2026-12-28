@@ -140,6 +140,7 @@ export default function AddToBuyModal({
       const j = await res.json();
       if (res.status === 409 && j.existing_book) {
         setExistingBook(j.existing_book);
+        setAllowDuplicate(false);
         setErrorMessage(j.error || 'Bu kitap zaten kütüphanenizde mevcut.');
         return;
       }
@@ -149,7 +150,14 @@ export default function AddToBuyModal({
         if (j.data.publisher) setPublisher(j.data.publisher);
         if (j.data.total_pages) setTotalPages(String(j.data.total_pages));
         if (j.data.cover_url) setCoverUrl(j.data.cover_url);
-        setInfoNotice(`📚 ISBN (${detectedCode}) bilgileri getirildi. Kontrol edip kaydedebilirsiniz.`);
+        if (j.already_in_library && j.existing_book) {
+          setExistingBook(j.existing_book);
+          setAllowDuplicate(false);
+          setErrorMessage(j.message || `Bu kitap zaten kütüphanenizde mevcut: "${j.existing_book.title}"`);
+        } else {
+          setExistingBook(null);
+          setInfoNotice(`📚 ISBN (${detectedCode}) bilgileri getirildi. Kontrol edip kaydedebilirsiniz.`);
+        }
       } else {
         setErrorMessage(j.error || 'ISBN bilgisi bulunamadı, kitap adını elle girebilirsiniz.');
       }

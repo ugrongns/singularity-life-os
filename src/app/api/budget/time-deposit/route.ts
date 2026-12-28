@@ -4,7 +4,8 @@ import { db, initDatabase } from '@/db';
 import { walletsAccounts, transactions } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
-import { getTodayTurkeyDate } from '@/lib/date-utils';
+import { getTodayTurkeyDate, toTurkeyDay, diffTurkeyCalendarDays } from '@/lib/date-utils';
+import { roundCurrency } from '@/lib/financial-utils';
 
 export async function GET(req: Request) {
   try {
@@ -33,23 +34,26 @@ export async function GET(req: Request) {
       : account.user_id === user.id;
     const isOwner = account.user_id === user.id;
     const isShared = belongsToFamily && (account.is_family_shared === 1 || !account.user_id);
-    const isLeader = belongsToFamily && (user.is_master_account === 1 || user.role === 'admin');
 
-    if (!belongsToFamily || (!isOwner && !isShared && !isLeader)) {
+    if (!belongsToFamily || (!isOwner && !isShared)) {
       return NextResponse.json({ success: false, error: 'Bu hesaba erişim yetkiniz yok.' }, { status: 403 });
     }
 
-    // Faiz hesaplama
+    // Faiz hesaplama (Europe/Istanbul takvim günü bazlı, UTC kaymasız)
     const principal = account.balance || 0;
     const rate = account.interest_rate || 0;
-    const createdDate = new Date(account.created_at);
-    const maturityDate = account.maturity_date ? new Date(account.maturity_date) : new Date();
-    const now = new Date();
+    const todayTurkeyStr = getTodayTurkeyDate();
+    const createdDay = toTurkeyDay(account.created_at) || todayTurkeyStr;
+    const maturityDay = account.maturity_date
+      ? (toTurkeyDay(account.maturity_date) || account.maturity_date.slice(0, 10))
+      : todayTurkeyStr;
 
     // Gün sayısı
-    const totalDays = Math.max(1, Math.round((maturityDate.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24)));
-    const elapsedDays = Math.max(0, Math.min(totalDays, Math.round((now.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24))));
+    const totalDays = Math.max(1, diffTurkeyCalendarDays(maturityDay, createdDay) ?? 1);
+    const rawElapsedDays = diffTurkeyCalendarDays(todayTurkeyStr, createdDay) ?? 0;
+    const elapsedDays = Math.max(0, Math.min(totalDays, rawElapsedDays));
     const remainingDays = Math.max(0, totalDays - elapsedDays);
+    const isMatured = (diffTurkeyCalendarDays(maturityDay, todayTurkeyStr) ?? 0) <= 0;
 
     // Basit günlük faiz formülü: Anapara * (Faiz / 100) * (Gün / 365) * (1 - Stopaj)
     // Standart stopaj: %7.5
@@ -74,8 +78,8 @@ export async function GET(req: Request) {
           grossInterest,
           netInterest,
           accruedNet,
-          maturityAmount: principal + netInterest,
-          isMatured: now >= maturityDate
+          maturityAmount: roundCurrency(principal + netInterest),
+          isMatured
         },
         // Modal uyumluluğu için düzleştirilmiş (flattened) alanlar
         id: account.id,
@@ -121,11 +125,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Bu vadeli hesap zaten kapatılmış.' }, { status: 400 });
     }
 
-    // BOLA: Vadeli hesabın bu aileye/kullanıcıya ait olduğunu doğrula
+    // BOLA: Vadeli hesabın bu aileye/kullanıcıya ait olduğunu doğrula (kişisel vadeli hesabı yalnızca sahibi kapatabilir)
     const depositBelongs = depositAcc.family_id
       ? Boolean(familyId && depositAcc.family_id === familyId)
       : depositAcc.user_id === user.id;
-    if (!depositBelongs || (depositAcc.user_id !== user.id && user.is_master_account !== 1 && user.role !== 'admin')) {
+    const isSharedOrJoint = depositAcc.is_family_shared === 1 || !depositAcc.user_id;
+    const canCloseDeposit =
+      depositAcc.user_id === user.id ||
+      (depositBelongs && isSharedOrJoint && (user.is_master_account === 1 || user.role === 'admin'));
+    if (!depositBelongs || !canCloseDeposit) {
       return NextResponse.json({ success: false, error: 'Bu vadeli hesabı kapatma yetkiniz yok.' }, { status: 403 });
     }
 
@@ -168,9 +176,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Faiz getirisi geçerli ve 0 veya pozitif olmalıdır.' }, { status: 400 });
     }
 
+    const now = new Date();
+    const nowISO = now.toISOString();
+    const todayTurkeyStr = getTodayTurkeyDate(now);
+
     // Mantıksız veya hileli faiz girişlerini önleme tavanı (maksimum faiz koruması)
     if (depositAcc.interest_rate && principal > 0) {
-      const daysElapsed = Math.max(1, Math.round((Date.now() - new Date(depositAcc.created_at).getTime()) / (1000 * 60 * 60 * 24)) + 30);
+      const createdDay = toTurkeyDay(depositAcc.created_at) || todayTurkeyStr;
+      const daysElapsed = Math.max(1, (diffTurkeyCalendarDays(todayTurkeyStr, createdDay) ?? 0) + 30);
       const theoreticalMaxInterest = (principal * (Number(depositAcc.interest_rate) / 100) * (daysElapsed / 365)) * 2;
       if (interest > theoreticalMaxInterest) {
         return NextResponse.json({ 
@@ -180,10 +193,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const totalReturn = Math.round((principal + interest) * 100) / 100;
-    const now = new Date();
-    const nowISO = now.toISOString();
-    const todayTurkeyStr = getTodayTurkeyDate(now);
+    const totalReturn = roundCurrency(principal + interest);
 
     let finalPrincipal = principal;
     let finalTotalReturn = totalReturn;
@@ -200,13 +210,13 @@ export async function POST(req: Request) {
         throw new Error('Hedef hesap bulunamadı.');
       }
 
-      finalPrincipal = Number(lockedDeposit.balance) || 0;
-      finalTotalReturn = Math.round((finalPrincipal + interest) * 100) / 100;
+      finalPrincipal = roundCurrency(Number(lockedDeposit.balance) || 0);
+      finalTotalReturn = roundCurrency(finalPrincipal + interest);
 
       // 1. Hedef hesabın bakiyesini güncelle
       await tx.update(walletsAccounts)
         .set({
-          balance: Math.round(((Number(lockedTarget.balance) || 0) + finalTotalReturn) * 100) / 100,
+          balance: roundCurrency((Number(lockedTarget.balance) || 0) + finalTotalReturn),
           updated_at: nowISO
         })
         .where(eq(walletsAccounts.id, targetAccountId));

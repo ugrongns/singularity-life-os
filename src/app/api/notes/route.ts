@@ -357,8 +357,22 @@ export async function POST(req: Request) {
     }
 
     if (action === 'update_note') {
+      const nextFolderId = body.folder_id !== undefined ? (body.folder_id || null) : (targetNote.folder_id || null);
+      const folderChanged = nextFolderId !== (targetNote.folder_id || null);
+
+      const canManageSharing =
+        targetNote.user_id === user.id || user.role === 'admin' || user.is_master_account === 1;
+      const requestedShared =
+        body.is_family_shared !== undefined ? (body.is_family_shared ? 1 : 0) : targetNote.is_family_shared;
+      if (requestedShared !== targetNote.is_family_shared && !canManageSharing) {
+        return NextResponse.json(
+          { success: false, error: 'Notun aile paylaşım durumunu yalnızca not sahibi veya aile yöneticisi değiştirebilir.' },
+          { status: 403 }
+        );
+      }
+
       const refErr = await validateNoteReferences(user.id, familyId, {
-        folder_id: body.folder_id !== undefined ? (body.folder_id || null) : null,
+        folder_id: folderChanged ? nextFolderId : null,
         linked_book_id: body.linked_book_id !== undefined ? (body.linked_book_id || null) : null,
         linked_task_id: body.linked_task_id !== undefined ? (body.linked_task_id || null) : null,
         linked_sinking_fund_id: body.linked_sinking_fund_id !== undefined ? (body.linked_sinking_fund_id || null) : null
@@ -379,8 +393,8 @@ export async function POST(req: Request) {
           title,
           content,
           tags_json: tagsJson,
-          folder_id: body.folder_id !== undefined ? (body.folder_id || null) : targetNote.folder_id,
-          is_family_shared: body.is_family_shared !== undefined ? (body.is_family_shared ? 1 : 0) : targetNote.is_family_shared,
+          folder_id: nextFolderId,
+          is_family_shared: requestedShared,
           linked_book_id: body.linked_book_id !== undefined ? (body.linked_book_id || null) : targetNote.linked_book_id,
           linked_task_id: body.linked_task_id !== undefined ? (body.linked_task_id || null) : targetNote.linked_task_id,
           linked_sinking_fund_id: body.linked_sinking_fund_id !== undefined ? (body.linked_sinking_fund_id || null) : targetNote.linked_sinking_fund_id,
@@ -402,35 +416,37 @@ export async function POST(req: Request) {
       const todayIso = getTodayTurkeyDate();
       const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-      await db.insert(tasks).values({
-        id: taskId,
-        title: cleanedTitle,
-        description: `Notlar & İkinci Beyin notundan oluşturuldu: ${targetNote.title}`,
-        status: isCompleted ? 'completed' : 'pending',
-        priority: 'medium',
-        pillar: 'general',
-        is_mit: 0,
-        due_date: todayIso,
-        recurrence: 'none',
-        recurrence_count: 1,
-        subtasks_json: '[]',
-        is_family_shared: targetNote.is_family_shared === 1 ? 1 : 0,
-        source_module: 'notes',
-        source_ref_id: targetNote.id,
-        completed_at: isCompleted ? now : null,
-        focus_logged_minutes: 0,
-        user_id: user.id,
-        family_id: familyId,
-        created_at: now,
-        updated_at: now
-      });
+      await db.transaction(async (tx) => {
+        await tx.insert(tasks).values({
+          id: taskId,
+          title: cleanedTitle,
+          description: `Notlar & İkinci Beyin notundan oluşturuldu: ${targetNote.title}`,
+          status: isCompleted ? 'completed' : 'pending',
+          priority: 'medium',
+          pillar: 'general',
+          is_mit: 0,
+          due_date: todayIso,
+          recurrence: 'none',
+          recurrence_count: 1,
+          subtasks_json: '[]',
+          is_family_shared: targetNote.is_family_shared === 1 ? 1 : 0,
+          source_module: 'notes',
+          source_ref_id: targetNote.id,
+          completed_at: isCompleted ? now : null,
+          focus_logged_minutes: 0,
+          user_id: user.id,
+          family_id: familyId,
+          created_at: now,
+          updated_at: now
+        });
 
-      if (!targetNote.linked_task_id) {
-        await db
-          .update(notes)
-          .set({ linked_task_id: taskId, updated_at: now })
-          .where(eq(notes.id, noteId));
-      }
+        if (!targetNote.linked_task_id) {
+          await tx
+            .update(notes)
+            .set({ linked_task_id: taskId, updated_at: now })
+            .where(eq(notes.id, noteId));
+        }
+      });
 
       return NextResponse.json({
         success: true,
