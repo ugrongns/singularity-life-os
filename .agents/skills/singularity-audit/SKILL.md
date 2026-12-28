@@ -1,68 +1,143 @@
 ---
 name: singularity-audit
 description: >-
-  Singularity Life OS için dinamik, teknik jargondan arındırılmış ve sonsuz döngüye girmeyen
-  denetim rehberi. Kullanıcı "!denetle", "!denetle güvenlik", "!denetle görsel",
-  "!denetle <modül>" veya "!denetle hepsi" dediğinde ya da sade Türkçeyle sistemi/güvenliği/görünümü
+  Singularity Life OS için 13 modül × 8 başlık tabanlı, periyodik, kanıta dayalı ve
+  sonsuz döngüye girmeyen denetim rehberi. Kullanıcı "!denetle", "!denetle sıradaki",
+  "!denetle <modül>", "!denetle güvenlik", "!denetle görsel", "!denetle aylık" veya
+  "!denetle hepsi" dediğinde ya da sade Türkçeyle sistemi/güvenliği/görünümü/performansı
   kontrol etmek istediğinde bu skill kullanılır.
 ---
 
-# Singularity Dinamik Denetim Rehberi (`!denetle`)
+# Singularity Periyodik Denetim Sistemi (`!denetle`)
 
-Bu skill, kullanıcı teknik detayları bilmek zorunda kalmadan tek bir komutla güvenli, güncel ve sınırlı denetim yapılmasını sağlar.
-
-## Altın Kural: Her Zaman Güncel Klasörü Oku (Asla Ezbere Liste Kullanma)
-
-Yeni modül veya sayfalar eklendiğinde bu rehberin eskimemesi için, ajan her `!denetle` çalıştırışında mevcut kapsamı diskten dinamik olarak keşfeder:
-- **Aktif UI sayfaları:** `src/app/**/page.tsx` dosyalarını tara.
-- **Aktif API uçları:** `src/app/api/**/route.ts` dosyalarını tara.
-- **Son değişiklikler:** `git status` ve `git diff` (çalışma ağacı temizse son commit `git show --stat HEAD`) çıktısına bak.
-- **Aktif veritabanı tabloları:** `src/db/schema.ts` dosyasını referans al.
+Bu rehber, Singularity Life OS üzerindeki tüm modüllerin **tekrarlanabilir, ölçülebilir, sonsuz rötuş döngüsüne girmeyen** ve her oturumda aynı mühendislik standardıyla yürütülen periyodik denetim sözleşmesidir.
 
 ---
 
-## Komut Modları
+## 1. Altın Kural: Her Zaman Güncel Kod Tabanını ve Sicili Oku
 
-### 1. `!denetle` (Varsayılan — Son Değişiklik Kontrolü)
-1. `npm run verify` (`tsc --noEmit` + `eslint .` + `vitest run`) çalıştır.
-2. `git status` / `git diff` (veya son commit) üzerinden yalnızca değişen dosya ve modülleri incele.
-3. Değişen dosyalar arayüz (`src/app/**/page.tsx` veya `src/components/**`) içeriyorsa yerel geliştirme sunucusunu (`npm run dev:http`) başlatıp ilgili sayfaları tarayıcıda canlı kontrol et (masaüstü + mobil).
-4. Yalnızca **Kritik / Bloker** hata varsa düzelt (en fazla 2 tur) ve `npm run verify` tekrar geçir.
+Denetim ezbere liste üzerinden yapılmaz. Her `!denetle` çalıştırışında kapsam diskten ve sicilden doğrulanır:
+- **Denetim Sicili:** Kök dizindeki `AUDIT_LOG.md` (en son ne zaman, hangi commit'te denetlendi, açık `P0/P1` var mı).
+- **Aktif UI Sayfaları:** `src/app/**/page.tsx`
+- **Aktif API Uçları:** `src/app/api/**/route.ts`
+- **Veritabanı Şeması:** `src/db/schema.ts`
+- **Son Değişiklikler:** `git status` ve `git diff` (çalışma ağacı temizse `git show --stat HEAD`)
 
-### 2. `!denetle güvenlik` (Önce Rapor — Kod Değiştirmeden)
-1. Diskten tüm güncel `src/app/api/**/route.ts` dosyalarını listele.
-2. Her ucu 4 temel kurala göre kontrol et:
-   - Oturum kontrolü var mı (`getAuthUser()`)? *(Giriş/kayıt/kilit açma ve gizli anahtarlı Telegram webhook hariç.)*
-   - Kullanıcı başka bir kullanıcının veya başka bir ailenin verisine erişebiliyor mu (`userId` / `familyId` izolasyonu)?
-   - Dosya yükleme/indirme uçlarında yetkisiz dosya erişimi veya tehlikeli dosya türü riski var mı?
-   - Yapay zekâ (fiş, yemek, barkod, doküman, ses) çıktıları kullanıcı onay ekranından geçmeden veritabanına yazılıyor mu?
-3. **İlk adımda kod değiştirme.** Sonucu kullanıcıya **teknik terimsiz, sade Türkçe** bir özet tablosuyla sun; açık yoksa `"Sorun Yok" (PASS)` de.
-
-### 3. `!denetle görsel` (Canlı Tarayıcı Kontrolü — Masaüstü & Mobil)
-1. Diskten tüm güncel `src/app/**/page.tsx` sayfalarını listele.
-2. Yerel sunucuyu (`npm run dev:http`) aç ve tarayıcı aracını kullanarak sayfaları **3–4 sayfalık gruplar** hâlinde canlı incele (hem masaüstü `~1280px` hem mobil `~390px` genişlikte).
-3. Paylaşımlı kabuktaki (`src/components/layout/SharedLayout.tsx`) kilit ekranı, menü/çekmece ve hızlı işlem modallarının açılıp kapanmasını da kontrol et.
-4. Yalnızca **gerçek görsel kırılmaları** (ekrandan taşma, kesilen/tıklanamayan buton, üst üste binen metin, boş/bozuk ekran, tarayıcı konsol veya `500` sunucu hatası) raporla. Renk/zevke dayalı stil önerilerini kritik hata gibi sunma.
-
-### 4. `!denetle <modül>` (Örn. `!denetle görevler`, `!denetle bütçe`, `!denetle kütüphane`)
-1. İstenen Türkçe modül adını (`görevler -> tasks`, `bütçe -> budget`, `analitik -> analytics`, `araç/ev -> vehicles`, `kütüphane -> library`, `sağlık -> health`, `wellness/boost`, `kasa -> vault`, `alışveriş -> shopping`, `ayarlar -> settings` veya sonradan eklenen yeni klasörler) `src/app/` ve `src/app/api/` altında dinamik olarak eşleştir.
-2. `npm run verify` çalıştır; ilgili API uçlarının güvenlik/hesaplama doğruluğunu kontrol et.
-3. Yerel sunucuda o modülün sayfasını canlı açıp temel kullanıcı akışını (ekleme/düzenleme ve sayfa yenileyince verinin korunması dâhil) test et.
-
-### 5. `!denetle hepsi` (Kapsamlı Sistem Denetimi)
-Tüm sistemi tek bir dağınık yanıta sıkıştırmadan, sırayla ilerle:
-1. `npm run verify:full` (`typecheck` + `lint` + `test` + `build`) çalıştır.
-2. `!denetle güvenlik` taramasını yap ve güvenlik özetini çıkar.
-3. `!denetle görsel` kontrolünü 3–4 sayfalık gruplar hâlinde tamamla.
-4. Kritik modüllerin temel akışlarını canlı doğrula; yalnızca **Kritik / Bloker** sorun varsa düzeltip tekrar `npm run verify` geçir.
+Yeni bir modül/sayfa eklendiğinde `AUDIT_LOG.md` ve aşağıdaki 13 modül haritası da güncellenir.
 
 ---
 
-## Raporlama ve Durma Sözleşmesi (Her Modda Zorunlu)
+## 2. 13 Modüllük Sistem Haritası
 
-- **Sade Türkçe Anlatım:** Kullanıcıyı gereksiz teknik terimlerle boğma; sorunu *"Bu ekranda mobilde kaydet butonu dışarı taşıyor"* veya *"Bu uçta başka kullanıcının kaydı okunabiliyor"* gibi net ve anlaşılır dille özetle.
-- **En Fazla 2 Tur:** Kritik/Bloker hata düzeltildiyse yalnızca değişen kısım için 1 kez regresyon kontrolü yap; 3. tura geçme.
-- **Sonuç Formatı:**
-  - Kritik/Bloker hata kalmadığında sonucu **`"Sorun Yok" (PASS)`** olarak kapat.
-  - İstersen en alta en fazla **10 maddelik salt-okunur "Opsiyonel İyileştirme Notu"** ekle (**sayıyı doldurmak için zorlama madde uydurma; 1 tane bile gerçekten gerekli görmezsen hiç yazma (`0 öneri` tamamdır) ve kullanıcı açıkça istemedikçe kesinlikle uygulama**).
-- **Git Kuralı:** Kullanıcı `!bitti` veya açıkça *"kaydet/commit at/pushla"* demedikçe `git commit` / `git push` yapma.
+### A) 10 Çekirdek İş Modülü
+| # | Modül | Ana Rota (ve Uyumlu Rotalar) | Yoğunluk | Temel API Kapsamı |
+|---|---|---|---|---|
+| 1 | **Ana Sayfa & Bento Kokpit** | `/` | Kompakt | `/api/dashboard/composite`, `/api/dashboard/layout` |
+| 2 | **Planlama & İcra Merkezi** | `/tasks` (`/calendar`, `/habits`) | Orta-Ağır | `/api/tasks`, `/api/time-blocks`, `/api/habits` |
+| 3 | **Finans & Bütçe** | `/budget` | Ağır | `/api/budget/*`, `/api/transactions`, `/api/market-rates`, `/api/scan-receipt` |
+| 4 | **Sağlık & Yaşam Merkezi** | `/health` (`/wellness`, `/boost`) | Ağır | `/api/health/*`, `/api/wellness/*` |
+| 5 | **Kütüphane** | `/library` | Orta-Ağır | `/api/library/*` |
+| 6 | **Notlar & İkinci Beyin** | `/notes` | Orta | `/api/notes`, `/api/notes/ai` |
+| 7 | **Araç & Ev Operasyonları** | `/vehicles` | Orta | `/api/vehicles/*`, `/api/home-operations/*` |
+| 8 | **Alışveriş / Market Listesi** | `/shopping` | Kompakt | `/api/shopping-list/*` |
+| 9 | **Dijital Kasa** | `/vault` | Kompakt | `/api/digital-vault/*` |
+| 10 | **Vizyon & Analitik** | `/analytics` (`/okr`) | Orta-Ağır | `/api/analytics/*`, `/api/okr` |
+
+### B) 3 Yatay / Altyapı Modülü
+| # | Modül | Kapsam | Yoğunluk | Temel Dosya / API Kapsamı |
+|---|---|---|---|---|
+| 11 | **Kimlik, Oturum, PIN Kilidi & Giriş** | `/auth/*`, `/welcome` | Ağır | `/api/auth/*`, `src/middleware.ts`, `src/lib/auth.ts`, `src/lib/rate-limit.ts` |
+| 12 | **Ayarlar, Aile, Yedekleme & Otomasyon** | `/settings` | Orta-Ağır | `/api/family-members`, `/api/backup`, `/api/notifications`, `/api/telegram`, `/api/cron/telegram-notifications` |
+| 13 | **Paylaşımlı PWA Kabuğu & Çapraz Motorlar** | Tüm sayfalar | Orta | `SharedLayout.tsx`, `public/sw.js`, `/api/search`, `/api/voice-command`, `src/lib/events.ts`, `src/lib/date-utils.ts`, `src/db/index.ts` |
+
+*(Not: Çok yoğun olan **Finans & Bütçe**, **Sağlık & Yaşam** ve **Planlama & İcra** modülleri gerekirse tek oturumda boğulmamak için 2 alt-turda incelenebilir.)*
+
+---
+
+## 3. 8 Denetim Başlığı (Her Modül İçin Standart Kontrol Matrisi)
+
+Her modül denetimi aşağıdaki 8 başlık üzerinden geçer. Modülün doğasında olmayan bir başlık varsa zorlama bulgu üretilmez; **"Kapsam Dışı"** olarak işaretlenir.
+
+1. **Güvenlik, Yetkilendirme & Mahremiyet**
+   - Her korumalı uçta `getAuthUser()` + kilitli oturum (`is_locked`) engeli.
+   - `userId` vs `familyId` vs `member_id` (BOLA/IDOR) izolasyonu ve `is_family_shared` sınırları.
+   - Dosya yükleme/indirmede MIME beyaz listesi, XSS/SVG/CSP engeli; harici link çekmede SSRF koruması; rate-limit ve cron/webhook gizli anahtar doğrulaması.
+2. **Veri Tabanı & Veri Bütünlüğü**
+   - Drizzle şeması (`src/db/schema.ts`) ↔ canlı PostgreSQL uyumu ve RLS etkinliği.
+   - Çok adımlı mutasyonlarda `db.transaction` atomikliği, `N+1` / eksik indeks kontrolü.
+   - Mükerrer kayıt kalkanı (`409`/idempotensi), `reset-user-data`/`delete-account` sonrası yetim kayıt kalmaması, backup/restore ebeveyn-çocuk tutarlılığı.
+3. **Performans & Ağ Verimliliği**
+   - Mükerrer/waterfall API çağrıları, seçici veri çekme (aktif sekme/composite), büyük listelerde render ve INP (etkileşim gecikmesi).
+   - Ağır modalların `dynamic` yüklenmesi, önbellek stratejisi (`no-store` vs `ETag`/SW) ve Vercel serverless zaman aşımı riskleri.
+4. **Kullanıcı Arayüzü (UI) Düzgünlüğü & Kullanılabilirlik (UX)**
+   - Canlı tarayıcıda masaüstü (`~1280px`) ve mobil (`~390px`) kırılma/taşma/kesilme kontrolü, koyu/açık tema kontrastı ve dokunmatik alanlar.
+   - Loading/empty/error + `"Tekrar Dene"` durumları, çift tıklama koruması, form doğrulama mesajları ve %100 Türkçe kullanıcı metinleri.
+5. **İş Mantığı, Matematik & Saat Dilimi (`Europe/Istanbul`)**
+   - Bütçe/kur/taksit-kuruş yuvarlaması, FIRE/TÜFE, kalori/makro, 16 biyo-impedans eşiği, WPM/runway hesaplarında sıfıra bölünme, sınır değer ve yanlış sınıflandırma kontrolü.
+   - Tüm gün/ay/takvim/seri (streak) hesaplarının UTC kayması olmadan `src/lib/date-utils.ts` kullanması.
+6. **AI Güvenlik Kalkanı & Harici Entegrasyon Dayanıklılığı**
+   - Fiş, fatura, yemek, tartı, ISBN/barkod, belge ve sesli komut çıktıları **kullanıcı onay/düzenleme ekranından geçmeden** DB'ye yazılmamalı.
+   - Gemini, Strava, Telegram, piyasa kurları veya ISBN kaynakları hata/timeout verdiğinde sahte/mock veri üretmeden net hata gösterilmeli.
+7. **Çapraz Modül Senkronu & Event Bus**
+   - Modül köprüleri (Görev↔Alışkanlık↔Takvim, Alışveriş→Cüzdan, Kitap Satın Alma→Bütçe, Not/OKR→Görev, Bakım/Fatura→Bildirim & Telegram), `EventBus` (`src/lib/events.ts`), `singularity-refresh` ve sayfa yenileme (F5) kalıcılığı.
+8. **Kod Sağlığı, Test & Doğrulama Kapısı**
+   - `npm run verify` (`tsc --noEmit` + `eslint .` + `vitest run`); kapsamlı/aylık turlarda `npm run verify:full` (`next build` dahil) ve `npm run test:e2e` (Playwright).
+   - Yeni `any` / ölü kod / tarayıcı konsol hatası olmaması; kapatılan her `P0/P1` bug için regresyon testi (mümkünse modül için 1 gerçek CRUD + F5 Playwright akışı) eklenmesi.
+
+---
+
+## 4. Şiddet Sınıflandırması, Rapor Formatı ve Durma Sözleşmesi
+
+### Şiddet Seviyeleri
+- **`P0` (Kritik / Bloker):** Güvenlik/BOLA açığı, veri kaybı, yanlış finansal/sağlık/tarih hesabı, AI onaysız yazım, çöken ekran veya `500` sunucu hatası, kırılan `npm run verify`.
+- **`P1` (Önemli):** Performans darboğazı (`N+1`, yüksek `INP`), mobil/masaüstü kullanımı bozan UI kırığı, eksik hata/`Tekrar Dene` akışı veya kopuk modüller arası senkron.
+- **`P2` (Opsiyonel İyileştirme):** Ergonomi, kozmetik veya "olsa iyi olur" önerileri.
+
+### Raporlama & Onay Akışı
+1. **Önce Salt-Okunur Rapor (Kod Değiştirmeden):** Modül denetimi tamamlandığında kullanıcıya önce 8 başlık özet tablosu ve `P0` / `P1` / `P2` bulguları **sade Türkçe** ile sunulur.
+2. **Hibrit Düzeltme & En Fazla 2 Tur (Anti-Loop):**
+   - `P0` veya `P1` düzeltmeleri kullanıcı onayıyla (veya `/goal` gibi otonom akışta doğrudan) **Tur 1**'de uygulanır ve `npm run verify` + canlı kontrolle doğrulanır.
+   - **Tur 2**'de yalnızca Tur 1'de değişen `git diff` üzerinde regresyon kontrolü yapılır; **3. tura geçilmez**.
+3. **Kapanış & `P2` Sınırı:**
+   - Açık `P0/P1` kalmadığında modül **`PASS (Sorun Yok)`** olarak kapatılır.
+   - `P2` opsiyonel notlar **en fazla 10 madde** ile sınırlıdır; sayıyı doldurmak için zorlama madde uydurulmaz (`0 öneri` tamamen normaldir). Kullanıcı istemedikçe uygulanmaz; istenenler `BACKLOG.md`'ye aktarılır.
+4. **Sicil Güncellemesi (Zorunlu):** Her tamamlanan denetim sonunda kök dizindeki `AUDIT_LOG.md` güncellenir (tarih, commit, kullanılan model, durum, açık `P0/P1`, E2E durumu).
+5. **Git Kuralı:** Kullanıcı açıkça *"commit at / pushla"* veya `!bitti` demedikçe otomatik `git commit` veya `git push` yapılmaz.
+
+---
+
+## 5. Periyot & Rotasyon Ritmi
+
+- **Değişiklik Sonrası (Hızlı):** Sadece değişen modül + `npm run verify` + ilgili E2E.
+- **Haftalık Rotasyon (Derin):** Her oturumda **1 ağır modül** veya **2 kompakt modül** (tüm 13 modül dengeli sırayla turlanır; sırayı `AUDIT_LOG.md` belirler).
+- **Aylık Yatay Tarama (`!denetle aylık`):** 3 yatay altyapı modülü (`11–13`) + `npm run verify:full` + `npm run test:e2e` + `npm audit --omit=dev` (bağımlılık güvenliği) + canlı Vercel/Supabase sağlık kontrolü (cron, env, RLS).
+
+---
+
+## 6. Önerilen Yapay Zekâ Modeli ve Düşünme Gücü
+
+Denetim başlatılırken veya düzeltmeye geçilirken işin ağırlığına göre şu seçim önerilir:
+
+| Aşama / Kapsam | Önerilen Model | Düşünme Gücü |
+|---|---|---|
+| **Ağır Modül Denetimi** *(Finans & Bütçe, Sağlık & Yaşam, Kimlik/Güvenlik, Vizyon & Analitik)* | **Gemini 4 Neon** *(derin güvenlik/mimari taramada **Gemini 4 Carbon**)* | **High** *(sistem geneli taramada **XHigh**)* |
+| **Orta Modül Denetimi** *(Planlama & İcra, Kütüphane, Notlar, Araç & Ev, Ayarlar, PWA Kabuğu)* | **Gemini 4 Neon** | **Medium** / **High** |
+| **Kompakt Modül Denetimi** *(Ana Sayfa, Alışveriş, Dijital Kasa)* | **Gemini 4 Neon** *(veya **Gemini 4 Hydrogen**)* | **Medium** *(Hydrogen: **High**)* |
+| **Canlı Görsel / UI Tarayıcı Kontrolü** | **Gemini 4 Neon** veya **Hydrogen** | **Medium** |
+| **Çok Dosyalı Düzeltme + Test (Varsayılan)** | **Orchestrator (Neon)** *(ağır DB/güvenlikte **Orchestrator (Carbon)**)* | Otomatik |
+| **Tek Model Kritik Düzeltme** *(BOLA/RLS, şema, finansal matematik)* | **Gemini 4 Neon** *(veya **Carbon**)* | **High** *(çok karmaşıkta **Neon XHigh**)* |
+| **Standart Bugfix & Regresyon Testi** | **Gemini 4 Neon** | **Medium** |
+| **Küçük UI/CSS/Metin Rötuşu** | **Gemini 4 Hydrogen** | **Low** / **Medium** |
+| **Tur 2 Regresyon & Kapanış** | **Gemini 4 Neon (Medium)** veya **Hydrogen (High)** | **Medium** / **High** |
+
+---
+
+## 7. Komut Modları
+
+- **`!denetle`** *(Varsayılan — Son Değişiklik)*: `npm run verify` + `git diff` kapsamındaki modül/dosyalar + UI değiştiyse canlı masaüstü/mobil kontrol.
+- **`!denetle sıradaki`**: `AUDIT_LOG.md` tablosuna bakıp en uzun süredir denetlenmemiş (veya açık `P0/P1` bulunan) sıradaki 1 ağır veya 2 kompakt modülü 8 başlıkta denetler.
+- **`!denetle <modül>`** *(Örn. `!denetle bütçe`, `!denetle sağlık`, `!denetle kimlik`, `!denetle kütüphane`)*: İlgili modülü 8 başlık altında tam denetler, önce raporu sunar, onay sonrası düzeltir ve `AUDIT_LOG.md`'yi günceller.
+- **`!denetle güvenlik`**: Tüm `src/app/api/**/route.ts` uçlarını Auth/BOLA/dosya/AI kalkanı/rate-limit açısından salt-okunur tarar ve özet tablo verir.
+- **`!denetle görsel`**: Tüm aktif `src/app/**/page.tsx` sayfalarını `npm run dev:http` üzerinde 3–4'lük gruplar hâlinde masaüstü (`~1280px`) + mobil (`~390px`) canlı inceler.
+- **`!denetle aylık`**: 3 altyapı modülü (`11–13`) + `npm run verify:full` + `npm run test:e2e` + `npm audit --omit=dev` kontrolünü yürütür ve aylık sicile işler.
+- **`!denetle hepsi`**: Kapsamlı tam sistem taraması — `verify:full` → güvenlik → görsel → kritik akışlar sırasıyla parça parça ilerler.
