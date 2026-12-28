@@ -1,14 +1,16 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import SharedLayout from '@/components/layout/SharedLayout';
 import VehicleFleetCard from '@/components/vehicle/VehicleFleetCard';
 import HomeOperationsCard from '@/components/home/HomeOperationsCard';
-import MaintenanceHistoryModal from '@/components/vehicle/MaintenanceHistoryModal';
-import AddFuelLogModal from '@/components/modals/AddFuelLogModal';
-import AddVehicleServiceModal from '@/components/modals/AddVehicleServiceModal';
-import AddHomeItemModal from '@/components/modals/AddHomeItemModal';
-import AddVehicleModal from '@/components/modals/AddVehicleModal';
 import PageLoadingState from '@/components/ui/PageLoadingState';
+
+const MaintenanceHistoryModal = dynamic(() => import('@/components/vehicle/MaintenanceHistoryModal'), { ssr: false });
+const AddFuelLogModal = dynamic(() => import('@/components/modals/AddFuelLogModal'), { ssr: false });
+const AddVehicleServiceModal = dynamic(() => import('@/components/modals/AddVehicleServiceModal'), { ssr: false });
+const AddHomeItemModal = dynamic(() => import('@/components/modals/AddHomeItemModal'), { ssr: false });
+const AddVehicleModal = dynamic(() => import('@/components/modals/AddVehicleModal'), { ssr: false });
 
 export default function VehiclesPage() {
   const [vehicleData, setVehicleData] = useState<any>(null);
@@ -16,7 +18,10 @@ export default function VehiclesPage() {
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [partialError, setPartialError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const selectedVehicleIdRef = useRef<string | null>(null);
+  selectedVehicleIdRef.current = selectedVehicleId;
 
   // Modals
   const [isMaintHistOpen, setIsMaintHistOpen] = useState(false);
@@ -30,11 +35,29 @@ export default function VehiclesPage() {
     setTimeout(() => setToastMsg(null), 3000);
   };
 
+  const fetchVehicleOnly = useCallback(async (vehId?: string | null) => {
+    try {
+      const activeVehId = vehId !== undefined ? vehId : selectedVehicleIdRef.current;
+      const vehUrl = activeVehId ? `/api/vehicles?vehicle_id=${encodeURIComponent(activeVehId)}` : '/api/vehicles';
+      const vehRes = await fetch(vehUrl);
+      const vehJ = await vehRes.json().catch(() => ({ success: false }));
+      if (vehRes.ok && vehJ.success) {
+        setVehicleData(vehJ.data);
+        setPartialError(null);
+      } else {
+        setPartialError(vehJ?.error || 'Araç verileri yüklenemedi.');
+      }
+    } catch {
+      setPartialError('Araç verilerine bağlanılamadı.');
+    }
+  }, []);
+
   const fetchData = useCallback(async (vehId?: string | null) => {
     setFetchError(null);
+    setPartialError(null);
     try {
-      const activeVehId = vehId !== undefined ? vehId : selectedVehicleId;
-      const vehUrl = activeVehId ? `/api/vehicles?vehicle_id=${activeVehId}` : '/api/vehicles';
+      const activeVehId = vehId !== undefined ? vehId : selectedVehicleIdRef.current;
+      const vehUrl = activeVehId ? `/api/vehicles?vehicle_id=${encodeURIComponent(activeVehId)}` : '/api/vehicles';
 
       const [vehRes, homeRes] = await Promise.all([
         fetch(vehUrl),
@@ -54,6 +77,10 @@ export default function VehiclesPage() {
 
       if (!vehOk && !homeOk) {
         setFetchError(vehJ?.error || homeJ?.error || 'Araç ve ev verileri yüklenemedi.');
+      } else if (!vehOk) {
+        setPartialError(`Araç verileri yüklenemedi: ${vehJ?.error || 'Sunucu hatası'}`);
+      } else if (!homeOk) {
+        setPartialError(`Ev operasyonları yüklenemedi: ${homeJ?.error || 'Sunucu hatası'}`);
       }
     } catch (err) {
       console.error(err);
@@ -61,7 +88,7 @@ export default function VehiclesPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedVehicleId]);
+  }, []);
 
   useEffect(() => {
     void fetchData();
@@ -75,10 +102,10 @@ export default function VehiclesPage() {
 
   const handleSelectVehicle = (vehId: string) => {
     setSelectedVehicleId(vehId);
+    void fetchVehicleOnly(vehId);
   };
 
   const handleSuccess = (msg?: string) => {
-    fetchData();
     if (msg) showToast(msg);
   };
 
@@ -139,6 +166,22 @@ export default function VehiclesPage() {
         </p>
       </div>
 
+      {partialError && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', padding: '10px 14px', borderRadius: 'var(--radius-md)', background: 'var(--amber-bg)', border: '1px solid rgba(245, 158, 11, 0.4)', color: 'var(--amber)', fontSize: '12px', fontWeight: 700 }}>
+            <span>⚠️ {partialError}</span>
+            <button
+              type="button"
+              onClick={() => void fetchData()}
+              className="btn-subtle"
+              style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 800, borderRadius: 'var(--radius-sm)' }}
+            >
+              Tekrar Dene
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="dashboard-grid" style={{ alignItems: 'start', width: '100%', minWidth: 0 }}>
         {/* Sol Kolon: Araç Filosu */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', width: '100%', minWidth: 0 }}>
@@ -149,7 +192,6 @@ export default function VehiclesPage() {
             onOpenHistory={() => setIsMaintHistOpen(true)}
             onOpenFuelModal={() => setIsFuelModalOpen(true)}
             onOpenServiceModal={() => setIsServiceModalOpen(true)}
-            onRefresh={() => fetchData()}
             onAddVehicle={() => setIsAddVehicleOpen(true)}
             onToast={showToast}
           />
@@ -162,48 +204,58 @@ export default function VehiclesPage() {
             appliances={homeData?.appliances || []}
             wallets={homeData?.wallets || vehicleData?.wallets || []}
             onOpenAddModal={() => setIsHomeModalOpen(true)}
-            onRefresh={() => fetchData()}
+            onRefresh={() => {}}
             onToast={showToast}
           />
         </div>
       </div>
 
-      {/* Modallar */}
-      <MaintenanceHistoryModal
-        isOpen={isMaintHistOpen}
-        vehicle={vehicleData?.vehicle}
-        onClose={() => setIsMaintHistOpen(false)}
-      />
+      {/* Modallar (Dinamik + Koşullu Render) */}
+      {isMaintHistOpen && (
+        <MaintenanceHistoryModal
+          isOpen={isMaintHistOpen}
+          vehicle={vehicleData?.vehicle}
+          onClose={() => setIsMaintHistOpen(false)}
+        />
+      )}
 
-      <AddFuelLogModal
-        isOpen={isFuelModalOpen}
-        vehicleId={vehicleData?.vehicle?.id || ''}
-        currentKm={vehicleData?.vehicle?.current_km || 0}
-        wallets={vehicleData?.wallets || []}
-        onClose={() => setIsFuelModalOpen(false)}
-        onSuccess={(msg) => handleSuccess(msg)}
-      />
+      {isFuelModalOpen && (
+        <AddFuelLogModal
+          isOpen={isFuelModalOpen}
+          vehicleId={vehicleData?.vehicle?.id || ''}
+          currentKm={vehicleData?.vehicle?.current_km || 0}
+          wallets={vehicleData?.wallets || []}
+          onClose={() => setIsFuelModalOpen(false)}
+          onSuccess={(msg) => handleSuccess(msg)}
+        />
+      )}
 
-      <AddVehicleServiceModal
-        isOpen={isServiceModalOpen}
-        vehicleId={vehicleData?.vehicle?.id || ''}
-        currentKm={vehicleData?.vehicle?.current_km || 0}
-        wallets={vehicleData?.wallets || []}
-        onClose={() => setIsServiceModalOpen(false)}
-        onSuccess={(msg) => handleSuccess(msg)}
-      />
+      {isServiceModalOpen && (
+        <AddVehicleServiceModal
+          isOpen={isServiceModalOpen}
+          vehicleId={vehicleData?.vehicle?.id || ''}
+          currentKm={vehicleData?.vehicle?.current_km || 0}
+          wallets={vehicleData?.wallets || []}
+          onClose={() => setIsServiceModalOpen(false)}
+          onSuccess={(msg) => handleSuccess(msg)}
+        />
+      )}
 
-      <AddHomeItemModal
-        isOpen={isHomeModalOpen}
-        onClose={() => setIsHomeModalOpen(false)}
-        onSuccess={(msg) => handleSuccess(msg)}
-      />
+      {isHomeModalOpen && (
+        <AddHomeItemModal
+          isOpen={isHomeModalOpen}
+          onClose={() => setIsHomeModalOpen(false)}
+          onSuccess={(msg) => handleSuccess(msg)}
+        />
+      )}
 
-      <AddVehicleModal
-        isOpen={isAddVehicleOpen}
-        onClose={() => setIsAddVehicleOpen(false)}
-        onSuccess={() => { fetchData(); showToast('Araç başarıyla garajınıza eklendi! 🚗'); }}
-      />
+      {isAddVehicleOpen && (
+        <AddVehicleModal
+          isOpen={isAddVehicleOpen}
+          onClose={() => setIsAddVehicleOpen(false)}
+          onSuccess={() => showToast('Araç başarıyla garajınıza eklendi! 🚗')}
+        />
+      )}
     </SharedLayout>
   );
 }

@@ -48,8 +48,15 @@ export default function HomeOperationsCard({
   const [activeTab, setActiveTab] = useState<'maintenance' | 'appliances'>('maintenance');
   const [loadingActionId, setLoadingActionId] = useState<string | null>(null);
   const [confirmingRecordId, setConfirmingRecordId] = useState<string | null>(null);
+  const [confirmDeleteApplianceId, setConfirmDeleteApplianceId] = useState<string | null>(null);
   const [resetWalletId, setResetWalletId] = useState<string>('');
   const [resetCost, setResetCost] = useState<string>('');
+
+  const spendableWallets = wallets.filter((w: any) => {
+    const type = String(w?.type || '');
+    const cur = String(w?.currency || 'TRY').toUpperCase();
+    return !['loan', 'time_deposit', 'deposit', 'investment', 'gold', 'forex'].includes(type) && (cur === 'TRY' || cur === 'TL');
+  });
 
   const openResetConfirm = (rec: HomeMaintenanceRecord) => {
     setConfirmingRecordId(rec.id);
@@ -91,7 +98,6 @@ export default function HomeOperationsCard({
 
   const handleDeleteAppliance = async (id: string) => {
     if (loadingActionId) return;
-    if (!confirm('Bu cihaz kaydını silmek istediğinize emin misiniz?')) return;
     setLoadingActionId(id);
     try {
       const res = await fetch('/api/home-operations', {
@@ -101,6 +107,7 @@ export default function HomeOperationsCard({
       });
       const json = await res.json().catch(() => ({ success: false }));
       if (res.ok && json.success) {
+        setConfirmDeleteApplianceId(null);
         if (onToast) onToast(json.message || 'Cihaz kaydı silindi.');
         onRefresh();
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
@@ -337,7 +344,7 @@ export default function HomeOperationsCard({
                           }}
                         >
                           <option value="">Cüzdandan düşme (Sadece yenile)</option>
-                          {wallets.map((w: any) => (
+                          {spendableWallets.map((w: any) => (
                             <option key={w.id} value={w.id}>
                               {w.type === 'credit_card' ? '💳' : '🏦'} {w.name}
                             </option>
@@ -483,24 +490,61 @@ export default function HomeOperationsCard({
                     </a>
                   )}
 
-                  <button
-                    type="button"
-                    disabled={loadingActionId === app.id}
-                    onClick={() => handleDeleteAppliance(app.id)}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: 'var(--text-muted)',
-                      cursor: loadingActionId === app.id ? 'default' : 'pointer',
-                      padding: '4px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      opacity: loadingActionId === app.id ? 0.4 : 1
-                    }}
-                    title="Cihazı Sil"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  {confirmDeleteApplianceId === app.id ? (
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <button
+                        type="button"
+                        disabled={loadingActionId === app.id}
+                        onClick={() => handleDeleteAppliance(app.id)}
+                        style={{
+                          padding: '4px 8px',
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'var(--rose)',
+                          color: '#FFFFFF',
+                          border: 'none',
+                          cursor: loadingActionId === app.id ? 'default' : 'pointer',
+                          opacity: loadingActionId === app.id ? 0.6 : 1
+                        }}
+                      >
+                        {loadingActionId === app.id ? '...' : 'Sil'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={loadingActionId === app.id}
+                        onClick={() => setConfirmDeleteApplianceId(null)}
+                        className="btn-subtle"
+                        style={{
+                          padding: '4px 7px',
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          borderRadius: 'var(--radius-sm)'
+                        }}
+                      >
+                        Vazgeç
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={loadingActionId === app.id}
+                      onClick={() => setConfirmDeleteApplianceId(app.id)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--text-muted)',
+                        cursor: loadingActionId === app.id ? 'default' : 'pointer',
+                        padding: '4px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        opacity: loadingActionId === app.id ? 0.4 : 1
+                      }}
+                      title="Cihazı Sil"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
               </div>
             ))

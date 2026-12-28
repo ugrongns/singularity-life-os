@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Fuel, X } from 'lucide-react';
 import ModalShell from '@/components/ui/ModalShell';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
@@ -27,29 +27,37 @@ export default function AddFuelLogModal({
   onClose,
   onSuccess
 }: AddFuelLogModalProps) {
+  const spendableWallets = useMemo(() => wallets.filter((w: any) => {
+    const type = String(w?.type || '');
+    const cur = String(w?.currency || 'TRY').toUpperCase();
+    return !['loan', 'time_deposit', 'deposit', 'investment', 'gold', 'forex'].includes(type) && (cur === 'TRY' || cur === 'TL');
+  }), [wallets]);
+
   const [km, setKm] = useState(currentKm > 0 ? String(currentKm) : '');
   const [liters, setLiters] = useState('');
   const [pricePerLiter, setPricePerLiter] = useState('');
   const [fuelStation, setFuelStation] = useState('Opet');
   const [fuelDate, setFuelDate] = useState(getTodayTurkeyDate());
-  const [selectedWalletId, setSelectedWalletId] = useState(wallets[0]?.id || '');
+  const [selectedWalletId, setSelectedWalletId] = useState(spendableWallets[0]?.id || '');
   const [isFullTank, setIsFullTank] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setKm(currentKm > 0 ? String(currentKm) : '');
       setFuelDate(getTodayTurkeyDate());
       setIsFullTank(true);
-      setSelectedWalletId(prev => (prev && wallets.some(w => w.id === prev) ? prev : (wallets[0]?.id || '')));
+      setError(null);
+      setSelectedWalletId(prev => (prev && spendableWallets.some(w => w.id === prev) ? prev : (spendableWallets[0]?.id || '')));
     }
-  }, [isOpen, currentKm, wallets]);
+  }, [isOpen, currentKm, spendableWallets]);
 
   if (!isOpen) return null;
 
   const numLiters = parseFloat(liters) || 0;
   const numPrice = parseFloat(pricePerLiter) || 0;
-  const totalAmount = Math.round(numLiters * numPrice);
+  const totalAmount = Math.round(numLiters * numPrice * 100) / 100;
 
   const handlePresetAmount = (presetLira: number) => {
     if (numPrice > 0) {
@@ -65,6 +73,7 @@ export default function AddFuelLogModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setError(null);
 
     try {
       const res = await fetch('/api/vehicles', {
@@ -84,16 +93,16 @@ export default function AddFuelLogModal({
         })
       });
 
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         onSuccess(json.message || '⛽ Yakıt alımı kaydedildi!');
         onClose();
       } else {
-        alert(json.error || 'İşlem başarısız.');
+        setError(json.error || 'İşlem başarısız.');
       }
     } catch {
-      alert('Kayıt hatası.');
+      setError('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
     } finally {
       setSubmitting(false);
     }
@@ -134,6 +143,12 @@ export default function AddFuelLogModal({
             <X size={16} strokeWidth={1.75} />
           </button>
         </div>
+
+        {error && (
+          <div style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', color: 'var(--rose)', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+            {error}
+          </div>
+        )}
 
         <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Hızlı Dolum Kısayolları (Presets) */}
@@ -275,7 +290,7 @@ export default function AddFuelLogModal({
               HESAPLANAN TOPLAM TUTAR
             </div>
             <div className="tabular-nums" style={{ fontSize: '24px', fontWeight: 900, color: 'var(--text-main)', marginTop: '2px' }}>
-              ₺{totalAmount.toLocaleString('tr-TR')}
+              ₺{totalAmount.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
               {numLiters} L × ₺{numPrice.toFixed(2)}
@@ -342,7 +357,7 @@ export default function AddFuelLogModal({
               }}
             >
               <option value="">Cüzdandan düşme (Sadece kayıt al)</option>
-              {wallets.map((w: any) => {
+              {spendableWallets.map((w: any) => {
                 const owner = w.owner_name ? ` • ${w.owner_avatar || '👤'} ${w.owner_name}` : (w.is_joint ? ' • 👥 Ortak' : '');
                 return (
                   <option key={w.id} value={w.id}>

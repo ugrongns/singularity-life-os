@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
+import { getTodayTurkeyDate } from '@/lib/date-utils';
 
 interface AddHomeItemModalProps {
   isOpen: boolean;
@@ -21,7 +22,7 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
   const [applianceName, setApplianceName] = useState('');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
-  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().split('T')[0]);
+  const [purchaseDate, setPurchaseDate] = useState(() => getTodayTurkeyDate());
   const [warrantyMonths, setWarrantyMonths] = useState('24');
   const [servicePhone, setServicePhone] = useState('');
   const [receiptUrl, setReceiptUrl] = useState('');
@@ -29,14 +30,34 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
 
   const [scanningAI, setScanningAI] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [scanFeedback, setScanFeedback] = useState<{ type: 'success' | 'warning'; text: string } | null>(null);
 
   if (!isOpen) return null;
+
+  const resetForms = () => {
+    setTitle('');
+    setIntervalMonths('6');
+    setCostEstimate('');
+    setApplianceName('');
+    setBrand('');
+    setModel('');
+    setPurchaseDate(getTodayTurkeyDate());
+    setWarrantyMonths('24');
+    setServicePhone('');
+    setReceiptUrl('');
+    setNotes('');
+    setError(null);
+    setScanFeedback(null);
+  };
 
   const handleScanInvoice = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setScanningAI(true);
+    setError(null);
+    setScanFeedback(null);
     const formData = new FormData();
     formData.append('file', file);
 
@@ -45,23 +66,32 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
         method: 'POST',
         body: formData
       });
-      const json = await res.json();
-      if (json.success && json.data) {
-        setApplianceName(json.data.name || applianceName);
+      const json = await res.json().catch(() => ({ success: false }));
+      if (json.receiptUrl) setReceiptUrl(json.receiptUrl);
+
+      if (res.ok && json.success && json.data) {
+        if (json.data.name) setApplianceName(json.data.name);
         if (json.data.brand) setBrand(json.data.brand);
         if (json.data.model) setModel(json.data.model);
         if (json.data.purchase_date) setPurchaseDate(json.data.purchase_date);
         if (json.data.warranty_months) setWarrantyMonths(String(json.data.warranty_months));
         if (json.data.service_phone) setServicePhone(json.data.service_phone);
-        if (json.data.notes) setNotes(json.data.notes);
-        if (json.receiptUrl) setReceiptUrl(json.receiptUrl);
+        if (json.data.notes && !json.ocr_fallback) setNotes(json.data.notes);
 
-        alert(json.message || '🧾 Fatura okundu ve bilgiler dolduruldu!');
+        setScanFeedback({
+          type: json.ocr_fallback ? 'warning' : 'success',
+          text: json.message || (json.ocr_fallback
+            ? '⚠️ Fatura görseli yüklendi ancak AI metni okuyamadı. Bilgileri manuel girebilirsiniz.'
+            : '🧾 Fatura okundu. Lütfen bilgileri kontrol edip kaydedin.')
+        });
       } else {
-        alert(json.error || 'Fatura okuma başarısız.');
+        setScanFeedback({
+          type: 'warning',
+          text: json.error || 'Fatura görseli AI tarafından okunamadı. Bilgileri manuel girebilirsiniz.'
+        });
       }
     } catch {
-      alert('Fatura AI okuma hatası.');
+      setError('Fatura okuma servisine bağlanılamadı. Lütfen tekrar deneyin.');
     } finally {
       setScanningAI(false);
     }
@@ -70,6 +100,7 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setError(null);
 
     try {
       if (tab === 'maintenance') {
@@ -85,12 +116,14 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
           })
         });
 
-        const json = await res.json();
-        if (json.success) {
+        const json = await res.json().catch(() => ({ success: false }));
+        if (res.ok && json.success) {
+          resetForms();
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
           onSuccess(json.message || '🏠 Ev bakımı eklendi!');
           onClose();
         } else {
-          alert(json.error || 'İşlem başarısız.');
+          setError(json.error || 'İşlem başarısız.');
         }
       } else {
         const res = await fetch('/api/home-operations', {
@@ -109,16 +142,18 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
           })
         });
 
-        const json = await res.json();
-        if (json.success) {
+        const json = await res.json().catch(() => ({ success: false }));
+        if (res.ok && json.success) {
+          resetForms();
+          window.dispatchEvent(new CustomEvent('singularity-refresh'));
           onSuccess(json.message || '📺 Ev demirbaşı kaydedildi!');
           onClose();
         } else {
-          alert(json.error || 'İşlem başarısız.');
+          setError(json.error || 'İşlem başarısız.');
         }
       }
     } catch {
-      alert('Kayıt hatası.');
+      setError('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
     } finally {
       setSubmitting(false);
     }
@@ -189,6 +224,12 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
           </button>
         </div>
 
+        {error && (
+          <div style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', color: 'var(--rose)', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+            {error}
+          </div>
+        )}
+
         <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {tab === 'appliance' ? (
             <>
@@ -214,10 +255,26 @@ export default function AddHomeItemModal({ isOpen, onClose, onSuccess }: AddHome
                   background: 'var(--indigo)', color: '#FFFFFF', padding: '6px 12px', borderRadius: '6px',
                   fontSize: '11px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap'
                 }}>
-                  <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleScanInvoice} disabled={scanningAI} />
-                  <span>{scanningAI ? 'Okunuyor...' : 'Görsel Seç'}</span>
+                  <input type="file" accept="image/*,application/pdf,.pdf" style={{ display: 'none' }} onChange={handleScanInvoice} disabled={scanningAI} />
+                  <span>{scanningAI ? 'Okunuyor...' : 'Belge Seç'}</span>
                 </label>
               </div>
+
+              {scanFeedback && (
+                <div
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    background: scanFeedback.type === 'success' ? 'var(--emerald-bg)' : 'var(--amber-bg)',
+                    color: scanFeedback.type === 'success' ? 'var(--emerald)' : 'var(--amber)',
+                    border: `1px solid ${scanFeedback.type === 'success' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.4)'}`
+                  }}
+                >
+                  {scanFeedback.text}
+                </div>
+              )}
 
               {receiptUrl && (
                 <div style={{ fontSize: '11px', color: 'var(--emerald)', fontWeight: 700, background: 'var(--emerald-bg)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '6px 10px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

@@ -1,4 +1,5 @@
 import { normalizeBookCategory } from '@/lib/book-categories';
+import { getTodayTurkeyDate } from '@/lib/date-utils';
 
 export interface ParsedReceipt {
   merchant: string;
@@ -452,7 +453,7 @@ Sadece geçerli JSON yanıtı döndür.`
           name: parsed.name || 'Ev Cihazı',
           brand: parsed.brand || '',
           model: parsed.model || '',
-          purchase_date: parsed.purchase_date || new Date().toISOString().split('T')[0],
+          purchase_date: parsed.purchase_date || getTodayTurkeyDate(),
           warranty_months: Number(parsed.warranty_months) || 24,
           service_phone: parsed.service_phone || '',
           notes: parsed.notes || '',
@@ -465,7 +466,7 @@ Sadece geçerli JSON yanıtı döndür.`
   }
 
   // Fallback (Fatura/garanti belgesi okunamadıysa dürüst nötr taslak)
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayTurkeyDate();
   return {
     name: '',
     brand: '',

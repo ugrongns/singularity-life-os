@@ -31,14 +31,14 @@ Bu doküman, Singularity Life OS için belirlenen **13 Modül × 8 Başlık** pe
 ### A) 10 Çekirdek İş Modülü
 | # | Modül | Rota (ve Uyumlu Rotalar) | Yoğunluk |
 |---|---|---|---|
-| 1 | **Ana Sayfa & Bento Kokpit** | `/` | Kompakt |
-| 2 | **Planlama & İcra Merkezi** | `/tasks` (`/calendar`, `/habits`) | Orta-Ağır |
-| 3 | **Finans & Bütçe** | `/budget` | Ağır |
+| 1 | **✅ Ana Sayfa & Bento Kokpit** | `/` | Kompakt |
+| 2 | **✅ Planlama & İcra Merkezi** | `/tasks` (`/calendar`, `/habits`) | Orta-Ağır |
+| 3 | **✅ Finans & Bütçe** | `/budget` | Ağır |
 | 4 | **Sağlık & Yaşam Merkezi** | `/health` (`/wellness`, `/boost`) | Ağır |
-| 5 | **Kütüphane** | `/library` | Orta-Ağır |
-| 6 | **Notlar & İkinci Beyin** | `/notes` | Orta |
-| 7 | **Araç & Ev Operasyonları** | `/vehicles` | Orta |
-| 8 | **Alışveriş / Market Listesi** | `/shopping` | Kompakt |
+| 5 | **✅ Kütüphane** | `/library` | Orta-Ağır |
+| 6 | **✅ Notlar & İkinci Beyin** | `/notes` | Orta |
+| 7 | **✅ Araç & Ev Operasyonları** | `/vehicles` | Orta |
+| 8 | **✅ Alışveriş / Market Listesi** | `/shopping` | Kompakt |
 | 9 | **Dijital Kasa** | `/vault` | Kompakt |
 | 10 | **Vizyon & Analitik** | `/analytics` (`/okr`) | Orta-Ağır |
 
@@ -149,21 +149,21 @@ Rapordaki P2 maddelerinden şu numaraları BACKLOG.md dosyasına uygun başlık 
 
 > Aşağıdaki tüm promptlar **önce salt-okunur rapor verir**, onay vermeden kod değiştirmez.
 
-### 1. Ana Sayfa & Bento Kokpit (`/`)
+### ✅ 1. Ana Sayfa & Bento Kokpit (`/`) — *Tamamlandı (2026-12-28, `d6804d4`)*
 > **Önerilen Model:** **Gemini 4 Neon (Medium)**
 
 ```text
 !denetle ana-sayfa — #1 Ana Sayfa & Bento Kokpit modülünü (/, dashboard/composite, dashboard/layout, 12 widget kataloğu ve hızlı ekleme akışları) 8 başlık altında salt-okunur denetle. Özellikle seçici veri çekme performansını, önbellek/503 davranışını, mahremiyet maskesini ve masaüstü/mobil Bento düzenini kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 2. Planlama & İcra Merkezi (`/tasks`, `/calendar`, `/habits`)
+### ✅ 2. Planlama & İcra Merkezi (`/tasks`, `/calendar`, `/habits`) — *Tamamlandı (2026-12-28, `d6804d4`)*
 > **Önerilen Model:** **Gemini 4 Neon (High)**
 
 ```text
 !denetle görevler — #2 Planlama & İcra Merkezi modülünü (/tasks, /calendar, /habits; görevler, MIT, Kanban, Pomodoro, periyodik işler, zaman bloklama ve alışkanlıklar) 8 başlık altında salt-okunur denetle. Özellikle görev↔alışkanlık↔zaman bloğu çift yönlü senkronunu, Europe/Istanbul gün sınırlarını, aile/kişisel BOLA izolasyonunu ve INP/mobil akışını kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 3. Finans & Bütçe (`/budget`)
+### ✅ 3. Finans & Bütçe (`/budget`) — *Tamamlandı (2026-12-28, `e313fe6`)*
 > **Önerilen Model:** **Gemini 4 Neon (High)** *(veya **Gemini 4 Carbon (High)**)*
 
 ```text
@@ -177,28 +177,28 @@ Rapordaki P2 maddelerinden şu numaraları BACKLOG.md dosyasına uygun başlık 
 !denetle sağlık — #4 Sağlık & Yaşam Merkezi modülünü (/health, /wellness, /boost; beslenme, oruç, su, antrenman/Strava, takviyeler, uyku, ruh hali ve akıllı tartı 16 biyo-impedans analitiği) 8 başlık altında salt-okunur denetle. Özellikle çoklu aile üyesi (member_id) BOLA izolasyonunu, kalori/makro/tartı eşik matematiğini, Europe/Istanbul gün gruplamasını, barkod/tabak/tartı/antrenman AI onay kalkanlarını ve mobil grafikleri kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 5. Kütüphane (`/library`)
+### ✅ 5. Kütüphane (`/library`) — *Tamamlandı (2026-12-28, `e313fe6`)*
 > **Önerilen Model:** **Gemini 4 Neon (Medium / High)**
 
 ```text
 !denetle kütüphane — #5 Kütüphane modülünü (/library; kitaplık, alınacaklar/to_buy, ISBN/barkod tarama, 409 mükerrer kalkanı, link künye çekici, canlı kronometre, okuma koçu/runway, yer imleri, alıntılar, sayfa OCR, Goodreads CSV ve book_covers kapak deposu) 8 başlık altında salt-okunur denetle. Özellikle SSRF/kapak sahiplik güvenliğini, 409/allowDuplicate kalkanını, WPM/runway hesabını, bütçe satın alma köprüsünü ve INP/mobil arayüzü kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 6. Notlar & İkinci Beyin (`/notes`)
+### ✅ 6. Notlar & İkinci Beyin (`/notes`) — *Tamamlandı (2026-12-28, `e313fe6`)*
 > **Önerilen Model:** **Gemini 4 Neon (Medium / High)**
 
 ```text
 !denetle notlar — #6 Notlar & İkinci Beyin modülünü (/notes; Markdown editör/önizleme, auto-save, [[Wiki-Links]]/backlinks, Bugünün Notu, checklist→görev köprüsü, .md/A4 PDF çıktısı, AI analiz ve Vault soru-cevap) 8 başlık altında salt-okunur denetle. Özellikle Markdown/PDF XSS güvenliğini, BOLA/klasör izolasyonunu, AI analiz onay kalkanını ve mobil/bölünmüş editör deneyimini kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 7. Araç & Ev Operasyonları (`/vehicles`)
+### ✅ 7. Araç & Ev Operasyonları (`/vehicles`) — *Tamamlandı (2026-12-28, `d399ab4+`)*
 > **Önerilen Model:** **Gemini 4 Neon (Medium / High)**
 
 ```text
 !denetle araç — #7 Araç & Ev Operasyonları modülünü (/vehicles; araç filosu, bakım/yakıt/MTV/muayene/sigorta, ev operasyonları, TÜFE kira artışı ve fatura OCR) 8 başlık altında salt-okunur denetle. Özellikle BOLA/familyId izolasyonunu, bakım/yakıt→EventBus/bütçe ve bildirim köprülerini, fatura OCR onay kalkanını, tarih/TÜFE hesaplarını ve mobil kart düzenini kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 8. Alışveriş / Market Listesi (`/shopping`)
+### ✅ 8. Alışveriş / Market Listesi (`/shopping`) — *Tamamlandı (2026-12-28, `e313fe6`)*
 > **Önerilen Model:** **Gemini 4 Neon (Medium)**
 
 ```text

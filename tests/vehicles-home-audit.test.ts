@@ -423,4 +423,123 @@ describe('🚗 Araç ve Ev Operasyonları (/vehicles) Denetim Testleri', () => {
       expect(result.avgCostPerKm).toBe(3.2); // (600 + 1320) / 600 = 3.20 TL/km
     });
   });
+
+  describe('4. 2026-12-28 Denetim Regresyon Kalkanları (P0/P1/P2)', () => {
+    it('add_fuel, add_service ve reset_filter döviz (USD) veya yatırım/vadeli hesaplarından TL düşümünü 400 ile engellemelidir', async () => {
+      mockGetAuthUser.mockResolvedValue({ id: 'usr-1', family_id: 'fam-1' });
+
+      // 1. USD hesabı ile yakıt alımı reddedilmeli
+      mockSelect
+        .mockReturnValueOnce(createSelectChain([{ id: 'veh-1', current_km: 50000, is_family_shared: 1 }]))
+        .mockReturnValueOnce(createSelectChain([{ id: 'wal-usd', name: 'Dolar Hesabı', type: 'checking', balance: 1000, currency: 'USD', user_id: 'usr-1', family_id: 'fam-1', is_family_shared: 1, is_active: 1 }]));
+
+      const fuelRes = await postVehicles(new Request('http://localhost/api/vehicles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add_fuel', vehicle_id: 'veh-1', km: 50500, liters: 40, price_per_liter: 43.45, wallet_id: 'wal-usd' }),
+      }));
+      expect(fuelRes.status).toBe(400);
+      const fuelJson = await fuelRes.json();
+      expect(fuelJson.error).toContain('USD');
+
+      // 2. Vadeli mevduat hesabı ile ev bakımı reddedilmeli
+      mockSelect
+        .mockReturnValueOnce(createSelectChain([{ id: 'hm-1', title: 'Kombi Bakımı', interval_months: 12, user_id: 'usr-1', family_id: 'fam-1' }]))
+        .mockReturnValueOnce(createSelectChain([{ id: 'wal-td', name: 'Vadeli', type: 'time_deposit', balance: 50000, currency: 'TRY', user_id: 'usr-1', family_id: 'fam-1', is_family_shared: 1, is_active: 1 }]));
+
+      const homeRes = await postHomeOperations(new Request('http://localhost/api/home-operations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset_filter', record_id: 'hm-1', months: 12, wallet_id: 'wal-td', cost: 1200 }),
+      }));
+      expect(homeRes.status).toBe(400);
+      expect(mockInsert).not.toHaveBeenCalled();
+    });
+
+    it('POST /api/home-operations add_appliance data:image/svg+xml receipt_url değerini engellemeli, JPEG/PDF base64 URI kabul etmelidir', async () => {
+      mockGetAuthUser.mockResolvedValue({ id: 'usr-1', family_id: 'fam-1' });
+
+      const inserted: any[] = [];
+      mockInsert.mockImplementation(() => createInsertChain(inserted));
+
+      const svgRes = await postHomeOperations(new Request('http://localhost/api/home-operations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add_appliance',
+          name: 'Buzdolabı',
+          receipt_url: 'data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+'
+        }),
+      }));
+      expect(svgRes.status).toBe(200);
+      expect(inserted[0]?.receipt_url).toBeNull();
+
+      const pdfRes = await postHomeOperations(new Request('http://localhost/api/home-operations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add_appliance',
+          name: 'Çamaşır Makinesi',
+          receipt_url: 'data:application/pdf;base64,JVBERi0xLjQ='
+        }),
+      }));
+      expect(pdfRes.status).toBe(200);
+      expect(inserted[1]?.receipt_url).toBe('data:application/pdf;base64,JVBERi0xLjQ=');
+    });
+
+    it('POST /api/vehicles auto_generate_legal zaten var olan hatırlatıcı türlerini mükerrer eklememelidir', async () => {
+      mockGetAuthUser.mockResolvedValue({ id: 'usr-1', family_id: 'fam-1' });
+
+      const inserted: any[] = [];
+      mockInsert.mockImplementation(() => createInsertChain(inserted));
+
+      mockSelect
+        .mockReturnValueOnce(createSelectChain([{ id: 'veh-1', year: 2022, user_id: 'usr-1', family_id: 'fam-1', is_family_shared: 1 }]))
+        .mockReturnValueOnce(createSelectChain([
+          { type: 'muayene' },
+          { type: 'mtv_1' },
+          { type: 'mtv_2' },
+          { type: 'sigorta' }
+        ]));
+
+      const res = await postVehicles(new Request('http://localhost/api/vehicles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'auto_generate_legal', vehicle_id: 'veh-1' }),
+      }));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.count).toBe(0);
+      expect(inserted.length).toBe(0);
+    });
+
+    it('GET /api/vehicles harcama dışı/döviz cüzdanlarını filtrelemeli ve 2. aracın muayene tarihini vehicles listesine eklemelidir', async () => {
+      mockGetAuthUser.mockResolvedValue({ id: 'usr-1', family_id: 'fam-1' });
+
+      mockSelect
+        .mockReturnValueOnce(createSelectChain([
+          { id: 'veh-1', plate: '34AAA01', make: 'Toyota', model: 'Corolla', year: 2022, current_km: 40000, is_family_shared: 1, is_active: 1 },
+          { id: 'veh-2', plate: '34BBB02', make: 'Honda', model: 'Civic', year: 2021, current_km: 60000, is_family_shared: 1, is_active: 1 }
+        ]))
+        .mockReturnValueOnce(createSelectChain([
+          { id: 'wal-try', name: 'TRY Vadesiz', type: 'checking', currency: 'TRY', balance: 5000, is_active: 1 },
+          { id: 'wal-usd', name: 'USD Hesap', type: 'checking', currency: 'USD', balance: 500, is_active: 1 },
+          { id: 'wal-inv', name: 'Borsa', type: 'investment', currency: 'TRY', balance: 10000, is_active: 1 }
+        ]))
+        .mockReturnValueOnce(createSelectChain([])) // maintenanceHistory
+        .mockReturnValueOnce(createSelectChain([])) // allRecentFuels
+        .mockReturnValueOnce(createSelectChain([
+          { id: 'leg-1', vehicle_id: 'veh-1', type: 'muayene', due_date: '2027-05-15' },
+          { id: 'leg-2', vehicle_id: 'veh-2', type: 'muayene', due_date: '2027-09-20' }
+        ]));
+
+      const res = await getVehicles(new Request('http://localhost/api/vehicles'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+
+      expect(json.data.wallets.map((w: any) => w.id)).toEqual(['wal-try']);
+      expect(json.data.vehicles[1].inspection_date).toBe('2027-09-20');
+      expect(json.data.legalReminders.map((r: any) => r.vehicle_id)).toEqual(['veh-1']);
+    });
+  });
 });

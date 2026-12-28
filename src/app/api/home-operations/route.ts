@@ -7,6 +7,16 @@ import { getAuthUser } from '@/lib/auth';
 import { eventBus, EVENTS } from '@/lib/events';
 import { ensureFamilyCategories, getFamilySeedCategoryId } from '@/lib/budget-categories';
 import { getTodayTurkeyDate, diffTurkeyCalendarDays, parseTurkeyCalendarDate } from '@/lib/date-utils';
+import { roundCurrency } from '@/lib/financial-utils';
+
+const NON_SPENDABLE_WALLET_TYPES = new Set(['loan', 'time_deposit', 'deposit', 'investment', 'gold', 'forex']);
+
+function isSpendableTryWallet(wallet: typeof walletsAccounts.$inferSelect | undefined): boolean {
+  if (!wallet || wallet.is_active === 0) return false;
+  if (NON_SPENDABLE_WALLET_TYPES.has(wallet.type)) return false;
+  const cur = (wallet.currency || 'TRY').toUpperCase();
+  return cur === 'TRY' || cur === 'TL';
+}
 
 function getVisibleWalletsWhere(userId: string, familyId?: string | null) {
   return and(
@@ -28,7 +38,7 @@ function isWalletAccessibleByUser(wallet: typeof walletsAccounts.$inferSelect | 
   return isSameFamily && (wallet.is_family_shared === 1 || !wallet.user_id);
 }
 
-function validateWalletSpendLimit(wallet: typeof walletsAccounts.$inferSelect, amount: number): { ok: boolean; error?: string } {
+function validateWalletSpendLimit(wallet: typeof walletsAccounts.$inferSelect, amount: number): { ok: boolean; error?: string; newBalance: number } {
   const currentBalance = Number(wallet.balance) || 0;
   if (wallet.type === 'credit_card') {
     const creditLimit = Number(wallet.credit_limit) || 0;
@@ -38,10 +48,11 @@ function validateWalletSpendLimit(wallet: typeof walletsAccounts.$inferSelect, a
         return {
           ok: false,
           error: `Kredi Kartı Limiti Aşıldı! ${wallet.name} kartınızın kullanılabilir limiti sadece ${avail.toLocaleString('tr-TR')} ₺'dir.`,
+          newBalance: currentBalance,
         };
       }
     }
-    return { ok: true };
+    return { ok: true, newBalance: roundCurrency(currentBalance + amount) };
   }
 
   if (wallet.type === 'kmh') {
@@ -50,18 +61,31 @@ function validateWalletSpendLimit(wallet: typeof walletsAccounts.$inferSelect, a
       return {
         ok: false,
         error: `KMH (Ek Hesap) Limiti Aşıldı! ${wallet.name} hesabınızın kullanılabilir toplam limiti ${avail.toLocaleString('tr-TR')} ₺'dir.`,
+        newBalance: currentBalance,
       };
     }
-    return { ok: true };
+    return { ok: true, newBalance: roundCurrency(currentBalance - amount) };
   }
 
   if (amount > currentBalance) {
     return {
       ok: false,
       error: `Yetersiz Bakiye! ${wallet.name} hesabınızda sadece ${currentBalance.toLocaleString('tr-TR')} ₺ bakiye bulunmaktadır.`,
+      newBalance: currentBalance,
     };
   }
-  return { ok: true };
+  return { ok: true, newBalance: roundCurrency(currentBalance - amount) };
+}
+
+function mapTransactionGuardError(err: unknown): NextResponse | null {
+  const msg = err instanceof Error ? err.message : '';
+  if (msg.startsWith('FORBIDDEN:')) {
+    return NextResponse.json({ success: false, error: msg.slice('FORBIDDEN:'.length).trim() }, { status: 403 });
+  }
+  if (msg.startsWith('BAD_REQUEST:')) {
+    return NextResponse.json({ success: false, error: msg.slice('BAD_REQUEST:'.length).trim() }, { status: 400 });
+  }
+  return null;
 }
 
 function addMonthsSafe(baseDate: Date, months: number): string {
@@ -136,7 +160,8 @@ export async function GET() {
       };
     });
 
-    const wallets = await db.select().from(walletsAccounts).where(getVisibleWalletsWhere(userId, familyId));
+    const rawWallets = await db.select().from(walletsAccounts).where(getVisibleWalletsWhere(userId, familyId));
+    const wallets = rawWallets.filter(isSpendableTryWallet);
 
     return NextResponse.json({
       success: true,
@@ -185,78 +210,99 @@ export async function POST(req: Request) {
 
       const walletId = typeof data.wallet_id === 'string' ? data.wallet_id.trim() : '';
       const rawCost = data.cost !== undefined ? data.cost : data.amount;
-      const numericCost = rawCost !== undefined && rawCost !== '' ? Number(rawCost) : 0;
+      const parsedCost = rawCost !== undefined && rawCost !== '' ? Number(rawCost) : 0;
 
-      if (rawCost !== undefined && rawCost !== '' && (!Number.isFinite(numericCost) || numericCost < 0)) {
+      if (rawCost !== undefined && rawCost !== '' && (!Number.isFinite(parsedCost) || parsedCost < 0)) {
         return NextResponse.json({ success: false, error: 'Geçerli bir bakım tutarı girin.' }, { status: 400 });
       }
-
-      let authorizedWallet: typeof walletsAccounts.$inferSelect | null = null;
-      if (walletId && numericCost > 0) {
-        const walletCandidate = (await db.select().from(walletsAccounts).where(
-          and(
-            eq(walletsAccounts.id, walletId),
-            getVisibleWalletsWhere(user.id, familyId)
-          )
-        ).limit(1))[0];
-
-        if (!isWalletAccessibleByUser(walletCandidate, user.id, familyId)) {
-          return NextResponse.json({ success: false, error: 'Seçilen cüzdan bulunamadı veya bu işlem için yetkiniz yok.' }, { status: 403 });
-        }
-
-        const limitCheck = validateWalletSpendLimit(walletCandidate, numericCost);
-        if (!limitCheck.ok) {
-          return NextResponse.json({ success: false, error: limitCheck.error }, { status: 400 });
-        }
-        authorizedWallet = walletCandidate;
-      }
+      const numericCost = parsedCost > 0 ? roundCurrency(parsedCost) : 0;
 
       let createdTxId: string | null = null;
       let resolvedCategoryId: string | null = null;
 
-      await db.transaction(async (tx) => {
-        await tx.update(homeMaintenanceRecords)
-          .set({
-            last_serviced_date: todayStr,
-            next_due_date: nextDate,
-            status: 'ok',
-            updated_at: nowStr
-          })
-          .where(ownershipWhere);
+      try {
+        await db.transaction(async (tx) => {
+          let lockedWallet: typeof walletsAccounts.$inferSelect | null = null;
+          let updatedBalance: number | null = null;
 
-        if (authorizedWallet && numericCost > 0) {
-          resolvedCategoryId = getFamilySeedCategoryId('cat-kira', familyId);
-          await ensureFamilyCategories(familyId, tx);
+          if (walletId && numericCost > 0) {
+            const walletQuery = tx.select().from(walletsAccounts).where(
+              and(
+                eq(walletsAccounts.id, walletId),
+                getVisibleWalletsWhere(user.id, familyId)
+              )
+            );
+            const walletRows = typeof (walletQuery as unknown as { for?: (mode: string) => Promise<typeof walletsAccounts.$inferSelect[]> }).for === 'function'
+              ? await (walletQuery as unknown as { for: (mode: string) => Promise<typeof walletsAccounts.$inferSelect[]> }).for('update')
+              : await walletQuery.limit(1);
+            const walletCandidate = walletRows[0];
 
-          const isCreditCard = authorizedWallet.type === 'credit_card';
-          await tx.update(walletsAccounts).set({
-            balance: isCreditCard
-              ? sql`${walletsAccounts.balance} + ${numericCost}`
-              : sql`${walletsAccounts.balance} - ${numericCost}`,
-            updated_at: nowStr
-          }).where(eq(walletsAccounts.id, walletId));
+            if (!isWalletAccessibleByUser(walletCandidate, user.id, familyId)) {
+              throw new Error('FORBIDDEN: Seçilen cüzdan bulunamadı veya bu işlem için yetkiniz yok.');
+            }
+            if (NON_SPENDABLE_WALLET_TYPES.has(walletCandidate.type)) {
+              throw new Error('BAD_REQUEST: Kredi, vadeli mevduat veya yatırım hesabından ev bakımı ödemesi yapılamaz.');
+            }
+            const cur = (walletCandidate.currency || 'TRY').toUpperCase();
+            if (cur !== 'TRY' && cur !== 'TL') {
+              throw new Error(`BAD_REQUEST: Ev bakım gideri TRY cinsindendir; ${cur} hesabından doğrudan düşülemez.`);
+            }
 
-          createdTxId = `tx-home-${Date.now()}`;
-          await tx.insert(transactions).values({
-            id: createdTxId,
-            wallet_id: walletId,
-            category_id: resolvedCategoryId,
-            user_id: user.id,
-            family_id: familyId,
-            merchant: `${existing.title} - Ev Bakımı`,
-            amount: numericCost,
-            currency: authorizedWallet.currency || 'TRY',
-            transaction_date: todayStr,
-            notes: `Ev periyodik bakım yenilemesi (${interval} ay periyot)`,
-            is_verified: 1,
-            is_family_shared: 1,
-            created_at: nowStr,
-            updated_at: nowStr,
-            sync_status: 'synced',
-            device_id: 'web-client'
-          });
-        }
-      });
+            const limitCheck = validateWalletSpendLimit(walletCandidate, numericCost);
+            if (!limitCheck.ok) {
+              throw new Error(`BAD_REQUEST: ${limitCheck.error}`);
+            }
+            lockedWallet = walletCandidate;
+            updatedBalance = limitCheck.newBalance;
+          }
+
+          await tx.update(homeMaintenanceRecords)
+            .set({
+              last_serviced_date: todayStr,
+              next_due_date: nextDate,
+              status: 'ok',
+              updated_at: nowStr
+            })
+            .where(ownershipWhere);
+
+          if (lockedWallet && updatedBalance !== null && numericCost > 0) {
+            resolvedCategoryId = getFamilySeedCategoryId('cat-kira', familyId);
+            await ensureFamilyCategories(familyId, tx);
+
+            const isCreditCard = lockedWallet.type === 'credit_card';
+            await tx.update(walletsAccounts).set({
+              balance: isCreditCard
+                ? sql`ROUND((${walletsAccounts.balance} + ${numericCost})::numeric, 2)::double precision`
+                : sql`ROUND((${walletsAccounts.balance} - ${numericCost})::numeric, 2)::double precision`,
+              updated_at: nowStr
+            }).where(eq(walletsAccounts.id, walletId));
+
+            createdTxId = `tx-home-${Date.now()}`;
+            await tx.insert(transactions).values({
+              id: createdTxId,
+              wallet_id: walletId,
+              category_id: resolvedCategoryId,
+              user_id: user.id,
+              family_id: familyId,
+              merchant: `${existing.title} - Ev Bakımı`,
+              amount: numericCost,
+              currency: 'TRY',
+              transaction_date: todayStr,
+              notes: `Ev periyodik bakım yenilemesi (${interval} ay periyot)`,
+              is_verified: 1,
+              is_family_shared: 1,
+              created_at: nowStr,
+              updated_at: nowStr,
+              sync_status: 'synced',
+              device_id: 'web-client'
+            });
+          }
+        });
+      } catch (txErr) {
+        const mapped = mapTransactionGuardError(txErr);
+        if (mapped) return mapped;
+        throw txErr;
+      }
 
       if (createdTxId && resolvedCategoryId) {
         await eventBus.emit(EVENTS.TRANSACTION_CREATED, {
@@ -332,7 +378,7 @@ export async function POST(req: Request) {
       const purchaseDate = getTodayTurkeyDate(basePurchaseDate);
       const expiryDate = addMonthsSafe(basePurchaseDate, warrantyMonths);
       const rawReceipt = typeof data.receipt_url === 'string' ? data.receipt_url.trim() : '';
-      const safeReceiptUrl = /^(data:(image\/|application\/pdf)|https:\/\/|\/uploads\/)/i.test(rawReceipt)
+      const safeReceiptUrl = /^(data:(image\/(jpeg|png|webp)|application\/pdf);base64,[a-z0-9+/=\s]+|https:\/\/|\/uploads\/)/i.test(rawReceipt)
         ? rawReceipt
         : null;
 

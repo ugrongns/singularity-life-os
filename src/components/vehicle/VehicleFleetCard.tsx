@@ -1,7 +1,9 @@
 'use client';
 import { useState } from 'react';
-import EditVehicleLegalModal from '@/components/modals/EditVehicleLegalModal';
+import dynamic from 'next/dynamic';
 import { diffTurkeyCalendarDays } from '@/lib/date-utils';
+
+const EditVehicleLegalModal = dynamic(() => import('@/components/modals/EditVehicleLegalModal'), { ssr: false });
 import { 
   Car, 
   Fuel, 
@@ -176,12 +178,14 @@ export default function VehicleFleetCard({
           current_km: Number(kmInput)
         })
       });
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
         if (onToast) onToast(json.message);
         setKmInput('');
         if (onRefresh) onRefresh();
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      } else if (onToast) {
+        onToast(`❌ ${json.error || 'KM güncellenemedi.'}`);
       }
     } catch {
       if (onToast) onToast('❌ KM güncelleme hatası.');
@@ -778,17 +782,19 @@ export default function VehicleFleetCard({
         )}
       </div>
 
-      {/* Yasal Tarihleri Düzenleme Modalı */}
-      <EditVehicleLegalModal
-        isOpen={isLegalModalOpen}
-        vehicle={vehicle}
-        legalReminders={legalReminders}
-        onClose={() => setIsLegalModalOpen(false)}
-        onSuccess={(msg) => {
-          if (onToast && msg) onToast(msg);
-          if (onRefresh) onRefresh();
-        }}
-      />
+      {/* Yasal Tarihleri Düzenleme Modalı (Dinamik + Koşullu Render) */}
+      {isLegalModalOpen && (
+        <EditVehicleLegalModal
+          isOpen={isLegalModalOpen}
+          vehicle={vehicle}
+          legalReminders={legalReminders}
+          onClose={() => setIsLegalModalOpen(false)}
+          onSuccess={(msg) => {
+            if (onToast && msg) onToast(msg);
+            if (onRefresh) onRefresh();
+          }}
+        />
+      )}
     </div>
   );
 }

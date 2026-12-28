@@ -1,8 +1,18 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
 import { X, History } from 'lucide-react';
 import { TurkishPlateBadge } from '@/components/vehicle/VehicleFleetCard';
+import { calculateVehicleMaintenanceCycle } from '@/lib/vehicle-legal';
+
+const SERVICE_TYPE_LABELS: Record<string, string> = {
+  periyodik_bakim: 'Periyodik Bakım',
+  fren_balata: 'Fren Balatası / Disk',
+  lastik_degisim: 'Lastik & Rot Balans',
+  aku_degisim: 'Akü Değişimi',
+  ariza_onarim: 'Arıza Onarımı',
+  diger: 'Diğer İşlemler'
+};
 
 interface MaintenanceHistoryModalProps {
   isOpen: boolean;
@@ -13,23 +23,33 @@ interface MaintenanceHistoryModalProps {
 export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: MaintenanceHistoryModalProps) {
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    setLoading(true);
+    setFetchError(null);
+    try {
+      const res = await fetch(`/api/vehicles/maintenance${vehicle?.id ? `?vehicle_id=${encodeURIComponent(vehicle.id)}` : ''}`);
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
+        const raw = json.data || [];
+        const filtered = vehicle?.id ? raw.filter((item: any) => item.vehicle_id === vehicle.id) : raw;
+        setHistory(filtered);
+      } else {
+        setFetchError(json.error || 'Servis geçmişi yüklenemedi.');
+      }
+    } catch {
+      setFetchError('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
+    } finally {
+      setLoading(false);
+    }
+  }, [vehicle?.id]);
 
   useEffect(() => {
     if (isOpen) {
-      setLoading(true);
-      fetch(`/api/vehicles/maintenance${vehicle?.id ? `?vehicle_id=${vehicle.id}` : ''}`)
-        .then(res => res.json())
-        .then(json => {
-          if (json.success) {
-            const raw = json.data || [];
-            const filtered = vehicle?.id ? raw.filter((item: any) => item.vehicle_id === vehicle.id) : raw;
-            setHistory(filtered);
-          }
-          setLoading(false);
-        })
-        .catch(() => setLoading(false));
+      void loadHistory();
     }
-  }, [isOpen, vehicle?.id]);
+  }, [isOpen, loadHistory]);
 
   // ESC tuşuyla kapatma
   useEffect(() => {
@@ -50,8 +70,8 @@ export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: Ma
   const totalSpent = history.reduce((acc, curr) => acc + (Number(curr.cost) || 0), 0);
   const totalCount = history.length;
   const avgCost = totalCount > 0 ? Math.round(totalSpent / totalCount) : 0;
-  const latestRecord = history[0];
-  const nextTargetKm = latestRecord ? (Number(latestRecord.km_at_service) || 0) + 15000 : 15000;
+  const maintenanceCycle = calculateVehicleMaintenanceCycle(Number(vehicle?.current_km) || 0, history);
+  const nextTargetKm = maintenanceCycle.nextServiceKm;
 
   return (
     <ModalShell
@@ -105,6 +125,19 @@ export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: Ma
           <div style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)', fontSize: '13px' }}>
             Servis kayıtları yükleniyor...
           </div>
+        ) : fetchError ? (
+          <div style={{ textAlign: 'center', padding: '36px 16px', background: 'var(--rose-bg)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(244, 63, 94, 0.35)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+            <div style={{ fontSize: '28px' }}>⚠️</div>
+            <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--rose)' }}>{fetchError}</div>
+            <button
+              type="button"
+              onClick={() => void loadHistory()}
+              className="btn-primary"
+              style={{ padding: '7px 16px', fontSize: '12px', fontWeight: 800, width: 'auto', margin: 0 }}
+            >
+              Tekrar Dene
+            </button>
+          </div>
         ) : history.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px 16px', background: 'var(--surface-subtle)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
             <div style={{ fontSize: '36px', marginBottom: '8px' }}>🛠️</div>
@@ -152,7 +185,7 @@ export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: Ma
                   {formatMoney(totalSpent)}
                 </div>
                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Toplam {totalCount} periyodik işlem
+                  Toplam {totalCount} servis işlemi
                 </div>
               </div>
 
@@ -258,7 +291,7 @@ export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: Ma
                         <span style={{ background: 'var(--blue-bg)', color: 'var(--blue)', padding: '2px 6px', borderRadius: '4px', fontSize: '11px' }}>
                           {item.km_at_service ? `${Number(item.km_at_service).toLocaleString('tr-TR')} KM` : 'KM Belirtilmedi'}
                         </span>
-                        <span>{item.type === 'periyodik_bakim' ? 'Periyodik Bakım' : (item.type || 'Bakım')}</span>
+                        <span>{SERVICE_TYPE_LABELS[item.type] || item.type || 'Bakım'}</span>
                       </span>
 
                       <span className="tabular-nums" style={{ fontWeight: 900, color: 'var(--text-main)', fontSize: '14px' }}>

@@ -114,29 +114,31 @@ export async function POST(req: Request) {
     const now = new Date().toISOString();
     const recordId = `maint-${Date.now()}`;
 
-    // Servis kaydı ekle
-    await db.insert(vehicleMaintenanceRecords).values({
-      id: recordId,
-      vehicle_id,
-      type,
-      km_at_service: km,
-      service_date: effectiveServiceDate,
-      next_service_km: nextServiceKm,
-      next_service_date: nextServiceDate,
-      description: description || 'Periyodik Bakım',
-      cost: numericCost,
-      service_provider,
-      is_family_shared: veh.is_family_shared ?? 1,
-      created_at: now,
-      updated_at: now,
-      sync_status: 'synced',
-      device_id: 'mac-local'
-    });
+    // Servis kaydı ekle ve araç KM'sini atomik güncelle
+    await db.transaction(async (tx) => {
+      await tx.insert(vehicleMaintenanceRecords).values({
+        id: recordId,
+        vehicle_id,
+        type,
+        km_at_service: km,
+        service_date: effectiveServiceDate,
+        next_service_km: nextServiceKm,
+        next_service_date: nextServiceDate,
+        description: description || 'Periyodik Bakım',
+        cost: numericCost,
+        service_provider,
+        is_family_shared: veh.is_family_shared ?? 1,
+        created_at: now,
+        updated_at: now,
+        sync_status: 'synced',
+        device_id: 'mac-local'
+      });
 
-    // Aracın güncel KM'sini de güncelle (servis KM'sinden küçükse)
-    if (veh.current_km < km) {
-      await db.update(vehicles).set({ current_km: km, updated_at: now }).where(eq(vehicles.id, vehicle_id));
-    }
+      // Aracın güncel KM'sini de güncelle (servis KM'sinden küçükse)
+      if (veh.current_km < km) {
+        await tx.update(vehicles).set({ current_km: km, updated_at: now }).where(eq(vehicles.id, vehicle_id));
+      }
+    });
 
     // Event Bus yayımı
     await eventBus.emit(EVENTS.VEHICLE_MAINTENANCE_RECORDED, {

@@ -53,8 +53,20 @@ export async function POST(request: Request) {
     // Gemini Vision OCR ile faturayı analiz et
     const parsedData = await parseApplianceInvoiceImage(base64Image, effectiveMimeType);
 
+    const ocrFailed = !parsedData.name && (parsedData.confidence ?? 0) <= 0.15;
+    if (ocrFailed) {
+      return NextResponse.json({
+        success: true,
+        ocr_fallback: true,
+        receiptUrl: publicUrl,
+        data: parsedData,
+        message: parsedData.notes || '⚠️ Fatura görseli yüklendi ancak AI metni okuyamadı. Cihaz bilgilerini manuel girebilirsiniz.'
+      });
+    }
+
     return NextResponse.json({
       success: true,
+      ocr_fallback: false,
       receiptUrl: publicUrl,
       data: parsedData,
       message: '🧾 Fatura/Garanti belgesi başarıyla okundu!'
