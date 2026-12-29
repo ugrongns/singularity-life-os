@@ -9,14 +9,26 @@ export default function PwaManager() {
 
   useEffect(() => {
     // 1. Service Worker Kaydı (yalnızca canlı üretim alan adında etkin; localhost/geliştirmede eski önbellekleri temizle)
+    let swRegistration: ServiceWorkerRegistration | null = null;
+    const handleVisibilityUpdate = () => {
+      if (document.visibilityState === 'visible' && swRegistration) {
+        swRegistration.update().catch(() => {});
+      }
+    };
+
     if ('serviceWorker' in navigator) {
       const hostname = window.location.hostname;
       const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1';
       if (process.env.NODE_ENV === 'production' && !isLocalhost) {
         navigator.serviceWorker
-          .register('/sw.js')
-          .then((reg) => console.log('[PWA] Service Worker registered with scope:', reg.scope))
+          .register('/sw.js', { updateViaCache: 'none' })
+          .then((reg) => {
+            swRegistration = reg;
+            reg.update().catch(() => {});
+            console.log('[PWA] Service Worker registered with scope:', reg.scope);
+          })
           .catch((err) => console.warn('[PWA] Service Worker registration failed:', err));
+        document.addEventListener('visibilitychange', handleVisibilityUpdate);
       } else {
         navigator.serviceWorker
           .getRegistrations()
@@ -63,6 +75,7 @@ export default function PwaManager() {
     window.addEventListener('offline', handleOffline);
 
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityUpdate);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
@@ -97,7 +110,7 @@ export default function PwaManager() {
           boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
         }}>
           <span>⚡</span>
-          <span>Çevrimdışı Mod — İnternet bağlantısı yok, veriler yerel SQLite ve önbellekten yükleniyor.</span>
+          <span>Çevrimdışı Mod — İnternet bağlantısı yok, bağlantı geri geldiğinde sayfa güncellenecektir.</span>
         </div>
       )}
 

@@ -25,3 +25,27 @@ export function getErrorCode(err: unknown): string | undefined {
   if (record.cause && typeof record.cause.code === 'string') return record.cause.code;
   return undefined;
 }
+
+const CHUNK_OR_SKEW_PATTERNS = [
+  /ChunkLoadError/i,
+  /Loading (?:CSS )?chunk [\w-]+ failed/i,
+  /Failed to fetch dynamically imported module/i,
+  /Importing a module script failed/i,
+  /Minified React error #306\b/i,
+  /^[a-zA-Z_$][\w$]*\[[a-zA-Z_$][\w$]*\] is not a function$/
+];
+
+/**
+ * Yeni Vercel dağıtımı ile tarayıcı/PWA önbelleğindeki eski JS chunk'ları arasındaki
+ * sürüm uyumsuzluğundan (deployment skew / stale webpack runtime) kaynaklanan hataları tespit eder.
+ */
+export function isChunkOrDeploySkewError(err: unknown): boolean {
+  if (!err) return false;
+  const name = err instanceof Error ? err.name : '';
+  if (name === 'ChunkLoadError') return true;
+
+  const message = getErrorMessage(err, '').trim();
+  if (!message) return false;
+
+  return CHUNK_OR_SKEW_PATTERNS.some((pattern) => pattern.test(message));
+}

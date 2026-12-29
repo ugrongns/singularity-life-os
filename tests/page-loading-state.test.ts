@@ -27,15 +27,16 @@ describe('🎨 Singularity UI: Sayfa Açılış Animasyonları & Yükleme Mimari
   });
 
   it('Tüm temel modül sayfaları (Bütçe, Sağlık, Kütüphane, Görevler vb.) PageLoadingState kullanmalıdır', () => {
+    const srcComponentsDir = path.resolve(__dirname, '../src/components');
     const modulePages = [
       { name: 'budget', file: path.join(srcAppDir, 'budget/page.tsx'), icon: '💰', color: '#10B981' },
-      { name: 'health', file: path.join(srcAppDir, 'health/page.tsx'), icon: '🧬', color: '#EF4444' },
+      { name: 'health', file: path.join(srcComponentsDir, 'health/UnifiedHealthHubClient.tsx'), icon: '🧬', color: '#EF4444' },
       { name: 'library', file: path.join(srcAppDir, 'library/page.tsx'), icon: '📚', color: '#3B82F6' },
-      { name: 'tasks', file: path.join(srcAppDir, 'tasks/page.tsx'), icon: '🎯', color: '#F59E0B' },
+      { name: 'tasks', file: path.join(srcComponentsDir, 'tasks/UnifiedPlanningHubClient.tsx'), icon: '🎯', color: '#F59E0B' },
       { name: 'vehicles', file: path.join(srcAppDir, 'vehicles/page.tsx'), icon: '🚗', color: '#06B6D4' },
       { name: 'vault', file: path.join(srcAppDir, 'vault/page.tsx'), icon: '🔒', color: '#6366F1' },
       { name: 'shopping', file: path.join(srcAppDir, 'shopping/page.tsx'), icon: '🛒', color: '#F59E0B' },
-      { name: 'analytics', file: path.join(srcAppDir, 'analytics/page.tsx'), icon: '📊', color: '#10B981' },
+      { name: 'analytics', file: path.join(srcComponentsDir, 'analytics/UnifiedVisionHubClient.tsx'), icon: '📊', color: '#10B981' },
       { name: 'settings', file: path.join(srcAppDir, 'settings/page.tsx'), icon: '⚙️', color: '#6B7280' },
     ];
 
