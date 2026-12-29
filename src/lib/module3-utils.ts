@@ -89,9 +89,16 @@ export function getFastingBiologicalPhase(elapsedHours: number): FastingPhaseInf
   }
   if (elapsedHours >= 18) {
     return {
-      currentPhase: '🧬 Otofaji Başlangıcı',
+      currentPhase: '🧬 18 Saat: İleri Otofaji & Hücre Yenilenmesi',
       phaseColor: '#8B5CF6',
-      phaseDescription: 'Eski ve hasarlı hücreler temizleniyor, hücresel gençleşme devrede.'
+      phaseDescription: 'Eski ve hasarlı hücre organelleri hızla temizleniyor, hücresel gençleşme derinleşti.'
+    };
+  }
+  if (elapsedHours >= 16) {
+    return {
+      currentPhase: '✨ 16 Saat: Temel Otofaji Başlangıcı',
+      phaseColor: '#8B5CF6',
+      phaseDescription: 'Temel otofaji eşiği aşıldı; hasarlı hücre bileşenleri sindirilmeye başlandı.'
     };
   }
   if (elapsedHours >= 12) {

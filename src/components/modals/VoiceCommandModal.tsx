@@ -21,7 +21,26 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
   const [step, setStep] = useState<'input' | 'analyzing' | 'confirm'>('input');
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
+
+  const getExpenseCategoryLabel = (categoryId?: string): string => {
+    switch (categoryId) {
+      case 'cat-ulasim':
+      case 'cat-arac':
+        return 'Ulaşım & Yakıt';
+      case 'cat-fatura':
+        return 'Faturalar';
+      case 'cat-eeglence':
+        return 'Eğlence & Yeme';
+      case 'cat-saglik':
+        return 'Sağlık';
+      case 'cat-diger':
+        return 'Diğer';
+      default:
+        return 'Market & Gıda';
+    }
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -75,6 +94,11 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
   if (!isOpen) return null;
 
   const toggleRecording = () => {
+    setErrorMsg(null);
+    if (!recognitionRef.current) {
+      setErrorMsg('Bu tarayıcıda ses tanıma desteklenmiyor. Lütfen komutunuzu aşağıdaki kutuya yazın.');
+      return;
+    }
     if (isRecording) {
       recognitionRef.current?.stop();
       setIsRecording(false);
@@ -85,6 +109,7 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
         setIsRecording(true);
       } catch (err) {
         console.warn('Recording start error:', err);
+        setErrorMsg('Mikrofon başlatılamadı. Lütfen tarayıcı izinlerini kontrol edin.');
       }
     }
   };
@@ -93,6 +118,7 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
     const textToAnalyze = customText || transcript;
     if (!textToAnalyze.trim()) return;
 
+    setErrorMsg(null);
     setStep('analyzing');
     try {
       const res = await fetch('/api/voice-command', {
@@ -105,17 +131,18 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
         setActions(json.actions);
         setStep('confirm');
       } else {
-        alert(json.error || 'Sesli komut çözümlenemedi. Lütfen tekrar deneyin.');
+        setErrorMsg(json.error || 'Sesli komut çözümlenemedi. Lütfen tekrar deneyin.');
         setStep('input');
       }
     } catch {
-      alert('Sesli komut çözümlenemedi.');
+      setErrorMsg('Sesli komut çözümlenemedi. Bağlantınızı kontrol edin.');
       setStep('input');
     }
   };
 
   const handleExecuteActions = async () => {
     if (isSubmitting) return;
+    setErrorMsg(null);
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/voice-command', {
@@ -128,10 +155,10 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
         onSuccess(`🎙️ ${json.message}`);
         handleClose();
       } else {
-        alert(json.error || 'İşlemler kaydedilemedi. Lütfen bakiye ve bilgilerinizi kontrol edin.');
+        setErrorMsg(json.error || 'İşlemler kaydedilemedi. Lütfen bakiye ve bilgilerinizi kontrol edin.');
       }
     } catch {
-      alert('İşlemler kaydedilirken hata oluştu.');
+      setErrorMsg('İşlemler kaydedilirken bağlantı hatası oluştu.');
     } finally {
       setIsSubmitting(false);
     }
@@ -147,6 +174,7 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
     setStep('input');
     setTranscript('');
     setActions([]);
+    setErrorMsg(null);
     onClose();
   };
 
@@ -172,6 +200,24 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
             ✕
           </button>
         </div>
+
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              background: 'var(--rose-bg)',
+              border: '1px solid var(--rose)',
+              color: 'var(--rose)',
+              padding: '9px 12px',
+              borderRadius: 'var(--radius-md)',
+              fontSize: '12px',
+              fontWeight: 700,
+              marginBottom: '12px'
+            }}
+          >
+            ⚠️ {errorMsg}
+          </div>
+        )}
 
         {/* 1. ADIM: SES KAYDI VEYA METİN GİRİŞİ */}
         {step === 'input' && (
@@ -253,7 +299,7 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
                     <div>
                       <div style={{ fontWeight: 700, fontSize: '13px' }}>{act.title}</div>
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '1px' }}>
-                        {act.type === 'expense' && `Kategori: ${act.details.category_id === 'cat-arac' ? 'Ulaşım' : 'Market'} • Tutar: ${act.details.amount} ₺`}
+                        {act.type === 'expense' && `Kategori: ${getExpenseCategoryLabel(act.details.category_id)} • Tutar: ${act.details.amount} ₺`}
                         {act.type === 'water' && `Miktar: ${act.details.amount_ml} ml • Günlük hedefe aktarılır`}
                         {act.type === 'reading' && `İlerleme: +${act.details.pages} sayfa • WPM ve bitiş tarihi güncellenir`}
                         {act.type === 'shopping' && `Market Listesine: ${act.details.name}`}

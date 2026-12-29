@@ -105,7 +105,7 @@ export async function POST(req: Request) {
     const userId = user.id;
 
     // Aile üyesi sahipliğini doğrula (OWASP BOLA koruması)
-    const { memberId, authorized } = await resolveAuthorizedMemberId(userId, familyId, member_id);
+    const { memberId, authorized, isPrimarySelf } = await resolveAuthorizedMemberId(userId, familyId, member_id);
     if (!authorized) {
       return NextResponse.json({ success: false, error: 'Seçilen aile üyesine erişim yetkiniz yok.' }, { status: 403 });
     }
@@ -140,21 +140,25 @@ export async function POST(req: Request) {
       updated_at: now
     });
 
-    // Event Bus üzerinden beslenme olayını bildir
-    try {
-      const { eventBus, EVENTS } = await import('@/lib/events');
-      await eventBus.emit(EVENTS.DIET_MEAL_RECORDED, {
-        mealId,
-        name: custom_title || 'Diyetisyen Menüsü Öğünü',
-        calories: cal,
-        protein_g: pro,
-        carbs_g: crb,
-        fat_g: fat,
-        userId,
-        familyId
-      });
-    } catch (e) {
-      console.warn('EventBus emit failed:', e);
+    // Event Bus üzerinden beslenme olayını bildir (yalnızca birincil kullanıcı kapsamı kişisel kalori alışkanlığını günceller)
+    if (isPrimarySelf !== false) {
+      try {
+        const { eventBus, EVENTS } = await import('@/lib/events');
+        await eventBus.emit(EVENTS.DIET_MEAL_RECORDED, {
+          mealId,
+          name: custom_title || 'Diyetisyen Menüsü Öğünü',
+          calories: cal,
+          protein_g: pro,
+          carbs_g: crb,
+          fat_g: fat,
+          date: today,
+          userId,
+          familyId,
+          isPrimarySelf: true
+        });
+      } catch (e) {
+        console.warn('EventBus emit failed:', e);
+      }
     }
 
     return NextResponse.json({

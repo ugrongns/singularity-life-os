@@ -15,9 +15,11 @@ import {
   timeBlocks,
   okrObjectives
 } from '@/db/schema';
-import { eq, and, or, desc } from 'drizzle-orm';
+import { eq, and, or, desc, isNull, inArray } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { matchesTurkishQuery } from '@/lib/date-utils';
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' };
 
 export interface SearchResultItem {
   id: string;
@@ -41,7 +43,7 @@ export async function GET(req: Request) {
     const query = (searchParams.get('q') || '').trim();
 
     if (query.length < 2) {
-      return NextResponse.json({ success: true, data: { results: [] } });
+      return NextResponse.json({ success: true, data: { results: [] } }, { headers: NO_STORE_HEADERS });
     }
 
     const userId = user.id;
@@ -51,7 +53,6 @@ export async function GET(req: Request) {
     const [
       taskRows,
       bookRows,
-      quoteRows,
       walletRows,
       txRows,
       billRows,
@@ -84,15 +85,6 @@ export async function GET(req: Request) {
       ).orderBy(desc(books.updated_at)).limit(80),
 
       db.select({
-        id: bookQuotes.id,
-        quote_text: bookQuotes.quote_text,
-        reflection_note: bookQuotes.reflection_note,
-        page_number: bookQuotes.page_number
-      }).from(bookQuotes).where(
-        or(eq(bookQuotes.user_id, userId), eq(bookQuotes.family_id, familyId))
-      ).orderBy(desc(bookQuotes.created_at)).limit(60),
-
-      db.select({
         id: walletsAccounts.id,
         name: walletsAccounts.name,
         type: walletsAccounts.type,
@@ -101,8 +93,13 @@ export async function GET(req: Request) {
       }).from(walletsAccounts).where(
         and(
           eq(walletsAccounts.is_active, 1),
-          eq(walletsAccounts.family_id, familyId),
-          or(eq(walletsAccounts.user_id, userId), eq(walletsAccounts.is_family_shared, 1))
+          or(
+            eq(walletsAccounts.user_id, userId),
+            and(
+              eq(walletsAccounts.family_id, familyId),
+              or(eq(walletsAccounts.is_family_shared, 1), isNull(walletsAccounts.user_id))
+            )
+          )
         )
       ).limit(40),
 
@@ -181,6 +178,25 @@ export async function GET(req: Request) {
         or(eq(notes.user_id, userId), and(eq(notes.family_id, familyId), eq(notes.is_family_shared, 1)))
       ).orderBy(desc(notes.updated_at)).limit(80)
     ]);
+
+    // OWASP BOLA: Kitap alıntıları yalnızca kullanıcının kendi alıntıları veya görmeye yetkili olduğu kitaplara aittir
+    // (diğer aile üyesinin özel [is_family_shared = 0] kitabına ait alıntı/yansıma notları sızmaz)
+    const visibleBookIds = Array.isArray(bookRows) ? bookRows.map((b) => b.id).filter(Boolean) : [];
+    const quoteRows = await db
+      .select({
+        id: bookQuotes.id,
+        quote_text: bookQuotes.quote_text,
+        reflection_note: bookQuotes.reflection_note,
+        page_number: bookQuotes.page_number
+      })
+      .from(bookQuotes)
+      .where(
+        visibleBookIds.length > 0
+          ? or(eq(bookQuotes.user_id, userId), inArray(bookQuotes.book_id, visibleBookIds))
+          : eq(bookQuotes.user_id, userId)
+      )
+      .orderBy(desc(bookQuotes.created_at))
+      .limit(60);
 
     const results: SearchResultItem[] = [];
 
@@ -444,7 +460,7 @@ export async function GET(req: Request) {
       // Non-fatal fallback
     }
 
-    return NextResponse.json({ success: true, data: { results } });
+    return NextResponse.json({ success: true, data: { results } }, { headers: NO_STORE_HEADERS });
   } catch (error: unknown) {
     console.error('Global Search API Error:', error);
     return NextResponse.json({ success: false, error: 'Arama yapılırken bir hata oluştu.' }, { status: 500 });

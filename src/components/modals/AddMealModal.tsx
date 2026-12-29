@@ -86,6 +86,7 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
   const [carbsG, setCarbsG] = useState('');
   const [fatG, setFatG] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Öğrenen Besin Hafızası & Akıllı Çözümleme durumları
   const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
@@ -111,6 +112,7 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
     setMultiBaseItems(null);
     setItemGramsDrafts({});
     setLookupBanner(null);
+    setErrorMsg(null);
     setShowSuggestions(true);
   }, []);
 
@@ -408,6 +410,7 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setErrorMsg(null);
 
     try {
       const explicitGramsPayload =
@@ -436,10 +439,10 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
         resetForm();
         onClose();
       } else {
-        alert(json.error || 'İşlem başarısız.');
+        setErrorMsg(json.error || 'İşlem başarısız.');
       }
     } catch {
-      alert('Kayıt hatası.');
+      setErrorMsg('Kayıt hatası.');
     } finally {
       setSubmitting(false);
     }
@@ -468,6 +471,22 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
         </div>
 
         <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {errorMsg && (
+            <div
+              role="alert"
+              style={{
+                padding: '9px 12px',
+                borderRadius: '8px',
+                background: 'rgba(244, 63, 94, 0.1)',
+                border: '1px solid rgba(244, 63, 94, 0.35)',
+                color: '#F43F5E',
+                fontSize: '12px',
+                fontWeight: 700
+              }}
+            >
+              ⚠️ {errorMsg}
+            </div>
+          )}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
               <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>

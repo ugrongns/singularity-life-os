@@ -423,7 +423,7 @@ describe('🎯 Modül 4 Denetim Raporu Bulguları Doğrulama Testleri (TDD Verif
       // DB sorgusu yapılmadan engellenmelidir
       expect(mockSelect).not.toHaveBeenCalled();
 
-      // Yanlış Header
+      // Yanlış Header (kullanıcıya özel token veya env token ile eşleşmediği için 403)
       const reqBadSecret = new Request('http://localhost:3000/api/telegram', {
         method: 'POST',
         headers: {
@@ -435,7 +435,6 @@ describe('🎯 Modül 4 Denetim Raporu Bulguları Doğrulama Testleri (TDD Verif
 
       const resBadSecret = await handleTelegramPost(reqBadSecret);
       expect(resBadSecret.status).toBe(403);
-      expect(mockSelect).not.toHaveBeenCalled();
     });
 
     it('GET /api/telegram yapılandırmasında secret_token_masked ve has_secret_token dönmelidir (Bulgu 7)', async () => {

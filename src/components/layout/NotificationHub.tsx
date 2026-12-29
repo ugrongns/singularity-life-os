@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import {
   Bell,
   X,
@@ -53,6 +54,25 @@ const PRIORITY_THEMES = {
     Icon: Info
   },
 };
+
+function getNotificationHref(moduleName: string): string {
+  switch (moduleName) {
+    case 'Finans':
+    case 'Faturalar':
+      return '/budget';
+    case 'Araç':
+    case 'Ev Bakımı':
+      return '/vehicles';
+    case 'Dijital Kasa':
+    case 'Önemli Günler':
+    case 'Evcil Hayvan':
+      return '/vault';
+    case 'Kütüphane':
+      return '/library';
+    default:
+      return '/';
+  }
+}
 
 export default function NotificationHub({ notifications = [], critical = 0, warning = 0 }: Props) {
   const [open, setOpen] = useState(false);
@@ -204,10 +224,13 @@ export default function NotificationHub({ notifications = [], critical = 0, warn
               {notifications.map(n => {
                 const theme = PRIORITY_THEMES[n.priority] || PRIORITY_THEMES.info;
                 const PriorityIcon = theme.Icon;
+                const targetHref = getNotificationHref(n.module);
 
                 return (
-                  <div
+                  <Link
                     key={n.id}
+                    href={targetHref}
+                    onClick={() => setOpen(false)}
                     style={{
                       padding: '12px',
                       background: theme.bg,
@@ -215,7 +238,10 @@ export default function NotificationHub({ notifications = [], critical = 0, warn
                       borderRadius: 'var(--radius-md)',
                       display: 'flex',
                       alignItems: 'flex-start',
-                      gap: '10px'
+                      gap: '10px',
+                      textDecoration: 'none',
+                      color: 'inherit',
+                      cursor: 'pointer'
                     }}
                   >
                     <div className={`icon-badge ${theme.badgeClass}`} style={{ width: '36px', height: '36px', minWidth: '36px', minHeight: '36px' }}>
@@ -240,7 +266,7 @@ export default function NotificationHub({ notifications = [], critical = 0, warn
                         </span>
                       </div>
                     </div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>

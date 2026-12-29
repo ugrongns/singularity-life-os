@@ -8,6 +8,7 @@ export default function TelegramBotCard() {
   const [isEnabled, setIsEnabled] = useState(false);
   const [isConfigured, setIsConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [sendingDigest, setSendingDigest] = useState(false);
@@ -34,10 +35,11 @@ export default function TelegramBotCard() {
   ]);
 
   const fetchConfig = async () => {
+    setFetchError(null);
     try {
       const res = await fetch('/api/telegram');
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setChatId(json.data.chat_id || '');
         setIsConfigured(json.data.is_configured);
         setIsEnabled(json.data.is_enabled);
@@ -48,9 +50,11 @@ export default function TelegramBotCard() {
           setDigestMode(json.data.digest_mode);
         }
         setLastDigestSentDate(json.data.last_digest_sent_date || null);
+      } else {
+        setFetchError(json?.error || 'Telegram yapılandırması alınamadı.');
       }
-    } catch (err) {
-      console.warn('Telegram fetch error:', err);
+    } catch {
+      setFetchError('Telegram yapılandırması yüklenirken bağlantı hatası oluştu.');
     } finally {
       setLoading(false);
     }
@@ -276,13 +280,6 @@ export default function TelegramBotCard() {
   const handleSimulateMessage = async () => {
     if (!simInput.trim() || simulating) return;
     const nowTime = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-    if (!chatId.trim()) {
-      setSimMessages(prev => [
-        ...prev,
-        { sender: 'bot', text: '⚠️ Simülatörü kullanmak için önce yukarıdan Chat ID girin veya "🔍 Otomatik Bul" butonunu kullanın.', time: nowTime }
-      ]);
-      return;
-    }
     const userText = simInput.trim();
 
     setSimMessages(prev => [...prev, { sender: 'user', text: userText, time: nowTime }]);
@@ -293,21 +290,21 @@ export default function TelegramBotCard() {
       const res = await fetch('/api/telegram', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          ...(secretToken ? { 'x-telegram-bot-api-secret-token': secretToken } : {})
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          message: {
-            text: userText,
-            chat: { id: chatId.trim() }
-          }
+          action: 'simulate_command',
+          text: userText
         })
       });
-      const json = await res.json();
-      const botReply = json.replied || 'İşleminiz kaydedildi.';
-      setSimMessages(prev => [...prev, { sender: 'bot', text: botReply, time: nowTime }]);
+      const json = await res.json().catch(() => ({ success: false }));
+      if (!res.ok || !json.success) {
+        setSimMessages(prev => [...prev, { sender: 'bot', text: `⚠️ ${json.error || 'Simülasyon çalıştırılamadı.'}`, time: nowTime }]);
+        return;
+      }
+      setSimMessages(prev => [...prev, { sender: 'bot', text: json.replied || 'Önizleme tamamlandı.', time: nowTime }]);
     } catch {
-      setSimMessages(prev => [...prev, { sender: 'bot', text: 'İşlem işlenirken hata oluştu.', time: nowTime }]);
+      setSimMessages(prev => [...prev, { sender: 'bot', text: '⚠️ İşlem simüle edilirken bağlantı hatası oluştu.', time: nowTime }]);
     } finally {
       setSimulating(false);
     }
@@ -334,6 +331,37 @@ export default function TelegramBotCard() {
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '14px', lineHeight: '1.5' }}>
         Dışarıdayken Telegram üzerinden fotoğraf, ses kaydı veya hızlı komut atarak ev bütçesi, su ve kitap okuma verilerinizi anında kaydedin.
       </p>
+
+      {fetchError && (
+        <div
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            flexWrap: 'wrap',
+            padding: '10px 12px',
+            marginBottom: '12px',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--rose-bg)',
+            border: '1px solid var(--rose)',
+            color: 'var(--rose)',
+            fontSize: '12px',
+            fontWeight: 700
+          }}
+        >
+          <span>⚠️ {fetchError}</span>
+          <button
+            type="button"
+            className="btn-subtle"
+            onClick={() => { setLoading(true); void fetchConfig(); }}
+            style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 700 }}
+          >
+            🔄 Tekrar Dene
+          </button>
+        </div>
+      )}
 
       {/* Yapılandırma Formu */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>

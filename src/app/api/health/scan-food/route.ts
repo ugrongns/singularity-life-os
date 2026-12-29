@@ -7,9 +7,13 @@ import { parsePlateImage, parsePackagedFoodImage, buildGeminiGenerationConfig, R
 import { getAuthUser } from '@/lib/auth';
 import { resolveOptionalHealthMemberScope } from '@/lib/nutrition-memory';
 import { buildHealthMemberFilter } from '@/lib/health-water';
+import { validateBase64VisionImage } from '@/lib/image-upload-validation';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+const SAFE_BARCODE_REGEX = /^[0-9A-Za-z._-]{4,32}$/;
+const EXTERNAL_FETCH_TIMEOUT_MS = 8000;
 
 export async function GET(req: Request) {
   try {
@@ -49,7 +53,49 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Yetkisiz erişim.' }, { status: 401 });
     }
     const body = await req.json();
-    const { type = 'plate', base64, mimeType = 'image/jpeg', barcode_text, member_id } = body;
+    const { action, type = 'plate', base64, mimeType = 'image/jpeg', barcode_text, member_id } = body;
+
+    // Kullanıcı Onaylı Paketli Gıda Kaydı (AI Güvenlik Kalkanı — yalnızca açık onay sonrası DB yazımı)
+    if (action === 'save_packaged_scan') {
+      const familyId = user.family_id || `fam-${user.id}`;
+      const scope = await resolveOptionalHealthMemberScope(user.id, familyId, member_id);
+      if (!scope.authorized) {
+        return NextResponse.json({ success: false, error: 'Seçilen aile üyesine erişim yetkiniz yok.' }, { status: 403 });
+      }
+
+      const productName = typeof body.product_name === 'string' ? body.product_name.trim() : '';
+      if (!productName) {
+        return NextResponse.json({ success: false, error: 'Kaydedilecek ürün adı zorunludur.' }, { status: 400 });
+      }
+
+      const rawScore = Number(body.health_score);
+      const healthScore = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 50;
+      const riskLevel = ['clean', 'moderate', 'high_risk'].includes(body.risk_level) ? body.risk_level : 'moderate';
+      const decision = ['consumed', 'rejected', 'pending'].includes(body.decision) ? body.decision : 'pending';
+      const now = new Date().toISOString();
+      const scanId = `scan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+      const record = {
+        id: scanId,
+        member_id: scope.memberId,
+        product_name: productName,
+        brand: typeof body.brand === 'string' && body.brand.trim() ? body.brand.trim() : 'Genel',
+        barcode: typeof body.barcode === 'string' && body.barcode.trim() ? body.barcode.trim() : null,
+        health_score: healthScore,
+        risk_level: riskLevel,
+        additives_detected: typeof body.additives_detected === 'string' ? body.additives_detected : null,
+        pesticide_risk_summary: typeof body.pesticide_risk_summary === 'string' ? body.pesticide_risk_summary : null,
+        alternative_suggestions: typeof body.alternative_suggestions === 'string' ? body.alternative_suggestions : null,
+        micronutrient_profile: typeof body.micronutrient_profile === 'string' ? body.micronutrient_profile : null,
+        decision,
+        user_id: user.id,
+        created_at: now,
+        updated_at: now,
+      };
+
+      await db.insert(packagedFoodScans).values(record);
+      return NextResponse.json({ success: true, id: scanId, data: record });
+    }
 
     if (type === 'plate') {
       if (!base64) {
@@ -59,7 +105,12 @@ export async function POST(req: Request) {
         }, { status: 400 });
       }
 
-      const plateData = await parsePlateImage(base64, mimeType);
+      const plateImageCheck = validateBase64VisionImage(base64, mimeType);
+      if (!plateImageCheck.valid) {
+        return NextResponse.json({ success: false, error: plateImageCheck.error }, { status: plateImageCheck.status });
+      }
+
+      const plateData = await parsePlateImage(plateImageCheck.cleanBase64, plateImageCheck.mimeType);
       return NextResponse.json({
         success: true,
         data: plateData,
@@ -89,17 +140,30 @@ export async function POST(req: Request) {
       let foodAnalysis: ScannedFoodAnalysis | null = null;
 
       if (base64) {
-        foodAnalysis = await parsePackagedFoodImage(base64, mimeType);
+        const labelImageCheck = validateBase64VisionImage(base64, mimeType);
+        if (!labelImageCheck.valid) {
+          return NextResponse.json({ success: false, error: labelImageCheck.error }, { status: labelImageCheck.status });
+        }
+        foodAnalysis = await parsePackagedFoodImage(labelImageCheck.cleanBase64, labelImageCheck.mimeType);
       } else {
-        const barcode = barcode_text ? barcode_text.trim() : '';
+        const barcode = typeof barcode_text === 'string' ? barcode_text.trim() : '';
         if (!barcode) {
           return NextResponse.json({ success: false, error: 'Barkod numarası veya görsel sağlanmalıdır.' }, { status: 400 });
         }
+        if (!SAFE_BARCODE_REGEX.test(barcode)) {
+          return NextResponse.json(
+            { success: false, error: 'Geçersiz barkod formatı. Barkod yalnızca 4–32 karakter arası harf, rakam veya tire içerebilir.' },
+            { status: 400 }
+          );
+        }
 
-        // 1. Open Food Facts API Sorgulaması
+        const encodedBarcode = encodeURIComponent(barcode);
+
+        // 1. Open Food Facts API Sorgulaması (URL kodlamalı & timeout korumalı)
         try {
-          const offRes = await fetch(`https://tr.openfoodfacts.org/api/v2/product/${barcode}.json`, {
-            headers: { 'User-Agent': 'SingularityLifeOS/1.0' }
+          const offRes = await fetch(`https://tr.openfoodfacts.org/api/v2/product/${encodedBarcode}.json`, {
+            headers: { 'User-Agent': 'SingularityLifeOS/1.0' },
+            signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
           });
           if (offRes.ok) {
             const offData = await offRes.json();
@@ -156,11 +220,12 @@ export async function POST(req: Request) {
         if (!foodAnalysis) {
           let searchSnippet = '';
           try {
-            const ddgRes = await fetch(`https://html.duckduckgo.com/html/?q=${barcode}`, {
+            const ddgRes = await fetch(`https://html.duckduckgo.com/html/?q=${encodedBarcode}`, {
               headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
                 'Accept-Language': 'tr-TR,tr;q=0.9'
-              }
+              },
+              signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
             });
             if (ddgRes.ok) {
               const html = await ddgRes.text();
@@ -222,44 +287,39 @@ SADECE aşağıdaki JSON formatında yanıt ver:
         }
 
         if (!foodAnalysis) {
-          foodAnalysis = {
-            product_name: `Taranan Barkod (${barcode})`,
-            brand: 'Genel',
-            barcode,
-            health_score: 50,
-            risk_level: 'moderate',
-            additives_detected: 'Barkod veritabanlarında detaylı içerik bulunamadı. Ürünün içindekiler tablosunu fotoğraf çekerek taratabilirsiniz.',
-            pesticide_risk_summary: 'Bilinmiyor.',
-            alternative_suggestions: 'Taze ve işlenmemiş ürünler tercih edin.'
-          };
+          // Ürün veritabanlarında bulunamazsa sahte/çöp kayıt DB'ye YAZILMAZ; yalnızca bilgilendirici önizleme dönülür
+          return NextResponse.json({
+            success: true,
+            draft: true,
+            not_found: true,
+            data: {
+              product_name: `Barkod Bulunamadı (${barcode})`,
+              brand: 'Bilinmiyor',
+              barcode,
+              health_score: 50,
+              risk_level: 'moderate',
+              additives_detected: 'Barkod veritabanlarında ürün detayı bulunamadı. Lütfen ürünün içindekiler tablosunu fotoğraf çekerek taratın veya bilgileri elle düzenleyip onaylayın.',
+              pesticide_risk_summary: 'Veri bulunamadı.',
+              alternative_suggestions: 'Ambalaj arkasındaki içindekiler etiketini fotoğraflayarak daha net analiz alabilirsiniz.',
+              not_found: true,
+            }
+          });
         }
       }
 
-      const now = new Date().toISOString();
-      const scanId = `scan-${Date.now()}`;
       if (!foodAnalysis) {
         return NextResponse.json({ success: false, error: 'Ürün analizi oluşturulamadı.' }, { status: 422 });
       }
-      foodAnalysis.id = scanId;
 
-      await db.insert(packagedFoodScans).values({
-        id: scanId,
-        member_id: scope.memberId,
-        product_name: foodAnalysis.product_name,
-        brand: foodAnalysis.brand,
-        barcode: foodAnalysis.barcode,
-        health_score: foodAnalysis.health_score,
-        risk_level: foodAnalysis.risk_level,
-        additives_detected: foodAnalysis.additives_detected,
-        pesticide_risk_summary: foodAnalysis.pesticide_risk_summary,
-        alternative_suggestions: foodAnalysis.alternative_suggestions,
-        micronutrient_profile: foodAnalysis.micronutrient_profile,
-        user_id: user.id,
-        created_at: now,
-        updated_at: now
+      // AI Güvenlik Kalkanı: Kullanıcı onaylamadan veritabanına otomatik yazılmaz (salt-okunur önizleme döner)
+      return NextResponse.json({
+        success: true,
+        draft: true,
+        data: {
+          ...foodAnalysis,
+          member_id: scope.memberId,
+        }
       });
-
-      return NextResponse.json({ success: true, data: foodAnalysis });
     }
 
     return NextResponse.json({ success: false, error: 'Geçersiz analiz tipi.' }, { status: 400 });

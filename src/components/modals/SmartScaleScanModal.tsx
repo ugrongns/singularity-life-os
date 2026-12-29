@@ -19,6 +19,7 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
   const [isSaving, setIsSaving] = useState(false);
   const [isDuplicate, setIsDuplicate] = useState(false);
   const [duplicateInfo, setDuplicateInfo] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Form State - tarih boş başlar, taramadan gelir
   const [measurementDate, setMeasurementDate] = useState('');
@@ -49,6 +50,7 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
     setIsSaving(false);
     setIsDuplicate(false);
     setDuplicateInfo(null);
+    setErrorMsg(null);
     setMeasurementDate('');
     setMeasurementTime('');
     setWeightKg('');
@@ -116,6 +118,7 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
     if (!file) return;
 
     setIsScanning(true);
+    setErrorMsg(null);
     try {
       const compressedBase64 = await compressImageToDataUrl(file, { maxDimension: 1800, quality: 0.90 });
       const controller = new AbortController();
@@ -182,11 +185,11 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
         setIfDefined(d.actual_age, setActualAge);
         setIfDefined(d.height_cm, setHeightCm);
       } else {
-        alert(json.error || 'Ekran görüntüsünden veri okunamadı.');
+        setErrorMsg(json.error || 'Ekran görüntüsünden veri okunamadı.');
       }
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      alert('Yapay zeka tarama hatası.');
+      setErrorMsg('Yapay zeka tarama hatası.');
     } finally {
       setIsScanning(false);
     }
@@ -195,11 +198,12 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!weightKg) {
-      alert('Lütfen en azından Kilo (Kg) değerini girin.');
+      setErrorMsg('Lütfen en azından Kilo (Kg) değerini girin.');
       return;
     }
 
     setIsSaving(true);
+    setErrorMsg(null);
     try {
       // Tarih + saat birleştir (Türkiye saati fallback)
       const finalDate = measurementDate || getTodayTurkeyDate();
@@ -241,10 +245,10 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
         onSuccess(json.message || 'Ölçüm başarıyla kaydedildi.');
         onClose();
       } else {
-        alert(json.error || 'Kayıt hatası.');
+        setErrorMsg(json.error || 'Kayıt hatası.');
       }
     } catch {
-      alert('İşlem başarısız.');
+      setErrorMsg('İşlem başarısız.');
     } finally {
       setIsSaving(false);
     }
@@ -280,6 +284,23 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
         </div>
 
         {/* AI Tarama Butonu */}
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: '10px',
+              padding: '9px 12px',
+              borderRadius: '8px',
+              background: 'rgba(244, 63, 94, 0.1)',
+              border: '1px solid rgba(244, 63, 94, 0.35)',
+              color: '#F43F5E',
+              fontSize: '12px',
+              fontWeight: 700
+            }}
+          >
+            ⚠️ {errorMsg}
+          </div>
+        )}
         <div style={{ background: 'var(--surface-subtle)', padding: '14px', borderRadius: 'var(--radius-md)', textAlign: 'center', marginTop: '4px' }}>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '10px' }}>
             Akıllı tartı uygulamanızın (Xiaomi, Huawei, Anker vb.) ekran görüntüsünü yükleyin; tüm biyo-impeditif metrikler otomatik okunsun.

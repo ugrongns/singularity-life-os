@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/error-utils';
 import { getAuthUser } from '@/lib/auth';
 import { generateGeminiContent } from '@/lib/ai-vision';
+import { validateBase64VisionImage } from '@/lib/image-upload-validation';
 
 export const maxDuration = 60;
 
@@ -17,6 +18,11 @@ export async function POST(req: Request) {
 
     if (!image_base64) {
       return NextResponse.json({ success: false, error: 'Lütfen bir akıllı tartı ekran görüntüsü sağlayın.' }, { status: 400 });
+    }
+
+    const imageCheck = validateBase64VisionImage(image_base64, mime_type);
+    if (!imageCheck.valid) {
+      return NextResponse.json({ success: false, error: imageCheck.error }, { status: imageCheck.status });
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
@@ -63,7 +69,7 @@ Kurallar:
 - Fotoğrafta görünmeyen metrikleri null olarak bırak.
 - Sayıları float/number tipinde döndür (virgülleri noktaya çevir).`;
 
-    const cleanBase64 = image_base64.replace(/^data:image\/\w+;base64,/, '');
+    const cleanBase64 = imageCheck.cleanBase64;
 
     const aiResult = await generateGeminiContent({
       apiKey,
@@ -73,7 +79,7 @@ Kurallar:
             { text: promptText },
             {
               inlineData: {
-                mimeType: mime_type,
+                mimeType: imageCheck.mimeType,
                 data: cleanBase64
               }
             }

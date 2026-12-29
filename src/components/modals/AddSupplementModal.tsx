@@ -114,6 +114,7 @@ export default function AddSupplementModal({ isOpen, item, memberId = null, onCl
   const [remainingPills, setRemainingPills] = useState(item?.remaining_pills !== undefined && item?.remaining_pills !== null ? String(item.remaining_pills) : '');
   const [notes, setNotes] = useState(item?.notes || '');
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -128,6 +129,7 @@ export default function AddSupplementModal({ isOpen, item, memberId = null, onCl
       setTotalPills(item?.total_pills !== undefined && item?.total_pills !== null ? String(item.total_pills) : '');
       setRemainingPills(item?.remaining_pills !== undefined && item?.remaining_pills !== null ? String(item.remaining_pills) : '');
       setNotes(item?.notes || '');
+      setErrorMsg(null);
     }
   }, [isOpen, item]);
 
@@ -151,6 +153,7 @@ export default function AddSupplementModal({ isOpen, item, memberId = null, onCl
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setErrorMsg(null);
 
     try {
       const action = isEditing ? 'update_supplement' : 'add_supplement';
@@ -181,10 +184,10 @@ export default function AddSupplementModal({ isOpen, item, memberId = null, onCl
         onSuccess(isEditing ? `${currentConfig.icon} Takviye güncellendi!` : `${currentConfig.icon} Yeni takviye eklendi!`);
         onClose();
       } else {
-        alert(json.error || 'İşlem başarısız.');
+        setErrorMsg(json.error || 'İşlem başarısız.');
       }
     } catch {
-      alert('Kayıt hatası.');
+      setErrorMsg('Kayıt hatası.');
     } finally {
       setSubmitting(false);
     }
@@ -207,6 +210,22 @@ export default function AddSupplementModal({ isOpen, item, memberId = null, onCl
         </div>
 
         <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {errorMsg && (
+            <div
+              role="alert"
+              style={{
+                padding: '9px 12px',
+                borderRadius: '8px',
+                background: 'rgba(244, 63, 94, 0.1)',
+                border: '1px solid rgba(244, 63, 94, 0.35)',
+                color: '#F43F5E',
+                fontSize: '12px',
+                fontWeight: 700
+              }}
+            >
+              ⚠️ {errorMsg}
+            </div>
+          )}
           <div>
             <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>TAKVİYE / İLAÇ ADI *</label>
             <input

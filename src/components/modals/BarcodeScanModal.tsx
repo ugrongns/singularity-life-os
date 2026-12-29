@@ -25,6 +25,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
   const scanIntervalRef = useRef<any>(null);
   const timeoutRef = useRef<any>(null);
   const [isDeciding, setIsDeciding] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [macroCal, setMacroCal] = useState<string>('0');
   const [macroPro, setMacroPro] = useState<string>('0');
   const [macroCarb, setMacroCarb] = useState<string>('0');
@@ -41,6 +42,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
   useEffect(() => {
     if (!isOpen) {
       stopLiveCamera();
+      setErrorMsg(null);
     }
     return () => {
       stopLiveCamera();
@@ -63,10 +65,11 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
   };
 
   const startLiveCamera = async () => {
+    setErrorMsg(null);
     setStep('live_camera');
     try {
       if (!navigator?.mediaDevices?.getUserMedia) {
-        alert('Tarayıcı güvenlik kuralları gereği canlı kamera yayını sadece HTTPS veya localhost üzerinde çalışır. Yerel IP erişiminde lütfen fotoğraf yükleme veya elle giriş seçeneğini kullanın.');
+        setErrorMsg('Tarayıcı güvenlik kuralları gereği canlı kamera yayını sadece HTTPS veya localhost üzerinde çalışır. Yerel IP erişiminde lütfen fotoğraf yükleme veya elle giriş seçeneğini kullanın.');
         setStep('upload');
         return;
       }
@@ -110,14 +113,14 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
               }
             }, 250);
           } else {
-            alert('Tarayıcınız canlı kamera ile barkod tanımayı (BarcodeDetector) desteklemiyor. Lütfen fotoğraf yükleme veya manuel barkod girişini kullanın.');
+            setErrorMsg('Tarayıcınız canlı kamera ile barkod tanımayı (BarcodeDetector) desteklemiyor. Lütfen fotoğraf yükleme veya manuel barkod girişini kullanın.');
             stopLiveCamera();
             setStep('upload');
           }
         }
       }, 300);
     } catch {
-      alert('Kameraya erişilemedi. Lütfen fotoğraf yükleme veya manuel barkod girişini kullanın.');
+      setErrorMsg('Kameraya erişilemedi. Lütfen fotoğraf yükleme veya manuel barkod girişini kullanın.');
       setStep('upload');
     }
   };
@@ -129,6 +132,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
     if (!file) return;
 
     stopLiveCamera();
+    setErrorMsg(null);
     setStep('scanning');
     try {
       const compressedBase64 = await compressImageToDataUrl(file, { maxDimension: 1800, quality: 0.88 });
@@ -148,11 +152,11 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
         initMacrosFromResult(json.data);
         setStep('result');
       } else {
-        alert(json.error || 'Görsel analizi başarısız.');
+        setErrorMsg(json.error || 'Görsel analizi başarısız.');
         setStep('upload');
       }
     } catch {
-      alert('Görsel analizi başarısız.');
+      setErrorMsg('Görsel analizi başarısız.');
       setStep('upload');
     }
   };
@@ -160,11 +164,12 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
   const handleManualScan = async (barcodeVal?: string) => {
     const targetBarcode = barcodeVal || barcodeInput.trim();
     if (!targetBarcode) {
-      alert('Lütfen sorgulamak istediğiniz barkod numarasını girin.');
+      setErrorMsg('Lütfen sorgulamak istediğiniz barkod numarasını girin.');
       return;
     }
 
     stopLiveCamera();
+    setErrorMsg(null);
     setStep('scanning');
     try {
       const res = await fetch('/api/health/scan-food', {
@@ -182,11 +187,11 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
         initMacrosFromResult(json.data);
         setStep('result');
       } else {
-        alert(json.error || 'Barkod analizi başarısız.');
+        setErrorMsg(json.error || 'Barkod analizi başarısız.');
         setStep('upload');
       }
     } catch {
-      alert('Barkod analizi başarısız.');
+      setErrorMsg('Barkod analizi başarısız.');
       setStep('upload');
     }
   };
@@ -194,13 +199,15 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
   const handleDecision = async (decision: 'consumed' | 'rejected') => {
     if (isDeciding) return;
     setIsDeciding(true);
+    setErrorMsg(null);
     try {
       if (decision === 'consumed') {
+        const finalProductName = String(result?.product_name || '').trim() || 'Paketli Gıda';
         const nutRes = await fetch('/api/health/nutrition', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name: result.product_name,
+            name: finalProductName,
             meal_type: 'snack',
             member_id: memberId || undefined,
             grams: 100,
@@ -213,24 +220,32 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
         });
         const nutJson = await nutRes.json().catch(() => ({ success: false }));
         if (!nutRes.ok || !nutJson.success) {
-          alert(nutJson.error || 'Öğün günlük beslenmeye kaydedilemedi.');
+          setErrorMsg(nutJson.error || 'Öğün günlük beslenmeye kaydedilemedi.');
           return;
         }
-        if (result?.id) {
-          await fetch('/api/health/scan-food', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: result.id, decision: 'consumed' })
-          }).catch(() => {});
-        }
-        onSuccess(`🥗 "${result?.product_name}" günlük beslenmenize başarıyla eklendi!`);
+        // Kullanıcı onayıyla paketli gıda analiz karnesini DB'ye kaydet (AI Güvenlik Kalkanı)
+        await fetch('/api/health/scan-food', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save_packaged_scan',
+            member_id: memberId || undefined,
+            product_name: finalProductName,
+            brand: result?.brand,
+            barcode: result?.barcode,
+            health_score: result?.health_score,
+            risk_level: result?.risk_level,
+            additives_detected: result?.additives_detected,
+            pesticide_risk_summary: result?.pesticide_risk_summary,
+            alternative_suggestions: result?.alternative_suggestions,
+            micronutrient_profile: result?.micronutrient_profile,
+            decision: 'consumed'
+          })
+        }).catch(() => {});
+        onSuccess(`🥗 "${finalProductName}" günlük beslenmenize ve gıda karnesine kaydedildi!`);
       } else {
-        if (result?.id) {
-          try {
-            await fetch(`/api/health/scan-food?id=${result.id}`, { method: 'DELETE' });
-          } catch {}
-        }
-        onSuccess(`🏆 Harika karar! "${result?.product_name}" tüketmekten vazgeçtiniz ve kaydı tamamen silindi.`);
+        // Ön izleme henüz DB'ye yazılmadığı için vazgeçildiğinde çöp kayıt kalmaz
+        onSuccess(`🏆 Harika karar! "${result?.product_name}" tüketmekten vazgeçtiniz, veritabanına kaydedilmedi.`);
       }
 
       window.dispatchEvent(new CustomEvent('singularity-refresh'));
@@ -238,7 +253,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
       setResult(null);
       setStep('upload');
     } catch {
-      alert('İşlem sırasında bağlantı hatası oluştu.');
+      setErrorMsg('İşlem sırasında bağlantı hatası oluştu.');
     } finally {
       setIsDeciding(false);
     }
@@ -257,6 +272,24 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
           <div style={{ fontSize: '17px', fontWeight: 700 }}>🏷️ Paketli Gıda & Pestisit / Katkı Analizi</div>
           <button type="button" onClick={() => { stopLiveCamera(); onClose(); }} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer' }}>✕</button>
         </div>
+
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: '10px',
+              padding: '9px 12px',
+              borderRadius: '8px',
+              background: 'rgba(244, 63, 94, 0.1)',
+              border: '1px solid rgba(244, 63, 94, 0.35)',
+              color: '#F43F5E',
+              fontSize: '12px',
+              fontWeight: 700
+            }}
+          >
+            ⚠️ {errorMsg}
+          </div>
+        )}
 
         {step === 'upload' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -358,10 +391,40 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
 
         {step === 'result' && result && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div style={{ fontSize: '17px', fontWeight: 800, color: 'var(--text-main)' }}>{result.product_name}</div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{result.brand} • Barkod: {result.barcode}</div>
+            {result.not_found && (
+              <div
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(245, 158, 11, 0.12)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  color: '#D97706',
+                  fontSize: '12px',
+                  fontWeight: 700
+                }}
+              >
+                ⚠️ Bu barkod veritabanlarında bulunamadı. Aşağıdan ürün adını ve makroları düzenleyip onaylayabilir veya etiket fotoğrafı çekebilirsiniz (onaylamadan kaydedilmez).
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <input
+                  type="text"
+                  aria-label="Ürün Adı"
+                  value={result.product_name || ''}
+                  onChange={e => setResult({ ...result, product_name: e.target.value })}
+                  style={{
+                    width: '100%',
+                    fontSize: '16px',
+                    fontWeight: 800,
+                    color: 'var(--text-main)',
+                    background: 'var(--surface-subtle)',
+                    border: '1px solid var(--border)',
+                    borderRadius: '6px',
+                    padding: '4px 8px'
+                  }}
+                />
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>{result.brand} • Barkod: {result.barcode}</div>
               </div>
 
               <div style={{ textAlign: 'right' }}>

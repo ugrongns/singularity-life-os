@@ -1,10 +1,24 @@
 import { NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
-import { familyMembers, familyInvites, transactions } from '@/db/schema';
+import { familyMembers, familyInvites, transactions, categories } from '@/db/schema';
 import { getAuthUser } from '@/lib/auth';
-import { eq, and, gt, inArray, sql } from 'drizzle-orm';
+import { isIncomeTransaction, isTransferTransaction } from '@/lib/financial-habits';
+import { eq, and, gt, inArray, or } from 'drizzle-orm';
 import crypto from 'crypto';
+
+const VALID_MEMBER_ROLES = new Set([
+  'spouse',
+  'child',
+  'parent',
+  'mother',
+  'father',
+  'sibling',
+  'roommate',
+  'friend',
+  'member',
+  'other'
+]);
 
 function generateInviteCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -73,32 +87,62 @@ export async function GET() {
       );
     }
 
-    // Her üyenin toplam harcama adedini ve tutarını tek bir GROUP BY sorgusuyla hesapla (N+1 önleme)
+    // Her üyenin toplam gerçek TRY harcama adedini ve tutarını hesapla (özel, gelir ve transfer işlemleri hariç)
     const memberIds = members.map((m) => m.id).filter(Boolean);
     const memberTxStats = new Map<string, { count: number; total: number }>();
     if (memberIds.length > 0) {
-      const grouped = await db
-        .select({
-          member_id: transactions.member_id,
-          tx_count: sql<number>`count(*)::int`,
-          total_spent: sql<number>`coalesce(sum(${transactions.amount}), 0)::double precision`
-        })
-        .from(transactions)
-        .where(
-          and(
-            eq(transactions.family_id, familyId),
-            inArray(transactions.member_id, memberIds)
-          )
-        )
-        .groupBy(transactions.member_id);
+      const [memberTxs, familyCats] = await Promise.all([
+        db
+          .select({
+            member_id: transactions.member_id,
+            amount: transactions.amount,
+            currency: transactions.currency,
+            transaction_date: transactions.transaction_date,
+            merchant: transactions.merchant,
+            notes: transactions.notes,
+            category_id: transactions.category_id,
+            user_id: transactions.user_id,
+            is_family_shared: transactions.is_family_shared
+          })
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.family_id, familyId),
+              inArray(transactions.member_id, memberIds),
+              or(eq(transactions.is_family_shared, 1), eq(transactions.user_id, user.id))
+            )
+          ),
+        db
+          .select({ id: categories.id, type: categories.type })
+          .from(categories)
+          .where(eq(categories.family_id, familyId))
+      ]);
 
-      for (const row of grouped) {
-        if (row.member_id) {
-          memberTxStats.set(row.member_id, {
-            count: Number(row.tx_count) || 0,
-            total: Number(row.total_spent) || 0
-          });
-        }
+      const categoryTypeMap = new Map(
+        Array.isArray(familyCats) ? familyCats.map((c) => [c.id, c.type]) : []
+      );
+
+      for (const tx of Array.isArray(memberTxs) ? memberTxs : []) {
+        if (!tx.member_id) continue;
+        const curr = (tx.currency || 'TRY').toUpperCase();
+        if (curr !== 'TRY' && curr !== 'TL') continue;
+        const catType = tx.category_id ? categoryTypeMap.get(tx.category_id) ?? null : null;
+        const txHabit = {
+          id: '',
+          amount: Number(tx.amount) || 0,
+          transaction_date: tx.transaction_date || '',
+          merchant: tx.merchant,
+          notes: tx.notes,
+          category_id: tx.category_id,
+          category_type: catType
+        };
+        if (isTransferTransaction(txHabit) || isIncomeTransaction(txHabit)) continue;
+
+        const prev = memberTxStats.get(tx.member_id) || { count: 0, total: 0 };
+        memberTxStats.set(tx.member_id, {
+          count: prev.count + 1,
+          total: Math.round((prev.total + (Number(tx.amount) || 0)) * 100) / 100
+        });
       }
     }
 
@@ -126,6 +170,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
+      can_manage: user.role === 'admin',
       data: membersWithStats
     });
   } catch (error: unknown) {
@@ -153,9 +198,14 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { name, role = 'spouse', avatar = '👩' } = body;
     const cleanName = (name || '').trim();
+    const cleanRole = String(role || 'spouse').trim();
 
     if (!cleanName) {
       return NextResponse.json({ success: false, error: 'Lütfen aile üyesinin adını ve soyadını girin.' }, { status: 400 });
+    }
+
+    if (!VALID_MEMBER_ROLES.has(cleanRole)) {
+      return NextResponse.json({ success: false, error: 'Geçersiz aile rolü seçimi.' }, { status: 400 });
     }
 
     const now = new Date();
@@ -166,31 +216,32 @@ export async function POST(req: Request) {
     const familyId = user.family_id || `fam-${user.id}`;
     const inviteId = `inv_${crypto.randomUUID()}`;
 
-    // 1. Aile Üyesi Profil Kaydını Oluştur
-    await db.insert(familyMembers).values({
-      id: newId,
-      family_id: familyId,
-      name: cleanName,
-      role: role || 'member',
-      relationship_type: role || 'spouse',
-      avatar: avatar || '👤',
-      is_active: 1,
-      created_at: nowISO,
-      updated_at: nowISO
-    });
+    // Aile üyesi ve davet kodunu atomik transaction içinde oluştur
+    await db.transaction(async (tx) => {
+      await tx.insert(familyMembers).values({
+        id: newId,
+        family_id: familyId,
+        name: cleanName,
+        role: cleanRole,
+        relationship_type: cleanRole,
+        avatar: avatar || '👤',
+        is_active: 1,
+        created_at: nowISO,
+        updated_at: nowISO
+      });
 
-    // 2. Bu Üyeye Özel Aile Davet Kodunu Oluştur ve Bağla
-    await db.insert(familyInvites).values({
-      id: inviteId,
-      family_id: familyId,
-      invite_code: code,
-      created_by_user_id: user.id,
-      family_role: role || 'member',
-      relationship_type: role || 'spouse',
-      target_name: cleanName,
-      expires_at: expiresAt,
-      is_used: 0,
-      created_at: nowISO
+      await tx.insert(familyInvites).values({
+        id: inviteId,
+        family_id: familyId,
+        invite_code: code,
+        created_by_user_id: user.id,
+        family_role: cleanRole,
+        relationship_type: cleanRole,
+        target_name: cleanName,
+        expires_at: expiresAt,
+        is_used: 0,
+        created_at: nowISO
+      });
     });
 
     return NextResponse.json({
@@ -199,7 +250,7 @@ export async function POST(req: Request) {
       data: {
         id: newId,
         name: cleanName,
-        role: role,
+        role: cleanRole,
         avatar: avatar,
         invite_code: code,
         expires_at: expiresAt
@@ -235,15 +286,53 @@ export async function PUT(req: Request) {
       return NextResponse.json({ success: false, error: 'Üye ID zorunludur.' }, { status: 400 });
     }
 
+    const existing = (
+      await db
+        .select()
+        .from(familyMembers)
+        .where(and(eq(familyMembers.id, id), eq(familyMembers.family_id, familyId)))
+        .limit(1)
+    )[0];
+
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Aile üyesi bulunamadı.' }, { status: 404 });
+    }
+
+    const isProtectedLeader = existing.user_id === user.id || existing.role === 'admin';
+    if (isProtectedLeader) {
+      if (is_active === 0) {
+        return NextResponse.json({
+          success: false,
+          error: 'Aile liderliği profili deaktif edilemez.'
+        }, { status: 400 });
+      }
+      if (role !== undefined && role !== existing.role) {
+        return NextResponse.json({
+          success: false,
+          error: 'Aile liderliği rolü düşürülemez veya değiştirilemez.'
+        }, { status: 400 });
+      }
+    } else if (role !== undefined && !VALID_MEMBER_ROLES.has(String(role))) {
+      return NextResponse.json({ success: false, error: 'Geçersiz aile rolü seçimi.' }, { status: 400 });
+    }
+
+    if (
+      relationship_type !== undefined &&
+      relationship_type !== 'leader' &&
+      !VALID_MEMBER_ROLES.has(String(relationship_type))
+    ) {
+      return NextResponse.json({ success: false, error: 'Geçersiz yakınlık türü.' }, { status: 400 });
+    }
+
     const now = new Date().toISOString();
 
     await db.update(familyMembers)
       .set({
         name: name ? name.trim() : undefined,
-        role: role || undefined,
+        role: isProtectedLeader ? existing.role : (role || undefined),
         relationship_type: relationship_type || undefined,
         avatar: avatar || undefined,
-        is_active: typeof is_active === 'number' ? is_active : 1,
+        is_active: isProtectedLeader ? 1 : (typeof is_active === 'number' ? is_active : existing.is_active),
         updated_at: now
       })
       .where(and(eq(familyMembers.id, id), eq(familyMembers.family_id, familyId)));

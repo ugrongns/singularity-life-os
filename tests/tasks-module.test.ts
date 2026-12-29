@@ -1581,7 +1581,8 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
       try {
         vi.setSystemTime(new Date('2026-11-18T10:00:00Z'));
         mockSelect
-          .mockReturnValueOnce(createSelectChain([{ consumed_water_ml: 1000, daily_water_target_ml: 2500 }]))
+          .mockReturnValueOnce(createSelectChain([{ daily_water_target_ml: 2500 }]))
+          .mockReturnValueOnce(createSelectChain([{ amount_ml: 1000, goal_ml: 2500 }]))
           .mockReturnValueOnce(createSelectChain([{ title: 'Deneme', current_page: 10, total_pages: 100 }]))
           .mockReturnValueOnce(createSelectChain([
             { id: 't-today-mit', is_mit: 1, status: 'pending', due_date: '2026-11-18' },
@@ -2477,7 +2478,7 @@ describe('🎯 Singularity Faz 6: Görevler & Odak Motoru (/tasks) Test Paketi',
 
         const txChain = createSelectChain([
           { amount: 1500, transaction_date: '2026-12-01', user_id: 'user-1', merchant: 'Market' },
-          { amount: 1000, transaction_date: '2026-11-15', user_id: 'user-1', merchant: 'Fatura' }
+          { amount: 1000, transaction_date: '2026-11-01', user_id: 'user-1', merchant: 'Fatura' }
         ]);
         const analyticsTasksChain = createSelectChain([
           {

@@ -1,7 +1,8 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { calculateFastingProgress } from '@/lib/module3-utils';
-import FastingHistoryModal from './FastingHistoryModal';
+const FastingHistoryModal = dynamic(() => import('./FastingHistoryModal'), { ssr: false });
 import {
   Clock,
   Zap,

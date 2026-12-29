@@ -4,6 +4,7 @@ import { db, initDatabase } from '@/db';
 import { workoutSessions } from '@/db/schema';
 import { getValidStravaAccessToken, mapStravaActivityToWorkout, getStravaConfig, type StravaActivityInput } from '@/lib/strava';
 import { getAuthUser } from '@/lib/auth';
+import { eventBus, EVENTS } from '@/lib/events';
 import { eq, inArray, and } from 'drizzle-orm';
 
 export async function GET() {
@@ -80,13 +81,31 @@ export async function POST(req: Request) {
     const existingIdSet = new Set(existingWorkouts.map(w => w.external_id));
 
     let importedCount = 0;
+    const importedDates = new Set<string>();
     for (const act of activities) {
       const extId = `strava-${act.id}`;
       if (existingIdSet.has(extId)) continue;
 
       const workoutData = mapStravaActivityToWorkout(act, user.id);
       await db.insert(workoutSessions).values(workoutData);
+      if (workoutData.date) {
+        importedDates.add(workoutData.date);
+      }
       importedCount++;
+    }
+
+    if (importedDates.size > 0) {
+      for (const date of importedDates) {
+        try {
+          await eventBus.emit(EVENTS.WORKOUT_COMPLETED, {
+            userId: user.id,
+            date,
+            source: 'strava'
+          });
+        } catch (evErr) {
+          console.warn('[Strava Sync] EventBus emit notice:', evErr);
+        }
+      }
     }
 
     return NextResponse.json({

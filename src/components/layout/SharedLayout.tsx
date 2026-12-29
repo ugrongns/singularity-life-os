@@ -50,6 +50,7 @@ import {
 import NotificationHub from './NotificationHub';
 import PwaManager from './PwaManager';
 import LandingPage from '@/components/landing/LandingPage';
+import ModalShell from '@/components/ui/ModalShell';
 
 // Ağır global modaller yalnızca açıldıklarında yüklenir (ilk sayfa JS paketini küçültür)
 const ReceiptScanModal = dynamic(() => import('@/components/modals/ReceiptScanModal'), { ssr: false });
@@ -153,26 +154,51 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
     () => notifications || _clientNotifCache?.data || { notifications: [], critical: 0, warning: 0 }
   );
 
-  // Hızlı işlem modalları için hesap + kategori + aile üyesi verisi (lazy yüklenir)
+  // Hızlı işlem modalları için hesap + kategori + aile üyesi verisi (ihtiyaca göre lazy yüklenir)
   const [quickData, setQuickData] = useState<{
     accounts: any[];
     categories: any[];
     members: Array<{ id: string; name: string; avatar: string }>;
   }>({ accounts: [], categories: [], members: [] });
-  const quickDataLoadedRef = useRef(false);
+  const quickBudgetLoadedRef = useRef(false);
+  const quickMembersLoadedRef = useRef(false);
 
-  const loadQuickData = async (force = false) => {
-    if (quickDataLoadedRef.current && !force) return;
+  const loadQuickData = async (scope: 'budget' | 'members' = 'budget', force = false) => {
+    if (scope === 'members') {
+      if (quickMembersLoadedRef.current && !force) return;
+      try {
+        const res = await fetch('/api/family-members');
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          setQuickData((prev) => ({
+            ...prev,
+            members: json.data.map((m: { id: string; name: string; avatar?: string }) => ({
+              id: m.id,
+              name: m.name,
+              avatar: m.avatar || '👤'
+            }))
+          }));
+          quickMembersLoadedRef.current = true;
+        }
+      } catch {
+        // sessizce geç — modal boş liste gösterecek
+      }
+      return;
+    }
+
+    if (quickBudgetLoadedRef.current && !force) return;
     try {
       const res = await fetch('/api/budget');
       const json = await res.json();
       if (json.success && json.data) {
-        setQuickData({
+        const budgetMembers = json.data.monthlySummary?.familyMembers || [];
+        setQuickData((prev) => ({
           accounts: json.data.accounts || [],
           categories: json.data.categories || [],
-          members: json.data.monthlySummary?.familyMembers || [],
-        });
-        quickDataLoadedRef.current = true;
+          members: budgetMembers.length > 0 ? budgetMembers : prev.members
+        }));
+        quickBudgetLoadedRef.current = true;
+        if (budgetMembers.length > 0) quickMembersLoadedRef.current = true;
       }
     } catch {
       // sessizce geç — modal boş gösterecek
@@ -236,8 +262,14 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
         if (data) setCachedNotifs(data);
       });
     }
-    // Tema ve sol menü tercihini yükle
-    const savedTheme = (localStorage.getItem('singularity_theme') as 'dark' | 'light') || 'dark';
+    // Tema ve sol menü tercihini yükle (layout.tsx ile aynı sistem tercihi kuralı)
+    const storedTheme = localStorage.getItem('singularity_theme') as 'dark' | 'light' | null;
+    const savedTheme =
+      storedTheme === 'light' || storedTheme === 'dark'
+        ? storedTheme
+        : window.matchMedia('(prefers-color-scheme: light)').matches
+          ? 'light'
+          : 'dark';
     setTheme(savedTheme);
     document.documentElement.setAttribute('data-theme', savedTheme);
     const savedSidebarCollapsed = localStorage.getItem('singularity_sidebar_collapsed') === 'true';
@@ -246,6 +278,8 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
     const onLockScreenEvent = () => {
       setIsScreenLocked(true);
       _clientSessionCache = null;
+      _clientNotifCache = null;
+      setCachedNotifs({ notifications: [], critical: 0, warning: 0 });
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('singularity_locked', 'true');
       }
@@ -255,13 +289,19 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
     const onOpenModalEvent = (e: any) => {
       const modal = e.detail?.modal;
       if (modal) {
-        loadQuickData();
+        if (modal === 'task') void loadQuickData('members');
+        else if (modal === 'receipt' || modal === 'manual') void loadQuickData('budget');
         setActiveModal(modal);
       }
     };
 
     const onRefreshEvent = () => {
-      quickDataLoadedRef.current = false;
+      quickBudgetLoadedRef.current = false;
+      quickMembersLoadedRef.current = false;
+      _clientNotifCache = null;
+      void fetchNotificationsCached().then((data) => {
+        if (data) setCachedNotifs(data);
+      });
     };
 
     window.addEventListener('singularity-lock-screen', onLockScreenEvent);
@@ -407,6 +447,8 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
   const handleLock = () => {
     setIsScreenLocked(true);
     _clientSessionCache = null;
+    _clientNotifCache = null;
+    setCachedNotifs({ notifications: [], critical: 0, warning: 0 });
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('singularity_locked', 'true');
     }
@@ -541,10 +583,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
         {/* Hızlı Ekle / Tara Butonu */}
         <button
           className="sidebar-quick-btn"
-          onClick={() => {
-            loadQuickData();
-            setIsQuickMenuOpen(!isQuickMenuOpen);
-          }}
+          onClick={() => setIsQuickMenuOpen(!isQuickMenuOpen)}
           title={isSidebarCollapsed ? 'Hızlı İşlem / Tara' : undefined}
           aria-label="Hızlı İşlem / Tara Menüsü"
         >
@@ -893,23 +932,20 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
       </div>
 
       {/* Quick Action Drawer / Menu (FAB Menüsü) */}
-      {isQuickMenuOpen && (
-        <div
-          className="modal-overlay"
-          onClick={() => setIsQuickMenuOpen(false)}
-          style={{ zIndex: 998 }}
-        >
-          <div
-            className="bottom-sheet quick-action-sheet"
-            onClick={e => e.stopPropagation()}
-            style={{
-              maxWidth: '440px',
-              padding: '20px 20px calc(24px + env(safe-area-inset-bottom, 0px))',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px'
-            }}
-          >
+      <ModalShell
+        isOpen={isQuickMenuOpen}
+        onClose={() => setIsQuickMenuOpen(false)}
+        ariaLabel="Hızlı İşlem ve Akıllı Tarama Menüsü"
+        overlayStyle={{ zIndex: 998 }}
+        contentClassName="bottom-sheet quick-action-sheet"
+        contentStyle={{
+          maxWidth: '440px',
+          padding: '20px 20px calc(24px + env(safe-area-inset-bottom, 0px))',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px'
+        }}
+      >
             <div className="sheet-handle" />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '10px', borderBottom: '1px solid var(--border)' }}>
@@ -932,14 +968,14 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             {/* Sayfaya Duyarlı Önerilen Hızlı İşlem */}
             {(() => {
               const contextual = pathname.startsWith('/budget')
-                ? { label: 'Hızlı Harcama / Gelir Ekle', desc: 'Bütçe sayfası için önerilen işlem', icon: '💸', action: () => { setIsQuickMenuOpen(false); setActiveModal('manual'); } }
+                ? { label: 'Hızlı Harcama / Gelir Ekle', desc: 'Bütçe sayfası için önerilen işlem', icon: '💸', action: () => { void loadQuickData('budget'); setIsQuickMenuOpen(false); setActiveModal('manual'); } }
                 : pathname.startsWith('/library')
                 ? { label: 'Kitap Barkodu / ISBN Tara', desc: 'Kütüphane için önerilen işlem', icon: '📚', action: () => { setIsQuickMenuOpen(false); setActiveModal('barcode'); } }
                 : pathname.startsWith('/vehicles')
-                ? { label: 'Plaka / Akaryakıt Fişi Tara', desc: 'Araç & Ev için önerilen işlem', icon: '🚗', action: () => { setIsQuickMenuOpen(false); setActiveModal('plate'); } }
+                ? { label: 'Akaryakıt / Servis Fişi Tara', desc: 'Araç & Ev için önerilen işlem', icon: '🧾', action: () => { void loadQuickData('budget'); setIsQuickMenuOpen(false); setActiveModal('receipt'); } }
                 : pathname.startsWith('/health') || pathname.startsWith('/wellness') || pathname.startsWith('/boost')
                 ? { label: '+250 ml Su Ekle', desc: 'Sağlık & Yaşam için önerilen işlem', icon: '💧', action: () => { setIsQuickMenuOpen(false); handleQuickWater(); } }
-                : { label: 'Yeni Görev / MIT Ekle', desc: 'Hızlı planlama için önerilen işlem', icon: '✅', action: () => { loadQuickData(); setIsQuickMenuOpen(false); setActiveModal('task'); } };
+                : { label: 'Yeni Görev / MIT Ekle', desc: 'Hızlı planlama için önerilen işlem', icon: '✅', action: () => { void loadQuickData('members'); setIsQuickMenuOpen(false); setActiveModal('task'); } };
 
               return (
                 <button
@@ -1005,7 +1041,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             {/* Yeni Görev / Odak Belirle Hızlı Butonu */}
             <button
               onClick={() => {
-                loadQuickData();
+                void loadQuickData('members');
                 setIsQuickMenuOpen(false);
                 setActiveModal('task');
               }}
@@ -1035,7 +1071,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             {/* 4'lü Hızlı Eylem Grid'i */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <button
-                onClick={() => { setIsQuickMenuOpen(false); setActiveModal('receipt'); }}
+                onClick={() => { void loadQuickData('budget'); setIsQuickMenuOpen(false); setActiveModal('receipt'); }}
                 className="btn-subtle"
                 style={{
                   padding: '14px 12px',
@@ -1055,7 +1091,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
               </button>
 
               <button
-                onClick={() => { setIsQuickMenuOpen(false); setActiveModal('manual'); }}
+                onClick={() => { void loadQuickData('budget'); setIsQuickMenuOpen(false); setActiveModal('manual'); }}
                 className="btn-subtle"
                 style={{
                   padding: '14px 12px',
@@ -1114,9 +1150,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                 <span style={{ fontSize: '12px', fontWeight: 600 }}>Barkod Tara</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </ModalShell>
 
       {/* Mobile Bottom Dock Navigation (5 Eşit Sütunlu Grid - Kusursuz Merkezde +) */}
       <nav className="bottom-dock" aria-label="Alt Navigasyon">
@@ -1158,10 +1192,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
         <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <button
             id="quick-scan-btn"
-            onClick={() => {
-              loadQuickData();
-              setIsQuickMenuOpen(!isQuickMenuOpen);
-            }}
+            onClick={() => setIsQuickMenuOpen(!isQuickMenuOpen)}
             aria-label="Hızlı İşlem / Ekle"
             style={{
               width: '46px',
@@ -1216,32 +1247,29 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
       </nav>
 
       {/* Mobil Yan Çekmece Menüsü (Full Mobile Navigation Drawer) */}
-      {isMobileDrawerOpen && (
-        <div
-          className="modal-overlay"
-          onClick={() => setIsMobileDrawerOpen(false)}
-          style={{ zIndex: 999 }}
-        >
-          <div
-            className="drawer-content"
-            onClick={e => e.stopPropagation()}
-            style={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              bottom: 0,
-              width: '290px',
-              maxWidth: '85vw',
-              background: 'var(--surface)',
-              boxShadow: 'var(--shadow-xl)',
-              display: 'flex',
-              flexDirection: 'column',
-              padding: '20px 16px',
-              overflowY: 'auto',
-              borderRight: '1px solid var(--border)',
-              animation: 'drawerSlideRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards'
-            }}
-          >
+      <ModalShell
+        isOpen={isMobileDrawerOpen}
+        onClose={() => setIsMobileDrawerOpen(false)}
+        ariaLabel="Mobil Navigasyon Menüsü"
+        overlayStyle={{ zIndex: 999 }}
+        contentClassName="drawer-content"
+        contentStyle={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          bottom: 0,
+          width: '290px',
+          maxWidth: '85vw',
+          background: 'var(--surface)',
+          boxShadow: 'var(--shadow-xl)',
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '20px 16px',
+          overflowY: 'auto',
+          borderRight: '1px solid var(--border)',
+          animation: 'drawerSlideRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+        }}
+      >
             {/* Drawer Başlık & Kapatma */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -1413,9 +1441,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                 <span>Ekranı Kilitle</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </ModalShell>
 
       {/* Global Modals (Yalnızca açıkken mount edilir ve chunk indirilir) */}
       {activeModal === 'voice' && (
@@ -1462,7 +1488,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
           isOpen={true}
           onClose={() => setActiveModal(null)}
           onSuccess={(msg) => {
-            showToast(msg || '✅ Plaka kaydedildi!');
+            showToast(msg || '✅ Öğün kaydedildi!');
             window.dispatchEvent(new CustomEvent('singularity-refresh'));
           }}
         />
@@ -1494,7 +1520,8 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
           onClose={() => setIsCommandPaletteOpen(false)}
           pathname={pathname}
           onTriggerAction={(actionKey) => {
-            loadQuickData();
+            if (actionKey === 'task') void loadQuickData('members');
+            else if (actionKey === 'receipt' || actionKey === 'manual') void loadQuickData('budget');
             setActiveModal(actionKey);
           }}
           onQuickWater={handleQuickWater}

@@ -5,10 +5,12 @@ import {
   vehicles,
   nutritionMeals, userHealthProfile,
   habits, habitLogs,
-  readingSessions, workoutSessions, waterIntakeLogs
+  readingSessions, workoutSessions, waterIntakeLogs,
+  familyMembers
 } from '@/db/schema';
-import { eq, and, or, gte, lte } from 'drizzle-orm';
+import { eq, and, or, gte, lte, inArray, isNull, type AnyColumn } from 'drizzle-orm';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
+import { isIncomeTransaction, isTransferTransaction } from '@/lib/financial-habits';
 
 export type DomainEvent =
   | {
@@ -153,8 +155,11 @@ export class EventBus {
   }
 }
 
-// Next.js hot-reload bellek sızıntısını önleyen global singleton
-const globalForEvents = globalThis as unknown as { __singularity_event_bus__?: EventBus };
+// Next.js hot-reload bellek sızıntısını ve mükerrer dinleyici kaydını önleyen global singleton
+const globalForEvents = globalThis as unknown as {
+  __singularity_event_bus__?: EventBus;
+  __singularity_event_listeners_registered__?: boolean;
+};
 export const eventBus = globalForEvents.__singularity_event_bus__ ?? new EventBus();
 export const domainEventBus = eventBus;
 if (process.env.NODE_ENV !== 'production') globalForEvents.__singularity_event_bus__ = eventBus;
@@ -202,6 +207,7 @@ interface DietMealEventData {
   family_id?: string | null;
   familyId?: string | null;
   date?: string | null;
+  isPrimarySelf?: boolean;
 }
 
 interface TaskCompletedEventData {
@@ -218,149 +224,207 @@ interface LinkedHabitEventData {
   date?: string | null;
 }
 
-// 1. Harcama Oluştuğunda: Bütçe Limiti Kontrolü & Kategori Tavan Uyarısı
-eventBus.subscribe<TransactionCreatedEventData>(EVENTS.TRANSACTION_CREATED, async (data) => {
-  try {
-    await initDatabase();
-    if (!data.category_id || !data.amount) return;
-    const userId = data.user_id || data.userId;
-    const familyId = data.family_id || data.familyId;
-    if (!userId && !familyId) return;
+function registerCoreDomainListeners() {
+  if (globalForEvents.__singularity_event_listeners_registered__) return;
+  globalForEvents.__singularity_event_listeners_registered__ = true;
 
-    const catList = familyId
-      ? await db.select().from(categories).where(
-          and(
-            eq(categories.id, data.category_id),
-            eq(categories.family_id, familyId)
+  // 1. Harcama Oluştuğunda: Bütçe Limiti Kontrolü & Kategori Tavan Uyarısı (yalnızca yetkili TRY gerçek harcamalar)
+  eventBus.subscribe<TransactionCreatedEventData>(EVENTS.TRANSACTION_CREATED, async (data) => {
+    try {
+      await initDatabase();
+      if (!data.category_id || !data.amount) return;
+      const userId = data.user_id || data.userId;
+      const familyId = data.family_id || data.familyId;
+      if (!userId && !familyId) return;
+
+      const catList = familyId
+        ? await db.select().from(categories).where(
+            and(
+              eq(categories.id, data.category_id),
+              eq(categories.family_id, familyId)
+            )
           )
-        )
-      : [];
-    const cat = catList[0];
-    if (!cat || !cat.monthly_budget_limit || cat.monthly_budget_limit <= 0) return;
+        : [];
+      const cat = catList[0];
+      if (!cat || !cat.monthly_budget_limit || cat.monthly_budget_limit <= 0) return;
 
-    // Bu ayın toplam harcamasını hesapla (Europe/Istanbul takvim ayı)
-    const todayTr = getTodayTurkeyDate();
-    const ym = todayTr.slice(0, 7);
-    const [yNum, mNum] = ym.split('-').map(Number);
-    const lastDay = new Date(Date.UTC(yNum, mNum, 0)).getUTCDate();
-    const startOfMonth = `${ym}-01`;
-    const endOfMonth = `${ym}-${String(lastDay).padStart(2, '0')}`;
+      // Bu ayın toplam harcamasını hesapla (Europe/Istanbul takvim ayı)
+      const todayTr = getTodayTurkeyDate();
+      const ym = todayTr.slice(0, 7);
+      const [yNum, mNum] = ym.split('-').map(Number);
+      const lastDay = new Date(Date.UTC(yNum, mNum, 0)).getUTCDate();
+      const startOfMonth = `${ym}-01`;
+      const endOfMonth = `${ym}-${String(lastDay).padStart(2, '0')}`;
 
-    const userFilter = familyId
-      ? (userId ? or(eq(transactions.family_id, familyId), eq(transactions.user_id, userId)) : eq(transactions.family_id, familyId))
-      : eq(transactions.user_id, userId!);
+      // Aile içi mahremiyet: başka üyenin özel (is_family_shared = 0) harcamalarını toplama dahil etme
+      const userFilter = familyId
+        ? userId
+          ? or(
+              eq(transactions.user_id, userId),
+              and(eq(transactions.family_id, familyId), eq(transactions.is_family_shared, 1))
+            )
+          : and(eq(transactions.family_id, familyId), eq(transactions.is_family_shared, 1))
+        : eq(transactions.user_id, userId!);
 
-    const monthlyTxs = await db.select()
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.category_id, cat.id),
-          userFilter,
-          gte(transactions.transaction_date, startOfMonth),
-          lte(transactions.transaction_date, endOfMonth)
-        )
-      );
+      const monthlyTxs = await db.select()
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.category_id, cat.id),
+            userFilter,
+            gte(transactions.transaction_date, startOfMonth),
+            lte(transactions.transaction_date, endOfMonth)
+          )
+        );
 
-    const totalSpentThisMonth = monthlyTxs.reduce((sum, tx) => sum + (tx.amount || 0), 0);
-    const limit = cat.monthly_budget_limit;
-    const usagePercent = Math.round((totalSpentThisMonth / limit) * 100);
+      const totalSpentThisMonth = monthlyTxs.reduce((sum, tx) => {
+        const curr = (tx.currency || 'TRY').toUpperCase();
+        if (curr !== 'TRY' && curr !== 'TL') return sum;
+        const txHabit = {
+          id: tx.id,
+          amount: Number(tx.amount) || 0,
+          transaction_date: tx.transaction_date,
+          merchant: tx.merchant,
+          notes: tx.notes,
+          category_id: tx.category_id,
+          category_type: cat.type
+        };
+        if (isTransferTransaction(txHabit) || isIncomeTransaction(txHabit)) return sum;
+        return sum + (Number(tx.amount) || 0);
+      }, 0);
+      const limit = cat.monthly_budget_limit;
+      const usagePercent = Math.round((totalSpentThisMonth / limit) * 100);
 
-    if (totalSpentThisMonth > limit) {
-      console.warn(`[EventBus ALARM] 🚨 ${cat.name} kategorisinde bütçe aşıldı! Harcanan: ${totalSpentThisMonth.toLocaleString('tr-TR')} ₺ / Limit: ${limit.toLocaleString('tr-TR')} ₺ (%${usagePercent})`);
-    } else if (usagePercent >= 85) {
-      console.info(`[EventBus UYARI] ⚠️ ${cat.name} bütçesi dolmak üzere: %${usagePercent} kullanıldı (${totalSpentThisMonth.toLocaleString('tr-TR')} ₺ / ${limit.toLocaleString('tr-TR')} ₺)`);
-    }
-  } catch (err) {
-    console.error('[EventBus Error - TRANSACTION_CREATED]:', err);
-  }
-});
-
-// 2. Araç Bakımı Yapıldığında: Kilometre Senkronizasyonu & Servis Döngüsü
-eventBus.subscribe<VehicleMaintenanceEventData>(EVENTS.VEHICLE_MAINTENANCE_RECORDED, async (data) => {
-  try {
-    await initDatabase();
-    if (!data.vehicle_id) return;
-    const userId = data.user_id || data.userId;
-    const familyId = data.family_id || data.familyId;
-
-    const km = Number(data.km || data.km_at_service) || 0;
-    if (km > 0) {
-      const vehFilter = familyId
-        ? (userId ? or(eq(vehicles.family_id, familyId), eq(vehicles.user_id, userId)) : eq(vehicles.family_id, familyId))
-        : (userId ? eq(vehicles.user_id, userId) : undefined);
-
-      const condition = and(
-        eq(vehicles.id, data.vehicle_id),
-        vehFilter
-      );
-
-      const vehList = await db.select().from(vehicles).where(condition);
-      const veh = vehList[0];
-      if (veh && km > veh.current_km) {
-        await db.update(vehicles)
-          .set({ current_km: km, updated_at: new Date().toISOString() })
-          .where(eq(vehicles.id, data.vehicle_id));
-        console.log(`[EventBus] 🚗 Araç KM güncellendi: ${veh.plate} (${veh.current_km} ➔ ${km} KM)`);
+      if (totalSpentThisMonth > limit) {
+        console.warn(`[EventBus ALARM] 🚨 ${cat.name} kategorisinde bütçe aşıldı! Harcanan: ${totalSpentThisMonth.toLocaleString('tr-TR')} ₺ / Limit: ${limit.toLocaleString('tr-TR')} ₺ (%${usagePercent})`);
+      } else if (usagePercent >= 85) {
+        console.info(`[EventBus UYARI] ⚠️ ${cat.name} bütçesi dolmak üzere: %${usagePercent} kullanıldı (${totalSpentThisMonth.toLocaleString('tr-TR')} ₺ / ${limit.toLocaleString('tr-TR')} ₺)`);
       }
+    } catch (err) {
+      console.error('[EventBus Error - TRANSACTION_CREATED]:', err);
     }
-  } catch (err) {
-    console.error('[EventBus Error - VEHICLE_MAINTENANCE_RECORDED]:', err);
-  }
-});
+  });
 
-// 3. Beslenme Öğünü Kaydedildiğinde: Günlük Kalori & Makro Hedef Takibi
-eventBus.subscribe<DietMealEventData>(EVENTS.DIET_MEAL_RECORDED, async (data) => {
+  // 2. Araç Bakımı Yapıldığında: Kilometre Senkronizasyonu & Servis Döngüsü
+  eventBus.subscribe<VehicleMaintenanceEventData>(EVENTS.VEHICLE_MAINTENANCE_RECORDED, async (data) => {
+    try {
+      await initDatabase();
+      if (!data.vehicle_id) return;
+      const userId = data.user_id || data.userId;
+      const familyId = data.family_id || data.familyId;
+
+      const km = Number(data.km || data.km_at_service) || 0;
+      if (km > 0) {
+        const vehFilter = familyId
+          ? (userId ? or(eq(vehicles.family_id, familyId), eq(vehicles.user_id, userId)) : eq(vehicles.family_id, familyId))
+          : (userId ? eq(vehicles.user_id, userId) : undefined);
+
+        const condition = and(
+          eq(vehicles.id, data.vehicle_id),
+          vehFilter
+        );
+
+        const vehList = await db.select().from(vehicles).where(condition);
+        const veh = vehList[0];
+        if (veh && km > veh.current_km) {
+          await db.update(vehicles)
+            .set({ current_km: km, updated_at: new Date().toISOString() })
+            .where(eq(vehicles.id, data.vehicle_id));
+          console.log(`[EventBus] 🚗 Araç KM güncellendi: ${veh.plate} (${veh.current_km} ➔ ${km} KM)`);
+        }
+      }
+    } catch (err) {
+      console.error('[EventBus Error - VEHICLE_MAINTENANCE_RECORDED]:', err);
+    }
+  });
+
+  // 3. Beslenme Öğünü Kaydedildiğinde: Günlük Kalori & Makro Hedef Takibi (Yalnızca Birincil Kullanıcı Kapsamı)
+  eventBus.subscribe<DietMealEventData>(EVENTS.DIET_MEAL_RECORDED, async (data) => {
+    try {
+      await initDatabase();
+      if (data.isPrimarySelf === false) return;
+      const userId = data.user_id || data.userId;
+      const familyId = data.family_id || data.familyId;
+      if (!userId && !familyId) return;
+
+      const targetDate = data?.date && /^\d{4}-\d{2}-\d{2}$/.test(String(data.date))
+        ? String(data.date)
+        : getTodayTurkeyDate();
+
+      const primaryMemberIds = userId ? await getPrimarySelfMemberIds(userId) : [];
+      const mealWhere = userId
+        ? and(
+            eq(nutritionMeals.date, targetDate),
+            eq(nutritionMeals.user_id, userId),
+            buildPrimaryUserMemberFilter(nutritionMeals.member_id, primaryMemberIds)
+          )
+        : and(eq(nutritionMeals.date, targetDate), eq(nutritionMeals.family_id, familyId!), isNull(nutritionMeals.member_id));
+
+      const todayMeals = await db.select().from(nutritionMeals).where(mealWhere);
+      const totalCal = todayMeals.reduce((s, m) => s + (m.calories || 0), 0);
+      const totalPro = todayMeals.reduce((s, m) => s + (m.protein_g || 0), 0);
+
+      const profileWhere = userId
+        ? and(eq(userHealthProfile.user_id, userId), isNull(userHealthProfile.member_id))
+        : and(eq(userHealthProfile.family_id, familyId!), isNull(userHealthProfile.member_id));
+
+      const profile = (await db.select().from(userHealthProfile).where(profileWhere).limit(1))[0];
+      const targetCal = profile?.daily_calorie_target || 2200;
+      const calPercent = Math.round((totalCal / targetCal) * 100);
+
+      console.log(`[EventBus] 🥗 Günlük beslenme güncellendi: ${totalCal}/${targetCal} kcal (%${calPercent}) - Protein: ${totalPro}g`);
+      await syncCalorieLimitHabits(userId || undefined, targetDate, totalCal, todayMeals.length, targetCal);
+    } catch (err) {
+      console.error('[EventBus Error - DIET_MEAL_RECORDED]:', err);
+    }
+  });
+
+  // 4. Görev Tamamlandığında: Çift Yönlü Sistem Köprüsü Takibi & Odak Özeti (Onaysız mali/bakım yazımı yapmaz)
+  eventBus.subscribe<TaskCompletedEventData>(EVENTS.TASK_COMPLETED, async (data) => {
+    try {
+      const title = String(data?.title || '').trim();
+      if (!title) return;
+      const sourceMod = data?.sourceModule || data?.source_module || 'manual';
+      const focusMins = Number(data?.focusLoggedMinutes ?? data?.focus_logged_minutes ?? 0) || 0;
+      const focusSuffix = focusMins > 0 ? ` (${focusMins} dk odak)` : '';
+      const bridgeSuffix = sourceMod && sourceMod !== 'manual' ? ` • Köprü Kaynağı: ${sourceMod}` : '';
+      console.log(`[EventBus] 🎯 Görev tamamlandı: "${title}"${focusSuffix}${bridgeSuffix}`);
+    } catch (err) {
+      console.error('[EventBus Error - TASK_COMPLETED]:', err);
+    }
+  });
+
+  eventBus.subscribe<LinkedHabitEventData>(EVENTS.READING_SESSION_COMPLETED, async (data) => {
+    await syncLinkedHabitsForDate(data?.userId || data?.user_id || undefined, 'reading', data?.date || undefined);
+  });
+
+  eventBus.subscribe<LinkedHabitEventData>(EVENTS.WORKOUT_COMPLETED, async (data) => {
+    await syncLinkedHabitsForDate(data?.userId || data?.user_id || undefined, 'workout', data?.date || undefined);
+  });
+
+  eventBus.subscribe<LinkedHabitEventData>(EVENTS.WATER_GOAL_REACHED, async (data) => {
+    await syncLinkedHabitsForDate(data?.userId || data?.user_id || undefined, 'water', data?.date || undefined);
+  });
+}
+
+async function getPrimarySelfMemberIds(userId: string): Promise<string[]> {
   try {
-    await initDatabase();
-    const userId = data.user_id || data.userId;
-    const familyId = data.family_id || data.familyId;
-    if (!userId && !familyId) return;
-
-    const targetDate = data?.date && /^\d{4}-\d{2}-\d{2}$/.test(String(data.date))
-      ? String(data.date)
-      : getTodayTurkeyDate();
-    const mealFilter = familyId
-      ? (userId ? or(eq(nutritionMeals.family_id, familyId), eq(nutritionMeals.user_id, userId)) : eq(nutritionMeals.family_id, familyId))
-      : eq(nutritionMeals.user_id, userId!);
-
-    const todayMeals = await db.select().from(nutritionMeals).where(
-      and(
-        eq(nutritionMeals.date, targetDate),
-        mealFilter
-      )
-    );
-    const totalCal = todayMeals.reduce((s, m) => s + (m.calories || 0), 0);
-    const totalPro = todayMeals.reduce((s, m) => s + (m.protein_g || 0), 0);
-
-    const profileFilter = familyId
-      ? (userId ? or(eq(userHealthProfile.family_id, familyId), eq(userHealthProfile.user_id, userId)) : eq(userHealthProfile.family_id, familyId))
-      : eq(userHealthProfile.user_id, userId!);
-
-    const profile = (await db.select().from(userHealthProfile).where(profileFilter).limit(1))[0];
-    const targetCal = profile?.daily_calorie_target || 2200;
-    const calPercent = Math.round((totalCal / targetCal) * 100);
-
-    console.log(`[EventBus] 🥗 Günlük beslenme güncellendi: ${totalCal}/${targetCal} kcal (%${calPercent}) - Protein: ${totalPro}g`);
-    await syncCalorieLimitHabits(userId || undefined, targetDate, totalCal, todayMeals.length, targetCal);
-  } catch (err) {
-    console.error('[EventBus Error - DIET_MEAL_RECORDED]:', err);
+    const rows = await db
+      .select({ id: familyMembers.id })
+      .from(familyMembers)
+      .where(eq(familyMembers.user_id, userId));
+    return Array.isArray(rows) ? rows.map((r) => r.id).filter(Boolean) : [];
+  } catch {
+    return [];
   }
-});
+}
 
-// 4. Görev Tamamlandığında: Çift Yönlü Sistem Köprüsü Takibi & Odak Özeti (Onaysız mali/bakım yazımı yapmaz)
-eventBus.subscribe<TaskCompletedEventData>(EVENTS.TASK_COMPLETED, async (data) => {
-  try {
-    const title = String(data?.title || '').trim();
-    if (!title) return;
-    const sourceMod = data?.sourceModule || data?.source_module || 'manual';
-    const focusMins = Number(data?.focusLoggedMinutes ?? data?.focus_logged_minutes ?? 0) || 0;
-    const focusSuffix = focusMins > 0 ? ` (${focusMins} dk odak)` : '';
-    const bridgeSuffix = sourceMod && sourceMod !== 'manual' ? ` • Köprü Kaynağı: ${sourceMod}` : '';
-    console.log(`[EventBus] 🎯 Görev tamamlandı: "${title}"${focusSuffix}${bridgeSuffix}`);
-  } catch (err) {
-    console.error('[EventBus Error - TASK_COMPLETED]:', err);
+function buildPrimaryUserMemberFilter(column: AnyColumn, primaryMemberIds: string[]) {
+  if (primaryMemberIds.length > 0) {
+    return or(isNull(column), inArray(column, primaryMemberIds));
   }
-});
+  return isNull(column);
+}
 
 export type AutoLinkedHabitModule = 'reading' | 'workout' | 'water';
 
@@ -459,13 +523,20 @@ export async function syncLinkedHabitsForDate(
       }
       readingAgg = { sessionCount: rows.length, totalMinutes, totalPages };
     } else if (linkedModule === 'workout') {
+      const primaryMemberIds = await getPrimarySelfMemberIds(userId);
       const rows = await db
         .select({
           duration_minutes: workoutSessions.duration_minutes,
           duration_seconds: workoutSessions.duration_seconds
         })
         .from(workoutSessions)
-        .where(and(eq(workoutSessions.user_id, userId), eq(workoutSessions.date, targetDate)));
+        .where(
+          and(
+            eq(workoutSessions.user_id, userId),
+            eq(workoutSessions.date, targetDate),
+            buildPrimaryUserMemberFilter(workoutSessions.member_id, primaryMemberIds)
+          )
+        );
       let totalMinutes = 0;
       for (const row of rows) {
         const mins =
@@ -485,8 +556,14 @@ export async function syncLinkedHabitsForDate(
           goal_ml: waterIntakeLogs.goal_ml
         })
         .from(waterIntakeLogs)
-        .where(and(eq(waterIntakeLogs.user_id, userId), eq(waterIntakeLogs.date, targetDate)));
-      const primary = rows.find((r) => !r.member_id) || rows[0];
+        .where(
+          and(
+            eq(waterIntakeLogs.user_id, userId),
+            eq(waterIntakeLogs.date, targetDate),
+            isNull(waterIntakeLogs.member_id)
+          )
+        );
+      const primary = rows.find((r) => !r.member_id);
       waterAgg = {
         totalAmountMl: Math.max(0, Number(primary?.amount_ml) || 0),
         goalMl: Math.max(0, Number(primary?.goal_ml) || 2500)
@@ -611,14 +688,4 @@ async function syncCalorieLimitHabits(
   }
 }
 
-eventBus.subscribe<LinkedHabitEventData>(EVENTS.READING_SESSION_COMPLETED, async (data) => {
-  await syncLinkedHabitsForDate(data?.userId || data?.user_id || undefined, 'reading', data?.date || undefined);
-});
-
-eventBus.subscribe<LinkedHabitEventData>(EVENTS.WORKOUT_COMPLETED, async (data) => {
-  await syncLinkedHabitsForDate(data?.userId || data?.user_id || undefined, 'workout', data?.date || undefined);
-});
-
-eventBus.subscribe<LinkedHabitEventData>(EVENTS.WATER_GOAL_REACHED, async (data) => {
-  await syncLinkedHabitsForDate(data?.userId || data?.user_id || undefined, 'water', data?.date || undefined);
-});
+registerCoreDomainListeners();

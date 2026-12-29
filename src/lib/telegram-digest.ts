@@ -4,9 +4,10 @@ import {
   books,
   tasks,
   userHealthProfile,
-  userReadingProfile
+  userReadingProfile,
+  waterIntakeLogs
 } from '@/db/schema';
-import { and, eq, ne, or } from 'drizzle-orm';
+import { and, eq, isNull, ne, or } from 'drizzle-orm';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { computeUserNotifications, type AppNotification, type NotificationsSummary } from '@/lib/notifications-engine';
 import { summarizeTodayMit } from '@/lib/tasks-engine';
@@ -140,6 +141,14 @@ export async function markTelegramDigestSent(userId: string, dateTr: string): Pr
         updated_at: nowIso
       }
     });
+}
+
+export async function claimTelegramDigestForDay(userId: string, dateTr: string): Promise<void> {
+  await markTelegramDigestSent(userId, dateTr);
+}
+
+export async function releaseTelegramDigestClaim(userId: string, previousDateTr: string | null): Promise<void> {
+  await markTelegramDigestSent(userId, previousDateTr || '');
 }
 
 function formatNotificationLine(n: AppNotification): string {
@@ -303,7 +312,7 @@ export async function generateUserMorningDigest(params: {
   const todayTr = getTodayTurkeyDate(now);
   const effectiveFamilyId = params.familyId || `fam-${params.userId}`;
 
-  const [summary, pendingTasks, healthRows, readingBooks, readingProfileRows] = await Promise.all([
+  const [summary, pendingTasks, healthRows, readingBooks, readingProfileRows, todayWaterRows] = await Promise.all([
     computeUserNotifications({ userId: params.userId, familyId: effectiveFamilyId, now }),
     db.select().from(tasks).where(
       and(
@@ -316,11 +325,29 @@ export async function generateUserMorningDigest(params: {
     ),
     db.select().from(userHealthProfile).where(eq(userHealthProfile.user_id, params.userId)).limit(1),
     db.select().from(books).where(and(eq(books.user_id, params.userId), eq(books.status, 'reading'))).limit(1),
-    db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, params.userId)).limit(1)
+    db.select().from(userReadingProfile).where(eq(userReadingProfile.user_id, params.userId)).limit(1),
+    (async () => {
+      try {
+        return await db
+          .select()
+          .from(waterIntakeLogs)
+          .where(
+            and(
+              eq(waterIntakeLogs.user_id, params.userId),
+              eq(waterIntakeLogs.date, todayTr),
+              isNull(waterIntakeLogs.member_id)
+            )
+          )
+          .limit(1);
+      } catch {
+        return [];
+      }
+    })()
   ]);
 
   const mitTasks = summarizeTodayMit(pendingTasks, todayTr).todayMitTasks;
   const health = healthRows[0];
+  const waterLog = Array.isArray(todayWaterRows) ? todayWaterRows[0] : undefined;
   const activeBook = readingBooks[0] || null;
   const dailyTargetPages = readingProfileRows[0]?.daily_target_pages || null;
 
@@ -331,8 +358,8 @@ export async function generateUserMorningDigest(params: {
     pendingTaskCount: pendingTasks.length,
     activeBook,
     dailyTargetPages,
-    waterConsumedMl: health?.consumed_water_ml ?? 0,
-    waterTargetMl: health?.daily_water_target_ml ?? 2500,
+    waterConsumedMl: Number(waterLog?.amount_ml) || 0,
+    waterTargetMl: Number(waterLog?.goal_ml) || health?.daily_water_target_ml || 2500,
     mode: params.mode
   });
 }
@@ -346,6 +373,7 @@ export async function sendTelegramHtmlMessage(
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({
         chat_id: chatId,
         text: htmlText,

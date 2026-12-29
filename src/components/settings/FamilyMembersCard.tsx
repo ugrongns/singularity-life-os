@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface FamilyMember {
   id: string;
@@ -36,9 +37,13 @@ const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> 
 
 export default function FamilyMembersCard() {
   const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmDeleteMember, setConfirmDeleteMember] = useState<FamilyMember | null>(null);
 
   // Form State
   const [name, setName] = useState('');
@@ -54,14 +59,18 @@ export default function FamilyMembersCard() {
   };
 
   const fetchMembers = async () => {
+    setFetchError(null);
     try {
       const res = await fetch('/api/family-members');
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setMembers(json.data);
+        setCanManage(Boolean(json.can_manage));
+      } else {
+        setFetchError(json?.error || 'Aile üyeleri yüklenemedi.');
       }
-    } catch (e) {
-      console.error(e);
+    } catch {
+      setFetchError('Aile üyeleri yüklenirken bağlantı hatası oluştu.');
     } finally {
       setLoading(false);
     }
@@ -82,6 +91,7 @@ export default function FamilyMembersCard() {
     setName('');
     setRole('spouse');
     setAvatar('💍');
+    setFormError(null);
     setIsModalOpen(true);
   };
 
@@ -90,6 +100,7 @@ export default function FamilyMembersCard() {
     setName(m.name);
     setRole(m.role || 'spouse');
     setAvatar(m.avatar || '👤');
+    setFormError(null);
     setIsModalOpen(true);
   };
 
@@ -97,11 +108,12 @@ export default function FamilyMembersCard() {
     e.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) {
-      showToast('⚠️ Lütfen aile üyesinin Adı Soyadını girin.');
+      setFormError('Lütfen aile üyesinin Adı Soyadını girin.');
       return;
     }
 
     setSubmitting(true);
+    setFormError(null);
     try {
       const isEdit = Boolean(editingId);
       const url = '/api/family-members';
@@ -117,7 +129,7 @@ export default function FamilyMembersCard() {
       });
 
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         setIsModalOpen(false);
         fetchMembers();
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
@@ -134,10 +146,10 @@ export default function FamilyMembersCard() {
           showToast(json.message || '✅ Üye güncellendi!');
         }
       } else {
-        alert(json.error || 'İşlem başarısız.');
+        setFormError(json.error || 'İşlem başarısız.');
       }
     } catch {
-      alert('Sunucu hatası.');
+      setFormError('Sunucu hatası. Lütfen tekrar deneyin.');
     } finally {
       setSubmitting(false);
     }
@@ -145,21 +157,25 @@ export default function FamilyMembersCard() {
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const handleDelete = async (id: string, memberName: string) => {
-    if (deletingId) return;
-    if (!confirm(`${memberName} isimli aile bireyini silmek/deaktif etmek istediğinizden emin misiniz?`)) return;
-
-    setDeletingId(id);
+  const handleDeleteConfirmed = async () => {
+    if (!confirmDeleteMember || deletingId) return;
+    const target = confirmDeleteMember;
+    setDeletingId(target.id);
     try {
-      const res = await fetch(`/api/family-members?id=${id}`, { method: 'DELETE' });
-      const json = await res.json();
-      if (json.success) {
+      const res = await fetch(`/api/family-members?id=${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+      const json = await res.json().catch(() => ({ success: false }));
+      if (res.ok && json.success) {
+        setConfirmDeleteMember(null);
         fetchMembers();
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
         showToast('✅ Aile üyesi silindi.');
+      } else {
+        setConfirmDeleteMember(null);
+        showToast(`⚠️ ${json.error || 'Silme işlemi başarısız.'}`);
       }
     } catch {
-      alert('Silme işlemi başarısız.');
+      setConfirmDeleteMember(null);
+      showToast('⚠️ Silme işlemi sırasında bağlantı hatası oluştu.');
     } finally {
       setDeletingId(null);
     }
@@ -178,6 +194,25 @@ export default function FamilyMembersCard() {
     );
   }
 
+  if (fetchError && members.length === 0) {
+    return (
+      <div className="card" role="alert" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' }}>
+        <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--rose)' }}>
+          ⚠️ Aile Üyeleri Yüklenemedi
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{fetchError}</div>
+        <button
+          type="button"
+          className="btn-subtle"
+          onClick={() => { setLoading(true); void fetchMembers(); }}
+          style={{ padding: '7px 14px', fontSize: '12px', fontWeight: 700, border: '1px solid var(--border)' }}
+        >
+          🔄 Tekrar Dene
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="card">
       {toast && (
@@ -192,16 +227,18 @@ export default function FamilyMembersCard() {
           <span>👨‍👩‍👧‍👦</span>
           <span>Aile Üyeleri & Üyelik Yönetimi</span>
         </div>
-        <div>
-          <button
-            className="btn-primary"
-            onClick={handleOpenNewModal}
-            style={{ padding: '7px 16px', fontSize: '12px', fontWeight: 700, borderRadius: 'var(--radius-full)', display: 'flex', alignItems: 'center', gap: '6px' }}
-          >
-            <span>＋</span>
-            <span>Yeni Aile Üyesi Ekle</span>
-          </button>
-        </div>
+        {canManage && (
+          <div>
+            <button
+              className="btn-primary"
+              onClick={handleOpenNewModal}
+              style={{ padding: '7px 16px', fontSize: '12px', fontWeight: 700, borderRadius: 'var(--radius-full)', display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <span>＋</span>
+              <span>Yeni Aile Üyesi Ekle</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 14px', lineHeight: '1.5' }}>
@@ -286,26 +323,32 @@ export default function FamilyMembersCard() {
                   </div>
                 </div>
 
-                {/* Düzenle / Sil Butonları */}
-                <div style={{ display: 'flex', gap: '4px' }}>
-                  <button
-                    onClick={() => handleOpenEditModal(m)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '14px', padding: '4px' }}
-                    title="Düzenle"
-                  >
-                    ✏️
-                  </button>
-                  {m.role !== 'admin' && !m.is_current_user && (
+                {/* Düzenle / Sil Butonları (Yalnızca Aile Yöneticisi) */}
+                {canManage && (
+                  <div style={{ display: 'flex', gap: '4px' }}>
                     <button
-                      disabled={deletingId === m.id}
-                      onClick={() => handleDelete(m.id, m.name)}
-                      style={{ background: 'none', border: 'none', cursor: deletingId === m.id ? 'default' : 'pointer', fontSize: '14px', padding: '4px', color: 'var(--rose)', opacity: deletingId === m.id ? 0.4 : 1 }}
-                      title="Sil"
+                      type="button"
+                      onClick={() => handleOpenEditModal(m)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '14px', padding: '4px' }}
+                      title="Düzenle"
+                      aria-label={`${m.name} düzenle`}
                     >
-                      🗑️
+                      ✏️
                     </button>
-                  )}
-                </div>
+                    {m.role !== 'admin' && !m.is_current_user && (
+                      <button
+                        type="button"
+                        disabled={deletingId === m.id}
+                        onClick={() => setConfirmDeleteMember(m)}
+                        style={{ background: 'none', border: 'none', cursor: deletingId === m.id ? 'default' : 'pointer', fontSize: '14px', padding: '4px', color: 'var(--rose)', opacity: deletingId === m.id ? 0.4 : 1 }}
+                        title="Sil"
+                        aria-label={`${m.name} sil`}
+                      >
+                        🗑️
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Bekleyen Davet Kodu Varsa Doğrudan Kart Üzerinde Göster */}
@@ -354,9 +397,12 @@ export default function FamilyMembersCard() {
       </div>
 
       {/* Tekil Ekleme / Düzenleme Modalı */}
-      {isModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
-          <div className="bottom-sheet" onClick={e => e.stopPropagation()} style={{ maxWidth: '440px', width: '90%' }}>
+      <ModalShell
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        ariaLabel={editingId ? 'Aile Üyesini Düzenle' : 'Yeni Aile Üyesi Ekle'}
+        contentStyle={{ maxWidth: '440px', width: '90%' }}
+      >
             <div className="sheet-handle"></div>
 
             <div style={{ fontSize: '16px', fontWeight: 800, marginBottom: '4px' }}>
@@ -367,6 +413,12 @@ export default function FamilyMembersCard() {
                 ? 'Aile bireyinin adı, avatarı ve rolünü güncelleyin.' 
                 : 'Üyenin adını ve rolünü girin. Otomatik olarak kişiye özel Aile Davet Kodu oluşturulacaktır.'}
             </p>
+
+            {formError && (
+              <div role="alert" style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', color: 'var(--rose)', padding: '8px 10px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+                ⚠️ {formError}
+              </div>
+            )}
 
             <form autoComplete="off" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               {/* Avatar Emoji Seçimi */}
@@ -449,9 +501,55 @@ export default function FamilyMembersCard() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalShell>
+
+      {/* Silme Onay Modalı */}
+      <ModalShell
+        isOpen={Boolean(confirmDeleteMember)}
+        onClose={() => setConfirmDeleteMember(null)}
+        ariaLabel="Aile Üyesini Deaktif Et"
+        contentStyle={{ maxWidth: '400px', width: '90%' }}
+      >
+        {confirmDeleteMember && (
+          <>
+            <div className="sheet-handle"></div>
+            <div style={{ fontSize: '16px', fontWeight: 800, marginBottom: '6px', color: 'var(--rose)' }}>
+              🗑️ Aile Üyesini Deaktif Et
+            </div>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 16px', lineHeight: 1.5 }}>
+              <strong style={{ color: 'var(--text-main)' }}>{confirmDeleteMember.name}</strong> isimli aile bireyini deaktif etmek istediğinizden emin misiniz? Geçmiş harcama ve kayıtları korunur.
+            </p>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                className="btn-subtle"
+                disabled={Boolean(deletingId)}
+                onClick={() => setConfirmDeleteMember(null)}
+                style={{ flex: 1, padding: '10px', fontWeight: 700 }}
+              >
+                İptal
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={handleDeleteConfirmed}
+                style={{
+                  flex: 1.2,
+                  padding: '10px',
+                  fontWeight: 800,
+                  background: 'var(--rose)',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  borderRadius: 'var(--radius-md)',
+                  cursor: 'pointer'
+                }}
+              >
+                {deletingId ? 'İşleniyor...' : 'Evet, Deaktif Et'}
+              </button>
+            </div>
+          </>
+        )}
+      </ModalShell>
     </div>
   );
 }

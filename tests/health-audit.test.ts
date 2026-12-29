@@ -797,7 +797,7 @@ describe('🩺 Sağlık & Beslenme Modülü (!denetle sağlık) Denetim & Regres
       const wkInsert = recorded.find(r => r.op === 'insert' && r.table === schema.workoutSessions);
       expect((wkInsert?.values as { member_id: string }).member_id).toBe('fm-spouse');
 
-      // Paketli gıda taraması member_id kaydetmeli
+      // Paketli gıda taraması onaysız DB'ye yazmamalı (AI Güvenlik Kalkanı); yalnızca save_packaged_scan onayında member_id ile kaydetmeli
       globalThis.fetch = vi.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch;
       const scanRes = await postScanFood(
         new Request('http://localhost:3000/api/health/scan-food', {
@@ -811,6 +811,24 @@ describe('🩺 Sağlık & Beslenme Modülü (!denetle sağlık) Denetim & Regres
         })
       );
       expect(scanRes.status).toBe(200);
+      expect(recorded.find(r => r.op === 'insert' && r.table === schema.packagedFoodScans)).toBeUndefined();
+
+      const saveScanRes = await postScanFood(
+        new Request('http://localhost:3000/api/health/scan-food', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save_packaged_scan',
+            product_name: 'Onaylı Tam Tahıllı Kraker',
+            barcode: '8690123456789',
+            health_score: 78,
+            risk_level: 'clean',
+            decision: 'consumed',
+            member_id: 'fm-spouse',
+          }),
+        })
+      );
+      expect(saveScanRes.status).toBe(200);
       const scanInsert = recorded.find(r => r.op === 'insert' && r.table === schema.packagedFoodScans);
       expect((scanInsert?.values as { member_id: string }).member_id).toBe('fm-spouse');
 

@@ -72,11 +72,11 @@ export function isIncomeTransaction(tx: RawTransactionHabit): boolean {
     m.includes('temettü') ||
     m.includes('faiz geliri') ||
     m.includes('gelir girişi') ||
-    (m.includes('gelir') && !m.includes('gelir idaresi')) ||
+    (m.includes('gelir') && !m.includes('gelir idaresi') && !m.includes('gelir vergisi')) ||
     n.includes('maaş') ||
     n.includes('düzeltme geliri') ||
     n.includes('faiz getirisi') ||
-    n.includes('gelir')
+    (n.includes('gelir') && !n.includes('gelir idaresi') && !n.includes('gelir vergisi'))
   );
 }
 
@@ -91,6 +91,7 @@ export function isTransferTransaction(tx: RawTransactionHabit): boolean {
     m.startsWith('💳 kart ödeme tahsilatı') ||
     m.includes('kart ödemesi') ||
     m.includes('kart ödeme tahsilatı') ||
+    m.includes('kart ödeme:') ||
     m.startsWith('🔄 transfer') ||
     m.startsWith('📥 gelen transfer') ||
     m.includes('transfer çıkışı') ||
@@ -104,7 +105,8 @@ export function isTransferTransaction(tx: RawTransactionHabit): boolean {
     m.includes('kart borç ödemesi') ||
     n.includes('[from_wallet:') ||
     n.includes('[to_wallet:') ||
-    n.includes('transfer') ||
+    n.includes('hesaplar arası transfer') ||
+    n.includes('virman') ||
     n.includes('borç ödemesi')
   );
 }

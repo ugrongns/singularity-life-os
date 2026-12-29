@@ -1835,21 +1835,22 @@ export async function resolveOptionalHealthMemberScope(
 
 /**
  * İstekle gelen `member_id` değerinin kullanıcının kendi ailesine ait olduğunu (BOLA) doğrular.
- * `requestedMemberId` verilmemişse aktif kullanıcı/aile üyesini döner.
+ * `requestedMemberId` verilmemişse yalnızca kullanıcının KENDİ `family_members` satırını (yoksa `null`) döner;
+ * asla ailedeki başka bir üyeye (eş/çocuk) otomatik zimmetlemez.
  */
 export async function resolveAuthorizedMemberId(
   userId: string,
   familyId: string | null,
   requestedMemberId?: string | null
-): Promise<{ memberId: string | null; authorized: boolean }> {
-  const cleanRequested = typeof requestedMemberId === 'string' && requestedMemberId.trim()
+): Promise<{ memberId: string | null; authorized: boolean; isPrimarySelf: boolean }> {
+  const cleanRequested = typeof requestedMemberId === 'string' && requestedMemberId.trim() && requestedMemberId.trim() !== 'all'
     ? requestedMemberId.trim()
     : null;
 
   if (cleanRequested) {
     try {
       const found = await db
-        .select({ id: familyMembers.id })
+        .select({ id: familyMembers.id, user_id: familyMembers.user_id })
         .from(familyMembers)
         .where(
           and(
@@ -1863,22 +1864,28 @@ export async function resolveAuthorizedMemberId(
         .limit(1);
 
       if (Array.isArray(found) && found.length > 0) {
-        return { memberId: found[0].id, authorized: true };
+        return {
+          memberId: found[0].id,
+          authorized: true,
+          isPrimarySelf: found[0].user_id === userId,
+        };
       }
     } catch {
-      return { memberId: null, authorized: false };
+      return { memberId: null, authorized: false, isPrimarySelf: false };
     }
-    return { memberId: null, authorized: false };
+    return { memberId: null, authorized: false, isPrimarySelf: false };
   }
 
   try {
-    const member =
-      (await db.select().from(familyMembers).where(and(eq(familyMembers.is_active, 1), eq(familyMembers.user_id, userId))).limit(1))[0] ||
-      (familyId
-        ? (await db.select().from(familyMembers).where(and(eq(familyMembers.is_active, 1), eq(familyMembers.family_id, familyId))).limit(1))[0]
-        : null);
-    return { memberId: member?.id || null, authorized: true };
+    const selfMember = (
+      await db
+        .select({ id: familyMembers.id })
+        .from(familyMembers)
+        .where(and(eq(familyMembers.is_active, 1), eq(familyMembers.user_id, userId)))
+        .limit(1)
+    )[0];
+    return { memberId: selfMember?.id || null, authorized: true, isPrimarySelf: true };
   } catch {
-    return { memberId: null, authorized: true };
+    return { memberId: null, authorized: true, isPrimarySelf: true };
   }
 }

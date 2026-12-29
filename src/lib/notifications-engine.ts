@@ -14,9 +14,9 @@ import {
   readingSessions,
   books
 } from '@/db/schema';
-import { eq, or, and, inArray } from 'drizzle-orm';
+import { eq, or, and, inArray, isNull } from 'drizzle-orm';
 import { calculateCreditCardSchedule } from '@/lib/bill-schedule';
-import { getTodayTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
+import { getTodayTurkeyDate, diffTurkeyCalendarDays, parseTurkeyCalendarDate } from '@/lib/date-utils';
 import { calculateReadingCoachState, calculateReadingQueueRunway } from '@/lib/reading-coach';
 
 export interface AppNotification {
@@ -119,7 +119,13 @@ export async function computeUserNotifications({
           and(
             eq(walletsAccounts.is_active, 1),
             effectiveFamilyId
-              ? or(eq(walletsAccounts.user_id, userId), eq(walletsAccounts.family_id, effectiveFamilyId))
+              ? or(
+                  eq(walletsAccounts.user_id, userId),
+                  and(
+                    eq(walletsAccounts.family_id, effectiveFamilyId),
+                    or(eq(walletsAccounts.is_family_shared, 1), isNull(walletsAccounts.user_id))
+                  )
+                )
               : eq(walletsAccounts.user_id, userId)
           )
         )
@@ -357,7 +363,7 @@ export async function computeUserNotifications({
         categoryType: t.category_id ? categoryTypeMap.get(t.category_id) || null : null
       }));
 
-    const sched = calculateCreditCardSchedule(acc, txsForCard, now);
+    const sched = calculateCreditCardSchedule(acc, txsForCard, parseTurkeyCalendarDate(todayStr));
 
     if (sched.is_overdue) {
       notifications.push({

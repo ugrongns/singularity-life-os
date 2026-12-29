@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Search, X, ArrowRight, Sparkles, Command } from 'lucide-react';
 import { matchesTurkishQuery } from '@/lib/date-utils';
 import type { SearchResultItem } from '@/app/api/search/route';
+import ModalShell from '@/components/ui/ModalShell';
 
 interface CommandItem {
   id: string;
@@ -57,6 +58,7 @@ export default function CommandPaletteModal({
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [remoteResults, setRemoteResults] = useState<SearchResultItem[]>([]);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
 
   // Modal açıldığında inputu odakla ve state'i sıfırla
@@ -64,6 +66,7 @@ export default function CommandPaletteModal({
     if (isOpen) {
       setQuery('');
       setRemoteResults([]);
+      setSearchError(null);
       setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 40);
     }
@@ -75,24 +78,31 @@ export default function CommandPaletteModal({
     const trimmed = query.trim();
     if (trimmed.length < 2) {
       setRemoteResults([]);
+      setSearchError(null);
       setIsSearching(false);
       return;
     }
 
     const controller = new AbortController();
     setIsSearching(true);
+    setSearchError(null);
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
           signal: controller.signal
         });
         const json = await res.json();
-        if (json.success && Array.isArray(json.data?.results)) {
+        if (res.ok && json.success && Array.isArray(json.data?.results)) {
           setRemoteResults(json.data.results);
+          setSearchError(null);
+        } else {
+          setRemoteResults([]);
+          setSearchError(json?.error || 'Arama sırasında bir hata oluştu.');
         }
       } catch (err: any) {
         if (err?.name !== 'AbortError') {
           setRemoteResults([]);
+          setSearchError('Arama yapılırken bağlantı hatası oluştu.');
         }
       } finally {
         setIsSearching(false);
@@ -123,10 +133,10 @@ export default function CommandPaletteModal({
       recommendedIds.add('cmd-voice');
     } else if (pathname.startsWith('/health') || pathname.startsWith('/wellness') || pathname.startsWith('/boost')) {
       recommendedIds.add('cmd-water');
-      recommendedIds.add('cmd-voice');
-    } else if (pathname.startsWith('/vehicles')) {
       recommendedIds.add('cmd-plate');
+    } else if (pathname.startsWith('/vehicles')) {
       recommendedIds.add('cmd-receipt');
+      recommendedIds.add('cmd-manual-tx');
     } else {
       recommendedIds.add('cmd-task');
       recommendedIds.add('cmd-manual-tx');
@@ -209,10 +219,10 @@ export default function CommandPaletteModal({
       },
       {
         id: 'cmd-plate',
-        label: 'Araç Plaka / Yakıt Tara',
-        subtitle: 'Plaka veya akaryakıt fişi tarama ekranını aç',
-        icon: '🚘',
-        keywords: 'plaka arac yakit benzin tara',
+        label: 'Yemek Tabağı Tara (AI Kalori)',
+        subtitle: 'Tabak fotoğrafından kalori ve makro çıkar',
+        icon: '🍽️',
+        keywords: 'tabak yemek kalori makro tara ai kamera ogun',
         execute: () => {
           onClose();
           onTriggerAction('plate');
@@ -340,35 +350,32 @@ export default function CommandPaletteModal({
   });
 
   return (
-    <div
-      className="modal-overlay"
-      onClick={onClose}
-      style={{
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Global Komut ve Arama Paleti"
+      overlayStyle={{
         zIndex: 1200,
         alignItems: 'flex-start',
         paddingTop: 'min(10vh, 72px)',
         paddingLeft: '12px',
         paddingRight: '12px'
       }}
+      contentClassName="modal-card"
+      contentStyle={{
+        width: '100%',
+        maxWidth: '640px',
+        maxHeight: '78dvh',
+        background: 'var(--surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--radius-lg)',
+        boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        padding: 0
+      }}
     >
-      <div
-        onClick={e => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Global Komut ve Arama Paleti"
-        style={{
-          width: '100%',
-          maxWidth: '640px',
-          maxHeight: '78dvh',
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden'
-        }}
-      >
         {/* Arama Giriş Barı */}
         <div
           style={{
@@ -431,6 +438,23 @@ export default function CommandPaletteModal({
 
         {/* Sonuç Listesi */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '10px' }}>
+          {searchError && (
+            <div
+              role="alert"
+              style={{
+                padding: '8px 12px',
+                marginBottom: '8px',
+                borderRadius: '10px',
+                background: 'var(--rose-bg)',
+                border: '1px solid var(--rose)',
+                color: 'var(--rose)',
+                fontSize: '12px',
+                fontWeight: 700
+              }}
+            >
+              ⚠️ {searchError}
+            </div>
+          )}
           {groupedSections.length === 0 ? (
             <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
               {isSearching
@@ -540,7 +564,6 @@ export default function CommandPaletteModal({
             <span>Esc Kapat</span>
           </span>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

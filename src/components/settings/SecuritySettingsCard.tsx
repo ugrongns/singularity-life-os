@@ -1,11 +1,13 @@
 'use client';
 import { useState, useEffect } from 'react';
+import ModalShell from '@/components/ui/ModalShell';
 
 const AVATAR_LIST = ['👑', '👤', '🚀', '🦁', '🦉', '⚡', '🌟', '🧘‍♂️', '💻', '🏎️', '💎', '🛡️'];
 
 export default function SecuritySettingsCard() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'profile' | 'password' | 'pin'>('profile');
 
   // Profil State
@@ -21,7 +23,6 @@ export default function SecuritySettingsCard() {
   // PIN Değiştirme State
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
-  const [pinMasterAuth, setPinMasterAuth] = useState('');
 
   // Hesabı Kalıcı Olarak Silme & Verileri Sıfırlama State
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -41,18 +42,21 @@ export default function SecuritySettingsCard() {
   const [saving, setSaving] = useState(false);
 
   const fetchSession = async () => {
+    setFetchError(null);
     try {
       const res = await fetch('/api/auth/session');
       const json = await res.json();
-      if (json.success && json.data?.user) {
+      if (res.ok && json.success && json.data?.user) {
         const u = json.data.user;
         setCurrentUser(u);
         setFullName(u.full_name || '');
         setEmail(u.email || '');
         setAvatarEmoji(u.avatar_emoji || '👑');
+      } else {
+        setFetchError(json?.error || 'Oturum ve güvenlik bilgileri alınamadı.');
       }
-    } catch (e) {
-      console.error(e);
+    } catch {
+      setFetchError('Güvenlik bilgileri yüklenirken bağlantı hatası oluştu.');
     } finally {
       setLoading(false);
     }
@@ -140,12 +144,17 @@ export default function SecuritySettingsCard() {
 
   const handleChangePin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const credential = currentPin.trim();
+    if (!credential) {
+      setStatusMsg({ text: 'Lütfen mevcut 6 haneli PIN kodunuzu veya Master Parolanızı girin.', type: 'error' });
+      return;
+    }
     if (!newPin || newPin.length !== 6 || !/^\d{6}$/.test(newPin)) {
       setStatusMsg({ text: 'Yeni PIN tam olarak 6 haneli rakamlardan oluşmalıdır.', type: 'error' });
       return;
     }
-    if (pinMasterAuth && newPin.trim() === pinMasterAuth.trim()) {
-      setStatusMsg({ text: 'Yeni 6 Haneli PIN, Master Parolanızla aynı olamaz!', type: 'error' });
+    if (newPin.trim() === credential) {
+      setStatusMsg({ text: 'Yeni 6 Haneli PIN, mevcut PIN veya Master Parolanızla aynı olamaz!', type: 'error' });
       return;
     }
     setSaving(true);
@@ -156,8 +165,8 @@ export default function SecuritySettingsCard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'change_pin',
-          current_pin: currentPin || undefined,
-          master_password: pinMasterAuth || undefined,
+          current_pin: credential,
+          master_password: credential,
           new_pin: newPin
         })
       });
@@ -165,7 +174,6 @@ export default function SecuritySettingsCard() {
       if (json.success) {
         setStatusMsg({ text: '✅ ' + json.message, type: 'success' });
         setCurrentPin('');
-        setPinMasterAuth('');
         setNewPin('');
       } else {
         setStatusMsg({ text: '❌ ' + json.error, type: 'error' });
@@ -266,6 +274,25 @@ export default function SecuritySettingsCard() {
 
   if (loading) {
     return <div className="card" style={{ padding: '20px', textAlign: 'center' }}>Güvenlik ayarları yükleniyor...</div>;
+  }
+
+  if (fetchError && !currentUser) {
+    return (
+      <div className="card" role="alert" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' }}>
+        <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--rose)' }}>
+          ⚠️ Güvenlik Bilgileri Yüklenemedi
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{fetchError}</div>
+        <button
+          type="button"
+          className="btn-subtle"
+          onClick={() => { setLoading(true); void fetchSession(); }}
+          style={{ padding: '7px 14px', fontSize: '12px', fontWeight: 700, border: '1px solid var(--border)' }}
+        >
+          🔄 Tekrar Dene
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -570,17 +597,18 @@ export default function SecuritySettingsCard() {
       )}
 
       {/* VERİLERİ SIFIRLAMA PAROLA ONAY MODALI */}
-      {showResetModal && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 9999, padding: '16px'
-        }}>
-          <div style={{
-            background: 'var(--surface)', border: '1px solid var(--amber)',
-            borderRadius: 'var(--radius-lg)', maxWidth: '440px', width: '100%',
-            padding: '24px', boxShadow: 'var(--shadow-lg)'
-          }}>
+      <ModalShell
+        isOpen={showResetModal}
+        onClose={() => { if (!saving) setShowResetModal(false); }}
+        ariaLabel="Verileri Güvenle Sıfırla"
+        overlayStyle={{ background: 'rgba(0,0,0,0.7)', zIndex: 9999, padding: '16px', alignItems: 'center', justifyContent: 'center' }}
+        contentClassName="modal-card"
+        contentStyle={{
+          background: 'var(--surface)', border: '1px solid var(--amber)',
+          borderRadius: 'var(--radius-lg)', maxWidth: '440px', width: '100%',
+          padding: '24px', boxShadow: 'var(--shadow-lg)'
+        }}
+      >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--amber)', marginBottom: '12px' }}>
               <span style={{ fontSize: '26px' }}>🧹</span>
               <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Verileri Güvenle Sıfırla</h3>
@@ -682,22 +710,21 @@ export default function SecuritySettingsCard() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalShell>
 
       {/* HESAP KALICI SİLME ONAY MODALI */}
-      {showDeleteModal && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 9999, padding: '16px'
-        }}>
-          <div style={{
-            background: 'var(--surface)', border: '1px solid var(--rose)',
-            borderRadius: 'var(--radius-lg)', maxWidth: '440px', width: '100%',
-            padding: '24px', boxShadow: 'var(--shadow-lg)'
-          }}>
+      <ModalShell
+        isOpen={showDeleteModal}
+        onClose={() => { if (!deletingAccount) setShowDeleteModal(false); }}
+        ariaLabel="Hesabı Kalıcı Olarak Sil"
+        overlayStyle={{ background: 'rgba(0,0,0,0.7)', zIndex: 9999, padding: '16px', alignItems: 'center', justifyContent: 'center' }}
+        contentClassName="modal-card"
+        contentStyle={{
+          background: 'var(--surface)', border: '1px solid var(--rose)',
+          borderRadius: 'var(--radius-lg)', maxWidth: '440px', width: '100%',
+          padding: '24px', boxShadow: 'var(--shadow-lg)'
+        }}
+      >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--rose)', marginBottom: '12px' }}>
               <span style={{ fontSize: '28px' }}>🚨</span>
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Hesabı Kalıcı Olarak Sil</h3>
@@ -772,9 +799,7 @@ export default function SecuritySettingsCard() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalShell>
 
     </div>
   );

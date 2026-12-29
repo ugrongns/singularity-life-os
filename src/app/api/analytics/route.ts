@@ -21,19 +21,22 @@ import {
   appSettings,
   habits,
   habitLogs,
-  notes
+  notes,
+  familyMembers
 } from '@/db/schema';
-import { eq, and, or, desc, sql } from 'drizzle-orm';
+import { eq, and, or, desc, sql, isNull, inArray } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { getAuthUser } from '@/lib/auth';
 import { fetchLiveExchangeRates } from '@/lib/market-data';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
 import { calculateTasksFocusScoreBreakdown, scalePillarTo20 } from '@/lib/tasks-engine';
+import { isIncomeTransaction, isTransferTransaction } from '@/lib/financial-habits';
 import {
   calculateNormalizedMonthlyExpense,
   calculateFireProgress
 } from '@/lib/module4-utils';
 
-export async function GET() {
+export async function GET(req?: Request) {
   try {
     await initDatabase();
     const user = await getAuthUser();
@@ -43,6 +46,38 @@ export async function GET() {
     }
 
     const familyId = user?.family_id || `fam-${userId}`;
+
+    // Hafif mod: Ayarlar ekranı yalnızca resmi TÜFE referans oranını istediğinde 20+ tablo ve canlı kur çağrısını atla
+    const scope = req ? new URL(req.url, 'http://localhost').searchParams.get('scope') : null;
+    if (scope === 'tuik') {
+      let officialTuikRate: number | null = null;
+      try {
+        const tuikRow = (
+          await db
+            .select()
+            .from(appSettings)
+            .where(eq(appSettings.key, `tuik_tufe_rate_${familyId}`))
+            .limit(1)
+        )[0];
+        if (tuikRow?.value !== undefined && tuikRow?.value !== null && tuikRow.value !== '') {
+          const parsedTuik = Number(tuikRow.value);
+          if (Number.isFinite(parsedTuik) && parsedTuik >= 0 && parsedTuik <= 500) {
+            officialTuikRate = Math.round(parsedTuik * 10) / 10;
+          }
+        }
+      } catch (e) {
+        console.error('Analytics TUIK scope error:', e);
+      }
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          inflationMetrics: {
+            officialTuikRate
+          }
+        }
+      });
+    }
     const today = getTodayTurkeyDate();
     const currentMonth = today.slice(0, 7);
     const last7Days = shiftTurkeyDate(today, -6);
@@ -74,48 +109,53 @@ export async function GET() {
     };
 
     const isAnalyticsTransferTx = (t: AnalyticsTx) => {
-      const merchant = t.merchant || '';
-      const merchantLower = merchant.toLowerCase();
-      const notes = t.notes || '';
-      const notesLower = notes.toLowerCase();
-      return Boolean(
-        merchant.includes('Kart Ödemesi') ||
-        merchant.includes('Kart Ödeme Tahsilatı') ||
-        merchant.includes('Kart Ödeme:') ||
-        merchant.includes('Transfer Çıkışı') ||
-        merchant.includes('Gelen Transfer') ||
-        merchant.includes('Transfer:') ||
-        merchant.startsWith('🔄 Transfer') ||
-        merchantLower.includes('kart borç ödemesi') ||
-        notes.includes('[from_wallet:') ||
-        notes.includes('[to_wallet:') ||
-        merchant.includes('Vadeli Mevduat Açılışı') ||
-        merchant.includes('Vadeli Mevduat Dönüşü (Anapara)') ||
-        merchant.includes('Kredi Çekim Anaparası') ||
-        merchant.startsWith('🤝 Şahıs') ||
-        merchant.startsWith('🤝 Şahsa') ||
-        notesLower.includes('borç ödemesi') ||
-        notesLower.includes('transfer')
-      );
+      const cat = t.category_id ? categoryMap.get(t.category_id) : null;
+      return isTransferTransaction({
+        id: t.id,
+        amount: Number(t.amount) || 0,
+        transaction_date: t.transaction_date,
+        merchant: t.merchant,
+        notes: t.notes,
+        category_id: t.category_id,
+        category_type: cat?.type ?? null
+      });
     };
 
     const isAnalyticsIncomeTx = (t: AnalyticsTx) => {
       const cat = t.category_id ? categoryMap.get(t.category_id) : null;
       if (cat) return cat.type === 'income';
       if (t.category_id && incomeCatIds.has(t.category_id)) return true;
-      const merchantLower = (t.merchant || '').toLowerCase();
-      const notesLower = (t.notes || '').toLowerCase();
-      return (
-        merchantLower.includes('kira geliri') ||
-        merchantLower.includes('maaş') ||
-        merchantLower.includes('temettü') ||
-        merchantLower.includes('faiz geliri') ||
-        merchantLower.includes('gelir girişi') ||
-        (merchantLower.includes('gelir') && !merchantLower.includes('gelir idaresi')) ||
-        notesLower.includes('düzeltme geliri') ||
-        notesLower.includes('faiz getirisi')
-      );
+      return isIncomeTransaction({
+        id: t.id,
+        amount: Number(t.amount) || 0,
+        transaction_date: t.transaction_date,
+        merchant: t.merchant,
+        notes: t.notes,
+        category_id: t.category_id,
+        category_type: null
+      });
     };
+
+    // Oturum sahibinin kendi aile üyesi kayıtlarını (birincil profil) çözümle — diğer üyelerin sağlık/wellness verilerini izole et
+    let primarySelfMemberIds: string[] = [];
+    try {
+      const selfMembers = await db
+        .select({ id: familyMembers.id })
+        .from(familyMembers)
+        .where(and(eq(familyMembers.user_id, userId), eq(familyMembers.is_active, 1)));
+      if (Array.isArray(selfMembers)) {
+        primarySelfMemberIds = selfMembers
+          .map((m) => m?.id)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0);
+      }
+    } catch {
+      primarySelfMemberIds = [];
+    }
+
+    const ownMemberCondition = (memberCol: AnyPgColumn) =>
+      primarySelfMemberIds.length > 0
+        ? or(isNull(memberCol), inArray(memberCol, primarySelfMemberIds))
+        : isNull(memberCol);
 
     try {
       const wallets = await db.select().from(walletsAccounts)
@@ -225,16 +265,18 @@ export async function GET() {
     // ==========================================
     let healthScore = 0;
     try {
-      // Antrenman / Egzersiz kaydı (Son 30 gün, +5 puan)
+      // Antrenman / Egzersiz kaydı (Son 30 gün, +5 puan — yalnızca oturum sahibinin kendi profili)
       const workouts = await db.select().from(workoutSessions)
-        .where(and(eq(workoutSessions.user_id, userId), sql`${workoutSessions.date} >= ${last30Days}`))
+        .where(and(eq(workoutSessions.user_id, userId), ownMemberCondition(workoutSessions.member_id), sql`${workoutSessions.date} >= ${last30Days}`))
         .limit(1);
       if (workouts.length > 0) {
         healthScore += 5;
       }
 
-      // Su tüketimi (Bugün)
-      const waterList = await db.select().from(waterIntakeLogs).where(and(eq(waterIntakeLogs.date, today), eq(waterIntakeLogs.user_id, userId))).limit(1);
+      // Su tüketimi (Bugün — yalnızca oturum sahibinin kendi profili)
+      const waterList = await db.select().from(waterIntakeLogs)
+        .where(and(eq(waterIntakeLogs.date, today), eq(waterIntakeLogs.user_id, userId), ownMemberCondition(waterIntakeLogs.member_id)))
+        .limit(1);
       const todayWater = waterList[0];
       if (todayWater && todayWater.amount_ml > 0) {
         const goal = todayWater.goal_ml || 2500;
@@ -244,23 +286,23 @@ export async function GET() {
         else healthScore += 3;
       }
 
-      // Oruç veya beslenme öğün kaydı (Son 30 gün)
+      // Oruç veya beslenme öğün kaydı (Son 30 gün — yalnızca oturum sahibinin kendi profili)
       const fastingList = await db.select().from(fastingSessions)
-        .where(and(eq(fastingSessions.user_id, userId), sql`${fastingSessions.start_time} >= ${last30Days}`))
+        .where(and(eq(fastingSessions.user_id, userId), ownMemberCondition(fastingSessions.member_id), sql`${fastingSessions.start_time} >= ${last30Days}`))
         .limit(1);
       const mealsList = await db.select().from(nutritionMeals)
-        .where(and(eq(nutritionMeals.user_id, userId), sql`${nutritionMeals.date} >= ${last30Days}`))
+        .where(and(eq(nutritionMeals.user_id, userId), ownMemberCondition(nutritionMeals.member_id), sql`${nutritionMeals.date} >= ${last30Days}`))
         .limit(1);
       if (fastingList.length > 0 || mealsList.length > 0) {
         healthScore += 5;
       }
 
-      // Biyometri / Akıllı Tartı kaydı (Son 30 gün)
+      // Biyometri / Akıllı Tartı kaydı (Son 30 gün — yalnızca oturum sahibinin kendi profili)
       const scaleList = await db.select().from(smartScaleLogs)
-        .where(and(eq(smartScaleLogs.user_id, userId), sql`${smartScaleLogs.measurement_date} >= ${last30Days}`))
+        .where(and(eq(smartScaleLogs.user_id, userId), ownMemberCondition(smartScaleLogs.member_id), sql`${smartScaleLogs.measurement_date} >= ${last30Days}`))
         .limit(1);
       const bioList = await db.select().from(biometrics)
-        .where(and(eq(biometrics.user_id, userId), sql`${biometrics.date} >= ${last30Days}`))
+        .where(and(eq(biometrics.user_id, userId), ownMemberCondition(biometrics.member_id), sql`${biometrics.date} >= ${last30Days}`))
         .limit(1);
       if (scaleList.length > 0 || bioList.length > 0) {
         healthScore += 5;
@@ -274,9 +316,9 @@ export async function GET() {
     // ==========================================
     let wellnessScore = 0;
     try {
-      // Uyku takibi (Son 7 gün)
+      // Uyku takibi (Son 7 gün — yalnızca oturum sahibinin kendi profili)
       const sleepList = await db.select().from(sleepLogs)
-        .where(and(eq(sleepLogs.user_id, userId), sql`${sleepLogs.date} >= ${last7Days}`))
+        .where(and(eq(sleepLogs.user_id, userId), ownMemberCondition(sleepLogs.member_id), sql`${sleepLogs.date} >= ${last7Days}`))
         .orderBy(desc(sleepLogs.date));
       
       if (sleepList.length > 0) {
@@ -286,9 +328,9 @@ export async function GET() {
         else if (avgSleep >= 6) wellnessScore += 3;
       }
 
-      // Ruh hali (Mood) takibi
+      // Ruh hali (Mood) takibi (yalnızca oturum sahibinin kendi profili)
       const moodList = await db.select().from(moodLogs)
-        .where(and(eq(moodLogs.user_id, userId), sql`${moodLogs.date} >= ${last7Days}`))
+        .where(and(eq(moodLogs.user_id, userId), ownMemberCondition(moodLogs.member_id), sql`${moodLogs.date} >= ${last7Days}`))
         .orderBy(desc(moodLogs.date));
 
       if (moodList.length > 0) {
@@ -298,8 +340,9 @@ export async function GET() {
         else if (avgMood >= 3) wellnessScore += 2;
       }
 
-      // Takviye / İlaç Rutinleri veya Özel Alışkanlıklar (Geriye uyumlu, max 25 puan)
-      const supps = await db.select().from(supplementRoutines).where(and(eq(supplementRoutines.user_id, userId), eq(supplementRoutines.is_active, 1)));
+      // Takviye / İlaç Rutinleri veya Özel Alışkanlıklar (Geriye uyumlu, max 25 puan — yalnızca oturum sahibinin kendi profili)
+      const supps = await db.select().from(supplementRoutines)
+        .where(and(eq(supplementRoutines.user_id, userId), eq(supplementRoutines.is_active, 1), ownMemberCondition(supplementRoutines.member_id)));
       if (supps.length > 0) {
         wellnessScore += 4;
         const takenToday = supps.filter((s) => s.is_taken_today === 1 && s.last_taken_date === today).length;
@@ -493,7 +536,9 @@ export async function GET() {
     const effectiveMonthlyIncome = thisMonthIncome > 0
       ? thisMonthIncome
       : (Number(userMonthlyIncome) || fallbackAvgIncome);
-    const monthlySavingsEst = Math.max(0, Math.round((effectiveMonthlyIncome - totalSpentThisMonth) * 100) / 100);
+    // Ayın başında kısmi harcama nedeniyle tasarruf oranının yapay %95+ çıkmasını önlemek için normalize aylık gider baz alınır
+    const effectiveMonthlyExpenseForSavings = Math.max(totalSpentThisMonth, monthlyLivingExpenseEst);
+    const monthlySavingsEst = Math.max(0, Math.round((effectiveMonthlyIncome - effectiveMonthlyExpenseForSavings) * 100) / 100);
     const savingsRatePercent = effectiveMonthlyIncome > 0
       ? Math.max(0, Math.min(100, Math.round((monthlySavingsEst / effectiveMonthlyIncome) * 100)))
       : 0;
@@ -513,12 +558,28 @@ export async function GET() {
     const fatFireProgress = calculateFireProgress(totalNetWorth, fatFireTarget);
 
     // ==========================================
-    // 6. 📈 KİŞİSEL ENFLASYON ENDEKSİ (Geçen aya göre harcama sepeti değişimi)
+    // 6. 📈 KİŞİSEL ENFLASYON ENDEKSİ (Geçen ayın aynı gün penceresine göre elma-elma MTD değişim)
     // ==========================================
     const prevMonthDate = new Date(Date.UTC(curYear, curMonth - 2, 1, 12, 0, 0));
-    const prevMonthStr = `${prevMonthDate.getUTCFullYear()}-${String(prevMonthDate.getUTCMonth() + 1).padStart(2, '0')}`;
+    const prevYear = prevMonthDate.getUTCFullYear();
+    const prevMonthNum = prevMonthDate.getUTCMonth() + 1;
+    const prevMonthStr = `${prevYear}-${String(prevMonthNum).padStart(2, '0')}`;
+    const daysInPrevMonth = new Date(Date.UTC(prevYear, prevMonthNum, 0)).getUTCDate();
+    const prevMonthCutoffDay = Math.min(currentDayOfMonth, daysInPrevMonth);
+    const prevMonthStart = `${prevMonthStr}-01`;
+    const prevMonthSameDayCutoff = `${prevMonthStr}-${String(prevMonthCutoffDay).padStart(2, '0')}`;
+
     const prevMonthExpense = txsList
-      .filter((t) => t.transaction_date && t.transaction_date.startsWith(prevMonthStr) && !isAnalyticsTransferTx(t) && !isAnalyticsIncomeTx(t))
+      .filter((t) => {
+        const txDay = t.transaction_date?.slice(0, 10);
+        return Boolean(
+          txDay &&
+          txDay >= prevMonthStart &&
+          txDay <= prevMonthSameDayCutoff &&
+          !isAnalyticsTransferTx(t) &&
+          !isAnalyticsIncomeTx(t)
+        );
+      })
       .reduce((sum: number, t) => sum + getTryValue(Number(t.amount) || 0, t.currency), 0);
 
     let personalInflationRate = 0;

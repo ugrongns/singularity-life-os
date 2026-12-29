@@ -7,7 +7,8 @@ import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import crypto from 'crypto';
 import { getAuthUser } from '@/lib/auth';
 
-import { SAFE_EXPORT_TABLES, CHILD_TABLE_PARENT_REFS } from '@/lib/backup-tables';
+import { SAFE_EXPORT_TABLES, CHILD_TABLE_PARENT_REFS, OPTIONAL_TABLE_PARENT_REFS } from '@/lib/backup-tables';
+import { getTodayTurkeyDate } from '@/lib/date-utils';
 
 type DynamicBackupTable = PgTable & {
   id?: PgColumn;
@@ -134,7 +135,7 @@ async function fetchSafeData(userId: string, familyId: string) {
 }
 
 async function fetchBackupSummary(userId: string, familyId: string): Promise<{ totalRecords: number; sizeKb: number }> {
-  const [userVehicles, userMeals] = await Promise.all([
+  const [userVehicles, userMeals, userBooks] = await Promise.all([
     db.select({ id: schema.vehicles.id }).from(schema.vehicles).where(
       or(
         eq(schema.vehicles.user_id, userId),
@@ -146,11 +147,18 @@ async function fetchBackupSummary(userId: string, familyId: string): Promise<{ t
         eq(schema.nutritionMeals.user_id, userId),
         and(eq(schema.nutritionMeals.family_id, familyId), eq(schema.nutritionMeals.is_family_shared, 1))
       )
+    ),
+    db.select({ id: schema.books.id }).from(schema.books).where(
+      or(
+        eq(schema.books.user_id, userId),
+        and(eq(schema.books.family_id, familyId), eq(schema.books.is_family_shared, 1))
+      )
     )
   ]);
 
   const vIds = userVehicles.map(v => v.id);
   const mIds = userMeals.map(m => m.id);
+  const bIds = Array.isArray(userBooks) ? userBooks.map(b => b.id).filter(Boolean) : [];
 
   const countPromises = SAFE_EXPORT_TABLES.map(async ({ name, table }) => {
     try {
@@ -167,8 +175,10 @@ async function fetchBackupSummary(userId: string, familyId: string): Promise<{ t
         whereExpr = inArray(t.meal_id, mIds);
       } else if ((name === 'reading_sessions' || name === 'user_reading_profile') && t.user_id) {
         whereExpr = eq(t.user_id, userId);
-      } else if (name === 'book_quotes' && t.user_id && t.family_id) {
-        whereExpr = or(eq(t.user_id, userId), eq(t.family_id, familyId));
+      } else if (name === 'book_quotes' && t.user_id && t.book_id) {
+        whereExpr = bIds.length > 0
+          ? or(eq(t.user_id, userId), inArray(t.book_id, bIds))
+          : eq(t.user_id, userId);
       } else if (t.family_id && t.user_id) {
         whereExpr = t.is_family_shared
           ? name === 'wallets_accounts'
@@ -230,8 +240,10 @@ export async function GET(req: Request) {
     if (download === 'true') {
       const exportData = await fetchSafeData(user.id, familyId);
       const totalRecords = Object.values(exportData).reduce((sum, rows) => sum + rows.length, 0);
+      const now = new Date();
+      const dateStr = getTodayTurkeyDate(now);
       const payload = JSON.stringify({
-        exported_at: new Date().toISOString(),
+        exported_at: now.toISOString(),
         version: '1.0.0',
         database: 'Supabase PostgreSQL',
         total_records: totalRecords,
@@ -242,13 +254,14 @@ export async function GET(req: Request) {
       return new Response(payload, {
         headers: {
           'Content-Type': 'application/json',
-          'Content-Disposition': `attachment; filename="singularity-backup-${new Date().toISOString().split('T')[0]}.json"`
+          'Content-Disposition': `attachment; filename="singularity-backup-${dateStr}.json"`
         }
       });
     }
 
     // Durum özeti için tüm tabloları SELECT * ile indirmek yerine hafif COUNT(*) özeti çalıştır
     const { totalRecords, sizeKb } = await fetchBackupSummary(user.id, familyId);
+    const todayTr = getTodayTurkeyDate();
 
     return NextResponse.json({
       success: true,
@@ -262,7 +275,7 @@ export async function GET(req: Request) {
         backup_count: 1,
         backups: [
           {
-            name: `singularity-supabase-${new Date().toISOString().split('T')[0]}.json`,
+            name: `singularity-supabase-${todayTr}.json`,
             size_kb: sizeKb,
             created_at: new Date().toISOString(),
             is_encrypted: false
@@ -293,7 +306,7 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const action = body.action || 'export_json';
     const now = new Date();
-    const dateStr = now.toISOString().split('T')[0];
+    const dateStr = getTodayTurkeyDate(now);
 
     // 1. DÜZ JSON YEDEK / EXPORT (backup_db veya export_json)
     if (action === 'backup_db' || action === 'export_json' || action === 'export') {
@@ -477,8 +490,14 @@ export async function POST(request: Request) {
       }
       const allowedUserIdList = Array.from(allowedUserIds);
 
-      // Güvenlik: Alt tablo restore işlemlerinde üst kayıtların bu aileye ait olduğunu doğrulamak için mevcut üst ID'leri yükle
+      // Güvenlik: Alt tablo ve opsiyonel FK restore işlemlerinde üst kayıtların bu aileye ait olduğunu doğrulamak için mevcut üst ID'leri yükle
       const trackedParentTables: Record<string, DynamicBackupTable> = {
+        wallets_accounts: schema.walletsAccounts,
+        categories: schema.categories,
+        family_members: schema.familyMembers,
+        note_folders: schema.noteFolders,
+        tasks: schema.tasks,
+        sinking_funds: schema.sinkingFunds,
         vehicles: schema.vehicles,
         nutrition_meals: schema.nutritionMeals,
         workout_sessions: schema.workoutSessions,
@@ -499,6 +518,13 @@ export async function POST(request: Request) {
           neededParents.add(ref.parentTableName);
           if (ref.parentTableName === 'okr_key_results') {
             neededParents.add('okr_objectives');
+          }
+        }
+      }
+      for (const [childName, refs] of Object.entries(OPTIONAL_TABLE_PARENT_REFS)) {
+        if (Array.isArray(incomingData[childName]) && incomingData[childName].length > 0) {
+          for (const ref of refs) {
+            neededParents.add(ref.parentTableName);
           }
         }
       }
@@ -554,6 +580,7 @@ export async function POST(request: Request) {
 
           const t = table as DynamicBackupTable;
           const parentRef = CHILD_TABLE_PARENT_REFS[name];
+          const optionalParentRefs = OPTIONAL_TABLE_PARENT_REFS[name] || [];
           const preparedRows: Array<Record<string, unknown>> = [];
 
           for (const rawRow of rows) {
@@ -566,6 +593,18 @@ export async function POST(request: Request) {
               row.created_by_user_id = user.id;
             }
 
+            // family_invites tablosunda oluşturanı ve kullananı bu aileye sınırla
+            if (name === 'family_invites') {
+              row.created_by_user_id = user.id;
+              if (
+                row.used_by_user_id !== undefined &&
+                row.used_by_user_id !== null &&
+                (typeof row.used_by_user_id !== 'string' || !allowedUserIds.has(row.used_by_user_id))
+              ) {
+                row.used_by_user_id = null;
+              }
+            }
+
             // Yalnızca bu aileye ait user_id değerlerini koru; yabancı veya boş user_id'yi zorla admin ID'sine çek
             if ('user_id' in t) {
               if (!row.user_id || typeof row.user_id !== 'string' || !allowedUserIds.has(row.user_id)) {
@@ -576,7 +615,7 @@ export async function POST(request: Request) {
               row.family_id = familyId;
             }
 
-            // Alt tablolarda üst kaydın (vehicle_id, meal_id, objective_id vb.) bu aileye ait olduğunu doğrula
+            // Zorunlu FK alt tablolarında üst kaydın (wallet_id, vehicle_id, meal_id, objective_id vb.) bu aileye ait olduğunu doğrula
             if (parentRef) {
               const parentId = row[parentRef.fkColumn];
               if (
@@ -586,6 +625,18 @@ export async function POST(request: Request) {
               ) {
                 totalSkippedUnauthorized++;
                 continue;
+              }
+            }
+
+            // Opsiyonel (nullable) FK kolonlarında aile dışı referansları güvenli null'a çek
+            for (const optRef of optionalParentRefs) {
+              const fkVal = row[optRef.fkColumn];
+              if (fkVal === undefined || fkVal === null || fkVal === '') continue;
+              if (
+                typeof fkVal !== 'string' ||
+                !allowedParentIds[optRef.parentTableName]?.has(fkVal)
+              ) {
+                row[optRef.fkColumn] = null;
               }
             }
 
@@ -600,15 +651,33 @@ export async function POST(request: Request) {
           if (preparedRows.length > 0) {
             const CHUNK_SIZE = 50;
             let tableRestored = 0;
+            type SavepointExecutor = {
+              transaction?: <R>(fn: (sp: typeof tx) => Promise<R>) => Promise<R>;
+            };
+            const savepointTx = tx as unknown as SavepointExecutor;
+            const hasSavepoint = typeof savepointTx.transaction === 'function';
+
             for (let i = 0; i < preparedRows.length; i += CHUNK_SIZE) {
               const chunk = preparedRows.slice(i, i + CHUNK_SIZE);
               try {
-                await tx.insert(table).values(chunk as never).onConflictDoNothing();
+                if (hasSavepoint && savepointTx.transaction) {
+                  await savepointTx.transaction(async (sp) => {
+                    await sp.insert(table).values(chunk as never).onConflictDoNothing();
+                  });
+                } else {
+                  await tx.insert(table).values(chunk as never).onConflictDoNothing();
+                }
                 tableRestored += chunk.length;
               } catch {
                 for (const singleRow of chunk) {
                   try {
-                    await tx.insert(table).values(singleRow as never).onConflictDoNothing();
+                    if (hasSavepoint && savepointTx.transaction) {
+                      await savepointTx.transaction(async (sp) => {
+                        await sp.insert(table).values(singleRow as never).onConflictDoNothing();
+                      });
+                    } else {
+                      await tx.insert(table).values(singleRow as never).onConflictDoNothing();
+                    }
                     tableRestored++;
                   } catch (rowErr) {
                     console.warn(`Restore row error in ${name}:`, rowErr);

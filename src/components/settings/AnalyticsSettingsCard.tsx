@@ -4,29 +4,35 @@ import { useState, useEffect } from 'react';
 export default function AnalyticsSettingsCard() {
   const [tuikRate, setTuikRate] = useState('');
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
+  const fetchTuikRate = async () => {
+    setLoading(true);
+    setFetchError(null);
+    try {
+      const res = await fetch('/api/analytics?scope=tuik');
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setFetchError(json?.error || 'TÜFE referans değeri yüklenemedi.');
+        return;
+      }
+      const rate = json?.data?.inflationMetrics?.officialTuikRate;
+      if (typeof rate === 'number' && Number.isFinite(rate)) {
+        setTuikRate(String(rate));
+      } else {
+        setTuikRate('');
+      }
+    } catch {
+      setFetchError('TÜFE referans değeri alınırken bağlantı hatası oluştu.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    let active = true;
-    fetch('/api/analytics')
-      .then((res) => res.json())
-      .then((json) => {
-        if (!active) return;
-        const rate = json?.data?.inflationMetrics?.officialTuikRate;
-        if (typeof rate === 'number' && Number.isFinite(rate)) {
-          setTuikRate(String(rate));
-        } else {
-          setTuikRate('');
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+    void fetchTuikRate();
   }, []);
 
   const saveRate = async (nextValue: string | null) => {
@@ -77,6 +83,18 @@ export default function AnalyticsSettingsCard() {
 
       {loading ? (
         <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Mevcut referans değeri kontrol ediliyor...</div>
+      ) : fetchError ? (
+        <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rose)' }}>⚠️ {fetchError}</div>
+          <button
+            type="button"
+            onClick={() => void fetchTuikRate()}
+            className="btn-subtle"
+            style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 700, border: '1px solid var(--border)' }}
+          >
+            🔄 Tekrar Dene
+          </button>
+        </div>
       ) : (
         <form autoComplete="off"
           onSubmit={(e) => {

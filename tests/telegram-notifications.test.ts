@@ -25,7 +25,8 @@ const store: Record<string, any[]> = {
   reading_sessions: [],
   books: [],
   tasks: [],
-  user_health_profile: []
+  user_health_profile: [],
+  water_intake_logs: []
 };
 
 function getTableName(tableObj: any): string {

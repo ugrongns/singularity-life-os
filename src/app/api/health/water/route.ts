@@ -91,12 +91,14 @@ export async function POST(req: Request) {
       scope,
     });
 
-    await eventBus.emit(EVENTS.WATER_GOAL_REACHED, {
-      userId: user.id,
-      consumedMl,
-      targetMl,
-      date: getTodayTurkeyDate()
-    });
+    if (scope.isPrimarySelf) {
+      await eventBus.emit(EVENTS.WATER_GOAL_REACHED, {
+        userId: user.id,
+        consumedMl,
+        targetMl,
+        date: getTodayTurkeyDate()
+      });
+    }
 
     return NextResponse.json({
       success: true,

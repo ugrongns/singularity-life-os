@@ -245,7 +245,7 @@ export async function POST(req: Request) {
     const mealId = `meal-${Date.now()}`;
 
     // Aile üyesi sahipliğini doğrula (OWASP BOLA koruması)
-    const { memberId, authorized } = await resolveAuthorizedMemberId(user.id, familyId, data.member_id);
+    const { memberId, authorized, isPrimarySelf } = await resolveAuthorizedMemberId(user.id, familyId, data.member_id);
     if (!authorized) {
       return NextResponse.json({ success: false, error: 'Seçilen aile üyesine erişim yetkiniz yok.' }, { status: 403 });
     }
@@ -293,22 +293,25 @@ export async function POST(req: Request) {
       console.warn('Nutrition memory learn notice:', learnErr);
     }
 
-    // Event Bus üzerinden beslenme olayını bildir
-    try {
-      const { eventBus, EVENTS } = await import('@/lib/events');
-      await eventBus.emit(EVENTS.DIET_MEAL_RECORDED, {
-        mealId,
-        name,
-        calories,
-        protein_g,
-        carbs_g,
-        fat_g,
-        date: data.date || today,
-        userId: user.id,
-        familyId
-      });
-    } catch (evErr) {
-      console.warn('EventBus emit notice:', evErr);
+    // Event Bus üzerinden beslenme olayını bildir (yalnızca birincil kullanıcı kapsamı kişisel kalori alışkanlığını günceller)
+    if (isPrimarySelf !== false) {
+      try {
+        const { eventBus, EVENTS } = await import('@/lib/events');
+        await eventBus.emit(EVENTS.DIET_MEAL_RECORDED, {
+          mealId,
+          name,
+          calories,
+          protein_g,
+          carbs_g,
+          fat_g,
+          date: data.date || today,
+          userId: user.id,
+          familyId,
+          isPrimarySelf: true
+        });
+      } catch (evErr) {
+        console.warn('EventBus emit notice:', evErr);
+      }
     }
 
     return NextResponse.json({

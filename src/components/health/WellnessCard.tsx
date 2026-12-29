@@ -213,8 +213,11 @@ export default function WellnessCard({
         onNotify?.(json.error || 'Takviye kaydedilemedi.');
         return;
       }
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      } else {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      }
     } catch {
       onNotify?.('Takviye kaydedilirken bağlantı hatası oluştu.');
     } finally {
@@ -235,8 +238,11 @@ export default function WellnessCard({
         onNotify?.(json.error || 'Takviye alımı geri alınamadı.');
         return;
       }
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      } else {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      }
     } catch {
       onNotify?.('Geri alma sırasında bağlantı hatası oluştu.');
     } finally {
@@ -257,8 +263,11 @@ export default function WellnessCard({
         onNotify?.(json.error || 'Takviyeler işaretlenemedi.');
         return;
       }
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      } else {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      }
     } catch {
       onNotify?.('Toplu alım sırasında bağlantı hatası oluştu.');
     } finally {
@@ -279,8 +288,11 @@ export default function WellnessCard({
         onNotify?.(json.error || 'Takviye silinemedi.');
         return;
       }
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      } else {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      }
     } catch {
       onNotify?.('Silme işlemi sırasında bağlantı hatası oluştu.');
     }
@@ -304,8 +316,11 @@ export default function WellnessCard({
         onNotify?.(json.error || 'Su kaydı güncellenemedi.');
         return;
       }
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      } else {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      }
     } catch {
       setWaterAmount(prevAmount);
       onNotify?.('Su kaydı güncellenirken bağlantı hatası oluştu.');
@@ -332,8 +347,11 @@ export default function WellnessCard({
         return;
       }
       onNotify?.(json.message || `Su hedefi ${val} ml olarak güncellendi.`);
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      } else {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      }
     } catch {
       setWaterGoal(prevGoal);
       onNotify?.('Su hedefi güncellenirken bağlantı hatası oluştu.');
@@ -356,8 +374,11 @@ export default function WellnessCard({
         return;
       }
       setIsSleepModalOpen(false);
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      } else {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      }
     } catch {
       onNotify?.('Uyku kaydı sırasında bağlantı hatası oluştu.');
     } finally {
@@ -392,8 +413,11 @@ export default function WellnessCard({
         onNotify?.(json.error || 'Mod kaydı güncellenemedi.');
         return false;
       }
-      window.dispatchEvent(new CustomEvent('singularity-refresh'));
-      if (onRefresh) onRefresh();
+      if (onRefresh) {
+        onRefresh();
+      } else {
+        window.dispatchEvent(new CustomEvent('singularity-refresh'));
+      }
       return true;
     } catch {
       setSelectedMood(prevMood);

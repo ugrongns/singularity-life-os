@@ -246,9 +246,9 @@ describe('📊 Analitik Modülü (!denetle analitik) Denetim & Regresyon Testler
       // Dövizli vadeli mevduat (10.000 USD * 40 = 400.000 TL * %6 / 12 = 2.000 TL/ay)
       expect(json.data.fireMetrics.monthlyPassiveIncome).toBe(2000);
 
-      // Gelir = 80.000 (Acme) + 1.500 (Faiz) = 81.500 TL; Gider = 10.000 TL
+      // Gelir = 80.000 (Acme) + 1.500 (Faiz) = 81.500 TL; Normalize/Bütçe Gider = max(10.000, 20.000) = 20.000 TL -> Tasarruf = 61.500 TL
       expect(json.data.fireMetrics.effectiveMonthlyIncome).toBe(81500);
-      expect(json.data.fireMetrics.monthlySavingsEst).toBe(71500);
+      expect(json.data.fireMetrics.monthlySavingsEst).toBe(61500);
 
       // Enflasyon: Bu ay 10.000 / Geçen ay 8.000 => +%25 (kredi anaparası ve gelir girişi hariç!)
       expect(json.data.inflationMetrics.personalInflationRate).toBe(25);

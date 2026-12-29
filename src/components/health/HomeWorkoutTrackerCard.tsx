@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Trophy,
   RefreshCw,
   Plus,
   Trash2
 } from 'lucide-react';
-import HomeWorkoutModal from '@/components/modals/HomeWorkoutModal';
+const HomeWorkoutModal = dynamic(() => import('@/components/modals/HomeWorkoutModal'), { ssr: false });
 
 export interface SetData {
   set_number?: number;
@@ -77,6 +78,7 @@ interface HomeWorkoutTrackerCardProps {
 export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutTrackerCardProps) {
   const [workouts, setWorkouts] = useState<WorkoutSession[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [syncingStrava, setSyncingStrava] = useState(false);
   const [stravaConnected, setStravaConnected] = useState<boolean | null>(null);
@@ -84,14 +86,18 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
   const fetchWorkouts = useCallback(async () => {
     try {
       setLoading(true);
+      setFetchError(null);
       const query = memberId ? `?member_id=${encodeURIComponent(memberId)}` : '';
       const res = await fetch(`/api/health/workouts${query}`);
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setWorkouts(json.data);
+      } else {
+        setFetchError(json.error || 'Antrenman verileri yüklenemedi.');
       }
     } catch (err) {
       console.error('Workouts fetch error:', err);
+      setFetchError('Antrenman verileri alınırken bağlantı hatası oluştu.');
     } finally {
       setLoading(false);
     }
@@ -299,6 +305,41 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
         {loading ? (
           <div style={{ textAlign: 'center', padding: '30px', fontSize: '13px', color: 'var(--text-muted)' }}>
             Antrenman verileri yükleniyor...
+          </div>
+        ) : fetchError ? (
+          <div
+            role="alert"
+            style={{
+              textAlign: 'center',
+              padding: '24px 16px',
+              backgroundColor: 'rgba(244, 63, 94, 0.08)',
+              borderRadius: 'var(--radius-lg)',
+              border: '1px solid rgba(244, 63, 94, 0.3)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '10px'
+            }}
+          >
+            <div style={{ fontSize: '13px', fontWeight: 700, color: '#F43F5E' }}>
+              ⚠️ {fetchError}
+            </div>
+            <button
+              type="button"
+              onClick={() => void fetchWorkouts()}
+              style={{
+                padding: '7px 14px',
+                fontSize: '12px',
+                fontWeight: 700,
+                borderRadius: '8px',
+                border: '1px solid rgba(244, 63, 94, 0.4)',
+                background: 'var(--surface)',
+                color: '#F43F5E',
+                cursor: 'pointer'
+              }}
+            >
+              🔄 Tekrar Dene
+            </button>
           </div>
         ) : workouts.length === 0 ? (
           <div

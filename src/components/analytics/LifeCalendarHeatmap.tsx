@@ -64,11 +64,36 @@ export default function LifeCalendarHeatmap() {
 
   if (error || !summary) {
     return (
-      <div className="card" style={{ padding: '16px', color: 'var(--text-muted)' }}>
-        <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)', marginBottom: '4px' }}>
+      <div
+        role="alert"
+        className="card"
+        style={{
+          padding: '16px',
+          color: 'var(--text-muted)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+          alignItems: 'flex-start'
+        }}
+      >
+        <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>
           🌌 Bütünsel Yaşam Takvimi (Heatmap Matrix)
         </div>
         <div style={{ fontSize: '12px' }}>{error ? `⚠️ ${error}` : 'Veri bulunamadı.'}</div>
+        <button
+          type="button"
+          onClick={fetchHeatmap}
+          className="btn-subtle"
+          style={{
+            padding: '6px 12px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: 700,
+            cursor: 'pointer'
+          }}
+        >
+          Tekrar Dene
+        </button>
       </div>
     );
   }
@@ -155,6 +180,23 @@ export default function LifeCalendarHeatmap() {
   const svgTotalHeight = topPad + 7 * (cellSide + cellGap) + 8;
 
   const dayRowNames = ['Pzt', '', 'Çar', '', 'Cum', '', 'Paz'];
+  const shortMonths = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+  const monthLabels: Array<{ wIdx: number; label: string }> = [];
+  let prevMonthKey = '';
+  let lastLabelWeek = -4;
+  for (let wIdx = 0; wIdx < weeks.length; wIdx++) {
+    const firstValidCell = weeks[wIdx].find((c) => Boolean(c));
+    if (!firstValidCell?.date) continue;
+    const monthKey = firstValidCell.date.slice(0, 7);
+    if (monthKey !== prevMonthKey) {
+      prevMonthKey = monthKey;
+      const monthIdx = Number(firstValidCell.date.slice(5, 7)) - 1;
+      if (monthIdx >= 0 && monthIdx < 12 && wIdx - lastLabelWeek >= 3) {
+        monthLabels.push({ wIdx, label: shortMonths[monthIdx] });
+        lastLabelWeek = wIdx;
+      }
+    }
+  }
   const totalHabitsTarget = summary.totalHabitsTarget ?? ((summary.activeHabitsCount ?? 0) > 0 ? 5 : 4);
   const legendSwatches =
     mode === 'fasting'
@@ -416,6 +458,20 @@ export default function LifeCalendarHeatmap() {
           viewBox={`0 0 ${svgTotalWidth} ${svgTotalHeight}`}
           style={{ width: '100%', minWidth: `${Math.min(svgTotalWidth, 750)}px`, height: 'auto', display: 'block' }}
         >
+          {/* Üst Ay Başlıkları (Oca..Ara) */}
+          {monthLabels.map((m) => (
+            <text
+              key={`${m.wIdx}-${m.label}`}
+              x={leftPad + m.wIdx * (cellSide + cellGap)}
+              y={topPad - 6}
+              fontSize="8"
+              fill="var(--text-muted)"
+              fontWeight="bold"
+            >
+              {m.label}
+            </text>
+          ))}
+
           {/* Sol Gün Etiketleri (Pzt, Çar, Cum, Paz) */}
           {dayRowNames.map((name, rIdx) => {
             if (!name) return null;

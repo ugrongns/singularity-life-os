@@ -1,5 +1,6 @@
 import { db, initDatabase } from '@/db';
 import { appSettings } from '@/db/schema';
+import { inArray } from 'drizzle-orm';
 
 export interface StravaTokens {
   accessToken: string;
@@ -14,7 +15,24 @@ export interface StravaTokens {
  */
 export async function getStravaConfig(userId?: string) {
   await initDatabase();
-  const settings = await db.select().from(appSettings);
+  // Kullanıcıya özel token anahtarları (varsa öncelikli al)
+  const userAccessKey = userId ? `strava_access_token_${userId}` : 'strava_access_token';
+  const userRefreshKey = userId ? `strava_refresh_token_${userId}` : 'strava_refresh_token';
+  const userExpiresKey = userId ? `strava_expires_at_${userId}` : 'strava_expires_at';
+  const userAthleteKey = userId ? `strava_athlete_id_${userId}` : 'strava_athlete_id';
+
+  const keysToFetch = [
+    'strava_client_id',
+    'strava_client_secret',
+    userAccessKey,
+    userRefreshKey,
+    userExpiresKey,
+    userAthleteKey,
+  ];
+  const settings = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, keysToFetch));
   const settingsMap: Record<string, string> = {};
   settings.forEach(s => {
     settingsMap[s.key] = s.value;
@@ -22,12 +40,6 @@ export async function getStravaConfig(userId?: string) {
 
   const clientId = settingsMap['strava_client_id'] || process.env.STRAVA_CLIENT_ID || '';
   const clientSecret = settingsMap['strava_client_secret'] || process.env.STRAVA_CLIENT_SECRET || '';
-
-  // Kullanıcıya özel token anahtarları (varsa öncelikli al)
-  const userAccessKey = userId ? `strava_access_token_${userId}` : 'strava_access_token';
-  const userRefreshKey = userId ? `strava_refresh_token_${userId}` : 'strava_refresh_token';
-  const userExpiresKey = userId ? `strava_expires_at_${userId}` : 'strava_expires_at';
-  const userAthleteKey = userId ? `strava_athlete_id_${userId}` : 'strava_athlete_id';
 
   const accessToken = userId ? (settingsMap[userAccessKey] || '') : (settingsMap['strava_access_token'] || '');
   const refreshToken = userId ? (settingsMap[userRefreshKey] || '') : (settingsMap['strava_refresh_token'] || '');

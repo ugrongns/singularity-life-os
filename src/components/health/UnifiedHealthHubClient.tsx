@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { ChevronDown, ChevronUp, ScanLine, Microscope } from 'lucide-react';
 import SharedLayout from '@/components/layout/SharedLayout';
 import HealthSubNav, {
@@ -16,13 +17,16 @@ import NutrientProfileCard from '@/components/health/NutrientProfileCard';
 import WellnessCard from '@/components/health/WellnessCard';
 import DailyTrackerCalendarBar from '@/components/wellness/DailyTrackerCalendarBar';
 import { SmartScaleTrendDashboard } from '@/components/wellness/SmartScaleTrendDashboard';
-import PlateScanModal from '@/components/modals/PlateScanModal';
-import BarcodeScanModal from '@/components/modals/BarcodeScanModal';
-import DietPlanModal from '@/components/modals/DietPlanModal';
-import AddMealModal from '@/components/modals/AddMealModal';
-import EditHealthProfileModal from '@/components/modals/EditHealthProfileModal';
-import AddSupplementModal from '@/components/modals/AddSupplementModal';
-import { SmartScaleScanModal } from '@/components/modals/SmartScaleScanModal';
+const PlateScanModal = dynamic(() => import('@/components/modals/PlateScanModal'), { ssr: false });
+const BarcodeScanModal = dynamic(() => import('@/components/modals/BarcodeScanModal'), { ssr: false });
+const DietPlanModal = dynamic(() => import('@/components/modals/DietPlanModal'), { ssr: false });
+const AddMealModal = dynamic(() => import('@/components/modals/AddMealModal'), { ssr: false });
+const EditHealthProfileModal = dynamic(() => import('@/components/modals/EditHealthProfileModal'), { ssr: false });
+const AddSupplementModal = dynamic(() => import('@/components/modals/AddSupplementModal'), { ssr: false });
+const SmartScaleScanModal = dynamic(
+  () => import('@/components/modals/SmartScaleScanModal').then(m => m.SmartScaleScanModal),
+  { ssr: false }
+);
 import PageLoadingState from '@/components/ui/PageLoadingState';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
@@ -230,10 +234,19 @@ export default function UnifiedHealthHubClient({
             percentage: target > 0 ? Math.min(100, Math.round((consumed / target) * 100)) : 0
           });
         }
-        // Tartı kayıtları da gelmişse Body sekmesi önbelleğini ısıt
+        // Tartı kayıtları + referans profili birlikte gelmişse Body sekmesi önbelleğini ısıt
         if (Array.isArray(json.data?.scaleLogs)) {
           setScaleLogs(json.data.scaleLogs);
-          setScaleLoadedKey(memberId || 'self');
+          if (json.data?.scaleProfile && typeof json.data.scaleProfile === 'object') {
+            setScaleProfile({
+              gender: json.data.scaleProfile.gender === 'male' || json.data.scaleProfile.gender === 'female'
+                ? json.data.scaleProfile.gender
+                : null,
+              height_cm: typeof json.data.scaleProfile.height_cm === 'number' ? json.data.scaleProfile.height_cm : null,
+              age_years: typeof json.data.scaleProfile.age_years === 'number' ? json.data.scaleProfile.age_years : null
+            });
+            setScaleLoadedKey(memberId || 'self');
+          }
         }
       } else {
         setFetchError(json?.error || 'Wellness verileri yüklenemedi.');
@@ -350,7 +363,7 @@ export default function UnifiedHealthHubClient({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            action: 'update_water',
+            action: 'log_water',
             amount_ml: nextAmount,
             goal_ml: currentTarget,
             date: today,

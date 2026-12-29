@@ -86,6 +86,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
   const [rawDietText, setRawDietText] = useState('');
   const [isParsingAI, setIsParsingAI] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const selectOptionWithDefaults = useCallback((opt: DietOption | null) => {
     setSelectedOption(opt);
@@ -126,6 +127,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
     if (isOpen) {
       setViewMode('list');
       setActiveMealTab('all');
+      setFormError(null);
       fetchOptions('all');
     }
   }, [isOpen, fetchOptions]);
@@ -165,9 +167,28 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
     setCheckedItems(prev => ({ ...prev, [item]: !prev[item] }));
   };
 
+  const selectedChecklist = selectedOption?.checklist ?? [];
+  const totalChecklistCount = selectedChecklist.length;
+  const checkedChecklistCount = selectedChecklist.filter(item => checkedItems[item]).length;
+  const checklistRatio = totalChecklistCount > 0 ? checkedChecklistCount / totalChecklistCount : 1;
+  const effectiveCalories = selectedOption ? Math.round((selectedOption.calories || 0) * checklistRatio) : 0;
+  const effectiveProtein = selectedOption ? Math.round((selectedOption.protein_g || 0) * checklistRatio * 10) / 10 : 0;
+  const effectiveCarbs = selectedOption ? Math.round((selectedOption.carbs_g || 0) * checklistRatio * 10) / 10 : 0;
+  const effectiveFat = selectedOption ? Math.round((selectedOption.fat_g || 0) * checklistRatio * 10) / 10 : 0;
+
   const handleApplyDiet = async () => {
     if (!selectedOption) return;
+    if (totalChecklistCount > 0 && checkedChecklistCount === 0) {
+      setFormError('Lütfen beslenmeye işlemek için kontrol listesinden en az bir malzeme seçin.');
+      return;
+    }
+    setFormError(null);
     setIsSubmitting(true);
+
+    const appliedTitle =
+      totalChecklistCount > 0 && checkedChecklistCount < totalChecklistCount
+        ? `${selectedOption.title} (${checkedChecklistCount}/${totalChecklistCount} kalem)`
+        : selectedOption.title;
 
     try {
       const res = await fetch('/api/health/diet', {
@@ -176,12 +197,12 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
         body: JSON.stringify({
           option_id: selectedOption.id,
           member_id: memberId || undefined,
-          custom_title: selectedOption.title,
+          custom_title: appliedTitle,
           meal_type: applyMealType,
-          calories: selectedOption.calories,
-          protein_g: selectedOption.protein_g,
-          carbs_g: selectedOption.carbs_g,
-          fat_g: selectedOption.fat_g
+          calories: effectiveCalories,
+          protein_g: effectiveProtein,
+          carbs_g: effectiveCarbs,
+          fat_g: effectiveFat
         })
       });
       const json = await res.json();
@@ -189,10 +210,10 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
         onSuccess(json.message);
         onClose();
       } else {
-        alert(json.error || 'Menü işlenemedi.');
+        setFormError(json.error || 'Menü işlenemedi.');
       }
     } catch {
-      alert('Menü işlenemedi.');
+      setFormError('Menü işlenemedi.');
     } finally {
       setIsSubmitting(false);
     }
@@ -240,10 +261,10 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
         onSuccess(`🗑️ "${title}" menüsü silindi.`);
         fetchOptions(activeMealTab);
       } else {
-        alert(json.error || 'Menü silinemedi.');
+        setFormError(json.error || 'Menü silinemedi.');
       }
     } catch {
-      alert('Silme işlemi başarısız.');
+      setFormError('Silme işlemi başarısız.');
     }
   };
 
@@ -298,10 +319,11 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
   const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formTitle.trim()) {
-      alert('Lütfen bir menü başlığı girin.');
+      setFormError('Lütfen bir menü başlığı girin.');
       return;
     }
 
+    setFormError(null);
     setIsSubmitting(true);
 
     const checklistArray = formChecklistText
@@ -335,7 +357,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
           setViewMode('list');
           fetchOptions(nextTab);
         } else {
-          alert(json.error || 'Menü kaydedilemedi.');
+          setFormError(json.error || 'Menü kaydedilemedi.');
         }
       } else if (viewMode === 'edit' && editingId) {
         const res = await fetch('/api/health/diet', {
@@ -361,11 +383,11 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
           setViewMode('list');
           fetchOptions(nextTab);
         } else {
-          alert(json.error || 'Güncelleme başarısız.');
+          setFormError(json.error || 'Güncelleme başarısız.');
         }
       }
     } catch {
-      alert('Kaydetme hatası.');
+      setFormError('Kaydetme hatası.');
     } finally {
       setIsSubmitting(false);
     }
@@ -474,6 +496,23 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
 
         {/* Modal Gövdesi */}
         <div style={{ padding: '18px 20px', overflowY: 'auto', flex: 1 }}>
+          {formError && (
+            <div
+              role="alert"
+              style={{
+                marginBottom: '12px',
+                padding: '9px 12px',
+                borderRadius: '8px',
+                background: 'rgba(244, 63, 94, 0.1)',
+                border: '1px solid rgba(244, 63, 94, 0.35)',
+                color: '#F43F5E',
+                fontSize: '12px',
+                fontWeight: 700
+              }}
+            >
+              ⚠️ {formError}
+            </div>
+          )}
           {/* ----------------- GÖRÜNÜM 1: LİSTE MODU ----------------- */}
           {viewMode === 'list' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -686,8 +725,15 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                     gap: '8px'
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
-                    ⚡ Öğün Kontrol Listesi (Yenmeyenleri Çıkarın):
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
+                      ⚡ Öğün Kontrol Listesi (Yenmeyenleri Çıkarın):
+                    </div>
+                    {totalChecklistCount > 0 && (
+                      <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: checkedChecklistCount === 0 ? '#F43F5E' : '#10B981' }}>
+                        {checkedChecklistCount}/{totalChecklistCount} seçili • {effectiveCalories} kcal
+                      </span>
+                    )}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {selectedOption.checklist.map(item => (
@@ -781,9 +827,10 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                           category: 'Market'
                         }));
                       if (ingredients.length === 0) {
-                        alert('Lütfen market listesine eklemek için en az bir malzeme seçin.');
+                        setFormError('Lütfen market listesine eklemek için en az bir malzeme seçin.');
                         return;
                       }
+                      setFormError(null);
                       setIsAddingToShopping(true);
                       try {
                         const res = await fetch('/api/shopping-list', {
@@ -800,10 +847,10 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                           onSuccess(`🛒 ${ingredients.length} adet diyet malzemesi Akıllı Market Listesine başarıyla eklendi!`);
                           onClose();
                         } else {
-                          alert(json.error || 'Malzemeler market listesine eklenemedi.');
+                          setFormError(json.error || 'Malzemeler market listesine eklenemedi.');
                         }
                       } catch {
-                        alert('Market listesine ekleme sırasında bağlantı hatası oluştu.');
+                        setFormError('Market listesine ekleme sırasında bağlantı hatası oluştu.');
                       } finally {
                         setIsAddingToShopping(false);
                       }
@@ -823,7 +870,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
                 gap: '16px',
                 alignItems: 'start',
                 minWidth: 0

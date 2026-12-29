@@ -55,13 +55,8 @@ describe('🌌 Singularity Faz 4: Bütünsel Yaşam Takvimi & Isı Haritası (TD
         family_id: 'fam-ugur'
       } as any);
 
-      // 5 tablo sorgusu için mock döngüsü (fasting, reading, transactions, water, tasks)
-      mockSelect
-        .mockReturnValueOnce(createSelectChain([])) // fasting
-        .mockReturnValueOnce(createSelectChain([])) // reading
-        .mockReturnValueOnce(createSelectChain([])) // transactions
-        .mockReturnValueOnce(createSelectChain([])) // water
-        .mockReturnValueOnce(createSelectChain([])); // tasks
+      // Tüm tablo sorguları için mock döngüsü (familyMembers, fasting, reading, transactions, water, tasks, habits, habitLogs)
+      mockSelect.mockImplementation(() => createSelectChain([]));
 
       const req = new Request('http://localhost:3000/api/analytics/calendar?days=90');
       const res = await getCalendarHeatmap(req);

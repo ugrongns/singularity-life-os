@@ -12,6 +12,7 @@ import {
 } from '@/db/schema';
 import { desc, eq, and, sql, or, ne, isNull, type AnyColumn } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
+import { eventBus, EVENTS } from '@/lib/events';
 import { getTodayTurkeyDate, getDaysAgoTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
 import { resolveOptionalHealthMemberScope } from '@/lib/nutrition-memory';
 import {
@@ -31,6 +32,13 @@ function normalizeValidTurkeyDate(rawDate: unknown, today: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return today;
   if (diffTurkeyCalendarDays(trimmed, today) === null) return today;
   return trimmed > today ? today : trimmed;
+}
+
+async function runWellnessTx<T>(fn: (tx: typeof db) => Promise<T>): Promise<T> {
+  if (typeof db.transaction === 'function') {
+    return db.transaction(async (tx) => fn(tx as unknown as typeof db));
+  }
+  return fn(db);
 }
 
 function parseOptionalNonNegativeInt(val: unknown): number | null {
@@ -267,6 +275,13 @@ export async function GET(req?: Request) {
       }
     }
 
+    const rawGender = userProfile?.gender;
+    const scaleProfile = {
+      gender: rawGender === 'male' || rawGender === 'female' ? rawGender : null,
+      height_cm: typeof userProfile?.height_cm === 'number' ? userProfile.height_cm : null,
+      age_years: typeof userProfile?.age_years === 'number' ? userProfile.age_years : null,
+    };
+
     return NextResponse.json({
       success: true,
       data: {
@@ -290,6 +305,7 @@ export async function GET(req?: Request) {
         waterHistory,
         latestBiometric,
         scaleLogs,
+        scaleProfile,
         aiInsight,
         calendarHistory
       }
@@ -324,40 +340,51 @@ export async function POST(request: Request) {
 
     // 🔄 GÜNLÜK TÜM RUTİNLERİ SIFIRLAMA (RESET DAY)
     if (action === 'reset_day') {
-      const intakeFilter = buildHealthMemberFilter(supplementIntakeLogs.member_id, scope);
-      await db.delete(supplementIntakeLogs).where(
-        and(eq(supplementIntakeLogs.user_id, user.id), eq(supplementIntakeLogs.date, targetDate), intakeFilter)
-      );
+      const profile = isTargetToday ? await findScopedHealthProfile(user.id, scope) : null;
+      await runWellnessTx(async (tx) => {
+        const intakeFilter = buildHealthMemberFilter(supplementIntakeLogs.member_id, scope);
+        await tx.delete(supplementIntakeLogs).where(
+          and(eq(supplementIntakeLogs.user_id, user.id), eq(supplementIntakeLogs.date, targetDate), intakeFilter)
+        );
 
-      if (isTargetToday) {
-        const routineFilter = buildHealthMemberFilter(supplementRoutines.member_id, scope);
-        await db.update(supplementRoutines).set({
-          is_taken_today: 0,
-          updated_at: now
-        }).where(and(eq(supplementRoutines.user_id, user.id), routineFilter));
-      }
+        if (isTargetToday) {
+          const routineFilter = buildHealthMemberFilter(supplementRoutines.member_id, scope);
+          await tx.update(supplementRoutines).set({
+            is_taken_today: 0,
+            updated_at: now
+          }).where(and(eq(supplementRoutines.user_id, user.id), routineFilter));
+        }
 
-      await db.delete(waterIntakeLogs).where(buildWaterLogWhere(user.id, targetDate, scope));
+        await tx.delete(waterIntakeLogs).where(buildWaterLogWhere(user.id, targetDate, scope));
 
-      if (isTargetToday) {
-        const profile = await findScopedHealthProfile(user.id, scope);
-        if (profile) {
-          await db.update(userHealthProfile).set({
+        if (isTargetToday && profile) {
+          await tx.update(userHealthProfile).set({
             consumed_water_ml: 0,
             updated_at: now
           }).where(eq(userHealthProfile.id, profile.id));
         }
+
+        const moodFilter = buildHealthMemberFilter(moodLogs.member_id, scope);
+        await tx.delete(moodLogs).where(
+          and(eq(moodLogs.user_id, user.id), eq(moodLogs.date, targetDate), moodFilter)
+        );
+
+        const sleepFilter = buildHealthMemberFilter(sleepLogs.member_id, scope);
+        await tx.delete(sleepLogs).where(
+          and(eq(sleepLogs.user_id, user.id), eq(sleepLogs.date, targetDate), sleepFilter)
+        );
+      });
+
+      if (scope.isPrimarySelf) {
+        try {
+          await eventBus.emit(EVENTS.WATER_GOAL_REACHED, {
+            userId: user.id,
+            date: targetDate
+          });
+        } catch (evErr) {
+          console.warn('[Wellness] WATER_GOAL_REACHED emit notice:', evErr);
+        }
       }
-
-      const moodFilter = buildHealthMemberFilter(moodLogs.member_id, scope);
-      await db.delete(moodLogs).where(
-        and(eq(moodLogs.user_id, user.id), eq(moodLogs.date, targetDate), moodFilter)
-      );
-
-      const sleepFilter = buildHealthMemberFilter(sleepLogs.member_id, scope);
-      await db.delete(sleepLogs).where(
-        and(eq(sleepLogs.user_id, user.id), eq(sleepLogs.date, targetDate), sleepFilter)
-      );
 
       return NextResponse.json({
         success: true,
@@ -377,60 +404,77 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Takviye bulunamadı veya bu işlem için yetkiniz yok.' }, { status: 403 });
       }
 
-      // Zaten bu tarih için alınmış mı kontrol et (idempotency & çifte düşüm engeli)
-      const existingLogs = await db.select().from(supplementIntakeLogs).where(
-        and(
-          eq(supplementIntakeLogs.supplement_id, supp.id),
-          eq(supplementIntakeLogs.user_id, user.id),
-          eq(supplementIntakeLogs.date, targetDate)
-        )
-      ).limit(1);
+      const takeResult = await runWellnessTx(async (tx) => {
+        // Zaten bu tarih için alınmış mı kontrol et (idempotency & çifte düşüm engeli)
+        const existingLogs = await tx.select().from(supplementIntakeLogs).where(
+          and(
+            eq(supplementIntakeLogs.supplement_id, supp.id),
+            eq(supplementIntakeLogs.user_id, user.id),
+            eq(supplementIntakeLogs.date, targetDate)
+          )
+        ).limit(1);
 
-      if (existingLogs.length > 0) {
-        return NextResponse.json({ success: true, message: 'Bu takviye bu tarih için zaten alınmış.' });
-      }
+        if (existingLogs.length > 0) {
+          return { alreadyTaken: true };
+        }
 
-      const lastDate = supp.last_taken_date;
-      const yesterday = getDaysAgoTurkeyDate(1);
-      const newStreak = (lastDate === yesterday) ? (supp.streak_days || 0) + 1 : 1;
-      const newRemaining = supp.remaining_pills !== null && supp.remaining_pills !== undefined
-        ? Math.max(0, supp.remaining_pills - 1)
-        : null;
+        const lastDate = supp.last_taken_date;
+        const yesterday = getDaysAgoTurkeyDate(1);
+        let newStreak = 1;
+        if (supp.frequency_type === 'interval') {
+          const intervalDays = Math.max(2, Number(supp.interval_days) || 2);
+          const daysSinceLast = lastDate ? diffTurkeyCalendarDays(today, lastDate) : null;
+          newStreak = daysSinceLast !== null && daysSinceLast >= 1 && daysSinceLast <= intervalDays
+            ? (supp.streak_days || 0) + 1
+            : 1;
+        } else {
+          newStreak = lastDate === yesterday ? (supp.streak_days || 0) + 1 : 1;
+        }
+        const newRemaining = supp.remaining_pills !== null && supp.remaining_pills !== undefined
+          ? Math.max(0, supp.remaining_pills - 1)
+          : null;
 
-      if (isTargetToday) {
-        await db.update(supplementRoutines).set({
-          is_taken_today: 1,
-          streak_days: newStreak,
-          remaining_pills: newRemaining,
-          last_taken_date: today,
-          updated_at: now
-        }).where(and(eq(supplementRoutines.id, data.id), eq(supplementRoutines.user_id, user.id)));
-      } else {
-        const shouldAdvanceLastTaken = !supp.last_taken_date || targetDate > supp.last_taken_date;
-        if (newRemaining !== null || shouldAdvanceLastTaken) {
-          await db.update(supplementRoutines).set({
-            ...(newRemaining !== null ? { remaining_pills: newRemaining } : {}),
-            ...(shouldAdvanceLastTaken ? { last_taken_date: targetDate } : {}),
+        if (isTargetToday) {
+          await tx.update(supplementRoutines).set({
+            is_taken_today: 1,
+            streak_days: newStreak,
+            remaining_pills: newRemaining,
+            last_taken_date: today,
             updated_at: now
           }).where(and(eq(supplementRoutines.id, data.id), eq(supplementRoutines.user_id, user.id)));
+        } else {
+          const shouldAdvanceLastTaken = !supp.last_taken_date || targetDate > supp.last_taken_date;
+          if (newRemaining !== null || shouldAdvanceLastTaken) {
+            await tx.update(supplementRoutines).set({
+              ...(newRemaining !== null ? { remaining_pills: newRemaining } : {}),
+              ...(shouldAdvanceLastTaken ? { last_taken_date: targetDate } : {}),
+              updated_at: now
+            }).where(and(eq(supplementRoutines.id, data.id), eq(supplementRoutines.user_id, user.id)));
+          }
         }
-      }
 
-      const logId = `supp-log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-      await db.insert(supplementIntakeLogs).values({
-        id: logId,
-        supplement_id: supp.id,
-        user_id: user.id,
-        family_id: familyId,
-        member_id: supp.member_id ?? scope.memberId ?? null,
-        supplement_name: supp.name,
-        dose: supp.dose,
-        timing: supp.timing,
-        date: targetDate,
-        taken_at: now,
-        created_at: now,
-        updated_at: now
+        const logId = `supp-log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+        await tx.insert(supplementIntakeLogs).values({
+          id: logId,
+          supplement_id: supp.id,
+          user_id: user.id,
+          family_id: familyId,
+          member_id: supp.member_id ?? scope.memberId ?? null,
+          supplement_name: supp.name,
+          dose: supp.dose,
+          timing: supp.timing,
+          date: targetDate,
+          taken_at: now,
+          created_at: now,
+          updated_at: now
+        });
+
+        return { alreadyTaken: false };
       });
+
+      if (takeResult.alreadyTaken) {
+        return NextResponse.json({ success: true, message: 'Bu takviye bu tarih için zaten alınmış.' });
+      }
 
       return NextResponse.json({ success: true, message: 'Takviye alındı!' });
     }
@@ -447,64 +491,68 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Takviye bulunamadı veya bu işlem için yetkiniz yok.' }, { status: 403 });
       }
 
-      const existingLogs = await db.select().from(supplementIntakeLogs).where(
-        and(
-          eq(supplementIntakeLogs.supplement_id, supp.id),
-          eq(supplementIntakeLogs.user_id, user.id),
-          eq(supplementIntakeLogs.date, targetDate)
-        )
-      ).limit(1);
+      const undoMessage = await runWellnessTx(async (tx) => {
+        const existingLogs = await tx.select().from(supplementIntakeLogs).where(
+          and(
+            eq(supplementIntakeLogs.supplement_id, supp.id),
+            eq(supplementIntakeLogs.user_id, user.id),
+            eq(supplementIntakeLogs.date, targetDate)
+          )
+        ).limit(1);
 
-      if (existingLogs.length === 0) {
-        // Eski kalıntı bayrak varsa stok şişirmeden sıfırla
-        if (isTargetToday && supp.is_taken_today === 1) {
-          await db.update(supplementRoutines).set({
-            is_taken_today: 0,
+        if (existingLogs.length === 0) {
+          // Eski kalıntı bayrak varsa stok şişirmeden sıfırla
+          if (isTargetToday && supp.is_taken_today === 1) {
+            await tx.update(supplementRoutines).set({
+              is_taken_today: 0,
+              updated_at: now
+            }).where(and(eq(supplementRoutines.id, data.id), eq(supplementRoutines.user_id, user.id)));
+            return 'Takviye alımı geri alındı!';
+          }
+          return 'Bu tarih için geri alınacak bir alım kaydı bulunamadı.';
+        }
+
+        // 1. O güne ait log kaydını sil
+        await tx.delete(supplementIntakeLogs).where(
+          and(
+            eq(supplementIntakeLogs.supplement_id, supp.id),
+            eq(supplementIntakeLogs.user_id, user.id),
+            eq(supplementIntakeLogs.date, targetDate)
+          )
+        );
+
+        const restoredRemaining = supp.remaining_pills !== null && supp.remaining_pills !== undefined
+          ? (supp.total_pills !== null && supp.total_pills !== undefined
+            ? Math.min(supp.total_pills, supp.remaining_pills + 1)
+            : supp.remaining_pills + 1)
+          : null;
+
+        if (isTargetToday || supp.last_taken_date === targetDate) {
+          const prevLogs = await tx.select().from(supplementIntakeLogs)
+            .where(and(eq(supplementIntakeLogs.supplement_id, supp.id), eq(supplementIntakeLogs.user_id, user.id)))
+            .orderBy(desc(supplementIntakeLogs.date))
+            .limit(1);
+          const prevDate = prevLogs[0]?.date || null;
+          const restoredStreak = Math.max(0, (supp.streak_days || 1) - 1);
+
+          await tx.update(supplementRoutines).set({
+            ...(isTargetToday ? { is_taken_today: 0 } : {}),
+            streak_days: restoredStreak,
+            remaining_pills: restoredRemaining,
+            last_taken_date: prevDate,
             updated_at: now
           }).where(and(eq(supplementRoutines.id, data.id), eq(supplementRoutines.user_id, user.id)));
-          return NextResponse.json({ success: true, message: 'Takviye alımı geri alındı!' });
+        } else if (restoredRemaining !== null) {
+          await tx.update(supplementRoutines).set({
+            remaining_pills: restoredRemaining,
+            updated_at: now
+          }).where(and(eq(supplementRoutines.id, data.id), eq(supplementRoutines.user_id, user.id)));
         }
-        return NextResponse.json({ success: true, message: 'Bu tarih için geri alınacak bir alım kaydı bulunamadı.' });
-      }
 
-      // 1. O güne ait log kaydını sil
-      await db.delete(supplementIntakeLogs).where(
-        and(
-          eq(supplementIntakeLogs.supplement_id, supp.id),
-          eq(supplementIntakeLogs.user_id, user.id),
-          eq(supplementIntakeLogs.date, targetDate)
-        )
-      );
+        return 'Takviye alımı geri alındı!';
+      });
 
-      const restoredRemaining = supp.remaining_pills !== null && supp.remaining_pills !== undefined
-        ? (supp.total_pills !== null && supp.total_pills !== undefined
-          ? Math.min(supp.total_pills, supp.remaining_pills + 1)
-          : supp.remaining_pills + 1)
-        : null;
-
-      if (isTargetToday || supp.last_taken_date === targetDate) {
-        const prevLogs = await db.select().from(supplementIntakeLogs)
-          .where(and(eq(supplementIntakeLogs.supplement_id, supp.id), eq(supplementIntakeLogs.user_id, user.id)))
-          .orderBy(desc(supplementIntakeLogs.date))
-          .limit(1);
-        const prevDate = prevLogs[0]?.date || null;
-        const restoredStreak = Math.max(0, (supp.streak_days || 1) - 1);
-
-        await db.update(supplementRoutines).set({
-          ...(isTargetToday ? { is_taken_today: 0 } : {}),
-          streak_days: restoredStreak,
-          remaining_pills: restoredRemaining,
-          last_taken_date: prevDate,
-          updated_at: now
-        }).where(and(eq(supplementRoutines.id, data.id), eq(supplementRoutines.user_id, user.id)));
-      } else if (restoredRemaining !== null) {
-        await db.update(supplementRoutines).set({
-          remaining_pills: restoredRemaining,
-          updated_at: now
-        }).where(and(eq(supplementRoutines.id, data.id), eq(supplementRoutines.user_id, user.id)));
-      }
-
-      return NextResponse.json({ success: true, message: 'Takviye alımı geri alındı!' });
+      return NextResponse.json({ success: true, message: undoMessage });
     }
 
     if (action === 'take_all') {
@@ -516,60 +564,62 @@ export async function POST(request: Request) {
       // Yalnızca günlük rutinleri toplu al (periyodik ve S.O.S. takviyeler manuel işaretlenir)
       const dailySupps = activeSupps.filter(s => !s.frequency_type || s.frequency_type === 'daily');
       const yesterday = getDaysAgoTurkeyDate(1);
-      let updatedCount = 0;
+      const updatedCount = await runWellnessTx(async (tx) => {
+        let count = 0;
+        for (const supp of dailySupps) {
+          const existingLogs = await tx.select().from(supplementIntakeLogs).where(
+            and(
+              eq(supplementIntakeLogs.supplement_id, supp.id),
+              eq(supplementIntakeLogs.user_id, user.id),
+              eq(supplementIntakeLogs.date, targetDate)
+            )
+          ).limit(1);
 
-      for (const supp of dailySupps) {
-        const existingLogs = await db.select().from(supplementIntakeLogs).where(
-          and(
-            eq(supplementIntakeLogs.supplement_id, supp.id),
-            eq(supplementIntakeLogs.user_id, user.id),
-            eq(supplementIntakeLogs.date, targetDate)
-          )
-        ).limit(1);
+          if (existingLogs.length === 0) {
+            const newRemaining = supp.remaining_pills !== null && supp.remaining_pills !== undefined
+              ? Math.max(0, supp.remaining_pills - 1)
+              : null;
 
-        if (existingLogs.length === 0) {
-          const newRemaining = supp.remaining_pills !== null && supp.remaining_pills !== undefined
-            ? Math.max(0, supp.remaining_pills - 1)
-            : null;
-
-          if (isTargetToday) {
-            const newStreak = (supp.last_taken_date === yesterday) ? (supp.streak_days || 0) + 1 : 1;
-            await db.update(supplementRoutines).set({
-              is_taken_today: 1,
-              streak_days: newStreak,
-              remaining_pills: newRemaining,
-              last_taken_date: today,
-              updated_at: now
-            }).where(and(eq(supplementRoutines.id, supp.id), eq(supplementRoutines.user_id, user.id)));
-          } else {
-            const shouldAdvanceLastTaken = !supp.last_taken_date || targetDate > supp.last_taken_date;
-            if (newRemaining !== null || shouldAdvanceLastTaken) {
-              await db.update(supplementRoutines).set({
-                ...(newRemaining !== null ? { remaining_pills: newRemaining } : {}),
-                ...(shouldAdvanceLastTaken ? { last_taken_date: targetDate } : {}),
+            if (isTargetToday) {
+              const newStreak = (supp.last_taken_date === yesterday) ? (supp.streak_days || 0) + 1 : 1;
+              await tx.update(supplementRoutines).set({
+                is_taken_today: 1,
+                streak_days: newStreak,
+                remaining_pills: newRemaining,
+                last_taken_date: today,
                 updated_at: now
               }).where(and(eq(supplementRoutines.id, supp.id), eq(supplementRoutines.user_id, user.id)));
+            } else {
+              const shouldAdvanceLastTaken = !supp.last_taken_date || targetDate > supp.last_taken_date;
+              if (newRemaining !== null || shouldAdvanceLastTaken) {
+                await tx.update(supplementRoutines).set({
+                  ...(newRemaining !== null ? { remaining_pills: newRemaining } : {}),
+                  ...(shouldAdvanceLastTaken ? { last_taken_date: targetDate } : {}),
+                  updated_at: now
+                }).where(and(eq(supplementRoutines.id, supp.id), eq(supplementRoutines.user_id, user.id)));
+              }
             }
-          }
 
-          const logId = `supp-log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-          await db.insert(supplementIntakeLogs).values({
-            id: logId,
-            supplement_id: supp.id,
-            user_id: user.id,
-            family_id: familyId,
-            member_id: supp.member_id ?? scope.memberId ?? null,
-            supplement_name: supp.name,
-            dose: supp.dose,
-            timing: supp.timing,
-            date: targetDate,
-            taken_at: now,
-            created_at: now,
-            updated_at: now
-          });
-          updatedCount++;
+            const logId = `supp-log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+            await tx.insert(supplementIntakeLogs).values({
+              id: logId,
+              supplement_id: supp.id,
+              user_id: user.id,
+              family_id: familyId,
+              member_id: supp.member_id ?? scope.memberId ?? null,
+              supplement_name: supp.name,
+              dose: supp.dose,
+              timing: supp.timing,
+              date: targetDate,
+              taken_at: now,
+              created_at: now,
+              updated_at: now
+            });
+            count++;
+          }
         }
-      }
+        return count;
+      });
       return NextResponse.json({ success: true, message: `${updatedCount} günlük takviye alındı!` });
     }
 
@@ -613,6 +663,19 @@ export async function POST(request: Request) {
             daily_water_target_ml: goal,
             updated_at: now
           }).where(eq(userHealthProfile.id, profile.id));
+        }
+      }
+
+      if (scope.isPrimarySelf) {
+        try {
+          await eventBus.emit(EVENTS.WATER_GOAL_REACHED, {
+            userId: user.id,
+            date: targetDate,
+            amountMl: newAmount,
+            goalMl: goal
+          });
+        } catch (evErr) {
+          console.warn('[Wellness] WATER_GOAL_REACHED emit notice:', evErr);
         }
       }
 
@@ -788,6 +851,17 @@ export async function POST(request: Request) {
         const profile = await findScopedHealthProfile(user.id, scope);
         if (profile) {
           await db.update(userHealthProfile).set({ consumed_water_ml: 0, updated_at: now }).where(eq(userHealthProfile.id, profile.id));
+        }
+      }
+      if (scope.isPrimarySelf) {
+        try {
+          await eventBus.emit(EVENTS.WATER_GOAL_REACHED, {
+            userId: user.id,
+            date: targetDate,
+            amountMl: 0
+          });
+        } catch (evErr) {
+          console.warn('[Wellness] WATER_GOAL_REACHED emit notice:', evErr);
         }
       }
       return NextResponse.json({ success: true, message: '💧 Su sayacı sıfırlandı!' });

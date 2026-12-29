@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
-import { users, transactions, userHealthProfile, books, walletsAccounts, tasks } from '@/db/schema';
-import { eq, or, and, ne } from 'drizzle-orm';
+import { users, transactions, userHealthProfile, books, walletsAccounts, tasks, appSettings, waterIntakeLogs, readingSessions } from '@/db/schema';
+import { eq, or, and, ne, isNull, inArray } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { summarizeTodayMit } from '@/lib/tasks-engine';
@@ -21,6 +21,173 @@ import {
 
 const isNumericChatId = (val: unknown): boolean =>
   typeof val === 'string' && /^-?\d+$/.test(val.trim());
+
+const TELEGRAM_FETCH_TIMEOUT_MS = 8000;
+const PENDING_ACTION_TTL_MS = 15 * 60 * 1000;
+
+interface PendingTelegramReceiptPayload {
+  merchant: string;
+  amount: number;
+  currency: string;
+  date: string;
+  category_id: string;
+  category_name: string;
+  raw_text: string;
+}
+
+interface PendingTelegramRecord {
+  user_id: string;
+  family_id: string;
+  kind: 'receipt' | 'voice_actions';
+  payload: PendingTelegramReceiptPayload | { actions: Array<{ type?: string; icon?: string; title?: string; details?: Record<string, unknown> }> };
+  expires_at: number;
+}
+
+async function getTodayWaterSummary(
+  userId: string,
+  today: string,
+  fallbackTarget = 2500
+): Promise<{ consumedMl: number; targetMl: number }> {
+  try {
+    const waterLog = (
+      await db
+        .select()
+        .from(waterIntakeLogs)
+        .where(
+          and(
+            eq(waterIntakeLogs.user_id, userId),
+            eq(waterIntakeLogs.date, today),
+            isNull(waterIntakeLogs.member_id)
+          )
+        )
+        .limit(1)
+    )[0];
+    return {
+      consumedMl: Number(waterLog?.amount_ml) || 0,
+      targetMl: Number(waterLog?.goal_ml) || fallbackTarget
+    };
+  } catch {
+    return { consumedMl: 0, targetMl: fallbackTarget };
+  }
+}
+
+async function savePendingTelegramAction(params: {
+  userId: string;
+  familyId: string;
+  kind: 'receipt' | 'voice_actions';
+  payload: PendingTelegramRecord['payload'];
+}): Promise<string> {
+  const token = crypto.randomBytes(6).toString('hex');
+  const key = `tg_pending_${token}`;
+  const now = new Date();
+  const record: PendingTelegramRecord = {
+    user_id: params.userId,
+    family_id: params.familyId,
+    kind: params.kind,
+    payload: params.payload,
+    expires_at: now.getTime() + PENDING_ACTION_TTL_MS
+  };
+  await db
+    .insert(appSettings)
+    .values({
+      key,
+      value: JSON.stringify(record),
+      updated_at: now.toISOString()
+    })
+    .onConflictDoUpdate({
+      target: appSettings.key,
+      set: {
+        value: JSON.stringify(record),
+        updated_at: now.toISOString()
+      }
+    });
+  return token;
+}
+
+async function consumePendingTelegramAction(
+  token: string,
+  userId: string
+): Promise<{ ok: true; record: PendingTelegramRecord } | { ok: false; reason: string }> {
+  if (!token || !/^[a-f0-9]{12}$/i.test(token)) {
+    return { ok: false, reason: 'Geçersiz onay kodu.' };
+  }
+  const key = `tg_pending_${token}`;
+  const row = (await db.select().from(appSettings).where(eq(appSettings.key, key)).limit(1))[0];
+  if (!row?.value) {
+    return { ok: false, reason: 'Bu onay talebi bulunamadı veya zaten işlendi.' };
+  }
+  let parsed: PendingTelegramRecord | null = null;
+  try {
+    parsed = JSON.parse(row.value) as PendingTelegramRecord;
+  } catch {
+    await db.delete(appSettings).where(eq(appSettings.key, key));
+    return { ok: false, reason: 'Onay taslağı okunamadı.' };
+  }
+  if (!parsed || parsed.user_id !== userId) {
+    return { ok: false, reason: 'Bu onay talebine erişim yetkiniz yok.' };
+  }
+  await db.delete(appSettings).where(eq(appSettings.key, key));
+  if (!parsed.expires_at || Date.now() > parsed.expires_at) {
+    return { ok: false, reason: 'Onay süresi (15 dakika) doldu. Lütfen işlemi tekrar gönderin.' };
+  }
+  return { ok: true, record: parsed };
+}
+
+async function sendTelegramReply(
+  token: string,
+  chatId: string | number,
+  text: string,
+  parseMode: 'Markdown' | 'HTML' = 'Markdown',
+  replyMarkup?: Record<string, unknown>
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    chat_id: chatId,
+    text,
+    parse_mode: parseMode
+  };
+  if (replyMarkup) {
+    payload.reply_markup = replyMarkup;
+  }
+  await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS),
+    body: JSON.stringify(payload)
+  }).catch(() => {});
+}
+
+async function answerTelegramCallback(token: string, callbackQueryId: string, text: string): Promise<void> {
+  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS),
+    body: JSON.stringify({
+      callback_query_id: callbackQueryId,
+      text
+    })
+  }).catch(() => {});
+}
+
+async function resolveAuthorizedTrySpendingWallet(userId: string, familyId: string) {
+  const candidates = await db
+    .select()
+    .from(walletsAccounts)
+    .where(
+      and(
+        eq(walletsAccounts.is_active, 1),
+        inArray(walletsAccounts.type, ['checking', 'cash', 'credit_card']),
+        or(
+          eq(walletsAccounts.user_id, userId),
+          and(
+            eq(walletsAccounts.family_id, familyId),
+            or(eq(walletsAccounts.is_family_shared, 1), isNull(walletsAccounts.user_id))
+          )
+        )
+      )
+    );
+  const list = Array.isArray(candidates) ? candidates : [];
+  return list.find((w) => !w.currency || w.currency.toUpperCase() === 'TRY' || w.currency.toUpperCase() === 'TL') || null;
+}
 
 /** Resolves the public application origin so Telegram webhooks never register localhost URLs. */
 function resolveWebhookOrigin(req: Request): string {
@@ -47,14 +214,20 @@ async function detectChatIdFromUpdates(token: string): Promise<{
   let hadWebhook = false;
 
   try {
-    const whInfoRes = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`);
+    const whInfoRes = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`, {
+      signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS)
+    });
     const whInfo = await whInfoRes.json();
     if (whInfo.ok && whInfo.result?.url) {
       hadWebhook = true;
-      await fetch(`https://api.telegram.org/bot${token}/deleteWebhook?drop_pending_updates=false`);
+      await fetch(`https://api.telegram.org/bot${token}/deleteWebhook?drop_pending_updates=false`, {
+        signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS)
+      });
     }
 
-    const updRes = await fetch(`https://api.telegram.org/bot${token}/getUpdates`);
+    const updRes = await fetch(`https://api.telegram.org/bot${token}/getUpdates`, {
+      signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS)
+    });
     const updJson = await updRes.json();
     if (updJson.ok && Array.isArray(updJson.result) && updJson.result.length > 0) {
       for (let i = updJson.result.length - 1; i >= 0; i--) {
@@ -83,6 +256,7 @@ async function registerTelegramWebhook(token: string, req: Request, secretToken:
     const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS),
       body: JSON.stringify({
         url: `${webhookOrigin}/api/telegram`,
         secret_token: secretToken,
@@ -249,7 +423,9 @@ export async function POST(req: Request) {
       let botUsername = '';
       let botFirstName = '';
       try {
-        const meRes = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+        const meRes = await fetch(`https://api.telegram.org/bot${token}/getMe`, {
+          signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS)
+        });
         const meJson = await meRes.json();
         if (meJson.ok && meJson.result) {
           botUsername = meJson.result.username;
@@ -327,6 +503,7 @@ export async function POST(req: Request) {
         const teleRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS),
           body: JSON.stringify({
             chat_id: rawChatId,
             text: messageText,
@@ -432,6 +609,57 @@ export async function POST(req: Request) {
       });
     }
 
+    // B4. OTURUMLU BOT SİMÜLATÖRÜ (Ayarlar UI için güvenli önizleme — webhook secret gerektirmez)
+    if (body.action === 'simulate_command') {
+      const user = await getAuthUser();
+      if (!user) {
+        return NextResponse.json({ success: false, error: 'Yetkisiz erişim.' }, { status: 401 });
+      }
+      const simText = typeof body.text === 'string' ? body.text.trim() : '';
+      if (!simText) {
+        return NextResponse.json({ success: false, error: 'Komut metni boş olamaz.' }, { status: 400 });
+      }
+      const userFamilyId = user.family_id || `fam-${user.id}`;
+      const today = getTodayTurkeyDate();
+
+      if (simText.startsWith('/start')) {
+        return NextResponse.json({
+          success: true,
+          simulated: true,
+          replied: `🌌 Singularity Life OS Botuna Hoş Geldiniz, ${user.full_name || user.username}!\n\n• /ozet — Günlük özet\n• /bildirimler — Yaklaşan uyarılar\n• /gorev [başlık] — Görev taslağı\n• /su [ml] — Su kaydı\n• /kitap [sayfa] — Kitap ilerlemesi`
+        });
+      }
+      if (simText.startsWith('/bildirimler') || simText.startsWith('/uyarilar')) {
+        const summary = await computeUserNotifications({ userId: user.id, familyId: userFamilyId });
+        const plain = buildAlertsListMessage(today, summary).replace(/<[^>]+>/g, '');
+        return NextResponse.json({ success: true, simulated: true, replied: plain });
+      }
+      if (simText.startsWith('/ozet')) {
+        const health = (await db.select().from(userHealthProfile).where(eq(userHealthProfile.user_id, user.id)).limit(1))[0];
+        const water = await getTodayWaterSummary(user.id, today, health?.daily_water_target_ml || 2500);
+        const activeBook = (await db.select().from(books).where(and(eq(books.user_id, user.id), eq(books.status, 'reading'))).limit(1))[0];
+        const pendingTasks = await db.select().from(tasks).where(
+          and(
+            ne(tasks.status, 'completed'),
+            or(eq(tasks.user_id, user.id), and(eq(tasks.family_id, userFamilyId), eq(tasks.is_family_shared, 1)))
+          )
+        );
+        const mitTasks = summarizeTodayMit(pendingTasks, today).todayMitTasks;
+        const pct = water.targetMl > 0 ? Math.round((water.consumedMl / water.targetMl) * 100) : 0;
+        return NextResponse.json({
+          success: true,
+          simulated: true,
+          replied: `📊 Günlük Özet (${today})\n• Görevler: ${pendingTasks.length} bekleyen (${mitTasks.length} MIT)\n• Su: ${water.consumedMl} / ${water.targetMl} ml (%${pct})` +
+            (activeBook ? `\n• Aktif Kitap: ${activeBook.title} (${activeBook.current_page || 0}/${activeBook.total_pages || 0} sf)` : '')
+        });
+      }
+      return NextResponse.json({
+        success: true,
+        simulated: true,
+        replied: `🧪 Simülasyon Önizleme (Veritabanına yazılmadı):\n"${simText}" komutu gerçek Telegram botuna gönderildiğinde onay butonlu taslak olarak işlenecektir.`
+      });
+    }
+
     // C. GÜNLÜK ÖZET BÜLTENİ OLUŞTUR & GÖNDER (/ozet - Oturum zorunlu)
     if (body.action === 'get_daily_briefing' || body.action === 'send_daily_briefing') {
       const user = await getAuthUser();
@@ -439,8 +667,10 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Yetkisiz erişim' }, { status: 401 });
       }
 
-      const health = (await db.select().from(userHealthProfile).where(eq(userHealthProfile.user_id, user.id)).limit(1))[0]
-        || { consumed_water_ml: 1250, daily_water_target_ml: 2500 };
+      const today = getTodayTurkeyDate();
+      const health = (await db.select().from(userHealthProfile).where(eq(userHealthProfile.user_id, user.id)).limit(1))[0];
+      const water = await getTodayWaterSummary(user.id, today, health?.daily_water_target_ml || 2500);
+      const waterPct = water.targetMl > 0 ? Math.round((water.consumedMl / water.targetMl) * 100) : 0;
       const activeBook = (await db.select().from(books).where(and(eq(books.user_id, user.id), eq(books.status, 'reading'))).limit(1))[0]
         || (await db.select().from(books).where(eq(books.user_id, user.id)).limit(1))[0];
       const userFamilyId = user.family_id || `fam-${user.id}`;
@@ -453,13 +683,12 @@ export async function POST(req: Request) {
           )
         )
       );
-      const today = getTodayTurkeyDate();
       const mitTasks = summarizeTodayMit(pendingTasks, today).todayMitTasks;
 
       const briefing = `🌌 *Singularity Günlük Yaşam Bülteni* (${today})\n\n` +
         `🎯 *Görevler:* ${pendingTasks.length} bekleyen (${mitTasks.length} Günün Odağı / MIT)\n` +
         `💰 *Finans:* Hesaplar ve bütçe güncel\n` +
-        `💧 *Su:* ${health.consumed_water_ml} / ${health.daily_water_target_ml} ml (%${Math.round((health.consumed_water_ml / health.daily_water_target_ml) * 100)})\n` +
+        `💧 *Su:* ${water.consumedMl} / ${water.targetMl} ml (%${waterPct})\n` +
         (activeBook ? `📚 *Kitap:* ${activeBook.title} (${activeBook.current_page}/${activeBook.total_pages} sayfa)\n` : '') +
         `💊 *Wellness:* Sabah takviyeleri aktif\n\n` +
         `_Harcama, su, görev veya okuma eklemek için mesaj veya ses atabilirsiniz._`;
@@ -468,11 +697,7 @@ export async function POST(req: Request) {
       const chatId = user.telegram_chat_id;
 
       if (body.action === 'send_daily_briefing' && token && chatId) {
-        await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: chatId, text: briefing, parse_mode: 'Markdown' })
-        });
+        await sendTelegramReply(token, chatId, briefing, 'Markdown');
       }
 
       return NextResponse.json({ success: true, text: briefing });
@@ -480,6 +705,129 @@ export async function POST(req: Request) {
 
     // D. TELEGRAM WEBHOOK INCOMING EVENT (Doğrudan Telegram Sunucularından Gelen İstek)
     const update = body;
+    if (update.callback_query) {
+      const cb = update.callback_query;
+      const cbChatId = cb.message?.chat?.id ?? cb.from?.id;
+      const cbData = String(cb.data || '');
+      const cbId = String(cb.id || '');
+
+      if (!cbChatId) {
+        return NextResponse.json({ success: false, error: 'Chat ID missing' }, { status: 400 });
+      }
+
+      const incomingSecret = req.headers.get('x-telegram-bot-api-secret-token');
+      const envSecret = process.env.TELEGRAM_SECRET_TOKEN;
+      if (!incomingSecret) {
+        return NextResponse.json({ success: false, error: 'Unauthorized webhook: Missing secret token' }, { status: 403 });
+      }
+
+      const targetUser = (await db.select().from(users).where(eq(users.telegram_chat_id, String(cbChatId))).limit(1))[0];
+      if (!targetUser) {
+        return NextResponse.json({ success: false, error: 'Unauthorized Chat ID' }, { status: 403 });
+      }
+
+      const expectedSecret = targetUser.telegram_secret_token || envSecret;
+      if (!expectedSecret) {
+        return NextResponse.json({ success: false, error: 'Unauthorized webhook: Secret token not configured on target account' }, { status: 403 });
+      }
+      const bufA = Buffer.from(expectedSecret);
+      const bufB = Buffer.from(incomingSecret);
+      if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
+        return NextResponse.json({ success: false, error: 'Unauthorized webhook: Invalid secret token' }, { status: 403 });
+      }
+
+      const userBotToken = targetUser.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN;
+      let replyText = 'Geçersiz onay komutu.';
+
+      if (cbData.startsWith('cancel:')) {
+        const pendingToken = cbData.slice('cancel:'.length);
+        const consumed = await consumePendingTelegramAction(pendingToken, targetUser.id);
+        replyText = consumed.ok ? '❌ İşlem iptal edildi, veritabanına hiçbir kayıt eklenmedi.' : `⚠️ ${consumed.reason}`;
+      } else if (cbData.startsWith('confirm:')) {
+        const pendingToken = cbData.slice('confirm:'.length);
+        const consumed = await consumePendingTelegramAction(pendingToken, targetUser.id);
+        if (!consumed.ok) {
+          replyText = `⚠️ ${consumed.reason}`;
+        } else if (consumed.record.kind === 'receipt') {
+          const rec = consumed.record.payload as PendingTelegramReceiptPayload;
+          const familyId = targetUser.family_id || `fam-${targetUser.id}`;
+          const wallet = await resolveAuthorizedTrySpendingWallet(targetUser.id, familyId);
+          if (!wallet) {
+            replyText = '⚠️ Fiş kaydedilemedi: Aktif bir TRY harcama hesabı/kartı bulunamadı.';
+          } else {
+            const txId = `tx-tg-${Date.now()}`;
+            const nowISO = new Date().toISOString();
+            const todayDate = getTodayTurkeyDate();
+            const resolvedCategoryId = resolveCategoryIdForFamily(familyId, rec.category_id || 'cat-market');
+            try {
+              await ensureFamilyCategories(familyId);
+            } catch {}
+
+            const txAmount = Math.round((Number(rec.amount) || 0) * 100) / 100;
+            const currentBal = Number(wallet.balance) || 0;
+            const nextBal = wallet.type === 'credit_card'
+              ? Math.round((currentBal + txAmount) * 100) / 100
+              : Math.round((currentBal - txAmount) * 100) / 100;
+
+            await db.transaction(async (tx) => {
+              await tx.insert(transactions).values({
+                id: txId,
+                wallet_id: wallet.id,
+                category_id: resolvedCategoryId,
+                user_id: targetUser.id,
+                family_id: familyId,
+                merchant: rec.merchant || 'Fiş Harcaması',
+                amount: txAmount,
+                currency: 'TRY',
+                transaction_date: rec.date || todayDate,
+                notes: `📸 Telegram Bot (Onaylı): ${rec.raw_text || ''}`,
+                is_verified: 1,
+                is_family_shared: wallet.is_family_shared ?? 1,
+                created_at: nowISO,
+                updated_at: nowISO
+              });
+              await tx
+                .update(walletsAccounts)
+                .set({ balance: nextBal, updated_at: nowISO })
+                .where(eq(walletsAccounts.id, wallet.id));
+            });
+
+            replyText = `✅ *Fiş Onaylandı ve Kaydedildi!*\n🏪 İşletme: ${rec.merchant}\n💰 Tutar: ${txAmount} TRY\n💳 Hesap: ${wallet.name}`;
+          }
+        } else if (consumed.record.kind === 'voice_actions') {
+          const actionsPayload = (consumed.record.payload as { actions?: Array<{ icon?: string; title?: string }> }).actions || [];
+          const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || resolveWebhookOrigin(req)).replace(/\/+$/, '');
+          const internalKey = process.env.INTERNAL_SERVICE_KEY || '';
+          const execRes = await fetch(`${baseUrl}/api/voice-command`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalKey
+            },
+            signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS),
+            body: JSON.stringify({
+              action: 'execute',
+              actions: actionsPayload,
+              target_user_id: targetUser.id,
+              target_family_id: targetUser.family_id || `fam-${targetUser.id}`
+            })
+          });
+          const execJson = await execRes.json().catch(() => ({ success: false }));
+          if (execRes.ok && execJson.success) {
+            replyText = `✅ *${actionsPayload.length} İşlem Onaylandı ve Kaydedildi:*\n` + actionsPayload.map((a) => `• ${a.icon || '•'} ${a.title || ''}`).join('\n');
+          } else {
+            replyText = `⚠️ İşlemler kaydedilemedi: ${execJson.error || 'Sunucu hatası'}`;
+          }
+        }
+      }
+
+      if (userBotToken) {
+        if (cbId) await answerTelegramCallback(userBotToken, cbId, replyText.replace(/\*/g, '').slice(0, 180));
+        await sendTelegramReply(userBotToken, cbChatId, replyText, 'Markdown');
+      }
+      return NextResponse.json({ success: true, replied: replyText });
+    }
+
     if (update.message || update.channel_post || update.edited_message) {
       const msg = update.message || update.channel_post || update.edited_message;
       const chatId = msg.chat?.id;
@@ -489,17 +837,11 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Chat ID missing' }, { status: 400 });
       }
 
-      // 1. Secret Token Doğrulaması (Bulgu 4: DB ve fetch çağrılarından ÖNCE - Açık Röle Önleme)
+      // 1. Secret Token Varlık Kontrolü (DB sorgusundan ÖNCE — Açık Röle Önleme)
       const incomingSecret = req.headers.get('x-telegram-bot-api-secret-token');
       const envSecret = process.env.TELEGRAM_SECRET_TOKEN;
 
-      if (envSecret) {
-        const bufA = Buffer.from(envSecret);
-        const bufB = Buffer.from(incomingSecret || '');
-        if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
-          return NextResponse.json({ success: false, error: 'Unauthorized webhook: Invalid or missing secret token' }, { status: 403 });
-        }
-      } else if (!incomingSecret) {
+      if (!incomingSecret) {
         return NextResponse.json({ success: false, error: 'Unauthorized webhook: Missing secret token' }, { status: 403 });
       }
 
@@ -510,15 +852,15 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Unauthorized Chat ID' }, { status: 403 });
       }
 
-      // Kullanıcıya özel secret token varsa doğrula
-      if (targetUser.telegram_secret_token) {
-        const bufA = Buffer.from(targetUser.telegram_secret_token);
-        const bufB = Buffer.from(incomingSecret || '');
-        if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
-          return NextResponse.json({ success: false, error: 'Unauthorized webhook: Invalid secret token' }, { status: 403 });
-        }
-      } else if (!envSecret) {
+      // 3. Kullanıcıya özel secret token varsa onu, yoksa ortam secret tokenını doğrula (env + user çelişkisini önler)
+      const expectedSecret = targetUser.telegram_secret_token || envSecret;
+      if (!expectedSecret) {
         return NextResponse.json({ success: false, error: 'Unauthorized webhook: Secret token not configured on target account' }, { status: 403 });
+      }
+      const bufA = Buffer.from(expectedSecret);
+      const bufB = Buffer.from(incomingSecret);
+      if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
+        return NextResponse.json({ success: false, error: 'Unauthorized webhook: Invalid secret token' }, { status: 403 });
       }
 
       const fallbackToken = process.env.TELEGRAM_BOT_TOKEN;
@@ -526,68 +868,53 @@ export async function POST(req: Request) {
 
       let replyText = 'Anlaşılamadı. /ozet yazarak yardım alabilirsiniz.';
       let replyParseMode: 'Markdown' | 'HTML' = 'Markdown';
+      let replyMarkup: Record<string, unknown> | undefined;
 
-      // Bulgu 8: Fotoğraf (msg.photo) İşleme
+      // Bulgu 8 & AI Güvenlik Kalkanı: Fotoğraf (msg.photo) -> Onay Bekleyen Taslak Oluştur (DB'ye doğrudan yazma!)
       if (msg.photo && Array.isArray(msg.photo) && msg.photo.length > 0 && userBotToken) {
         try {
           const photo = msg.photo[msg.photo.length - 1];
-          const fileRes = await fetch(`https://api.telegram.org/bot${userBotToken}/getFile?file_id=${photo.file_id}`);
+          const fileRes = await fetch(`https://api.telegram.org/bot${userBotToken}/getFile?file_id=${photo.file_id}`, {
+            signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS)
+          });
           const fileJson = await fileRes.json();
           if (fileJson.ok && fileJson.result?.file_path) {
             const fileUrl = `https://api.telegram.org/file/bot${userBotToken}/${fileJson.result.file_path}`;
-            const imgRes = await fetch(fileUrl);
+            const imgRes = await fetch(fileUrl, { signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS) });
             const imgBuffer = Buffer.from(await imgRes.arrayBuffer());
             const base64Image = imgBuffer.toString('base64');
             const { parseReceiptImage } = await import('@/lib/ai-vision');
             const parsed = await parseReceiptImage(base64Image, 'image/jpeg');
 
             if (parsed && parsed.amount > 0) {
-              const txId = `tx-tg-${Date.now()}`;
-              const nowISO = new Date().toISOString();
               const familyId = targetUser.family_id || `fam-${targetUser.id}`;
-
-              // Dinamik Cüzdan Çözümleme
-              const userWallets = await db.select().from(walletsAccounts).where(
-                or(eq(walletsAccounts.user_id, targetUser.id), eq(walletsAccounts.family_id, familyId))
-              ).limit(1);
-              if (!userWallets[0]) {
-                return NextResponse.json({
-                  ok: true,
-                  replied: '⚠️ Fiş kaydedilemedi: Hesabınızda tanımlı aktif bir cüzdan/hesap bulunamadı.'
-                });
-              }
-              const walletId = userWallets[0].id;
-
-              const resolvedCategoryId = familyId
-                ? resolveCategoryIdForFamily(familyId, parsed.category_id || 'cat-market')
-                : (parsed.category_id || 'cat-market');
-              if (familyId) {
-                try {
-                  await ensureFamilyCategories(familyId);
-                } catch {}
-              }
-
-              await db.insert(transactions).values({
-                id: txId,
-                wallet_id: walletId,
-                category_id: resolvedCategoryId,
-                user_id: targetUser.id,
-                family_id: familyId,
-                merchant: parsed.merchant || 'Fiş Harcaması',
-                amount: parsed.amount,
-                currency: parsed.currency || 'TRY',
-                transaction_date: parsed.date || nowISO.split('T')[0],
-                notes: `📸 Telegram Bot ile eklendi: ${parsed.raw_text || ''}`,
-                is_verified: 1,
-                is_family_shared: 1,
-                created_at: nowISO,
-                updated_at: nowISO
+              const todayDate = getTodayTurkeyDate();
+              const pendingToken = await savePendingTelegramAction({
+                userId: targetUser.id,
+                familyId,
+                kind: 'receipt',
+                payload: {
+                  merchant: parsed.merchant || 'Fiş Harcaması',
+                  amount: parsed.amount,
+                  currency: parsed.currency || 'TRY',
+                  date: parsed.date || todayDate,
+                  category_id: parsed.category_id || 'cat-market',
+                  category_name: parsed.category_name || 'Market & Gıda',
+                  raw_text: parsed.raw_text || ''
+                }
               });
-              replyText = `🧾 *Fiş Başarıyla İşlendi!*\n` +
+              replyText = `🧾 *Fiş Taslağı Hazır (Onay Bekliyor)*\n` +
                 `🏪 İşletme: ${parsed.merchant}\n` +
-                `💰 Tutar: ${parsed.amount} ${parsed.currency}\n` +
-                `📅 Tarih: ${parsed.date}\n` +
-                `🏷️ Kategori: ${parsed.category_name}`;
+                `💰 Tutar: ${parsed.amount} ${parsed.currency || 'TRY'}\n` +
+                `📅 Tarih: ${parsed.date || todayDate}\n` +
+                `🏷️ Kategori: ${parsed.category_name || 'Market & Gıda'}\n\n` +
+                `_Kaydetmek için aşağıdaki onaya basın (15 dk geçerli)._`;
+              replyMarkup = {
+                inline_keyboard: [[
+                  { text: '✅ Onayla & Kaydet', callback_data: `confirm:${pendingToken}` },
+                  { text: '❌ İptal', callback_data: `cancel:${pendingToken}` }
+                ]]
+              };
             } else {
               replyText = `📸 Fotoğraf alındı ancak fiş/fatura bilgisi net okunamadı. Lütfen tutarı ve işletmeyi metin olarak yazın.`;
             }
@@ -621,8 +948,9 @@ export async function POST(req: Request) {
         replyText = buildAlertsListMessage(today, summary);
         replyParseMode = 'HTML';
       } else if (text.startsWith('/ozet')) {
-        const health = (await db.select().from(userHealthProfile).where(eq(userHealthProfile.user_id, targetUser.id)).limit(1))[0]
-          || { consumed_water_ml: 1250, daily_water_target_ml: 2500 };
+        const today = getTodayTurkeyDate();
+        const health = (await db.select().from(userHealthProfile).where(eq(userHealthProfile.user_id, targetUser.id)).limit(1))[0];
+        const water = await getTodayWaterSummary(targetUser.id, today, health?.daily_water_target_ml || 2500);
         const activeBook = (await db.select().from(books).where(and(eq(books.user_id, targetUser.id), eq(books.status, 'reading'))).limit(1))[0];
         const targetFamilyId = targetUser.family_id || `fam-${targetUser.id}`;
         const pendingTasks = await db.select().from(tasks).where(
@@ -634,11 +962,10 @@ export async function POST(req: Request) {
             )
           )
         );
-        const today = getTodayTurkeyDate();
         const mitTasks = summarizeTodayMit(pendingTasks, today).todayMitTasks;
         replyText = `📊 *GÜNLÜK YAŞAM ÖZETİ (${targetUser.full_name || targetUser.username} • ${today})*\n\n` +
           `🎯 Görevler: ${pendingTasks.length} bekleyen (${mitTasks.length} Günün Odağı)\n` +
-          `💧 Su: ${health.consumed_water_ml} / ${health.daily_water_target_ml} ml\n` +
+          `💧 Su: ${water.consumedMl} / ${water.targetMl} ml\n` +
           (activeBook ? `📚 Aktif Kitap: ${activeBook.title} (${activeBook.current_page}/${activeBook.total_pages} sayfa)\n` : '') +
           `✅ Kullanıcı hesabınızla tam senkronize.`;
       } else if (text.startsWith('/gorev') || text.startsWith('/task')) {
@@ -679,20 +1006,49 @@ export async function POST(req: Request) {
         replyText = `💧 *+${addedMl} ml su kaydedildi!*\nBugünkü toplam: ${consumedMl} ml`;
       } else if (text.startsWith('/kitap')) {
         const parts = text.split(' ');
-        const pages = parseInt(parts[1], 10) || 10;
+        const parsedPages = parseInt(parts[1], 10);
+        const pages = Number.isFinite(parsedPages) && parsedPages > 0 ? parsedPages : 10;
         const activeBook = (await db.select().from(books).where(and(eq(books.user_id, targetUser.id), eq(books.status, 'reading'))).limit(1))[0]
           || (await db.select().from(books).where(eq(books.user_id, targetUser.id)).limit(1))[0];
         if (activeBook) {
-          const newPage = Math.min(activeBook.total_pages, (activeBook.current_page || 0) + pages);
-          await db.update(books).set({ current_page: newPage, updated_at: new Date().toISOString() }).where(eq(books.id, activeBook.id));
-          replyText = `📚 *Kitap İlerlemesi Kaydedildi!*\n${activeBook.title}: +${pages} sayfa (${newPage}/${activeBook.total_pages})`;
+          const prevPage = activeBook.current_page || 0;
+          const totalPages = Number(activeBook.total_pages) || 0;
+          const newPage = totalPages > 0 ? Math.min(totalPages, prevPage + pages) : prevPage + pages;
+          const actualPagesRead = Math.max(0, newPage - prevPage);
+          const nowISO = new Date().toISOString();
+          const todayDate = getTodayTurkeyDate();
+          const targetFamilyId = targetUser.family_id || `fam-${targetUser.id}`;
+
+          await db.update(books).set({ current_page: newPage, updated_at: nowISO }).where(eq(books.id, activeBook.id));
+          if (actualPagesRead > 0) {
+            try {
+              await db.insert(readingSessions).values({
+                id: `rs-tg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                book_id: activeBook.id,
+                start_page: prevPage,
+                end_page: newPage,
+                pages_read: actualPagesRead,
+                duration_minutes: 0,
+                session_date: todayDate,
+                user_id: targetUser.id,
+                family_id: targetFamilyId,
+                created_at: nowISO,
+                updated_at: nowISO
+              });
+            } catch {
+              // Mock ortamlarda readingSessions insert yoksa ana güncelleme korunur
+            }
+          }
+          const pageDisplay = totalPages > 0 ? `${newPage}/${totalPages}` : `${newPage}`;
+          replyText = `📚 *Kitap İlerlemesi Kaydedildi!*\n${activeBook.title}: +${actualPagesRead} sayfa (${pageDisplay})`;
         } else {
           replyText = `📚 Okunmakta olan aktif kitap bulunamadı. Lütfen kütüphaneden bir kitap başlatın.`;
         }
       } else if (text.length > 0) {
-        // Doğal Dil / Sesli Komut Motoruna Taslak Hazırlat ve Hedef Kullanıcı Bağlamında Çalıştır
+        // Doğal Dil / Sesli Komut Motorundan yalnızca TASLAK al; onay gelmeden veritabanına yazma!
         const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || resolveWebhookOrigin(req)).replace(/\/+$/, '');
         const internalKey = process.env.INTERNAL_SERVICE_KEY || '';
+        const targetFamilyId = targetUser.family_id || `fam-${targetUser.id}`;
         try {
           const voiceRes = await fetch(`${baseUrl}/api/voice-command`, {
             method: 'POST',
@@ -700,28 +1056,30 @@ export async function POST(req: Request) {
               'Content-Type': 'application/json',
               'X-Internal-Service-Key': internalKey
             },
+            signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS),
             body: JSON.stringify({
               text,
               target_user_id: targetUser.id,
-              target_family_id: targetUser.family_id || `fam-${targetUser.id}`
+              target_family_id: targetFamilyId
             })
           });
           const voiceJson = await voiceRes.json();
-          if (voiceJson.success && voiceJson.actions?.length > 0) {
-            await fetch(`${baseUrl}/api/voice-command`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-Internal-Service-Key': internalKey
-              },
-              body: JSON.stringify({
-                action: 'execute',
-                actions: voiceJson.actions,
-                target_user_id: targetUser.id,
-                target_family_id: targetUser.family_id || `fam-${targetUser.id}`
-              })
+          if (voiceJson.success && Array.isArray(voiceJson.actions) && voiceJson.actions.length > 0) {
+            const pendingToken = await savePendingTelegramAction({
+              userId: targetUser.id,
+              familyId: targetFamilyId,
+              kind: 'voice_actions',
+              payload: { actions: voiceJson.actions }
             });
-            replyText = `✅ *${voiceJson.actions.length} İşlem İşlendi:*\n` + (voiceJson.actions as Array<{ icon?: string; title?: string }>).map((a) => `• ${a.icon} ${a.title}`).join('\n');
+            replyText = `🤖 *${voiceJson.actions.length} İşlem Taslağı Hazır (Onay Bekliyor):*\n` +
+              (voiceJson.actions as Array<{ icon?: string; title?: string }>).map((a) => `• ${a.icon || '•'} ${a.title || ''}`).join('\n') +
+              `\n\n_Kaydetmek için aşağıdaki onaya basın (15 dk geçerli)._`;
+            replyMarkup = {
+              inline_keyboard: [[
+                { text: '✅ Onayla & Kaydet', callback_data: `confirm:${pendingToken}` },
+                { text: '❌ İptal', callback_data: `cancel:${pendingToken}` }
+              ]]
+            };
           } else {
             replyText = `📝 Notunuz alındı: "${text}"`;
           }
@@ -732,14 +1090,10 @@ export async function POST(req: Request) {
 
       // Cevap Gönder
       if (userBotToken && chatId) {
-        await fetch(`https://api.telegram.org/bot${userBotToken}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: chatId, text: replyText, parse_mode: replyParseMode })
-        }).catch(() => {});
+        await sendTelegramReply(userBotToken, chatId, replyText, replyParseMode, replyMarkup);
       }
 
-      return NextResponse.json({ success: true, replied: replyText });
+      return NextResponse.json({ success: true, replied: replyText, ...(replyMarkup ? { draft: true, reply_markup: replyMarkup } : {}) });
     }
 
     return NextResponse.json({ success: true, message: 'Update processed' });

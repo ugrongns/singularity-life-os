@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Target,
   Plus,
@@ -15,8 +16,12 @@ import {
   CheckSquare,
   X,
 } from 'lucide-react';
-import AddTaskModal from '@/components/modals/AddTaskModal';
+import ModalShell from '@/components/ui/ModalShell';
 import type { TaskItem, TaskPillar } from '@/lib/tasks-engine';
+
+const AddTaskModal = dynamic(() => import('@/components/modals/AddTaskModal'), {
+  ssr: false,
+});
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import {
   OKR_CONFIDENCE_META,
@@ -108,6 +113,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
     habits_score: 0,
   });
   const [loading, setLoading] = useState<boolean>(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [historyKrId, setHistoryKrId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; type: 'ok' | 'err' } | null>(null);
@@ -157,12 +163,13 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
 
   const fetchOkrData = useCallback(async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const res = await fetch(
         `/api/okr?period=${encodeURIComponent(selectedPeriod)}`
       );
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         const objs: OkrObjectiveItem[] = json.data.objectives ?? [];
         if (typeof json.data.currentUserId === 'string') {
           setCurrentUserId(json.data.currentUserId);
@@ -176,10 +183,14 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
           return new Set(objs.map((o) => o.id));
         });
       } else {
-        notify(json.error || 'OKR verileri yüklenemedi.', 'err');
+        const errMsg = json.error || 'OKR verileri yüklenemedi.';
+        setFetchError(errMsg);
+        notify(errMsg, 'err');
       }
     } catch {
-      notify('Bağlantı hatası.', 'err');
+      const errMsg = 'Bağlantı hatası. OKR verileri yüklenemedi.';
+      setFetchError(errMsg);
+      notify(errMsg, 'err');
     } finally {
       setLoading(false);
     }
@@ -187,6 +198,11 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
 
   useEffect(() => {
     void fetchOkrData();
+    const handleRefresh = () => {
+      void fetchOkrData();
+    };
+    window.addEventListener('singularity-refresh', handleRefresh);
+    return () => window.removeEventListener('singularity-refresh', handleRefresh);
   }, [fetchOkrData]);
 
   const enrichedObjectives = useMemo(() => {
@@ -566,6 +582,42 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
           description="Yaşam vizyonu hedefleri, anahtar sonuçlar ve canlı metrikler hazırlanıyor"
           color="#10B981"
         />
+      ) : fetchError && objectives.length === 0 ? (
+        <div
+          role="alert"
+          className="card"
+          style={{
+            padding: '28px 20px',
+            textAlign: 'center',
+            border: '1px solid rgba(239, 68, 68, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '12px',
+          }}
+        >
+          <div style={{ fontSize: '14px', fontWeight: 800, color: '#EF4444' }}>
+            ⚠️ OKR Verileri Yüklenemedi
+          </div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+            {fetchError}
+          </div>
+          <button
+            type="button"
+            onClick={() => void fetchOkrData()}
+            className="btn-primary"
+            style={{
+              width: 'auto',
+              marginTop: 0,
+              padding: '8px 16px',
+              fontSize: '12px',
+              fontWeight: 800,
+              borderRadius: '10px',
+            }}
+          >
+            Tekrar Dene
+          </button>
+        </div>
       ) : enrichedObjectives.length === 0 ? (
         <div
           className="card"
@@ -836,6 +888,8 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                                       priority: kr.confidence === 'at_risk' ? 'high' : 'medium',
                                       due_date: getTodayTurkeyDate(),
                                       is_family_shared: obj.is_family_shared === 1 ? 1 : 0,
+                                      source_module: 'okr',
+                                      source_ref_id: kr.id,
                                     })
                                   }
                                   style={{
@@ -958,13 +1012,14 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
       )}
 
       {/* Objective Modal */}
-      {objModalOpen && (
-        <div className="modal-overlay" onClick={() => setObjModalOpen(false)} style={{ zIndex: 1100 }}>
-          <div
-            className="modal-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '460px', width: '100%', padding: '20px', maxHeight: '90dvh', overflowY: 'auto' }}
-          >
+      <ModalShell
+        isOpen={objModalOpen}
+        onClose={() => setObjModalOpen(false)}
+        ariaLabel={editingObj ? 'Hedefi Düzenle' : 'Yeni Stratejik Hedef'}
+        overlayStyle={{ zIndex: 1100 }}
+        contentClassName="modal-card"
+        contentStyle={{ maxWidth: '460px', width: '100%', padding: '20px', maxHeight: '90dvh', overflowY: 'auto' }}
+      >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
                 {editingObj ? 'Hedefi Düzenle' : 'Yeni Stratejik Hedef'}
@@ -1130,18 +1185,17 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalShell>
 
       {/* Key Result Modal */}
-      {krModalOpen && (
-        <div className="modal-overlay" onClick={() => setKrModalOpen(false)} style={{ zIndex: 1100 }}>
-          <div
-            className="modal-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '520px', width: '100%', padding: '20px', maxHeight: '90dvh', overflowY: 'auto' }}
-          >
+      <ModalShell
+        isOpen={krModalOpen}
+        onClose={() => setKrModalOpen(false)}
+        ariaLabel="Yeni Anahtar Sonuç"
+        overlayStyle={{ zIndex: 1100 }}
+        contentClassName="modal-card"
+        contentStyle={{ maxWidth: '520px', width: '100%', padding: '20px', maxHeight: '90dvh', overflowY: 'auto' }}
+      >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
                 Yeni Anahtar Sonuç
@@ -1396,18 +1450,19 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalShell>
 
       {/* Check-in Modal */}
-      {ciModalKr && (
-        <div className="modal-overlay" onClick={() => setCiModalKr(null)} style={{ zIndex: 1100 }}>
-          <div
-            className="modal-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '460px', width: '100%', padding: '20px', maxHeight: '90dvh', overflowY: 'auto' }}
-          >
+      <ModalShell
+        isOpen={Boolean(ciModalKr)}
+        onClose={() => setCiModalKr(null)}
+        ariaLabel="İlerleme Check-in"
+        overlayStyle={{ zIndex: 1100 }}
+        contentClassName="modal-card"
+        contentStyle={{ maxWidth: '460px', width: '100%', padding: '20px', maxHeight: '90dvh', overflowY: 'auto' }}
+      >
+        {ciModalKr && (
+          <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
                 İlerleme Check-in
@@ -1519,17 +1574,21 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </ModalShell>
+
       {/* Delete Confirmation Modal */}
-      {confirmDelete && (
-        <div className="modal-overlay" onClick={() => setConfirmDelete(null)} style={{ zIndex: 1150 }}>
-          <div
-            className="modal-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '400px', width: '100%', padding: '20px' }}
-          >
+      <ModalShell
+        isOpen={Boolean(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+        ariaLabel={confirmDelete?.type === 'objective' ? 'Hedefi Sil' : 'Anahtar Sonucu Sil'}
+        overlayStyle={{ zIndex: 1150 }}
+        contentClassName="modal-card"
+        contentStyle={{ maxWidth: '400px', width: '100%', padding: '20px' }}
+      >
+        {confirmDelete && (
+          <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
                 {confirmDelete.type === 'objective' ? 'Hedefi Sil' : 'Anahtar Sonucu Sil'}
@@ -1577,20 +1636,22 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                 Sil
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </ModalShell>
       {/* OKR -> İcra Görevi Hızlı Oluşturma Modalı */}
-      <AddTaskModal
-        isOpen={Boolean(taskDraftForKr)}
-        onClose={() => setTaskDraftForKr(null)}
-        initialData={taskDraftForKr}
-        onSuccess={(msg) => {
-          setTaskDraftForKr(null);
-          notify(msg || '🎯 OKR için yeni icra görevi oluşturuldu!');
-          window.dispatchEvent(new CustomEvent('singularity-refresh'));
-        }}
-      />
+      {taskDraftForKr && (
+        <AddTaskModal
+          isOpen={Boolean(taskDraftForKr)}
+          onClose={() => setTaskDraftForKr(null)}
+          initialData={taskDraftForKr}
+          onSuccess={(msg) => {
+            setTaskDraftForKr(null);
+            notify(msg || '🎯 OKR için yeni icra görevi oluşturuldu!');
+            window.dispatchEvent(new CustomEvent('singularity-refresh'));
+          }}
+        />
+      )}
     </div>
   );
 }

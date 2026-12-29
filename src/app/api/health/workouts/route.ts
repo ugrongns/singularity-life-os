@@ -212,8 +212,9 @@ export async function POST(req: Request) {
       }
 
       let totalWorkoutVolume = 0;
+      const exerciseRows: Array<typeof workoutExerciseLogs.$inferInsert> = [];
 
-      // Egzersizleri ve setleri işle (varsa)
+      // Egzersizleri ve setleri önce bellekte hazırla (FK sırası için önce parent workoutSessions yazılacak)
       if (Array.isArray(exercises) && exercises.length > 0) {
         for (const ex of exercises) {
           const setsData = ex.sets || [];
@@ -228,8 +229,8 @@ export async function POST(req: Request) {
             totalWorkoutVolume += w * r;
           }
 
-          const exLogId = `ex-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
-          await db.insert(workoutExerciseLogs).values({
+          const exLogId = `ex-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          exerciseRows.push({
             id: exLogId,
             workout_id: workoutId,
             exercise_name: ex.exercise_name || 'Egzersiz',
@@ -245,7 +246,7 @@ export async function POST(req: Request) {
         }
       }
 
-      await db.insert(workoutSessions).values({
+      const sessionValues: typeof workoutSessions.$inferInsert = {
         id: workoutId,
         member_id: scope.memberId,
         title: title || (sport_type === 'cycling' ? 'Bisiklet Antrenmanı' : sport_type === 'running' ? 'Koşu' : sport_type === 'walking' ? 'Yürüyüş' : sport_type === 'swimming' ? 'Yüzme' : 'Antrenman'),
@@ -287,14 +288,31 @@ export async function POST(req: Request) {
         created_at: now,
         updated_at: now,
         user_id: user.id
-      });
+      };
 
-      await eventBus.emit(EVENTS.WORKOUT_COMPLETED, {
-        userId: user.id,
-        workoutId,
-        sportType: sport_type,
-        date: workoutDate
-      });
+      const persistWorkout = async (executor: Pick<typeof db, 'insert'>) => {
+        await executor.insert(workoutSessions).values(sessionValues);
+        if (exerciseRows.length > 0) {
+          await executor.insert(workoutExerciseLogs).values(exerciseRows);
+        }
+      };
+
+      if (typeof db.transaction === 'function') {
+        await db.transaction(async (tx) => {
+          await persistWorkout(tx);
+        });
+      } else {
+        await persistWorkout(db);
+      }
+
+      if (scope.isPrimarySelf) {
+        await eventBus.emit(EVENTS.WORKOUT_COMPLETED, {
+          userId: user.id,
+          workoutId,
+          sportType: sport_type,
+          date: workoutDate
+        });
+      }
 
       return NextResponse.json({
         success: true,
@@ -311,8 +329,17 @@ export async function POST(req: Request) {
       if (!targetSession) {
         return NextResponse.json({ success: false, error: 'Antrenman bulunamadı veya yetkisiz işlem.' }, { status: 404 });
       }
-      await db.delete(workoutExerciseLogs).where(and(eq(workoutExerciseLogs.workout_id, workout_id), eq(workoutExerciseLogs.user_id, user.id)));
-      await db.delete(workoutSessions).where(canDelete);
+      const removeWorkout = async (executor: Pick<typeof db, 'delete'>) => {
+        await executor.delete(workoutExerciseLogs).where(and(eq(workoutExerciseLogs.workout_id, workout_id), eq(workoutExerciseLogs.user_id, user.id)));
+        await executor.delete(workoutSessions).where(canDelete);
+      };
+      if (typeof db.transaction === 'function') {
+        await db.transaction(async (tx) => {
+          await removeWorkout(tx);
+        });
+      } else {
+        await removeWorkout(db);
+      }
       await eventBus.emit(EVENTS.WORKOUT_COMPLETED, {
         userId: user.id,
         workoutId: workout_id,

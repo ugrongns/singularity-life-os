@@ -34,20 +34,20 @@ Bu doküman, Singularity Life OS için belirlenen **13 Modül × 8 Başlık** pe
 | 1 | **✅ Ana Sayfa & Bento Kokpit** | `/` | Kompakt |
 | 2 | **✅ Planlama & İcra Merkezi** | `/tasks` (`/calendar`, `/habits`) | Orta-Ağır |
 | 3 | **✅ Finans & Bütçe** | `/budget` | Ağır |
-| 4 | **Sağlık & Yaşam Merkezi** | `/health` (`/wellness`, `/boost`) | Ağır |
+| 4 | **✅ Sağlık & Yaşam Merkezi** | `/health` (`/wellness`, `/boost`) | Ağır |
 | 5 | **✅ Kütüphane** | `/library` | Orta-Ağır |
 | 6 | **✅ Notlar & İkinci Beyin** | `/notes` | Orta |
 | 7 | **✅ Araç & Ev Operasyonları** | `/vehicles` | Orta |
 | 8 | **✅ Alışveriş / Market Listesi** | `/shopping` | Kompakt |
 | 9 | **✅ Dijital Kasa** | `/vault` | Kompakt |
-| 10 | **Vizyon & Analitik** | `/analytics` (`/okr`) | Orta-Ağır |
+| 10 | **✅ Vizyon & Analitik** | `/analytics` (`/okr`) | Orta-Ağır |
 
 ### B) 3 Yatay / Altyapı Modülü
 | # | Modül | Kapsam | Yoğunluk |
 |---|---|---|---|
 | 11 | **✅ Kimlik, Oturum, PIN Kilidi & Giriş** | `/auth/*`, `/welcome`, `src/middleware.ts`, `/api/auth/*` | Ağır |
-| 12 | **Ayarlar, Aile, Yedekleme & Otomasyon** | `/settings`, `family-members`, `backup`, `notifications`, `telegram`, `cron` | Orta-Ağır |
-| 13 | **Paylaşımlı PWA Kabuğu & Çapraz Motorlar** | `SharedLayout`, `public/sw.js`, `/api/search`, `/api/voice-command`, `events.ts`, `date-utils.ts`, `db/index.ts` | Orta |
+| 12 | **✅ Ayarlar, Aile, Yedekleme & Otomasyon** | `/settings`, `family-members`, `backup`, `notifications`, `telegram`, `cron` | Orta-Ağır |
+| 13 | **✅ Paylaşımlı PWA Kabuğu & Çapraz Motorlar** | `SharedLayout`, `public/sw.js`, `/api/search`, `/api/voice-command`, `events.ts`, `date-utils.ts`, `db/index.ts` | Orta |
 
 ---
 
@@ -170,7 +170,7 @@ Rapordaki P2 maddelerinden şu numaraları BACKLOG.md dosyasına uygun başlık 
 !denetle bütçe — #3 Finans & Bütçe modülünü (/budget, 14 API ucu, hesaplar, işlemler, kredi kartı kesimi, faturalar, şahıs borç/alacak, birikim hedefleri, vadeli mevduat, kredi itfa/CSV, piyasa kurları ve fiş tarama) 8 başlık altında salt-okunur denetle. Özellikle BOLA/aile sınırı, db.transaction atomikliği, finansal/kur/taksit kuruş matematiği, AI fiş onay kalkanı ve mobil/masaüstü tabloları kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 4. Sağlık & Yaşam Merkezi (`/health`, `/wellness`, `/boost`)
+### ✅ 4. Sağlık & Yaşam Merkezi (`/health`, `/wellness`, `/boost`) — *Tamamlandı (2026-12-29, `5645d1f+`)*
 > **Önerilen Model:** **Gemini 4 Neon (High)** *(veya **Gemini 4 Carbon (High)**)*
 
 ```text
@@ -212,7 +212,7 @@ Rapordaki P2 maddelerinden şu numaraları BACKLOG.md dosyasına uygun başlık 
 !denetle kasa — #9 Dijital Kasa modülünü (/vault; kasa kayıtları, dosya yükleme/indirme, belge OCR, önemli tarihler ve evcil hayvan kayıtları) 8 başlık altında salt-okunur denetle. Özellikle dosya MIME/XSS/CSP/nosniff güvenliğini, dosya ve kayıt BOLA izolasyonunu, belge OCR onay kalkanını ve bildirim/tarih hesaplarını kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 10. Vizyon & Analitik (`/analytics`, `/okr`)
+### ✅ 10. Vizyon & Analitik (`/analytics`, `/okr`) — *Tamamlandı (2026-12-29, `5645d1f+`)*
 > **Önerilen Model:** **Gemini 4 Neon (High)**
 
 ```text
@@ -226,14 +226,14 @@ Rapordaki P2 maddelerinden şu numaraları BACKLOG.md dosyasına uygun başlık 
 !denetle kimlik — #11 Kimlik, Oturum, PIN Kilidi & Giriş modülünü (/auth/*, /welcome, src/middleware.ts, src/lib/auth.ts, rate-limit ve 9 auth API ucu) 8 başlık altında salt-okunur denetle. Özellikle oturum çerezi/önbellek güvenliğini, sunucu taraflı PIN kilidi (is_locked) engellerini, brute-force rate-limit'i, reset-user-data/delete-account sonrası yetim veri kalmamasını ve mobil giriş akışını kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 12. Ayarlar, Aile, Yedekleme & Otomasyon (`/settings`)
+### ✅ 12. Ayarlar, Aile, Yedekleme & Otomasyon (`/settings`) — *Tamamlandı (2026-12-29, `5645d1f+`)*
 > **Önerilen Model:** **Gemini 4 Neon (High)**
 
 ```text
 !denetle ayarlar — #12 Ayarlar, Aile, Yedekleme & Otomasyon modülünü (/settings, family-members, backup export/restore, notifications, telegram webhook ve cron/telegram-notifications) 8 başlık altında salt-okunur denetle. Özellikle backup restore ebeveyn-çocuk sahiplik izolasyonunu, Telegram webhook/cron gizli anahtar ve günlük idempotensi kalkanını, aile üyesi yetki sınırlarını ve ayar kaydetme/hata akışlarını kontrol et. Kod değiştirme; önce P0/P1/P2 raporu sun.
 ```
 
-### 13. Paylaşımlı PWA Kabuğu & Çapraz Motorlar (`SharedLayout`, `sw.js`, `EventBus`)
+### ✅ 13. Paylaşımlı PWA Kabuğu & Çapraz Motorlar (`SharedLayout`, `sw.js`, `EventBus`) — *Tamamlandı (2026-12-29, `5645d1f+`)*
 > **Önerilen Model:** **Gemini 4 Neon (High)**
 
 ```text

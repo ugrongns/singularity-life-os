@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/error-utils';
 import { parseWorkoutImage } from '@/lib/workout-ocr';
 import { getAuthUser } from '@/lib/auth';
+import {
+  MAX_WORKOUT_OCR_IMAGES,
+  validateBase64VisionImage,
+  validateUploadedVisionFile,
+} from '@/lib/image-upload-validation';
 
 export async function POST(req: Request) {
   try {
@@ -11,8 +16,8 @@ export async function POST(req: Request) {
     }
 
     const contentType = req.headers.get('content-type') || '';
-    let base64Images: string[] = [];
-    let mimeTypes: string[] = [];
+    const base64Images: string[] = [];
+    const mimeTypes: string[] = [];
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
@@ -20,20 +25,56 @@ export async function POST(req: Request) {
       const base64Inputs = formData.getAll('base64Images') as string[];
 
       if (files.length > 0) {
+        if (files.length > MAX_WORKOUT_OCR_IMAGES) {
+          return NextResponse.json(
+            { success: false, error: `Tek seferde en fazla ${MAX_WORKOUT_OCR_IMAGES} ekran görüntüsü yükleyebilirsiniz.` },
+            { status: 400 }
+          );
+        }
         for (const file of files) {
           if (!(file instanceof File)) continue;
+          const check = validateUploadedVisionFile(file);
+          if (!check.valid) {
+            return NextResponse.json({ success: false, error: check.error }, { status: check.status });
+          }
           const buffer = Buffer.from(await file.arrayBuffer());
           base64Images.push(buffer.toString('base64'));
-          mimeTypes.push(file.type || 'image/jpeg');
+          mimeTypes.push(check.mimeType);
         }
       } else if (base64Inputs.length > 0) {
-        base64Images = base64Inputs;
-        mimeTypes = base64Inputs.map(() => 'image/jpeg');
+        if (base64Inputs.length > MAX_WORKOUT_OCR_IMAGES) {
+          return NextResponse.json(
+            { success: false, error: `Tek seferde en fazla ${MAX_WORKOUT_OCR_IMAGES} ekran görüntüsü yükleyebilirsiniz.` },
+            { status: 400 }
+          );
+        }
+        for (const rawImg of base64Inputs) {
+          const check = validateBase64VisionImage(rawImg);
+          if (!check.valid) {
+            return NextResponse.json({ success: false, error: check.error }, { status: check.status });
+          }
+          base64Images.push(check.cleanBase64);
+          mimeTypes.push(check.mimeType);
+        }
       }
     } else if (contentType.includes('application/json')) {
       const body = await req.json();
-      base64Images = body.base64Images || [];
-      mimeTypes = body.mimeTypes || [];
+      const rawImages = Array.isArray(body.base64Images) ? body.base64Images : [];
+      const rawMimes = Array.isArray(body.mimeTypes) ? body.mimeTypes : [];
+      if (rawImages.length > MAX_WORKOUT_OCR_IMAGES) {
+        return NextResponse.json(
+          { success: false, error: `Tek seferde en fazla ${MAX_WORKOUT_OCR_IMAGES} ekran görüntüsü yükleyebilirsiniz.` },
+          { status: 400 }
+        );
+      }
+      for (let i = 0; i < rawImages.length; i++) {
+        const check = validateBase64VisionImage(rawImages[i], rawMimes[i]);
+        if (!check.valid) {
+          return NextResponse.json({ success: false, error: check.error }, { status: check.status });
+        }
+        base64Images.push(check.cleanBase64);
+        mimeTypes.push(check.mimeType);
+      }
     }
 
     if (base64Images.length === 0) {

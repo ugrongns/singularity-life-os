@@ -15,7 +15,13 @@ if (databaseUrl.includes('db.xehnmpsaitliyekoahpl.supabase.co')) {
     .replace('postgresql://postgres:', 'postgresql://postgres.xehnmpsaitliyekoahpl:');
 }
 
-const pgClient = postgres(databaseUrl, { ssl: 'require', max: 10, prepare: false });
+const pgClient = postgres(databaseUrl, {
+  ssl: 'require',
+  max: 10,
+  idle_timeout: 20,
+  connect_timeout: 10,
+  prepare: false
+});
 export const db = drizzle(pgClient, { schema });
 export const client = pgClient;
 

@@ -41,8 +41,9 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
     setItems(prev => prev.filter(i => i.id !== id));
     try {
       await fetch(`/api/health/scan-food?id=${id}`, { method: 'DELETE' });
-      if (onRefresh) onRefresh();
-      if (typeof window !== 'undefined') {
+      if (onRefresh) {
+        onRefresh();
+      } else if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
       }
     } catch (err) {
@@ -54,8 +55,9 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
     setItems(prev => prev.filter(i => !i.product_name?.includes('Taranan Barkod')));
     try {
       await fetch('/api/health/scan-food?clear_junk=true', { method: 'DELETE' });
-      if (onRefresh) onRefresh();
-      if (typeof window !== 'undefined') {
+      if (onRefresh) {
+        onRefresh();
+      } else if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
       }
     } catch (err) {
@@ -278,10 +280,11 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
         initialGrams={100}
         initialProfile={selectedNutrientProfile}
         onSuccess={() => {
-          if (typeof window !== 'undefined') {
+          if (onRefresh) {
+            onRefresh();
+          } else if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('singularity-refresh'));
           }
-          if (onRefresh) onRefresh();
         }}
       />
     </div>

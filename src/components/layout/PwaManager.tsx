@@ -62,6 +62,7 @@ export default function PwaManager() {
     const handleOnline = () => {
       setIsOffline(false);
       setShowOnlineToast(true);
+      window.dispatchEvent(new CustomEvent('singularity-refresh'));
       setTimeout(() => setShowOnlineToast(false), 3000);
     };
 
@@ -143,7 +144,7 @@ export default function PwaManager() {
             </div>
             <div>
               <div style={{ fontWeight: 800, fontSize: '13px' }}>Singularity Uygulamasını Yükleyin</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Ana ekrandan tek tıkla internetsiz ve tam ekran açın</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Ana ekrandan tek tıkla hızlı ve tam ekran açın</div>
             </div>
           </div>
 

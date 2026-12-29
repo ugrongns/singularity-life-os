@@ -61,8 +61,9 @@ export interface ChildTableParentRef {
   parentTableName: string;
 }
 
-// Alt tabloların restore sırasında ebeveyn sahiplik doğrulama haritası
+// Alt tabloların restore sırasında zorunlu ebeveyn sahiplik doğrulama haritası
 export const CHILD_TABLE_PARENT_REFS: Record<string, ChildTableParentRef> = {
+  transactions: { fkColumn: 'wallet_id', parentTableName: 'wallets_accounts' },
   vehicle_maintenance_records: { fkColumn: 'vehicle_id', parentTableName: 'vehicles' },
   vehicle_fuel_logs: { fkColumn: 'vehicle_id', parentTableName: 'vehicles' },
   vehicle_legal_reminders: { fkColumn: 'vehicle_id', parentTableName: 'vehicles' },
@@ -75,4 +76,46 @@ export const CHILD_TABLE_PARENT_REFS: Record<string, ChildTableParentRef> = {
   book_quotes: { fkColumn: 'book_id', parentTableName: 'books' },
   book_bookmarks: { fkColumn: 'book_id', parentTableName: 'books' },
   reading_sessions: { fkColumn: 'book_id', parentTableName: 'books' },
+};
+
+// Opsiyonel (nullable) FK kolonlarında aile dışı referansları restore sırasında null'a çekme haritası
+export const OPTIONAL_TABLE_PARENT_REFS: Record<string, ChildTableParentRef[]> = {
+  transactions: [
+    { fkColumn: 'category_id', parentTableName: 'categories' },
+    { fkColumn: 'member_id', parentTableName: 'family_members' },
+  ],
+  personal_debts_receivables: [
+    { fkColumn: 'connected_wallet_id', parentTableName: 'wallets_accounts' },
+  ],
+  recurring_bills: [
+    { fkColumn: 'auto_pay_wallet_id', parentTableName: 'wallets_accounts' },
+    { fkColumn: 'category_id', parentTableName: 'categories' },
+  ],
+  tasks: [
+    { fkColumn: 'linked_habit_id', parentTableName: 'habits' },
+    { fkColumn: 'assigned_member_id', parentTableName: 'family_members' },
+  ],
+  notes: [
+    { fkColumn: 'folder_id', parentTableName: 'note_folders' },
+    { fkColumn: 'linked_book_id', parentTableName: 'books' },
+    { fkColumn: 'linked_task_id', parentTableName: 'tasks' },
+    { fkColumn: 'linked_sinking_fund_id', parentTableName: 'sinking_funds' },
+  ],
+  time_blocks: [
+    { fkColumn: 'linked_task_id', parentTableName: 'tasks' },
+    { fkColumn: 'linked_book_id', parentTableName: 'books' },
+    { fkColumn: 'linked_habit_id', parentTableName: 'habits' },
+  ],
+  user_reading_profile: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  nutrition_meals: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  fasting_sessions: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  packaged_food_scans: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  user_health_profile: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  workout_sessions: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  supplement_routines: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  sleep_logs: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  mood_logs: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  water_intake_logs: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  biometrics: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
+  smart_scale_logs: [{ fkColumn: 'member_id', parentTableName: 'family_members' }],
 };

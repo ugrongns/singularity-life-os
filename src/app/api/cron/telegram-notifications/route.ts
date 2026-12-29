@@ -6,9 +6,10 @@ import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import {
+  claimTelegramDigestForDay,
   generateUserMorningDigest,
   getTelegramDigestPreferences,
-  markTelegramDigestSent,
+  releaseTelegramDigestClaim,
   sendTelegramHtmlMessage
 } from '@/lib/telegram-digest';
 
@@ -101,12 +102,15 @@ async function handleCronDispatch(req: Request) {
         continue;
       }
 
+      // Eşzamanlı cron çalıştırmalarına karşı gönderim öncesi günlük claim kilidi al
+      await claimTelegramDigestForDay(user.id, todayTr);
+
       const sendResult = await sendTelegramHtmlMessage(token, chatId, digest.text);
       if (sendResult.ok) {
-        await markTelegramDigestSent(user.id, todayTr);
         sent++;
         details.push({ user_id: user.id, status: 'sent' });
       } else {
+        await releaseTelegramDigestClaim(user.id, prefs.last_sent_date);
         failed++;
         details.push({ user_id: user.id, status: 'failed', reason: sendResult.error });
       }

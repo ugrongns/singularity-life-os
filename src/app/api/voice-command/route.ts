@@ -2,14 +2,23 @@ import { NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/error-utils';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
-import { transactions, walletsAccounts, books, shoppingListItems, supplementRoutines, supplementIntakeLogs, users, tasks } from '@/db/schema';
-import { eq, or, and } from 'drizzle-orm';
+import { transactions, walletsAccounts, books, readingSessions, shoppingListItems, supplementRoutines, supplementIntakeLogs, familyMembers, tasks } from '@/db/schema';
+import { eq, or, and, isNull, inArray } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { parseTurkishNumber } from '@/lib/ebelge-parser';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
 import { validateMitConstraint } from '@/lib/tasks-engine';
 import { ensureFamilyCategories, normalizeCategoryTemplateBaseId, resolveCategoryIdForFamily } from '@/lib/budget-categories';
 import { syncDailyWaterIntake } from '@/lib/health-water';
+import { eventBus, EVENTS } from '@/lib/events';
+
+const SPENDABLE_WALLET_TYPES = new Set(['checking', 'cash', 'credit_card', 'kmh']);
+const isTryCurrency = (currency?: string | null): boolean => {
+  if (!currency) return true;
+  const upper = currency.trim().toUpperCase();
+  return upper === 'TRY' || upper === 'TL';
+};
+const roundCurrency = (val: number): number => Math.round(val * 100) / 100;
 
 interface ParsedAction {
   type: 'expense' | 'water' | 'reading' | 'shopping' | 'supplement' | 'mood' | 'fasting' | 'task';
@@ -90,7 +99,8 @@ export async function POST(req: Request) {
       const errors: string[] = [];
       let executedCount = 0;
 
-      const currentUserId = targetUserIdFromInternal || user?.id || (await db.select().from(users).where(eq(users.is_master_account, 1)).limit(1))[0]?.id;
+      // Fail-closed: target_user_id veya oturum kullanıcısı olmadan rastgele başka bir master hesaba asla düşme
+      const currentUserId = targetUserIdFromInternal || user?.id;
       if (!currentUserId) {
         return NextResponse.json({ success: false, error: 'Aktif kullanıcı bulunamadı.' }, { status: 401 });
       }
@@ -99,13 +109,14 @@ export async function POST(req: Request) {
       for (const act of actionsToExecute) {
         if (act.type === 'expense') {
           const id = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          const amount = Number(act.details.amount);
-          if (!Number.isFinite(amount) || amount <= 0) {
+          const rawAmount = Number(act.details.amount);
+          if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
             const errMsg = `${act.details.merchant || 'Harcama'} kaydedilemedi: 0'dan büyük geçerli bir tutar gereklidir.`;
             errors.push(errMsg);
             results.push(`⚠️ ${errMsg}`);
             continue;
           }
+          const amount = roundCurrency(rawAmount);
 
           let walletId: string | null = typeof act.details.wallet_id === 'string' && act.details.wallet_id.trim()
             ? act.details.wallet_id.trim()
@@ -117,21 +128,23 @@ export async function POST(req: Request) {
                 eq(walletsAccounts.is_active, 1),
                 or(
                   eq(walletsAccounts.user_id, currentUserId),
-                  and(eq(walletsAccounts.family_id, currentFamilyId), eq(walletsAccounts.is_family_shared, 1))
+                  and(
+                    eq(walletsAccounts.family_id, currentFamilyId),
+                    or(eq(walletsAccounts.is_family_shared, 1), isNull(walletsAccounts.user_id))
+                  )
                 )
               )
             );
-            const spendableWallets = userWallets.filter(
-              (w) => w.type !== 'loan' && w.type !== 'time_deposit'
+            const spendableTryWallets = userWallets.filter(
+              (w) => SPENDABLE_WALLET_TYPES.has(w.type) && isTryCurrency(w.currency)
             );
-            const candidateWallets = spendableWallets.length > 0 ? spendableWallets : userWallets;
             const hint = String(act.details.wallet_hint || '').toLowerCase();
-            const matchedWallet = hint && candidateWallets.length > 0
-              ? (candidateWallets.find((w) => w.name.toLowerCase().includes(hint) || (hint === 'nakit' && w.type === 'cash')) || candidateWallets[0])
-              : (candidateWallets[0] || null);
+            const matchedWallet = hint && spendableTryWallets.length > 0
+              ? (spendableTryWallets.find((w) => w.name.toLowerCase().includes(hint) || (hint === 'nakit' && w.type === 'cash')) || spendableTryWallets[0])
+              : (spendableTryWallets[0] || null);
 
             if (!matchedWallet) {
-              const errMsg = `${act.details.merchant || 'Harcama'} kaydedilemedi: Önce aktif bir cüzdan/hesap oluşturun.`;
+              const errMsg = `${act.details.merchant || 'Harcama'} kaydedilemedi: Önce aktif bir TL (TRY) harcama cüzdanı/hesabı oluşturun.`;
               errors.push(errMsg);
               results.push(`⚠️ ${errMsg}`);
               continue;
@@ -151,13 +164,19 @@ export async function POST(req: Request) {
 
           try {
             await db.transaction(async (tx) => {
-              // 1. Cüzdanı FOR UPDATE ile kilitleyerek çek (BOLA + aktiflik + lost-update koruması)
+              // 1. Cüzdanı FOR UPDATE ile kilitleyerek çek (BOLA + aktiflik + tür/kur + lost-update koruması)
               const lockedWallet = (await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, walletId!)).for('update'))[0];
               if (!lockedWallet) {
                 throw new Error('Seçilen hesap bulunamadı.');
               }
               if (lockedWallet.is_active === 0) {
                 throw new Error('Arşivlenmiş veya pasif bir hesapta işlem yapılamaz.');
+              }
+              if (!SPENDABLE_WALLET_TYPES.has(lockedWallet.type)) {
+                throw new Error('Kredi veya vadeli mevduat hesabından doğrudan harcama yapılamaz.');
+              }
+              if (!isTryCurrency(lockedWallet.currency)) {
+                throw new Error(`Sesli TL harcaması yalnızca TRY hesaplarından düşülebilir (${lockedWallet.currency} hesabı desteklenmiyor).`);
               }
 
               const isSameFamily = lockedWallet.family_id ? Boolean(currentFamilyId && lockedWallet.family_id === currentFamilyId) : false;
@@ -175,19 +194,19 @@ export async function POST(req: Request) {
                 if (amount > availableLimit) {
                   throw new Error(`Kredi Kartı Limiti Aşıldı! ${lockedWallet.name} kartınızın kullanılabilir limiti sadece ${availableLimit.toLocaleString('tr-TR')} ₺'dir.`);
                 }
-                newBal = currentDebt + amount;
+                newBal = roundCurrency(currentDebt + amount);
               } else if (lockedWallet.type === 'kmh') {
                 const overdraftLimit = lockedWallet.overdraft_limit || 0;
                 const availableKMH = lockedWallet.balance + overdraftLimit;
                 if (amount > availableKMH) {
                   throw new Error(`KMH (Ek Hesap) Limiti Aşıldı! ${lockedWallet.name} hesabınızın kullanılabilir toplam limiti ${availableKMH.toLocaleString('tr-TR')} ₺'dir.`);
                 }
-                newBal = lockedWallet.balance - amount;
+                newBal = roundCurrency(lockedWallet.balance - amount);
               } else {
                 if (amount > lockedWallet.balance) {
                   throw new Error(`Yetersiz Bakiye! ${lockedWallet.name} hesabınızda sadece ${lockedWallet.balance.toLocaleString('tr-TR')} ₺ bakiye bulunmaktadır.`);
                 }
-                newBal = lockedWallet.balance - amount;
+                newBal = roundCurrency(lockedWallet.balance - amount);
               }
 
               // 3. Harcama kaydını oluştur ve cüzdan bakiyesini atomik güncelle
@@ -199,7 +218,7 @@ export async function POST(req: Request) {
                 family_id: currentFamilyId,
                 merchant: typeof act.details.merchant === 'string' && act.details.merchant ? act.details.merchant : 'Sesli Harcama',
                 amount,
-                currency: lockedWallet.currency || 'TRY',
+                currency: 'TRY',
                 transaction_date: today,
                 notes: '🎙️ Sesli Çoklu Komut ile eklendi',
                 is_installment: 0,
@@ -217,6 +236,15 @@ export async function POST(req: Request) {
                 .set({ balance: newBal, updated_at: nowISO })
                 .where(eq(walletsAccounts.id, walletId!));
             });
+
+            try {
+              await eventBus.emit(EVENTS.TRANSACTION_CREATED, {
+                category_id: resolvedCatId,
+                amount,
+                user_id: currentUserId,
+                family_id: currentFamilyId
+              });
+            } catch {}
 
             executedCount++;
             results.push(`💳 ${act.details.merchant || 'Sesli Harcama'} (${amount} ₺)`);
@@ -247,12 +275,14 @@ export async function POST(req: Request) {
               || (await db.select().from(books).where(visibleBookScope).limit(1))[0];
 
             if (activeBook) {
-              const rawTarget = (activeBook.current_page || 0) + pages;
+              const prevPage = activeBook.current_page || 0;
+              const rawTarget = prevPage + pages;
               const newPage = activeBook.total_pages > 0
                 ? Math.min(activeBook.total_pages, rawTarget)
                 : rawTarget;
+              const actualPagesRead = Math.max(0, newPage - prevPage);
               const isCompleted = activeBook.total_pages > 0 && newPage >= activeBook.total_pages;
-              const todayTr = getTodayTurkeyDate();
+              const todayTr = getTodayTurkeyDate(now);
               await db.update(books).set({
                 current_page: newPage,
                 status: isCompleted ? 'completed' : 'reading',
@@ -260,7 +290,31 @@ export async function POST(req: Request) {
                 finish_date: isCompleted ? (activeBook.finish_date || todayTr) : activeBook.finish_date,
                 updated_at: nowISO
               }).where(eq(books.id, activeBook.id));
-              results.push(`📚 ${activeBook.title} (+${pages} sayfa ➔ ${newPage}. sayfa)`);
+
+              if (actualPagesRead > 0) {
+                try {
+                  await db.insert(readingSessions).values({
+                    id: `rs-voice-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    book_id: activeBook.id,
+                    start_page: prevPage,
+                    end_page: newPage,
+                    pages_read: actualPagesRead,
+                    duration_minutes: 0,
+                    session_date: todayTr,
+                    user_id: currentUserId,
+                    family_id: currentFamilyId,
+                    created_at: nowISO,
+                    updated_at: nowISO
+                  });
+                } catch {}
+                try {
+                  await eventBus.emit(EVENTS.READING_SESSION_COMPLETED, {
+                    userId: currentUserId,
+                    date: todayTr
+                  });
+                } catch {}
+              }
+              results.push(`📚 ${activeBook.title} (+${actualPagesRead} sayfa ➔ ${newPage}. sayfa)`);
             }
           }
         } else if (act.type === 'shopping') {
@@ -281,48 +335,74 @@ export async function POST(req: Request) {
           results.push(`🛒 ${act.details.name} (Market Listesine eklendi)`);
         } else if (act.type === 'supplement') {
           if (currentUserId) {
-            const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
-            const yesterdayDate = new Date(Date.now() - 86400000);
-            const yesterdayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(yesterdayDate);
+            const todayStr = today;
+            const yesterdayStr = shiftTurkeyDate(todayStr, -1);
+
+            let primarySelfMemberIds: string[] = [];
+            try {
+              const selfMembers = await db
+                .select({ id: familyMembers.id })
+                .from(familyMembers)
+                .where(and(eq(familyMembers.user_id, currentUserId), eq(familyMembers.is_active, 1)));
+              if (Array.isArray(selfMembers)) {
+                primarySelfMemberIds = selfMembers
+                  .map((m) => m?.id)
+                  .filter((id): id is string => typeof id === 'string' && id.length > 0);
+              }
+            } catch {
+              primarySelfMemberIds = [];
+            }
+
+            const ownMemberFilter =
+              primarySelfMemberIds.length > 0
+                ? or(isNull(supplementRoutines.member_id), inArray(supplementRoutines.member_id, primarySelfMemberIds))
+                : isNull(supplementRoutines.member_id);
 
             const allActiveSupps = await db.select().from(supplementRoutines).where(
-              and(eq(supplementRoutines.is_active, 1), eq(supplementRoutines.user_id, currentUserId))
+              and(
+                eq(supplementRoutines.is_active, 1),
+                eq(supplementRoutines.user_id, currentUserId),
+                ownMemberFilter
+              )
             );
             const activeSupps = allActiveSupps.filter((s) => !s.frequency_type || s.frequency_type === 'daily');
+            const toTake = activeSupps.filter((s) => s.last_taken_date !== todayStr);
 
             let suppCount = 0;
-            for (const supp of activeSupps) {
-              if (supp.last_taken_date !== todayStr) {
-                const newStreak = (supp.last_taken_date === yesterdayStr) ? (supp.streak_days || 0) + 1 : 1;
-                const newRemaining = supp.remaining_pills !== null && supp.remaining_pills !== undefined
-                  ? Math.max(0, supp.remaining_pills - 1)
-                  : null;
+            if (toTake.length > 0) {
+              await db.transaction(async (tx) => {
+                for (const supp of toTake) {
+                  const newStreak = (supp.last_taken_date === yesterdayStr) ? (supp.streak_days || 0) + 1 : 1;
+                  const newRemaining = supp.remaining_pills !== null && supp.remaining_pills !== undefined
+                    ? Math.max(0, supp.remaining_pills - 1)
+                    : null;
 
-                await db.update(supplementRoutines).set({
-                  is_taken_today: 1,
-                  streak_days: newStreak,
-                  remaining_pills: newRemaining,
-                  last_taken_date: todayStr,
-                  updated_at: nowISO
-                }).where(eq(supplementRoutines.id, supp.id));
+                  await tx.update(supplementRoutines).set({
+                    is_taken_today: 1,
+                    streak_days: newStreak,
+                    remaining_pills: newRemaining,
+                    last_taken_date: todayStr,
+                    updated_at: nowISO
+                  }).where(eq(supplementRoutines.id, supp.id));
 
-                const logId = `supp-log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-                await db.insert(supplementIntakeLogs).values({
-                  id: logId,
-                  supplement_id: supp.id,
-                  user_id: currentUserId,
-                  family_id: currentFamilyId,
-                  member_id: supp.member_id || null,
-                  supplement_name: supp.name,
-                  dose: supp.dose,
-                  timing: supp.timing,
-                  date: todayStr,
-                  taken_at: nowISO,
-                  created_at: nowISO,
-                  updated_at: nowISO
-                });
-                suppCount++;
-              }
+                  const logId = `supp-log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+                  await tx.insert(supplementIntakeLogs).values({
+                    id: logId,
+                    supplement_id: supp.id,
+                    user_id: currentUserId,
+                    family_id: currentFamilyId,
+                    member_id: supp.member_id || null,
+                    supplement_name: supp.name,
+                    dose: supp.dose,
+                    timing: supp.timing,
+                    date: todayStr,
+                    taken_at: nowISO,
+                    created_at: nowISO,
+                    updated_at: nowISO
+                  });
+                  suppCount++;
+                }
+              });
             }
             results.push(`💊 ${suppCount > 0 ? `${suppCount} takviye alındı olarak işlendi` : 'Takviyeleriniz bugün zaten alınmıştı'}`);
           }

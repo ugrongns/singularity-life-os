@@ -10,10 +10,31 @@ import {
   workoutSessions,
   tasks,
   habitLogs,
+  familyMembers,
 } from '@/db/schema';
-import { and, desc, eq, gte, inArray, or } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, or } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { getTodayTurkeyDate, shiftTurkeyDate } from '@/lib/date-utils';
+import {
+  OKR_CONFIDENCE_META,
+  OKR_STATUS_META,
+  VISION_PILLARS,
+} from '@/lib/okr-engine';
+
+const VALID_PILLAR_IDS = new Set<string>(VISION_PILLARS.map((p) => p.id));
+const VALID_OKR_STATUSES = new Set<string>(Object.keys(OKR_STATUS_META));
+const VALID_OKR_CONFIDENCES = new Set<string>(Object.keys(OKR_CONFIDENCE_META));
+const VALID_KR_TYPES = new Set<string>(['numeric', 'percentage', 'currency', 'boolean']);
+
+function toTurkeyCalendarDay(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return getTodayTurkeyDate(parsed);
+}
 
 function getVisibleOkrCondition(userId: string, familyId: string) {
   return or(
@@ -79,6 +100,26 @@ export async function GET(req: NextRequest) {
     };
 
     try {
+      let primarySelfMemberIds: string[] = [];
+      try {
+        const selfMembers = await db
+          .select({ id: familyMembers.id })
+          .from(familyMembers)
+          .where(and(eq(familyMembers.user_id, user.id), eq(familyMembers.is_active, 1)));
+        if (Array.isArray(selfMembers)) {
+          primarySelfMemberIds = selfMembers
+            .map((m) => m?.id)
+            .filter((id): id is string => typeof id === 'string' && id.length > 0);
+        }
+      } catch {
+        primarySelfMemberIds = [];
+      }
+
+      const ownWorkoutMemberCondition =
+        primarySelfMemberIds.length > 0
+          ? or(isNull(workoutSessions.member_id), inArray(workoutSessions.member_id, primarySelfMemberIds))
+          : isNull(workoutSessions.member_id);
+
       const [bookRows, fundRows, workoutRows, taskRows, habitLogRows] = await Promise.all([
         db
           .select({ id: books.id, finish_date: books.finish_date })
@@ -107,6 +148,7 @@ export async function GET(req: NextRequest) {
           .where(
             and(
               eq(workoutSessions.user_id, user.id),
+              ownWorkoutMemberCondition,
               gte(workoutSessions.date, thirtyDaysAgo)
             )
           ),
@@ -135,15 +177,16 @@ export async function GET(req: NextRequest) {
       ]);
 
       liveMetrics.books_year = bookRows.filter(
-        (b) => !b.finish_date || b.finish_date.startsWith(currentYear)
+        (b) => Boolean(b.finish_date) && b.finish_date!.startsWith(currentYear)
       ).length;
       liveMetrics.sinking_fund = Math.round(
         fundRows.reduce((sum, f) => sum + (Number(f.current_amount) || 0), 0)
       );
       liveMetrics.workouts_30d = workoutRows.length;
-      liveMetrics.tasks_30d = taskRows.filter(
-        (t) => !t.completed_at || t.completed_at >= thirtyDaysAgo
-      ).length;
+      liveMetrics.tasks_30d = taskRows.filter((t) => {
+        const completedDay = toTurkeyCalendarDay(t.completed_at);
+        return Boolean(completedDay && completedDay >= thirtyDaysAgo);
+      }).length;
       liveMetrics.habits_score = habitLogRows.length;
     } catch {
       // Non-fatal: live metrics stay at 0 if any secondary table fails
@@ -186,12 +229,16 @@ export async function POST(req: NextRequest) {
       if (!title) {
         return NextResponse.json({ success: false, error: 'Hedef başlığı zorunludur.' }, { status: 400 });
       }
+      const pillarId = body.pillar_id !== undefined && body.pillar_id !== '' ? String(body.pillar_id) : 'pillar_career';
+      if (!VALID_PILLAR_IDS.has(pillarId)) {
+        return NextResponse.json({ success: false, error: 'Geçersiz yaşam sütunu seçimi.' }, { status: 400 });
+      }
       const isShared = body.is_family_shared ? 1 : 0;
       const newObj = {
         id: crypto.randomUUID(),
         user_id: user.id,
         family_id: isShared ? familyId : null,
-        pillar_id: String(body.pillar_id || 'pillar_career'),
+        pillar_id: pillarId,
         period: String(body.period || '2026-Q4'),
         title,
         description: String(body.description || ''),
@@ -217,6 +264,16 @@ export async function POST(req: NextRequest) {
           { success: false, error: 'Hedef bulunamadı veya yetkiniz yok.' },
           { status: 404 }
         );
+      }
+
+      if (body.pillar_id !== undefined && !VALID_PILLAR_IDS.has(String(body.pillar_id))) {
+        return NextResponse.json({ success: false, error: 'Geçersiz yaşam sütunu seçimi.' }, { status: 400 });
+      }
+      if (body.status !== undefined && !VALID_OKR_STATUSES.has(String(body.status))) {
+        return NextResponse.json({ success: false, error: 'Geçersiz hedef durumu.' }, { status: 400 });
+      }
+      if (body.confidence !== undefined && !VALID_OKR_CONFIDENCES.has(String(body.confidence))) {
+        return NextResponse.json({ success: false, error: 'Geçersiz güven durumu.' }, { status: 400 });
       }
 
       const nextShared =
@@ -294,18 +351,27 @@ export async function POST(req: NextRequest) {
         return Number.isFinite(n) ? n : fallback;
       };
 
+      const krType = body.kr_type !== undefined && body.kr_type !== '' ? String(body.kr_type) : 'numeric';
+      if (!VALID_KR_TYPES.has(krType)) {
+        return NextResponse.json({ success: false, error: 'Geçersiz KR ölçüm tipi.' }, { status: 400 });
+      }
+      const krConfidence = body.confidence !== undefined && body.confidence !== '' ? String(body.confidence) : 'on_track';
+      if (!VALID_OKR_CONFIDENCES.has(krConfidence)) {
+        return NextResponse.json({ success: false, error: 'Geçersiz güven durumu.' }, { status: 400 });
+      }
+
       const newKr = {
         id: crypto.randomUUID(),
         objective_id: objectiveId,
         user_id: user.id,
         title,
-        kr_type: String(body.kr_type || 'numeric'),
+        kr_type: krType,
         start_value: parseFinite(body.start_value, 0),
         target_value: parseFinite(body.target_value, 100),
         current_value: parseFinite(body.current_value, 0),
         unit: String(body.unit || 'adet'),
         weight: Math.max(0.1, parseFinite(body.weight, 1)),
-        confidence: String(body.confidence || 'on_track'),
+        confidence: krConfidence,
         linked_module: body.linked_module ? String(body.linked_module) : null,
         linked_ref_id: body.linked_ref_id ? String(body.linked_ref_id) : null,
         created_at: now,
@@ -356,6 +422,9 @@ export async function POST(req: NextRequest) {
       }
 
       const confidence = String(body.confidence || existingKr.confidence || 'on_track');
+      if (!VALID_OKR_CONFIDENCES.has(confidence)) {
+        return NextResponse.json({ success: false, error: 'Geçersiz güven durumu.' }, { status: 400 });
+      }
       const checkIn = {
         id: crypto.randomUUID(),
         key_result_id: krId,

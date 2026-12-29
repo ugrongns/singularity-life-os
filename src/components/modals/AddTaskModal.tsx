@@ -258,6 +258,13 @@ export default function AddTaskModal({
 
       if (isEditing) {
         payload.task_id = initialData?.id;
+      } else {
+        if (initialData?.source_module) {
+          payload.source_module = initialData.source_module;
+        }
+        if (initialData?.source_ref_id) {
+          payload.source_ref_id = initialData.source_ref_id;
+        }
       }
 
       const res = await fetch('/api/tasks', {

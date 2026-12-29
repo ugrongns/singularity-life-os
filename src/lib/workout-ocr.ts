@@ -170,7 +170,7 @@ SADECE geçerli bir JSON çıktısı üret, markdown veya açıklama yazma.`;
               ...base64Images.map((base64Image, index) => ({
                 inlineData: {
                   mimeType: mimeTypes[index] || 'image/jpeg',
-                  data: base64Image.replace(/^data:image\/\w+;base64,/, '')
+                  data: base64Image.replace(/^data:[^;]+;base64,/i, '')
                 }
               }))
             ]
