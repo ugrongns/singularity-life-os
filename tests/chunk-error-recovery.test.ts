@@ -51,3 +51,20 @@ describe('public/sw.js deployment-skew koruması', () => {
     expect(swSource).toContain('singularity-cache-v12');
   });
 });
+
+describe('global-error.tsx ve WellnessTrackerClient korumaları', () => {
+  it('global-error.tsx kök düzeyde sürüm kayması (React #306 / chunk) otomatik yenilemesini barındırır', () => {
+    const globalErrorPath = path.resolve(process.cwd(), 'src/app/global-error.tsx');
+    const src = fs.readFileSync(globalErrorPath, 'utf8');
+    expect(src).toContain('isChunkOrDeploySkewError');
+    expect(src).toContain('window.location.reload()');
+    expect(src).toContain('<html lang="tr">');
+  });
+
+  it('WellnessTrackerClient gereksiz next/dynamic sarmalayıcısı olmadan UnifiedHealthHubClient kullanır', () => {
+    const wellnessPath = path.resolve(process.cwd(), 'src/components/wellness/WellnessTrackerClient.tsx');
+    const src = fs.readFileSync(wellnessPath, 'utf8');
+    expect(src).not.toContain("from 'next/dynamic'");
+    expect(src).toContain("from '@/components/health/UnifiedHealthHubClient'");
+  });
+});

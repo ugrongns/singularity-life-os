@@ -49,13 +49,19 @@ describe('🎨 Singularity UI: Sayfa Açılış Animasyonları & Yükleme Mimari
     }
   });
 
-  it('WellnessTrackerClient bileşeni PageLoadingState kullanmalıdır', () => {
+  it('WellnessTrackerClient, UnifiedHealthHubClient üzerinden wellness PageLoadingState sunmalıdır', () => {
     const wellnessClientPath = path.resolve(__dirname, '../src/components/wellness/WellnessTrackerClient.tsx');
+    const healthHubPath = path.resolve(__dirname, '../src/components/health/UnifiedHealthHubClient.tsx');
     expect(fs.existsSync(wellnessClientPath)).toBe(true);
+    expect(fs.existsSync(healthHubPath)).toBe(true);
 
-    const content = fs.readFileSync(wellnessClientPath, 'utf-8');
-    expect(content).toContain('PageLoadingState');
-    expect(content).toContain('✨');
-    expect(content).toContain('#8B5CF6');
+    const wrapperContent = fs.readFileSync(wellnessClientPath, 'utf-8');
+    expect(wrapperContent).toContain('UnifiedHealthHubClient');
+    expect(wrapperContent).toContain('initialTab="wellness"');
+
+    const hubContent = fs.readFileSync(healthHubPath, 'utf-8');
+    expect(hubContent).toContain('PageLoadingState');
+    expect(hubContent).toContain('✨');
+    expect(hubContent).toContain('#8B5CF6');
   });
 });
