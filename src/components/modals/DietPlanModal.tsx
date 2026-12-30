@@ -238,7 +238,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
     e.stopPropagation();
     setEditingId(opt.id);
     setFormTitle(opt.title);
-    setFormMealType((opt.meal_type as any) || 'breakfast');
+    setFormMealType((opt.meal_type as 'breakfast' | 'lunch' | 'dinner' | 'snack') || 'breakfast');
     setFormDescription(opt.description || '');
     setFormChecklistText((opt.checklist || []).join('\n'));
     setFormCalories(opt.calories ?? '');
@@ -1008,7 +1008,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                     </label>
                     <select
                       value={formMealType}
-                      onChange={e => setFormMealType(e.target.value as any)}
+                      onChange={e => setFormMealType(e.target.value as 'breakfast' | 'lunch' | 'dinner' | 'snack')}
                       style={{
                         width: '100%',
                         boxSizing: 'border-box',

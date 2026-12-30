@@ -5,8 +5,18 @@ import Link from 'next/link';
 import { Flame, Clock, Droplets, Camera, ArrowUpRight, Play, Square } from 'lucide-react';
 
 interface NutritionFastingWidgetCardProps {
-  nutritionData?: any;
-  fastingData?: any;
+  nutritionData?: {
+    summary?: {
+      consumed?: { calories?: number; protein_g?: number };
+      targets?: { calories?: number; protein_g?: number };
+    };
+  } | null;
+  fastingData?: {
+    isActive?: boolean;
+    is_active?: boolean;
+    protocol?: string;
+    activeSession?: { protocol?: string } | null;
+  } | null;
   waterData?: { consumed_ml?: number; target_ml?: number; percentage?: number } | null;
   onQuickWaterDelta: (deltaMl: number) => Promise<void> | void;
   onToggleFasting: (action: 'start' | 'end') => Promise<void> | void;

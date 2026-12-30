@@ -219,8 +219,8 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
       } else {
         setErrorMsg(j.error || 'Kaydetme başarısız.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Bağlantı hatası.');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error && err.message ? err.message : 'Bağlantı hatası.');
     } finally {
       setSaving(false);
     }
@@ -782,7 +782,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>TÜR</label>
                   <select
                     value={type}
-                    onChange={e => setType(e.target.value as any)}
+                    onChange={e => setType(e.target.value as 'utility' | 'subscription' | 'tax' | 'other')}
                     style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
                   >
                     <option value="utility">⚡ Fatura / Aidat</option>
@@ -796,7 +796,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>DÖNGÜ PERİYODU</label>
                   <select
                     value={period}
-                    onChange={e => setPeriod(e.target.value as any)}
+                    onChange={e => setPeriod(e.target.value as 'monthly' | 'yearly' | 'quarterly')}
                     style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
                   >
                     <option value="monthly">Aylık</option>

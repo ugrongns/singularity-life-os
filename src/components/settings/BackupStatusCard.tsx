@@ -25,8 +25,8 @@ export default function BackupStatusCard({ db_size_kb }: Props) {
   const [showEncModal, setShowEncModal] = useState(false);
   const [restoreConfirmModal, setRestoreConfirmModal] = useState<{
     open: boolean;
-    data: any;
-    encryptedPayload?: any;
+    data: Record<string, unknown[]> | null;
+    encryptedPayload?: Record<string, unknown>;
     isEncrypted?: boolean;
     recordCount: number;
     tablesCount: number;
@@ -68,9 +68,9 @@ export default function BackupStatusCard({ db_size_kb }: Props) {
       } else {
         setLastResult(`❌ Hata: ${data.error || 'Yedek alınamadı.'}`);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setBacking(false);
-      setLastResult(`❌ Bağlantı hatası: ${err.message}`);
+      setLastResult(`❌ Bağlantı hatası: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`);
     }
   };
 
@@ -99,9 +99,9 @@ export default function BackupStatusCard({ db_size_kb }: Props) {
       } else {
         setLastResult(`❌ Hata: ${data.error || 'Şifreli yedek oluşturulamadı.'}`);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setEncrypting(false);
-      setLastResult(`❌ Bağlantı hatası: ${err.message}`);
+      setLastResult(`❌ Bağlantı hatası: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`);
     }
   };
 
@@ -151,8 +151,8 @@ export default function BackupStatusCard({ db_size_kb }: Props) {
           fileName: file.name,
           error: null
         });
-      } catch (err: any) {
-        setLastResult(`❌ Yedek dosyası okunamadı: ${err.message}`);
+      } catch (err: unknown) {
+        setLastResult(`❌ Yedek dosyası okunamadı: ${err instanceof Error ? err.message : 'Geçersiz dosya'}`);
       } finally {
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
@@ -203,9 +203,9 @@ export default function BackupStatusCard({ db_size_kb }: Props) {
         setRestoreConfirmModal(prev => prev ? { ...prev, error: errText } : null);
         setLastResult(`❌ Geri yükleme hatası: ${errText}`);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setRestoring(false);
-      const errText = `Bağlantı hatası: ${err.message}`;
+      const errText = `Bağlantı hatası: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`;
       setRestoreConfirmModal(prev => prev ? { ...prev, error: errText } : null);
       setLastResult(`❌ ${errText}`);
     }

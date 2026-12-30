@@ -12,9 +12,19 @@ const AddVehicleServiceModal = dynamic(() => import('@/components/modals/AddVehi
 const AddHomeItemModal = dynamic(() => import('@/components/modals/AddHomeItemModal'), { ssr: false });
 const AddVehicleModal = dynamic(() => import('@/components/modals/AddVehicleModal'), { ssr: false });
 
+type VehicleFleetData = React.ComponentProps<typeof VehicleFleetCard>['data'] & {
+  wallets?: Array<{ id: string; name: string; balance: number; type?: string; currency?: string; owner_name?: string; owner_avatar?: string; is_joint?: boolean }>;
+};
+
+interface HomeOpsData {
+  maintenanceRecords?: React.ComponentProps<typeof HomeOperationsCard>['maintenanceRecords'];
+  appliances?: React.ComponentProps<typeof HomeOperationsCard>['appliances'];
+  wallets?: React.ComponentProps<typeof HomeOperationsCard>['wallets'];
+}
+
 export default function VehiclesPage() {
-  const [vehicleData, setVehicleData] = useState<any>(null);
-  const [homeData, setHomeData] = useState<any>(null);
+  const [vehicleData, setVehicleData] = useState<VehicleFleetData | null>(null);
+  const [homeData, setHomeData] = useState<HomeOpsData | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);

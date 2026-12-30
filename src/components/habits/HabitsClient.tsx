@@ -833,7 +833,7 @@ const NUMERIC_UNIT_PRESETS = [
                 </div>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Zaman Dilimi</label>
-                  <select value={timeOfDay} onChange={e => setTimeOfDay(e.target.value as any)} className="input" style={{ width: '100%' }}>
+                  <select value={timeOfDay} onChange={e => setTimeOfDay(e.target.value as 'morning' | 'afternoon' | 'evening' | 'all_day')} className="input" style={{ width: '100%' }}>
                     <option value="morning">🌅 Sabah</option>
                     <option value="afternoon">☀️ Öğle</option>
                     <option value="evening">🌙 Akşam</option>
@@ -909,7 +909,7 @@ const NUMERIC_UNIT_PRESETS = [
 
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Sıklık Kuralı</label>
-                <select value={frequencyType} onChange={e => setFrequencyType(e.target.value as any)} className="input" style={{ width: '100%' }}>
+                <select value={frequencyType} onChange={e => setFrequencyType(e.target.value as 'daily' | 'flexible_weekly' | 'specific_days')} className="input" style={{ width: '100%' }}>
                   <option value="daily">Her Gün</option>
                   <option value="flexible_weekly">Esnek Haftalık Kota (Cezasız: Haftada X kez)</option>
                   <option value="specific_days">Haftanın Belirli Günleri</option>

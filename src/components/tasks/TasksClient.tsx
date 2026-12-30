@@ -44,7 +44,11 @@ const AddTaskModal = dynamic(() => import('@/components/modals/AddTaskModal'), {
 const TaskCalendarPanel = dynamic(() => import('@/components/tasks/TaskCalendarPanel'), { ssr: false });
 
 interface TasksClientProps {
-  initialData?: any;
+  initialData?: {
+    tasks?: TaskItem[];
+    crossModuleActions?: CrossModuleAction[];
+    members?: Array<{ id: string; name: string; avatar: string }>;
+  } | null;
   isCalendarOpen?: boolean;
   onCloseCalendar?: () => void;
   onRefresh?: () => Promise<void> | void;
@@ -208,9 +212,9 @@ export default function TasksClient({
         .then((res) => res.json())
         .then((json) => {
           if (cancelled || !json?.success) return;
-          const active = (json.data?.habits || [])
-            .filter((h: any) => h.is_archived !== 1)
-            .map((h: any) => ({ id: h.id, title: h.title, color: h.color }));
+          const active = ((json.data?.habits || []) as Array<{ id: string; title: string; color?: string; is_archived?: number }>)
+            .filter((h) => h.is_archived !== 1)
+            .map((h) => ({ id: h.id, title: h.title, color: h.color }));
           setAvailableHabits(active);
         })
         .catch(() => {});
@@ -437,7 +441,7 @@ export default function TasksClient({
 
   const handleMaterializeRecurrence = (vr: VirtualRecurrenceItem) => {
     const templateTask = tasks.find(t => t.id === vr.sourceTaskId) || null;
-    setEditingTask(buildMaterializedRecurrenceDraft(vr, templateTask) as any);
+    setEditingTask(buildMaterializedRecurrenceDraft(vr, templateTask) as unknown as TaskItem);
     setIsModalOpen(true);
   };
 
@@ -495,7 +499,7 @@ export default function TasksClient({
 
   const runFocusAction = async (
     taskId: string,
-    payload: Record<string, any>,
+    payload: Record<string, unknown>,
     fallbackError: string
   ) => {
     if (focusSubmittingId) return;
@@ -940,7 +944,7 @@ export default function TasksClient({
           selectedDate={selectedDate}
           onSelectDate={handleSelectCalendarDate}
           onAddTaskForDate={(dateStr) => {
-            setEditingTask({ due_date: dateStr } as any);
+            setEditingTask({ due_date: dateStr } as TaskItem);
             setIsModalOpen(true);
           }}
           onMaterializeRecurrence={handleMaterializeRecurrence}
@@ -966,7 +970,7 @@ export default function TasksClient({
           setIsModalOpen(true);
         }}
         onOpenSlotModal={() => {
-          setEditingTask({ is_mit: 1, due_date: todayStr } as any);
+          setEditingTask({ is_mit: 1, due_date: todayStr } as TaskItem);
           setIsModalOpen(true);
         }}
         onToggleComplete={handleToggleComplete}
@@ -998,14 +1002,16 @@ export default function TasksClient({
             role="tablist"
             aria-label="Görev görünümleri"
           >
-            {[
-              { id: 'today', label: '☀️ Bugün', count: tabCounts.today, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.15)' },
-              { id: 'upcoming', label: '📅 Yaklaşan', count: tabCounts.upcoming, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.15)' },
-              { id: 'backlog', label: '📥 Backlog', count: tabCounts.backlog, color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.15)' },
-              { id: 'recurring', label: '🔄 Periyodik İşler', count: tabCounts.recurring, color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.15)' },
-              { id: 'bridge', label: '🌉 Sistem Köprüsü', count: tabCounts.bridge, color: '#EC4899', bg: 'rgba(236, 72, 153, 0.15)' },
-              { id: 'completed', label: '✅ Tamamlananlar', count: tabCounts.completed, color: '#10B981', bg: 'rgba(16, 185, 129, 0.15)' },
-            ].map((tab, tabIdx, allTabs) => {
+            {(
+              [
+                { id: 'today', label: '☀️ Bugün', count: tabCounts.today, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.15)' },
+                { id: 'upcoming', label: '📅 Yaklaşan', count: tabCounts.upcoming, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.15)' },
+                { id: 'backlog', label: '📥 Backlog', count: tabCounts.backlog, color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.15)' },
+                { id: 'recurring', label: '🔄 Periyodik İşler', count: tabCounts.recurring, color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.15)' },
+                { id: 'bridge', label: '🌉 Sistem Köprüsü', count: tabCounts.bridge, color: '#EC4899', bg: 'rgba(236, 72, 153, 0.15)' },
+                { id: 'completed', label: '✅ Tamamlananlar', count: tabCounts.completed, color: '#10B981', bg: 'rgba(16, 185, 129, 0.15)' },
+              ] as const
+            ).map((tab, tabIdx, allTabs) => {
               const isSelected = !selectedDate && activeTab === tab.id;
               return (
                 <button
@@ -1018,7 +1024,7 @@ export default function TasksClient({
                   className="tasks-view-tab"
                   onClick={(e) => {
                     setSelectedDate(null);
-                    setActiveTab(tab.id as any);
+                    setActiveTab(tab.id);
                     e.currentTarget.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
                   }}
                   onKeyDown={(e) => {
@@ -1031,7 +1037,7 @@ export default function TasksClient({
                     e.preventDefault();
                     const nextTab = allTabs[nextIdx];
                     setSelectedDate(null);
-                    setActiveTab(nextTab.id as any);
+                    setActiveTab(nextTab.id);
                     const buttons = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
                     const targetBtn = buttons?.[nextIdx];
                     targetBtn?.focus();
@@ -1348,7 +1354,7 @@ export default function TasksClient({
                 <button
                   type="button"
                   onClick={() => {
-                    setEditingTask({ due_date: selectedDate } as any);
+                    setEditingTask({ due_date: selectedDate } as TaskItem);
                     setIsModalOpen(true);
                   }}
                   style={{

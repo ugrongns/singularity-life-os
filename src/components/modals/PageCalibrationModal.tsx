@@ -139,10 +139,10 @@ export default function PageCalibrationModal({
       } else {
         throw new Error(json.error || 'Sayfa analizi başarısız oldu.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setPreviewUrl(null);
       setErrorMsg(
-        err.message ||
+        (err instanceof Error && err.message) ||
           'Sayfa fotoğrafı okunamadı. Lütfen ışığın iyi olduğu bir ortamda tekrar deneyin.'
       );
       setStep('upload');
@@ -198,10 +198,11 @@ export default function PageCalibrationModal({
       } else {
         stopCamera();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       stopCamera();
       setStep('upload');
-      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
         setErrorMsg(
           'Kamera izni reddedildi. Lütfen tarayıcı ayarlarından kameraya izin verin veya "Galeriden / Dosyadan Seç" seçeneğini kullanın.'
         );
@@ -225,10 +226,10 @@ export default function PageCalibrationModal({
       // Kare yakalandığı anda donanım kamerasını ve tamponları anında serbest bırak
       stopCamera();
       await processBase64PageImage(base64Data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       stopCamera();
       setStep('upload');
-      setErrorMsg(err?.message || 'Kamera görüntüsü yakalanamadı. Lütfen tekrar deneyin.');
+      setErrorMsg((err instanceof Error && err.message) || 'Kamera görüntüsü yakalanamadı. Lütfen tekrar deneyin.');
     }
   };
 
@@ -247,13 +248,13 @@ export default function PageCalibrationModal({
         fileInputRef.current.value = '';
       }
       await processBase64PageImage(base64Data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
       setPreviewUrl(null);
       setErrorMsg(
-        err.message ||
+        (err instanceof Error && err.message) ||
           'Görsel sıkıştırılırken hata oluştu. Lütfen daha düşük boyutlu bir fotoğraf deneyin.'
       );
       setStep('upload');
@@ -292,8 +293,8 @@ export default function PageCalibrationModal({
         );
       }
       handleCloseModal();
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Kaydetme işlemi başarısız.');
+    } catch (err: unknown) {
+      setErrorMsg((err instanceof Error && err.message) || 'Kaydetme işlemi başarısız.');
     } finally {
       setIsSubmitting(false);
     }

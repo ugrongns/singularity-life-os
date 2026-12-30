@@ -57,7 +57,10 @@ export default function LiveBarcodeScannerModal({
       if (typeof window !== 'undefined' && 'navigator' in window && navigator.vibrate) {
         navigator.vibrate(120);
       }
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const win = window as Window & { webkitAudioContext?: typeof AudioContext };
+      const AudioCtx = window.AudioContext || win.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -125,14 +128,19 @@ export default function LiveBarcodeScannerModal({
         URL.revokeObjectURL(objUrl);
         try {
           // 1. Native BarcodeDetector (Chrome/Android)
-          if ('BarcodeDetector' in window) {
+          const winDetector = (window as Window & {
+            BarcodeDetector?: new (opts: { formats: string[] }) => {
+              detect: (source: CanvasImageSource) => Promise<Array<{ rawValue?: string }>>;
+            };
+          }).BarcodeDetector;
+          if (winDetector) {
             try {
-              const detector = new (window as any).BarcodeDetector({
+              const detector = new winDetector({
                 formats: ['ean_13', 'ean_8', 'code_128', 'upc_a']
               });
               const barcodes = await detector.detect(img);
               if (barcodes && barcodes.length > 0) {
-                const preferred = barcodes.find((b: any) => b?.rawValue && isBookIsbnCode(b.rawValue)) || barcodes[0];
+                const preferred = barcodes.find((b) => b?.rawValue && isBookIsbnCode(b.rawValue)) || barcodes[0];
                 if (preferred?.rawValue) {
                   handleDetectedCode(preferred.rawValue);
                   setIsProcessingImage(false);
@@ -236,35 +244,42 @@ export default function LiveBarcodeScannerModal({
 
         // 1. Native BarcodeDetector (Chrome/Android anlık lazer tarama)
         if ('BarcodeDetector' in window) {
-          try {
-            const detector = new (window as any).BarcodeDetector({
-              formats: ['ean_13', 'ean_8', 'code_128', 'upc_a']
-            });
-            const scanFrame = async () => {
-              if (!mountedRef.current || isCancelledRef.current || !videoRef.current) return;
-              try {
-                const barcodes = await detector.detect(videoRef.current);
-                if (barcodes && barcodes.length > 0) {
-                  const bookBarcode = barcodes.find((b: any) => b?.rawValue && isBookIsbnCode(b.rawValue));
-                  if (bookBarcode?.rawValue) {
-                    setNonIsbnCandidate(null);
-                    handleDetectedCode(bookBarcode.rawValue);
-                    return;
-                  }
-                  const fallbackVal = barcodes[0]?.rawValue;
-                  if (fallbackVal && fallbackVal.length >= 9) {
-                    setNonIsbnCandidate(fallbackVal.trim());
-                  }
-                }
-              } catch {}
-              if (mountedRef.current && !isCancelledRef.current) {
-                animFrameRef.current = requestAnimationFrame(scanFrame);
-              }
+          const LiveDetector = (window as Window & {
+            BarcodeDetector?: new (opts: { formats: string[] }) => {
+              detect: (source: CanvasImageSource) => Promise<Array<{ rawValue?: string }>>;
             };
-            animFrameRef.current = requestAnimationFrame(scanFrame);
-            return;
-          } catch {
-            // Fallback to ZXing
+          }).BarcodeDetector;
+          if (LiveDetector) {
+            try {
+              const detector = new LiveDetector({
+                formats: ['ean_13', 'ean_8', 'code_128', 'upc_a']
+              });
+              const scanFrame = async () => {
+                if (!mountedRef.current || isCancelledRef.current || !videoRef.current) return;
+                try {
+                  const barcodes = await detector.detect(videoRef.current);
+                  if (barcodes && barcodes.length > 0) {
+                    const bookBarcode = barcodes.find((b) => b?.rawValue && isBookIsbnCode(b.rawValue));
+                    if (bookBarcode?.rawValue) {
+                      setNonIsbnCandidate(null);
+                      handleDetectedCode(bookBarcode.rawValue);
+                      return;
+                    }
+                    const fallbackVal = barcodes[0]?.rawValue;
+                    if (fallbackVal && fallbackVal.length >= 9) {
+                      setNonIsbnCandidate(fallbackVal.trim());
+                    }
+                  }
+                } catch {}
+                if (mountedRef.current && !isCancelledRef.current) {
+                  animFrameRef.current = requestAnimationFrame(scanFrame);
+                }
+              };
+              animFrameRef.current = requestAnimationFrame(scanFrame);
+              return;
+            } catch {
+              // Fallback to ZXing
+            }
           }
         }
 
@@ -285,9 +300,10 @@ export default function LiveBarcodeScannerModal({
       } else {
         stopCamera();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Camera Access Error:', err);
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
         setErrorMsg('Kamera izni reddedildi. Canlı tarama yapabilmek için lütfen tarayıcınızın adres çubuğundaki kilit/ayar simgesinden kamera iznini onaylayın.');
       } else {
         setErrorMsg('Kameraya erişilemedi. Lütfen kamera izinlerinizi kontrol edin veya HTTPS bağlantısı kullandığınızdan emin olun.');

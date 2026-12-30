@@ -2,16 +2,19 @@
 import { useState, useEffect } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
 
+interface LockScreenUser {
+  id: string;
+  full_name: string;
+  avatar_emoji?: string;
+  username?: string;
+  email?: string;
+  [key: string]: unknown;
+}
+
 interface Props {
   isOpen: boolean;
-  user: {
-    id: string;
-    full_name: string;
-    avatar_emoji?: string;
-    username?: string;
-    email?: string;
-  } | null;
-  onSuccess: (user: any) => void;
+  user: LockScreenUser | null;
+  onSuccess: (user: LockScreenUser) => void;
 }
 
 const NUMPAD_BUTTONS = [

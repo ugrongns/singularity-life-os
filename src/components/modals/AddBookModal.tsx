@@ -11,11 +11,20 @@ import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { compressImageToDataUrl } from '@/lib/image-compression';
 import type { ReadingQueueRunway } from '@/lib/reading-coach';
 
+interface DuplicateBookPreview {
+  id: string;
+  title: string;
+  author?: string;
+  status?: string;
+  shelf_location?: string;
+  [key: string]: unknown;
+}
+
 interface AddBookModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (msg: string) => void;
-  onOpenBookDetail?: (book: any) => void;
+  onOpenBookDetail?: (book: DuplicateBookPreview) => void;
   queueRunway?: ReadingQueueRunway;
 }
 
@@ -44,7 +53,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
   const [lentDate, setLentDate] = useState(() => getTodayTurkeyDate());
 
   // Mükerrer Kitap Tespiti & İkinci Kopya Onayı
-  const [existingBook, setExistingBook] = useState<any | null>(null);
+  const [existingBook, setExistingBook] = useState<DuplicateBookPreview | null>(null);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
 
   // Modallar ve Durumlar
@@ -155,8 +164,8 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
       } else {
         setSuccessNotice('📸 Kapak fotoğrafı eklendi. Detaylı künye bilgilerini aşağıdan doldurabilirsiniz.');
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Fotoğraf işlenirken bir bağlantı hatası oluştu.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error && err.message ? err.message : 'Fotoğraf işlenirken bir bağlantı hatası oluştu.');
     } finally {
       setIsAnalyzing(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -334,8 +343,8 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
       } else {
         setErrorMessage(json.error || 'Kitap eklenirken bir hata oluştu.');
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Bağlantı hatası oluştu.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error && err.message ? err.message : 'Bağlantı hatası oluştu.');
     } finally {
       setIsSubmitting(false);
     }
@@ -871,7 +880,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>Okuma Durumu</label>
                   <select
                     value={status}
-                    onChange={e => setStatus(e.target.value as any)}
+                    onChange={e => setStatus(e.target.value as 'reading' | 'wishlist' | 'completed' | 'to_buy')}
                     style={{
                       width: '100%', boxSizing: 'border-box', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: '12px',
                       padding: '11px 14px', color: 'var(--text-main)', fontSize: '14px', outline: 'none'
@@ -926,7 +935,7 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>Kitap Formatı</label>
                   <select
                     value={format}
-                    onChange={e => setFormat(e.target.value as any)}
+                    onChange={e => setFormat(e.target.value as 'physical' | 'ebook' | 'audiobook')}
                     style={{
                       width: '100%', boxSizing: 'border-box', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: '12px',
                       padding: '11px 14px', color: 'var(--text-main)', fontSize: '14px', outline: 'none'

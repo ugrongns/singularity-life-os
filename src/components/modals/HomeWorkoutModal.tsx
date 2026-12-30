@@ -90,9 +90,9 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
   const [swimStyle, setSwimStyle] = useState('Serbest stil');
 
   // Ham telemetri verileri (JSON)
-  const [heartRateZones, setHeartRateZones] = useState<any>(null);
-  const [splitsData, setSplitsData] = useState<any>(null);
-  const [runningDynamics, setRunningDynamics] = useState<any>(null);
+  const [heartRateZones, setHeartRateZones] = useState<Record<string, unknown> | unknown[] | null>(null);
+  const [splitsData, setSplitsData] = useState<Record<string, unknown> | unknown[] | null>(null);
+  const [runningDynamics, setRunningDynamics] = useState<Record<string, unknown> | unknown[] | null>(null);
 
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -124,7 +124,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
             const name = ex.exercise_name;
             if (!name) continue;
             const sets: SetItem[] = Array.isArray(ex.sets)
-              ? ex.sets.map((s: any, idx: number) => ({
+              ? (ex.sets as Array<{ set_number?: number | string; weight_kg?: number | string; reps?: number | string }>).map((s, idx) => ({
                   set_number: Number(s.set_number) || idx + 1,
                   weight_kg: String(s.weight_kg ?? ''),
                   reps: String(s.reps ?? '')
@@ -194,13 +194,15 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
   }, [isOpen]);
 
   useEffect(() => {
-    let timer: any = null;
+    let timer: ReturnType<typeof setInterval> | null = null;
     if (restSeconds !== null && restSeconds > 0) {
       timer = setInterval(() => {
         setRestSeconds(prev => (prev !== null && prev > 0 ? prev - 1 : 0));
       }, 1000);
     }
-    return () => clearInterval(timer);
+    return () => {
+      if (timer) clearInterval(timer);
+    };
   }, [restSeconds]);
 
   const handleSportChange = (type: SportType) => {
@@ -303,7 +305,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
       return;
     }
 
-    const parseNum = (val: any): number | null => {
+    const parseNum = (val: string | number | null | undefined): number | null => {
       if (val === undefined || val === null || val === '') return null;
       if (typeof val === 'number') return isNaN(val) ? null : val;
       const cleaned = String(val).replace(',', '.').trim();
@@ -311,7 +313,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
       return isNaN(n) ? null : n;
     };
 
-    const parseIntNum = (val: any): number | null => {
+    const parseIntNum = (val: string | number | null | undefined): number | null => {
       const n = parseNum(val);
       return n !== null ? Math.round(n) : null;
     };
@@ -344,7 +346,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
         durCenti = Math.round(durSec * 100);
       }
 
-      const payload: any = {
+      const payload: Record<string, unknown> = {
         action: 'create',
         member_id: memberId || undefined,
         sport_type: sportType,

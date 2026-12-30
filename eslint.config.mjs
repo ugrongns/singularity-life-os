@@ -28,7 +28,7 @@ const eslintConfig = [
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
   {
     rules: {
-      // Mevcut kod tabanında yaygın legacy any kullanımları kademeli tip sıkılaştırma ile azaltılmaktadır (src/lib sıkılaştırıldı).
+      // Test dosyalarındaki mock esnekliği için globalde kapalı; tüm uygulama kodu (src/**) aşağıda 'error' olarak zorlanır.
       '@typescript-eslint/no-explicit-any': 'off',
       // Rest destructuring ile hassas/geçici alan çıkarma desenlerine izin ver (örn. sanitizeUser).
       '@typescript-eslint/no-unused-vars': ['warn', { ignoreRestSiblings: true }],
@@ -37,7 +37,7 @@ const eslintConfig = [
     },
   },
   {
-    files: ['src/lib/**/*.ts', 'src/lib/**/*.tsx', 'src/app/api/**/*.ts', 'src/app/api/**/*.tsx'],
+    files: ['src/**/*.ts', 'src/**/*.tsx'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
     },

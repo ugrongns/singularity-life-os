@@ -13,8 +13,65 @@ interface Props {
   onClose: () => void;
 }
 
+interface CardInstallmentItem {
+  id?: string;
+  parent_id?: string;
+  first_date?: string;
+  start_date?: string;
+  merchant?: string;
+  category_name?: string;
+  current_installment_number?: number;
+  completed_installments?: number;
+  total_installments?: number;
+  monthly_amount?: number;
+  total_amount?: number;
+  remaining_amount?: number;
+}
+
+interface CardSingleTxItem {
+  id: string;
+  transaction_date?: string;
+  merchant?: string;
+  category_name?: string;
+  amount?: number;
+  cycle_period?: 'open' | 'closed' | string;
+}
+
+interface CardStatementData {
+  card?: {
+    id?: string;
+    name?: string;
+    balance?: number;
+    credit_limit?: number;
+    available_limit?: number;
+    cutoff_day?: number;
+    due_day?: number;
+    next_due_date?: string;
+    interest_rate_contractual?: number;
+  };
+  summary?: {
+    currentStatementDebt?: number;
+    openCycleDebt?: number;
+    futureInstallmentsDebt?: number;
+    closedDueDate?: string;
+    closedCycleStartDate?: string;
+    closedCutoffDate?: string;
+    openCycleEndDate?: string;
+    activeDueDate?: string;
+    totalDebt?: number;
+    availableLimit?: number;
+    monthlyInstallmentTotal?: number;
+    remainingInstallmentDebt?: number;
+    minPaymentAmount?: number;
+    minPaymentRate?: number;
+    usagePercent?: number;
+  };
+  activeInstallments?: CardInstallmentItem[];
+  singleTransactions?: CardSingleTxItem[];
+}
+
 export default function CreditCardStatementModal({ isOpen, accountId, onClose }: Props) {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<CardStatementData | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'installments' | 'single' | 'simulator'>('installments');
@@ -57,7 +114,7 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
     if (!data) return;
     const rows: (string | number)[][] = [];
 
-    (data.activeInstallments || []).forEach((inst: any) => {
+    (data.activeInstallments || []).forEach((inst) => {
       rows.push([
         inst.first_date || '—',
         inst.merchant || 'Taksitli Harcama',
@@ -70,7 +127,7 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
       ]);
     });
 
-    (data.singleTransactions || []).forEach((tx: any) => {
+    (data.singleTransactions || []).forEach((tx) => {
       rows.push([
         tx.transaction_date || '—',
         tx.merchant || 'Tek Çekim',
@@ -99,12 +156,12 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
     downloadCSV(filename, csvStr);
   };
 
-  const formatTRY = (val: number) => {
+  const formatTRY = (val?: number) => {
     return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(val || 0);
   };
 
-  const formatDate = (dateStr: string) => {
-    return formatDateSafe(dateStr);
+  const formatDate = (dateStr?: string) => {
+    return formatDateSafe(dateStr || '');
   };
 
   // Arama filtresi
@@ -112,7 +169,7 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
     const list = data?.activeInstallments || [];
     if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase().trim();
-    return list.filter((inst: any) =>
+    return list.filter((inst) =>
       (inst.merchant && inst.merchant.toLowerCase().includes(q)) ||
       (inst.category_name && inst.category_name.toLowerCase().includes(q))
     );
@@ -122,7 +179,7 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
     const list = data?.singleTransactions || [];
     if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase().trim();
-    return list.filter((tx: any) =>
+    return list.filter((tx) =>
       (tx.merchant && tx.merchant.toLowerCase().includes(q)) ||
       (tx.category_name && tx.category_name.toLowerCase().includes(q))
     );
@@ -427,10 +484,10 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredInstallments.map((inst: any) => (
+                      {filteredInstallments.map((inst) => (
                         <tr key={inst.id || inst.parent_id} style={{ borderBottom: '1px solid var(--border)' }}>
                           <td className="tabular-nums" style={{ padding: '10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                            {formatDate(inst.first_date || inst.start_date)}
+                            {formatDate(inst.first_date || inst.start_date || '')}
                           </td>
                           <td style={{ padding: '10px', fontWeight: 700, color: 'var(--text-main)' }}>
                             {inst.merchant}
@@ -474,10 +531,10 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredSingle.map((tx: any) => (
+                      {filteredSingle.map((tx) => (
                         <tr key={tx.id} style={{ borderBottom: '1px solid var(--border)' }}>
                           <td className="tabular-nums" style={{ padding: '10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                            {formatDate(tx.transaction_date)}
+                            {formatDate(tx.transaction_date || '')}
                           </td>
                           <td style={{ padding: '10px', fontWeight: 700, color: 'var(--text-main)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>

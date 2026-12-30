@@ -424,7 +424,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Endeks / Para Birimi *</label>
-                  <select value={indexType} onChange={e => setIndexType(e.target.value as any)} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)' }}>
+                  <select value={indexType} onChange={e => setIndexType(e.target.value as 'TRY' | 'GOLD' | 'USD' | 'EUR')} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)' }}>
                     <option value="TRY">₺ Türk Lirası</option>
                     <option value="GOLD">🥇 Gram Altın</option>
                     <option value="USD">💵 Dolar (USD)</option>
@@ -456,7 +456,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
                 </div>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Faiz Dönemi</label>
-                  <select value={interestPeriod} onChange={e => setInterestPeriod(e.target.value as any)} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)' }}>
+                  <select value={interestPeriod} onChange={e => setInterestPeriod(e.target.value as 'yearly' | 'monthly')} style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)' }}>
                     <option value="yearly">Yıllık</option>
                     <option value="monthly">Aylık</option>
                   </select>

@@ -20,7 +20,7 @@ export default function TelegramBotCard() {
   const [simulating, setSimulating] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [botHint, setBotHint] = useState<{ username: string; link: string } | null>(null);
-  const detectTimeoutRef = useRef<any>(null);
+  const detectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isChatIdInvalid = chatId.trim().length > 0 && !/^-?\d+$/.test(chatId.trim());
 
@@ -72,7 +72,7 @@ export default function TelegramBotCard() {
     setBotHint(null);
     setStatusMsg({ text: '🔍 Bot taranıyor ve Chat ID aranıyor...', type: 'success' });
     try {
-      const payload: Record<string, any> = {
+      const payload: Record<string, unknown> = {
         action: 'autodetect_chat_id',
         auto_save: autoSave
       };
@@ -113,8 +113,8 @@ export default function TelegramBotCard() {
       } else {
         setStatusMsg({ text: `❌ Hata: ${json.error || 'Bot bilgisi alınamadı.'}`, type: 'error' });
       }
-    } catch (err: any) {
-      setStatusMsg({ text: `❌ Hata: ${err.message}`, type: 'error' });
+    } catch (err: unknown) {
+      setStatusMsg({ text: `❌ Hata: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`, type: 'error' });
     } finally {
       setDetecting(false);
     }
@@ -129,7 +129,7 @@ export default function TelegramBotCard() {
     setStatusMsg(null);
     setBotHint(null);
     try {
-      const payload: Record<string, any> = {
+      const payload: Record<string, unknown> = {
         action: 'save_config',
         chat_id: chatId.trim(),
         is_enabled: isEnabled,
@@ -156,8 +156,8 @@ export default function TelegramBotCard() {
       } else {
         setStatusMsg({ text: `❌ Hata: ${json.error}`, type: 'error' });
       }
-    } catch (err: any) {
-      setStatusMsg({ text: `❌ Hata: ${err.message}`, type: 'error' });
+    } catch (err: unknown) {
+      setStatusMsg({ text: `❌ Hata: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`, type: 'error' });
     } finally {
       setSaving(false);
     }
@@ -176,7 +176,7 @@ export default function TelegramBotCard() {
 
     setTesting(true);
     try {
-      const payload: Record<string, any> = {
+      const payload: Record<string, unknown> = {
         action: 'send_test_message',
         chat_id: chatId.trim()
       };
@@ -193,8 +193,8 @@ export default function TelegramBotCard() {
       } else {
         setStatusMsg({ text: `❌ Telegram Hatası: ${json.error}`, type: 'error' });
       }
-    } catch (err: any) {
-      setStatusMsg({ text: `❌ Hata: ${err.message}`, type: 'error' });
+    } catch (err: unknown) {
+      setStatusMsg({ text: `❌ Hata: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`, type: 'error' });
     } finally {
       setTesting(false);
     }
@@ -229,8 +229,8 @@ export default function TelegramBotCard() {
       } else {
         setStatusMsg({ text: `❌ Tercih kaydedilemedi: ${json.error}`, type: 'error' });
       }
-    } catch (err: any) {
-      setStatusMsg({ text: `❌ Hata: ${err.message}`, type: 'error' });
+    } catch (err: unknown) {
+      setStatusMsg({ text: `❌ Hata: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`, type: 'error' });
     } finally {
       setSavingDigestPrefs(false);
     }
@@ -249,7 +249,7 @@ export default function TelegramBotCard() {
 
     setSendingDigest(true);
     try {
-      const payload: Record<string, any> = {
+      const payload: Record<string, unknown> = {
         action: 'send_morning_digest',
         chat_id: chatId.trim(),
         digest_mode: digestMode
@@ -270,8 +270,8 @@ export default function TelegramBotCard() {
       } else {
         setStatusMsg({ text: `❌ Telegram Hatası: ${json.error}`, type: 'error' });
       }
-    } catch (err: any) {
-      setStatusMsg({ text: `❌ Hata: ${err.message}`, type: 'error' });
+    } catch (err: unknown) {
+      setStatusMsg({ text: `❌ Hata: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`, type: 'error' });
     } finally {
       setSendingDigest(false);
     }

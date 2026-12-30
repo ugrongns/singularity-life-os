@@ -143,8 +143,8 @@ export default function LifeCalendarHeatmap() {
   // GitHub Tarzı 7 Satırlı Izgara Matrisine Dönüştürme
   // Günleri haftalara (sütunlara) böl: Her sütun 7 gün (0 = Pazar, 1 = Pzt, ..., 6 = Cmt)
   const daysList = summary.days || [];
-  const weeks: DayHeatmapCell[][] = [];
-  let currentWeek: DayHeatmapCell[] = [];
+  const weeks: Array<Array<DayHeatmapCell | null>> = [];
+  let currentWeek: Array<DayHeatmapCell | null> = [];
 
   if (daysList.length > 0) {
     // İlk günün haftanın hangi günü olduğuna göre ön boşluk bırak (Pzt = 1 baz alınır)
@@ -152,7 +152,7 @@ export default function LifeCalendarHeatmap() {
     const firstDayOffset = (firstDay.dayOfWeek + 6) % 7; // Pzt: 0, Sal: 1, ..., Paz: 6
 
     for (let b = 0; b < firstDayOffset; b++) {
-      currentWeek.push(null as any);
+      currentWeek.push(null);
     }
 
     for (const cell of daysList) {
@@ -164,7 +164,7 @@ export default function LifeCalendarHeatmap() {
     }
     if (currentWeek.length > 0) {
       while (currentWeek.length < 7) {
-        currentWeek.push(null as any);
+        currentWeek.push(null);
       }
       weeks.push(currentWeek);
     }

@@ -13,6 +13,11 @@ interface NutrientItem {
 interface NutrientProfileData {
   food_name: string;
   portion_g: number;
+  source_info?: {
+    type?: string;
+    badge?: string;
+    reference?: string;
+  };
   categories: {
     macros?: NutrientItem[];
     vitamins?: NutrientItem[];
@@ -27,7 +32,7 @@ interface NutrientProfileModalProps {
   onClose: () => void;
   initialFoodName?: string;
   initialGrams?: number;
-  initialProfile?: string | any;
+  initialProfile?: string | NutrientProfileData | null;
   onSuccess?: (msg: string) => void;
 }
 
@@ -376,16 +381,18 @@ export default function NutrientProfileModal({
                     🥗 Öğün Tipi ve Teyit:
                   </div>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    {[
-                      { id: 'breakfast', label: '🍳 Kahvaltı' },
-                      { id: 'lunch', label: '🥗 Öğle' },
-                      { id: 'dinner', label: '🍲 Akşam' },
-                      { id: 'snack', label: '🍎 Ara Öğün' }
-                    ].map(m => (
+                    {(
+                      [
+                        { id: 'breakfast', label: '🍳 Kahvaltı' },
+                        { id: 'lunch', label: '🥗 Öğle' },
+                        { id: 'dinner', label: '🍲 Akşam' },
+                        { id: 'snack', label: '🍎 Ara Öğün' }
+                      ] as const
+                    ).map(m => (
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => setMealType(m.id as any)}
+                        onClick={() => setMealType(m.id)}
                         style={{
                           padding: '6px 10px',
                           fontSize: '11px',
@@ -505,28 +512,30 @@ export default function NutrientProfileModal({
 
               {/* Veri Kaynağı ve Doğrulama Rozeti */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--bg-main)', border: '1px solid var(--border)', borderRadius: '6px', fontSize: '11px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: (data as any).source_info?.type === 'estimated' ? '#D97706' : '#10B981' }}>
-                  <span>{(data as any).source_info?.badge || '🏛️ TÜRKOMP & USDA Resmi Veritabanı (%99 Doğrulanmış)'}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: data.source_info?.type === 'estimated' ? '#D97706' : '#10B981' }}>
+                  <span>{data.source_info?.badge || '🏛️ TÜRKOMP & USDA Resmi Veritabanı (%99 Doğrulanmış)'}</span>
                 </div>
                 <div style={{ color: 'var(--text-muted)', fontSize: '10px' }}>
-                  {(data as any).source_info?.reference || 'Laboratuvar Analizli Referans Data'}
+                  {data.source_info?.reference || 'Laboratuvar Analizli Referans Data'}
                 </div>
               </div>
             </div>
 
             {/* Navigation Tabs */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
-              {[
-                { key: 'all', label: 'Tüm Profil' },
-                { key: 'macros', label: '🥗 Makrolar' },
-                { key: 'vitamins', label: '💊 Vitaminler' },
-                { key: 'minerals', label: '🧪 Mineraller' },
-                { key: 'special', label: '✨ Etken Maddeler' }
-              ].map(t => (
+              {(
+                [
+                  { key: 'all', label: 'Tüm Profil' },
+                  { key: 'macros', label: '🥗 Makrolar' },
+                  { key: 'vitamins', label: '💊 Vitaminler' },
+                  { key: 'minerals', label: '🧪 Mineraller' },
+                  { key: 'special', label: '✨ Etken Maddeler' }
+                ] as const
+              ).map(t => (
                 <button
                   key={t.key}
                   type="button"
-                  onClick={() => setActiveTab(t.key as any)}
+                  onClick={() => setActiveTab(t.key)}
                   style={{
                     padding: '6px 10px',
                     fontSize: '12px',

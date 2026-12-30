@@ -99,8 +99,8 @@ export default function CommandPaletteModal({
           setRemoteResults([]);
           setSearchError(json?.error || 'Arama sırasında bir hata oluştu.');
         }
-      } catch (err: any) {
-        if (err?.name !== 'AbortError') {
+      } catch (err: unknown) {
+        if (!(err instanceof Error) || err.name !== 'AbortError') {
           setRemoteResults([]);
           setSearchError('Arama yapılırken bağlantı hatası oluştu.');
         }

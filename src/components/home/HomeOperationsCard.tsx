@@ -28,10 +28,18 @@ interface HomeAppliance {
   receipt_url?: string;
 }
 
+interface HomeWalletOption {
+  id: string;
+  name: string;
+  type?: string;
+  currency?: string;
+  balance?: number;
+}
+
 interface Props {
   maintenanceRecords: HomeMaintenanceRecord[];
   appliances: HomeAppliance[];
-  wallets?: any[];
+  wallets?: HomeWalletOption[];
   onOpenAddModal: () => void;
   onRefresh: () => void;
   onToast?: (msg: string) => void;
@@ -52,7 +60,7 @@ export default function HomeOperationsCard({
   const [resetWalletId, setResetWalletId] = useState<string>('');
   const [resetCost, setResetCost] = useState<string>('');
 
-  const spendableWallets = wallets.filter((w: any) => {
+  const spendableWallets = wallets.filter((w) => {
     const type = String(w?.type || '');
     const cur = String(w?.currency || 'TRY').toUpperCase();
     return !['loan', 'time_deposit', 'deposit', 'investment', 'gold', 'forex'].includes(type) && (cur === 'TRY' || cur === 'TL');
@@ -344,7 +352,7 @@ export default function HomeOperationsCard({
                           }}
                         >
                           <option value="">Cüzdandan düşme (Sadece yenile)</option>
-                          {spendableWallets.map((w: any) => (
+                          {spendableWallets.map((w) => (
                             <option key={w.id} value={w.id}>
                               {w.type === 'credit_card' ? '💳' : '🏦'} {w.name}
                             </option>

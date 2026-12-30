@@ -138,7 +138,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const zxingReaderRef = useRef<BrowserMultiFormatReader | null>(null);
   const isQrScanningActiveRef = useRef<boolean>(false);
-  const qrScanIntervalRef = useRef<any>(null);
+  const qrScanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const scanCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Sesli Bip ve Haptic Titreşim Bildirimi
@@ -147,7 +147,9 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       if (typeof window !== 'undefined' && 'navigator' in window && navigator.vibrate) {
         navigator.vibrate(120);
       }
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -186,7 +188,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
 
       // Fener (Torch) ve Sürekli Odaklanma (Autofocus) yeteneği
       const track = stream.getVideoTracks()[0];
-      const caps = track?.getCapabilities?.() as any;
+      const caps = track?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean; focusMode?: string[] }) | undefined;
       if (caps && caps.torch) {
         setHasTorch(true);
       } else {
@@ -195,8 +197,8 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
 
       if (caps && caps.focusMode && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
         try {
-          await (track as any).applyConstraints({
-            advanced: [{ focusMode: 'continuous' }]
+          await track.applyConstraints({
+            advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet]
           });
         } catch {}
       }
@@ -211,7 +213,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
           startQrDetection();
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Camera stream error:', err);
       setCameraError('Kamera erişimine izin verilmedi veya kamera bulunamadı. Lütfen izinlerinizi kontrol edin veya "Fotoğraf Yükle" sekmesini kullanın.');
       setIsCameraActive(false);
@@ -224,8 +226,8 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       const track = mediaStreamRef.current.getVideoTracks()[0];
       try {
         const nextState = !isTorchOn;
-        await (track as any).applyConstraints({
-          advanced: [{ torch: nextState }]
+        await track.applyConstraints({
+          advanced: [{ torch: nextState } as MediaTrackConstraintSet]
         });
         setIsTorchOn(nextState);
       } catch (e) {
@@ -252,10 +254,16 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
     zxingReaderRef.current = zxingReader;
 
     // 2. Tarayıcı Native Donanım BarcodeDetector (Chrome/Android destekliyorsa)
-    let nativeDetector: any = null;
-    if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+    type NativeBarcodeDetector = {
+      detect: (source: CanvasImageSource) => Promise<Array<{ rawValue?: string }>>;
+    };
+    const BarcodeDetectorCtor = (typeof window !== 'undefined'
+      ? (window as Window & { BarcodeDetector?: new (opts: { formats: string[] }) => NativeBarcodeDetector }).BarcodeDetector
+      : undefined);
+    let nativeDetector: NativeBarcodeDetector | null = null;
+    if (BarcodeDetectorCtor) {
       try {
-        nativeDetector = new (window as any).BarcodeDetector({
+        nativeDetector = new BarcodeDetectorCtor({
           formats: ['qr_code', 'data_matrix']
         });
       } catch {
@@ -440,9 +448,9 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       setModalError(null);
       stopCamera();
       await processReceiptImage([base64]);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Instant shutter error:', err);
-      setModalError('Fotoğraf yakalanırken hata oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
+      setModalError('Fotoğraf yakalanırken hata oluştu: ' + (err instanceof Error && err.message ? err.message : 'Lütfen tekrar deneyin.'));
       setStep('scan');
     }
   };
@@ -464,7 +472,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
         setModalError(json.error || 'Karekod çözümlenemedi. Lütfen görsel yüklemeyi deneyin.');
         setStep('scan');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('QR parse fallback error:', err);
       setModalError('Karekod çözümlenirken sunucu bağlantısında hata oluştu.');
       setStep('scan');
@@ -499,8 +507,13 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
         img.src = base64Images[0];
         await new Promise(r => { img.onload = r; img.onerror = r; });
 
-        if ('BarcodeDetector' in window) {
-          const detector = new (window as any).BarcodeDetector({ formats: ['qr_code', 'data_matrix'] });
+        const UploadBarcodeDetector = (window as Window & {
+          BarcodeDetector?: new (opts: { formats: string[] }) => {
+            detect: (source: CanvasImageSource) => Promise<Array<{ rawValue?: string }>>;
+          };
+        }).BarcodeDetector;
+        if (UploadBarcodeDetector) {
+          const detector = new UploadBarcodeDetector({ formats: ['qr_code', 'data_matrix'] });
           const barcodes = await detector.detect(img);
           if (barcodes?.length > 0 && barcodes[0].rawValue) {
             detectedQr = barcodes[0].rawValue;
@@ -521,9 +534,9 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
       }
 
       await processReceiptImage(base64Images, compressedFiles, detectedQr);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('File upload process error:', err);
-      setModalError('Dosya yüklenirken bir hata oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
+      setModalError('Dosya yüklenirken bir hata oluştu: ' + (err instanceof Error && err.message ? err.message : 'Lütfen tekrar deneyin.'));
       setStep('scan');
     } finally {
       if (e.target) e.target.value = '';
@@ -555,17 +568,32 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
         setModalError(json.error || 'Fiş üzerindeki bilgiler okunamadı. Lütfen fişin daha net bir fotoğrafını yükleyin veya manuel giriş yapın.');
         setStep('scan');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('AI Receipt parse error:', err);
-      setModalError('Fiş çözümlenirken bağlantı hatası oluştu: ' + (err.message || 'Lütfen tekrar deneyin.'));
+      setModalError('Fiş çözümlenirken bağlantı hatası oluştu: ' + (err instanceof Error && err.message ? err.message : 'Lütfen tekrar deneyin.'));
       setStep('scan');
     }
   };
 
   // Gelen Fiş Verisini State'e Doldur
-  const applyParsedData = (d: any) => {
-    const isFuel = d.category_id === 'cat-ulasim' || d.category_id === 'cat-arac' || d.merchant.toLowerCase().includes('shell') || d.merchant.toLowerCase().includes('opet') || d.merchant.toLowerCase().includes('petrol');
-    const isService = d.merchant.toLowerCase().includes('service') || d.merchant.toLowerCase().includes('oto') || d.merchant.toLowerCase().includes('tamir');
+  const applyParsedData = (d: {
+    merchant?: string;
+    amount?: number | string;
+    date?: string;
+    category_id?: string;
+    category_name?: string;
+    items?: Array<{ name: string; price: number; quantity?: number }>;
+    tax_amount?: number;
+    tax_breakdown?: { vat_1?: number; vat_10?: number; vat_20?: number };
+    confidence?: number;
+    reference_number?: string;
+    ettn?: string;
+    qr_url?: string;
+    source_type?: 'qr_ebelge' | 'qr_gib_code' | 'ai_ocr';
+  }) => {
+    const merchantLower = (d.merchant || '').toLowerCase();
+    const isFuel = d.category_id === 'cat-ulasim' || d.category_id === 'cat-arac' || merchantLower.includes('shell') || merchantLower.includes('opet') || merchantLower.includes('petrol');
+    const isService = merchantLower.includes('service') || merchantLower.includes('oto') || merchantLower.includes('tamir');
 
     setModalError(null);
     setScanType(isFuel ? 'fuel' : isService ? 'service' : 'market');
@@ -592,7 +620,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
 
 
   // Kalem Düzenleme / Ekleme / Silme
-  const handleItemChange = (index: number, field: string, val: any) => {
+  const handleItemChange = (index: number, field: string, val: string | number) => {
     const updated = [...parsedData.items];
     updated[index] = { ...updated[index], [field]: val };
     const total = updated.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0);
@@ -679,8 +707,8 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
 
       onSuccess(`✅ "${parsedData.merchant}" faturası başarıyla kaydedildi!`);
       handleModalClose();
-    } catch (err: any) {
-      setModalError('İşlem kaydedilirken hata oluştu: ' + (err.message || 'Bilinmeyen hata'));
+    } catch (err: unknown) {
+      setModalError('İşlem kaydedilirken hata oluştu: ' + (err instanceof Error && err.message ? err.message : 'Bilinmeyen hata'));
     } finally {
       setIsSubmitting(false);
     }
@@ -1189,7 +1217,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
                 )}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '6px' }}>
-                {activeAccounts.map((acc: any) => {
+                {activeAccounts.map((acc) => {
                   const isCard = acc.type === 'credit_card';
                   const icon = isCard ? '💳' : acc.type === 'bank' ? '🏦' : acc.type === 'cash' ? '💵' : '💰';
                   const isSelected = selectedWalletId === acc.id;

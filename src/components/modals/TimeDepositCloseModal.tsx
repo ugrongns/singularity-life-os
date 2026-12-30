@@ -19,6 +19,19 @@ interface TimeDepositCloseModalProps {
   onSuccess: (msg: string) => void;
 }
 
+interface TimeDepositDetails {
+  id: string;
+  name: string;
+  currency: string;
+  principal: number;
+  interest_rate: number;
+  days: number;
+  created_at: string;
+  maturity_date: string | null;
+  calculatedInterest: number;
+  deposited_account_id: string | null;
+}
+
 export default function TimeDepositCloseModal({
   isOpen,
   onClose,
@@ -29,7 +42,7 @@ export default function TimeDepositCloseModal({
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [details, setDetails] = useState<any>(null);
+  const [details, setDetails] = useState<TimeDepositDetails | null>(null);
 
   const [targetAccountId, setTargetAccountId] = useState('');
   const [actualInterestEarned, setActualInterestEarned] = useState<string>('');

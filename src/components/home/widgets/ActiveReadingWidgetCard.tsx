@@ -13,7 +13,7 @@ interface ActiveReadingWidgetCardProps {
       current_page?: number;
       total_pages?: number;
     } | null;
-    books?: any[];
+    books?: Array<{ id?: string; status?: string }>;
     stats?: { total?: number; completed?: number; reading?: number };
   } | null;
   onOpenReadingSession: () => void;
@@ -28,7 +28,7 @@ export default function ActiveReadingWidgetCard({
   const totalPages = Number(book?.total_pages || 0);
   const pct = totalPages > 0 ? Math.min(100, Math.round((currentPage / totalPages) * 100)) : 0;
   const totalBooks = Array.isArray(libraryData?.books) ? libraryData.books.length : (libraryData?.stats?.total ?? 0);
-  const completedCount = libraryData?.stats?.completed ?? (Array.isArray(libraryData?.books) ? libraryData.books.filter((b: any) => b.status === 'completed').length : 0);
+  const completedCount = libraryData?.stats?.completed ?? (Array.isArray(libraryData?.books) ? libraryData.books.filter((b) => b.status === 'completed').length : 0);
 
   return (
     <div className="card" style={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px', padding: '18px 20px' }}>

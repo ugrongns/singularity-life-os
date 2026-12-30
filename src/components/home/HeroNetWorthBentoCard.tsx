@@ -21,7 +21,7 @@ interface HeroNetWorthBentoCardProps {
   monthlySummary?: {
     totalIncome: number;
     totalExpense: number;
-    budgetScore?: number | { score: number; grade: string; breakdown?: any };
+    budgetScore?: number | { score: number; grade: string; breakdown?: Record<string, unknown> };
     maxAllowedCap?: number;
     totalBudgetLimit?: number;
   } | null;

@@ -6,9 +6,36 @@ import ModalShell from '@/components/ui/ModalShell';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import type { ReadingQueueRunway } from '@/lib/reading-coach';
 
+interface PurchasableBook {
+  id: string;
+  title: string;
+  author?: string;
+  total_pages?: number | null;
+  purchase_price?: number | string | null;
+  estimated_price?: number | string | null;
+  purchased_from?: string | null;
+  is_family_shared?: number | boolean | null;
+}
+
+interface BudgetWalletOption {
+  id: string;
+  name: string;
+  type?: string;
+  balance?: number;
+  currency?: string;
+  is_active?: number;
+}
+
+interface BudgetCategoryOption {
+  id: string;
+  name: string;
+  type?: string;
+  icon?: string;
+}
+
 interface MarkBookPurchasedModalProps {
   isOpen: boolean;
-  book: any | null;
+  book: PurchasableBook | null;
   onClose: () => void;
   onSuccess: (msg: string) => void;
   queueRunway?: ReadingQueueRunway;
@@ -28,8 +55,8 @@ export default function MarkBookPurchasedModal({
   const [totalPages, setTotalPages] = useState('');
   const [addToBudget, setAddToBudget] = useState(false);
 
-  const [wallets, setWallets] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
+  const [wallets, setWallets] = useState<BudgetWalletOption[]>([]);
+  const [categories, setCategories] = useState<BudgetCategoryOption[]>([]);
   const [selectedWalletId, setSelectedWalletId] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [loadingBudget, setLoadingBudget] = useState(false);
@@ -57,19 +84,19 @@ export default function MarkBookPurchasedModal({
       .then((res) => res.json())
       .then((j) => {
         if (!active || !j?.success || !j?.data) return;
-        const rawAccounts = Array.isArray(j.data.accounts) ? j.data.accounts : (j.data.wallets || []);
+        const rawAccounts: BudgetWalletOption[] = Array.isArray(j.data.accounts) ? j.data.accounts : (j.data.wallets || []);
         const activeWallets = rawAccounts.filter(
-          (w: any) =>
+          (w) =>
             w.is_active !== 0 &&
             w.type !== 'loan' &&
             w.type !== 'time_deposit' &&
             (!w.currency || w.currency === 'TRY')
         );
-        const expenseCats = (j.data.categories || []).filter((c: any) => c.type !== 'income');
+        const expenseCats = ((j.data.categories || []) as BudgetCategoryOption[]).filter((c) => c.type !== 'income');
         setWallets(activeWallets);
         setCategories(expenseCats);
         if (activeWallets.length > 0) setSelectedWalletId(activeWallets[0].id);
-        const preferredCat = expenseCats.find((c: any) =>
+        const preferredCat = expenseCats.find((c) =>
           /eğitim|kitap|kültür|hobi|kişisel/i.test(c.name || '')
         );
         if (preferredCat) setSelectedCategoryId(preferredCat.id);

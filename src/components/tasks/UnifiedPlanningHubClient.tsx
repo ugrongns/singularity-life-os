@@ -66,7 +66,7 @@ export default function UnifiedPlanningHubClient({
   initialTab = 'tasks'
 }: UnifiedPlanningHubClientProps) {
   const [activeTab, setActiveTab] = useState<PlanningHubTab>(initialTab);
-  const [tasksData, setTasksData] = useState<any>(null);
+  const [tasksData, setTasksData] = useState<{ tasks?: TaskItem[]; [key: string]: unknown } | null>(null);
   const [tasksLoading, setTasksLoading] = useState(initialTab === 'tasks');
   const [tasksLoadedOnce, setTasksLoadedOnce] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);

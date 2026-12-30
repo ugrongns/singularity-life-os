@@ -19,8 +19,23 @@ const MarkBookPurchasedModal = dynamic(() => import('@/components/modals/MarkBoo
 const BookDetailModal = dynamic(() => import('@/components/modals/BookDetailModal'), { ssr: false });
 const GoodreadsImportModal = dynamic(() => import('@/components/modals/GoodreadsImportModal'), { ssr: false });
 
+type ShelfBook = React.ComponentProps<typeof BookShelfList>['books'][number];
+type LibraryHeroProps = React.ComponentProps<typeof LibraryHeroCard>;
+type DetailBook = NonNullable<React.ComponentProps<typeof BookDetailModal>['book']>;
+type PurchasableBook = React.ComponentProps<typeof MarkBookPurchasedModal>['book'];
+
+interface LibraryPageData {
+  profile?: LibraryHeroProps['profile'];
+  coach?: LibraryHeroProps['coach'];
+  queueRunway?: LibraryHeroProps['queueRunway'];
+  activeReadingBook?: LibraryHeroProps['activeBook'];
+  activeReadingBooks?: LibraryHeroProps['activeBooks'];
+  books?: ShelfBook[];
+  [key: string]: unknown;
+}
+
 export default function LibraryPage() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<LibraryPageData | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [isSessionOpen, setIsSessionOpen] = useState(false);
@@ -28,9 +43,9 @@ export default function LibraryPage() {
   const [isQuotesOpen, setIsQuotesOpen] = useState(false);
   const [isAddBookOpen, setIsAddBookOpen] = useState(false);
   const [isAddToBuyOpen, setIsAddToBuyOpen] = useState(false);
-  const [markPurchasedBook, setMarkPurchasedBook] = useState<any>(null);
+  const [markPurchasedBook, setMarkPurchasedBook] = useState<PurchasableBook>(null);
   const [isGoodreadsOpen, setIsGoodreadsOpen] = useState(false);
-  const [selectedBookDetail, setSelectedBookDetail] = useState<any>(null);
+  const [selectedBookDetail, setSelectedBookDetail] = useState<DetailBook | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -96,18 +111,34 @@ export default function LibraryPage() {
   const sessionBooks = useMemo(
     () =>
       (data?.books || []).filter(
-        (b: any) => b.status !== 'to_buy' && b.status !== 'completed'
+        (b) => b.status !== 'to_buy' && b.status !== 'completed'
       ),
     [data?.books]
   );
 
   const ownedBooks = useMemo(
-    () => (data?.books || []).filter((b: any) => b.status !== 'to_buy'),
+    () => (data?.books || []).filter((b) => b.status !== 'to_buy'),
     [data?.books]
   );
 
+  const openDetailByIdOrBook = (b: { id: string; title: string; author?: string; total_pages?: number; current_page?: number; status?: string }) => {
+    const matched = data?.books?.find((item) => item.id === b.id);
+    if (matched) {
+      setSelectedBookDetail(matched as DetailBook);
+    } else {
+      setSelectedBookDetail({
+        id: b.id,
+        title: b.title,
+        author: b.author || '',
+        total_pages: b.total_pages ?? 0,
+        current_page: b.current_page ?? 0,
+        status: b.status || 'wishlist'
+      } as DetailBook);
+    }
+  };
+
   const activeDetailBook = selectedBookDetail
-    ? (data?.books?.find((b: any) => b.id === selectedBookDetail.id) || selectedBookDetail)
+    ? (data?.books?.find((b) => b.id === selectedBookDetail.id) || selectedBookDetail)
     : null;
 
   if (loading) {
@@ -204,7 +235,7 @@ export default function LibraryPage() {
           activeBooks={data?.activeReadingBooks}
           onOpenSession={(bId) => handleOpenSessionForBook(bId || data?.activeReadingBook?.id)}
           onOpenQuotes={() => setIsQuotesOpen(true)}
-          onOpenBookDetail={(b) => setSelectedBookDetail(b)}
+          onOpenBookDetail={(b) => openDetailByIdOrBook(b)}
           onUpdate={handleUpdate}
         />
 
@@ -231,7 +262,7 @@ export default function LibraryPage() {
           isOpen={isAddBookOpen}
           onClose={() => setIsAddBookOpen(false)}
           onSuccess={(msg) => handleUpdate(msg)}
-          onOpenBookDetail={(b) => setSelectedBookDetail(b)}
+          onOpenBookDetail={(b) => openDetailByIdOrBook(b)}
           queueRunway={data?.queueRunway}
         />
       )}
@@ -242,7 +273,7 @@ export default function LibraryPage() {
           isOpen={isAddToBuyOpen}
           onClose={() => setIsAddToBuyOpen(false)}
           onSuccess={(msg) => handleUpdate(msg)}
-          onOpenBookDetail={(b) => setSelectedBookDetail(b)}
+          onOpenBookDetail={(b) => openDetailByIdOrBook(b)}
         />
       )}
 

@@ -27,9 +27,26 @@ const SETTINGS_TABS: TabConfig[] = [
   { id: 'privacy', label: 'Gizlilik & Altyapı', icon: '🛡️', desc: 'Veri güvenliği & mimari' },
 ];
 
+interface BackupSummaryData {
+  last_backup: {
+    name: string;
+    size_kb: number;
+    created_at: string;
+    is_encrypted?: boolean;
+  } | null;
+  backup_count: number;
+  backups: Array<{
+    name: string;
+    size_kb: number;
+    created_at: string;
+    is_encrypted?: boolean;
+  }>;
+  db_size_kb: number;
+}
+
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('all');
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<BackupSummaryData | null>(null);
   const [loading, setLoading] = useState(true);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [backupRetrying, setBackupRetrying] = useState(false);

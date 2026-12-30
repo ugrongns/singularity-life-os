@@ -40,7 +40,7 @@ interface LibraryHeroProps {
   activeBooks?: HeroBook[];
   onOpenSession: (bookId?: string) => void;
   onOpenQuotes: () => void;
-  onOpenBookDetail?: (book: any) => void;
+  onOpenBookDetail?: (book: HeroBook) => void;
   onUpdate?: (msg?: string) => void;
 }
 

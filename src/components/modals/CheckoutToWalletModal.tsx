@@ -187,7 +187,7 @@ export default function CheckoutToWalletModal({
               {eligibleWallets.length === 0 ? (
                 <option value="">Uyumlu TRY ödeme hesabı bulunamadı</option>
               ) : (
-                eligibleWallets.map((w: any) => {
+                eligibleWallets.map((w) => {
                   const owner = w.owner_name ? ` • ${w.owner_avatar || '👤'} ${w.owner_name}` : (w.is_joint ? ' • 👥 Ortak' : '');
                   return (
                     <option key={w.id} value={w.id}>

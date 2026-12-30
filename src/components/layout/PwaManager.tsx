@@ -1,8 +1,13 @@
 'use client';
 import { useState, useEffect } from 'react';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
 export default function PwaManager() {
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [showOnlineToast, setShowOnlineToast] = useState(false);
@@ -48,7 +53,7 @@ export default function PwaManager() {
     // 2. Install Prompt Olayı
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e);
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
       // Kullanıcı daha önce kapatmadıysa göster
       const dismissed = localStorage.getItem('pwa_prompt_dismissed');
       if (!dismissed) {

@@ -8,11 +8,19 @@ import ScopeToggle from '@/components/ui/ScopeToggle';
 
 const LiveBarcodeScannerModal = dynamic(() => import('./LiveBarcodeScannerModal'), { ssr: false });
 
+interface ExistingBookPreview {
+  id: string;
+  title: string;
+  author?: string;
+  status?: string;
+  [key: string]: unknown;
+}
+
 interface AddToBuyModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (msg: string) => void;
-  onOpenBookDetail?: (book: any) => void;
+  onOpenBookDetail?: (book: ExistingBookPreview) => void;
 }
 
 export default function AddToBuyModal({
@@ -41,7 +49,7 @@ export default function AddToBuyModal({
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [existingBook, setExistingBook] = useState<any | null>(null);
+  const [existingBook, setExistingBook] = useState<ExistingBookPreview | null>(null);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
 
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -404,7 +412,7 @@ export default function AddToBuyModal({
                     type="button"
                     onClick={(e) => {
                       setAllowDuplicate(true);
-                      handleSubmit(e as any, true);
+                      handleSubmit(e as unknown as React.FormEvent, true);
                     }}
                     style={{
                       padding: '5px 10px',

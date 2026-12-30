@@ -8,15 +8,27 @@ import ShoppingListCard from '@/components/shopping/ShoppingListCard';
 const AddShoppingItemModal = dynamic(() => import('@/components/modals/AddShoppingItemModal'), { ssr: false });
 const CheckoutToWalletModal = dynamic(() => import('@/components/modals/CheckoutToWalletModal'), { ssr: false });
 
+type ShoppingCardProps = React.ComponentProps<typeof ShoppingListCard>;
+type ShoppingItemEdit = Parameters<NonNullable<ShoppingCardProps['onOpenAddItem']>>[0];
+type CheckoutWallets = React.ComponentProps<typeof CheckoutToWalletModal>['wallets'];
+
+interface ShoppingPageData {
+  items?: ShoppingCardProps['items'];
+  summary?: ShoppingCardProps['summary'];
+  byCategory?: ShoppingCardProps['byCategory'];
+  categoryTotals?: ShoppingCardProps['categoryTotals'];
+  wallets?: CheckoutWallets;
+}
+
 export default function ShoppingPage() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<ShoppingPageData | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Modals State
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [editItem, setEditItem] = useState<any>(null);
+  const [editItem, setEditItem] = useState<ShoppingItemEdit | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   const showToast = (msg: string) => {

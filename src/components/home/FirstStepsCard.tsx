@@ -11,14 +11,16 @@ import {
 
 export type { FirstStepItem };
 
+type FirstStepsEvaluationInput = Parameters<typeof evaluateFirstSteps>[0];
+
 export interface FirstStepsCardProps {
   userId?: string | null;
-  budgetData?: any;
-  tasksData?: any;
-  habitsData?: any;
-  libraryData?: any;
-  waterData?: any;
-  wellnessData?: any;
+  budgetData?: FirstStepsEvaluationInput['budgetData'];
+  tasksData?: FirstStepsEvaluationInput['tasksData'];
+  habitsData?: FirstStepsEvaluationInput['habitsData'];
+  libraryData?: FirstStepsEvaluationInput['libraryData'];
+  waterData?: FirstStepsEvaluationInput['waterData'];
+  wellnessData?: FirstStepsEvaluationInput['wellnessData'];
   enabledModules?: ReadonlySet<string>;
 }
 

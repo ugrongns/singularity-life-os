@@ -133,9 +133,9 @@ export default function PlateScanModal({
       } else {
         throw new Error(json.error || 'Analiz başarısız');
       }
-    } catch (err: any) {
-      if (err.name === 'AbortError') return;
-      setErrorMsg(err.message || 'Görsel analiz edilemedi. Tekrar deneyin.');
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      setErrorMsg(err instanceof Error && err.message ? err.message : 'Görsel analiz edilemedi. Tekrar deneyin.');
       setStep('upload');
     }
   };
@@ -159,7 +159,7 @@ export default function PlateScanModal({
           base_fat: parsedPlate.base_fat,
           portion_multiplier: multiplier,
           items: Array.isArray(parsedPlate.items)
-            ? parsedPlate.items.map((it: any) => {
+            ? parsedPlate.items.map((it: { name?: string; grams?: number; calories?: number; protein_g?: number; protein?: number; carbs_g?: number; carbs?: number; fat_g?: number; fat?: number }) => {
                 const gramMatch = String(it.name || '').match(/(\d+(?:\.\d+)?)\s*(?:g|gr|gram|ml)\b/i);
                 const rawItemGrams = Number(it.grams) || (gramMatch ? parseFloat(gramMatch[1]) : 100);
                 return {

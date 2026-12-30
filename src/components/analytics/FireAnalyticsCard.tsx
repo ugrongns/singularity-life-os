@@ -50,7 +50,7 @@ const defaultInflationMetrics = {
   basketSummary: 'Reel harcama verilerine dayalı kişisel enflasyon endeksi'
 };
 
-export default function FireAnalyticsCard({ fireMetrics = {} as any, inflationMetrics, onRefresh }: Props) {
+export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRefresh }: Props) {
   const {
     monthlyPassiveIncome = 0,
     monthlyLivingExpense = 0,

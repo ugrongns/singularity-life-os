@@ -8,6 +8,11 @@ interface Wallet {
   id: string;
   name: string;
   balance: number;
+  type?: string;
+  currency?: string;
+  owner_name?: string;
+  owner_avatar?: string;
+  is_joint?: boolean;
 }
 
 interface AddFuelLogModalProps {
@@ -27,7 +32,7 @@ export default function AddFuelLogModal({
   onClose,
   onSuccess
 }: AddFuelLogModalProps) {
-  const spendableWallets = useMemo(() => wallets.filter((w: any) => {
+  const spendableWallets = useMemo(() => wallets.filter((w) => {
     const type = String(w?.type || '');
     const cur = String(w?.currency || 'TRY').toUpperCase();
     return !['loan', 'time_deposit', 'deposit', 'investment', 'gold', 'forex'].includes(type) && (cur === 'TRY' || cur === 'TL');
@@ -357,7 +362,7 @@ export default function AddFuelLogModal({
               }}
             >
               <option value="">Cüzdandan düşme (Sadece kayıt al)</option>
-              {spendableWallets.map((w: any) => {
+              {spendableWallets.map((w) => {
                 const owner = w.owner_name ? ` • ${w.owner_avatar || '👤'} ${w.owner_name}` : (w.is_joint ? ' • 👥 Ortak' : '');
                 return (
                   <option key={w.id} value={w.id}>

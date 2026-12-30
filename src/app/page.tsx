@@ -36,26 +36,84 @@ import VisionScoreWidgetCard from '@/components/home/widgets/VisionScoreWidgetCa
 const DashboardCustomizeModal = dynamic(() => import('@/components/home/DashboardCustomizeModal'), { ssr: false });
 const ReadingSessionModal = dynamic(() => import('@/components/modals/ReadingSessionModal'), { ssr: false });
 
+type HomeSessionData = {
+  is_initialized?: boolean;
+  is_authenticated?: boolean;
+  user?: {
+    id: string;
+    full_name: string;
+    username?: string;
+    email?: string;
+    avatar_emoji?: string;
+    role?: string;
+    is_master_account?: boolean;
+    family_id?: string | null;
+    [key: string]: unknown;
+  } | null;
+};
+
+type HomeBudgetData = {
+  netWorth?: React.ComponentProps<typeof HeroNetWorthBentoCard>['netWorthData'];
+  netWorthData?: React.ComponentProps<typeof HeroNetWorthBentoCard>['netWorthData'];
+  monthlySummary?: NonNullable<React.ComponentProps<typeof HeroNetWorthBentoCard>['monthlySummary']>;
+  upcomingPayments?: NonNullable<React.ComponentProps<typeof UpcomingBillsBudgetWidgetCard>['budgetData']>['upcomingPayments'];
+  accounts?: Array<{ id: string; balance?: number | string | null; [key: string]: unknown }>;
+  categories?: NonNullable<React.ComponentProps<typeof UpcomingBillsBudgetWidgetCard>['budgetData']>['categories'];
+  transactions?: unknown[];
+  [key: string]: unknown;
+};
+
+type HomeVehiclesData = React.ComponentProps<typeof VehiclesHomeWidgetCard>['vehiclesData'];
+type HomeReadingBook = React.ComponentProps<typeof ReadingSessionModal>['books'][number] & { status?: string };
+type HomeLibraryData = Omit<NonNullable<React.ComponentProps<typeof ActiveReadingWidgetCard>['libraryData']>, 'books'> &
+  React.ComponentProps<typeof TimeContextualFeed>['libraryData'] & {
+    books?: HomeReadingBook[];
+  };
+type HomeFastingData = React.ComponentProps<typeof NutritionFastingWidgetCard>['fastingData'] &
+  React.ComponentProps<typeof TimeContextualFeed>['fastingData'];
+type HomeWellnessData = React.ComponentProps<typeof WellnessHabitsWidgetCard>['wellnessData'] &
+  React.ComponentProps<typeof TimeContextualFeed>['wellnessData'];
+type HomeShoppingData = React.ComponentProps<typeof ShoppingListWidgetCard>['shoppingData'] &
+  React.ComponentProps<typeof TimeContextualFeed>['shoppingData'];
+type HomeOpsData = React.ComponentProps<typeof VehiclesHomeWidgetCard>['homeData'] &
+  React.ComponentProps<typeof TimeContextualFeed>['homeData'];
+type HomeTaskEntry = NonNullable<NonNullable<React.ComponentProps<typeof TimeContextualFeed>['tasksData']>['tasks']>[number] &
+  NonNullable<NonNullable<React.ComponentProps<typeof TodayScheduleBentoCard>['tasksData']>['tasks']>[number];
+type HomeTasksData = {
+  tasks?: HomeTaskEntry[];
+  [key: string]: unknown;
+} | null;
+type HomeTimeBlocksData = React.ComponentProps<typeof TodayScheduleBentoCard>['timeBlocksData'];
+type HomeHabitsData = React.ComponentProps<typeof WellnessHabitsWidgetCard>['habitsData'] &
+  React.ComponentProps<typeof TimeContextualFeed>['habitsData'];
+type HomeNutritionData = React.ComponentProps<typeof NutritionFastingWidgetCard>['nutritionData'];
+type HomeWaterData = React.ComponentProps<typeof NutritionFastingWidgetCard>['waterData'];
+type HomeNotesData = React.ComponentProps<typeof QuickNotesWidgetCard>['notesData'];
+type HomeAnalyticsData = React.ComponentProps<typeof VisionScoreWidgetCard>['analyticsData'];
+type HomeOkrData = React.ComponentProps<typeof VisionScoreWidgetCard>['okrData'];
+type HomeMarketRates = React.ComponentProps<typeof HeroNetWorthBentoCard>['marketRates'];
+type HomeNotifData = NonNullable<React.ComponentProps<typeof SharedLayout>['notifications']>;
+
 export default function HomePage() {
-  const [session, setSession] = useState<any>(null);
+  const [session, setSession] = useState<HomeSessionData | null>(null);
   const [layout, setLayout] = useState<DashboardWidgetConfig[]>(DEFAULT_DASHBOARD_LAYOUT);
-  const [budgetData, setBudgetData] = useState<any>(null);
-  const [vehiclesData, setVehiclesData] = useState<any>(null);
-  const [libraryData, setLibraryData] = useState<any>(null);
-  const [fastingData, setFastingData] = useState<any>(null);
-  const [wellnessData, setWellnessData] = useState<any>(null);
-  const [shoppingData, setShoppingData] = useState<any>(null);
-  const [homeData, setHomeData] = useState<any>(null);
-  const [tasksData, setTasksData] = useState<any>(null);
-  const [timeBlocksData, setTimeBlocksData] = useState<any>(null);
-  const [habitsData, setHabitsData] = useState<any>(null);
-  const [nutritionData, setNutritionData] = useState<any>(null);
-  const [waterData, setWaterData] = useState<any>(null);
-  const [notesData, setNotesData] = useState<any>(null);
-  const [analyticsData, setAnalyticsData] = useState<any>(null);
-  const [okrData, setOkrData] = useState<any>(null);
-  const [marketRates, setMarketRates] = useState<any>(null);
-  const [notifData, setNotifData] = useState<any>({ notifications: [], critical: 0, warning: 0 });
+  const [budgetData, setBudgetData] = useState<HomeBudgetData | null>(null);
+  const [vehiclesData, setVehiclesData] = useState<HomeVehiclesData>(null);
+  const [libraryData, setLibraryData] = useState<HomeLibraryData | null>(null);
+  const [fastingData, setFastingData] = useState<HomeFastingData>(null);
+  const [wellnessData, setWellnessData] = useState<HomeWellnessData>(null);
+  const [shoppingData, setShoppingData] = useState<HomeShoppingData>(null);
+  const [homeData, setHomeData] = useState<HomeOpsData>(null);
+  const [tasksData, setTasksData] = useState<HomeTasksData>(null);
+  const [timeBlocksData, setTimeBlocksData] = useState<HomeTimeBlocksData>(null);
+  const [habitsData, setHabitsData] = useState<HomeHabitsData>(null);
+  const [nutritionData, setNutritionData] = useState<HomeNutritionData>(null);
+  const [waterData, setWaterData] = useState<HomeWaterData>(null);
+  const [notesData, setNotesData] = useState<HomeNotesData>(null);
+  const [analyticsData, setAnalyticsData] = useState<HomeAnalyticsData>(null);
+  const [okrData, setOkrData] = useState<HomeOkrData>(null);
+  const [marketRates, setMarketRates] = useState<HomeMarketRates>(null);
+  const [notifData, setNotifData] = useState<HomeNotifData>({ notifications: [], critical: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -147,12 +205,11 @@ export default function HomePage() {
   // Küçük hızlı işlemlerde yalnızca ilgili modülü tazele
   const refreshWellness = async (includeHabits = false) => {
     try {
-      const calls: Promise<any>[] = [
+      const [wJson, waterJson, hJson] = await Promise.all([
         fetch('/api/wellness').then((r) => r.json()),
-        fetch('/api/health/water').then((r) => r.json())
-      ];
-      if (includeHabits) calls.push(fetch('/api/habits').then((r) => r.json()));
-      const [wJson, waterJson, hJson] = await Promise.all(calls);
+        fetch('/api/health/water').then((r) => r.json()),
+        includeHabits ? fetch('/api/habits').then((r) => r.json()) : Promise.resolve(null)
+      ]);
       if (wJson?.success) setWellnessData(wJson.data);
       if (waterJson?.success) setWaterData(waterJson.data);
       if (hJson?.success) setHabitsData(hJson.data);
@@ -325,11 +382,11 @@ export default function HomePage() {
   };
 
   const handleQuickCompleteTask = async (taskId: string) => {
-    setTasksData((prev: any) =>
+    setTasksData((prev) =>
       prev && Array.isArray(prev.tasks)
         ? {
             ...prev,
-            tasks: prev.tasks.map((t: any) =>
+            tasks: prev.tasks.map((t) =>
               t.id === taskId ? { ...t, status: t.status === 'completed' ? 'pending' : 'completed' } : t
             )
           }
@@ -346,7 +403,7 @@ export default function HomePage() {
         showToast(json.message || '🎯 Görev tamamlandı!');
         if (json.data?.follow_up_action) {
           const matchedTitle = Array.isArray(tasksData?.tasks)
-            ? tasksData.tasks.find((t: any) => t.id === taskId)?.title
+            ? tasksData.tasks.find((t) => t.id === taskId)?.title
             : undefined;
           setCompletedTaskFollowUp({
             taskTitle: matchedTitle || 'Tamamlanan Görev',
@@ -367,11 +424,11 @@ export default function HomePage() {
   };
 
   const handleQuickToggleBlock = async (blockId: string) => {
-    setTimeBlocksData((prev: any) =>
+    setTimeBlocksData((prev) =>
       prev && Array.isArray(prev.blocks)
         ? {
             ...prev,
-            blocks: prev.blocks.map((b: any) =>
+            blocks: prev.blocks.map((b) =>
               b.id === blockId ? { ...b, is_completed: b.is_completed === 1 ? 0 : 1 } : b
             )
           }
@@ -410,12 +467,12 @@ export default function HomePage() {
     }
   };
 
-  const handleQuickToggleHabit = async (habit: { id: string; target_type?: string; target_value?: number }) => {
+  const handleQuickToggleHabit = async (habit: { id: string; target_type?: string; target_value?: number | string }) => {
     const isQuant = habit.target_type === 'numeric' || habit.target_type === 'timer';
     const targetVal = Number(habit.target_value || 1);
     const delta = targetVal >= 1000 ? 250 : targetVal >= 20 ? 5 : 1;
 
-    setHabitsData((prev: any) => {
+    setHabitsData((prev) => {
       if (!prev) return prev;
       const logsMap = { ...(prev.selectedDateLogs || {}) };
       const existing = logsMap[habit.id];

@@ -29,21 +29,97 @@ interface PriorityActionItem {
   href?: string;
 }
 
+type FeedHabit = Parameters<typeof isHabitScheduledOnDate>[0] & {
+  id: string;
+  title?: string;
+  icon?: string;
+  color?: string;
+  is_archived?: number | boolean;
+  target_type?: string;
+  target_value?: number | string;
+  unit_label?: string;
+  linked_module?: string | null;
+};
+
+type FeedTask = Parameters<typeof describeMitFeedItem>[0] & {
+  id: string;
+  title: string;
+  is_mit?: number;
+  status?: string;
+};
+
+interface FeedPaymentItem {
+  id: string;
+  title: string;
+  amount: number | string;
+  days_left?: number;
+}
+
+interface FeedHomeMaintenanceItem {
+  id: string;
+  title: string;
+  status?: string;
+  days_left: number;
+}
+
 interface TimeContextualFeedProps {
   userName?: string;
-  upcomingPayments?: any[];
-  wellnessData?: any;
-  fastingData?: any;
-  libraryData?: any;
-  homeData?: any;
-  shoppingData?: any;
-  tasksData?: any;
-  habitsData?: any;
+  upcomingPayments?: FeedPaymentItem[];
+  wellnessData?: {
+    supplements?: { total?: number; taken?: number };
+    todayWater?: { amount_ml?: number; goal_ml?: number };
+    water?: { consumed_ml?: number; target_ml?: number };
+    [key: string]: unknown;
+  } | null;
+  fastingData?: {
+    isActive?: boolean;
+    is_active?: boolean;
+    protocol?: string;
+    target_end_time?: string | number | null;
+    activeSession?: { protocol?: string; start_time?: string } | null;
+    elapsedHours?: number;
+    targetHours?: number;
+    [key: string]: unknown;
+  } | null;
+  libraryData?: {
+    activeReadingBook?: {
+      id: string;
+      title: string;
+      author?: string;
+      current_page?: number;
+      total_pages?: number;
+    } | null;
+    coach?: {
+      dailyTargetPages?: number;
+      todayPages?: number;
+    } | null;
+    profile?: {
+      daily_target_pages?: number;
+    } | null;
+    [key: string]: unknown;
+  } | null;
+  homeData?: {
+    maintenanceRecords?: FeedHomeMaintenanceItem[];
+    [key: string]: unknown;
+  } | null;
+  shoppingData?: {
+    summary?: { remaining?: number; total?: number; remainingEstimated?: number };
+    [key: string]: unknown;
+  } | null;
+  tasksData?: {
+    tasks?: FeedTask[];
+    [key: string]: unknown;
+  } | null;
+  habitsData?: {
+    habits?: FeedHabit[];
+    selectedDateLogs?: Record<string, { is_completed?: number | boolean; value?: number | string }>;
+    [key: string]: unknown;
+  } | null;
   onOpenReadingSession?: () => void;
   onQuickTakeSupplements?: () => void;
   onQuickAddWater?: () => void;
   onQuickCompleteTask?: (taskId: string) => void;
-  onQuickToggleHabit?: (habit: any) => void;
+  onQuickToggleHabit?: (habit: FeedHabit) => void;
 }
 
 export default function TimeContextualFeed({
@@ -121,14 +197,14 @@ export default function TimeContextualFeed({
 
   // 1. Kritik Seviye (Rose) Kontrolleri: Yaklaşan Faturalar / Kredi Kartı Ödemeleri (3 gün ve altı)
   if (upcomingPayments && upcomingPayments.length > 0) {
-    const urgentPayments = upcomingPayments.filter((p: any) => p.days_left !== undefined && p.days_left <= 3);
-    urgentPayments.slice(0, 2).forEach((p: any) => {
+    const urgentPayments = upcomingPayments.filter((p) => p.days_left !== undefined && p.days_left <= 3);
+    urgentPayments.slice(0, 2).forEach((p) => {
       actions.push({
         id: `payment-${p.id}`,
         level: 'critical',
         category: 'Finans & Fatura',
         title: `${p.title}: ${Number(p.amount).toLocaleString('tr-TR')} ₺`,
-        subtitle: p.days_left <= 0 ? '🚨 Bugün son ödeme günü!' : `⏳ Son ${p.days_left} gün kaldı`,
+        subtitle: (p.days_left ?? 0) <= 0 ? '🚨 Bugün son ödeme günü!' : `⏳ Son ${p.days_left} gün kaldı`,
         actionText: 'Öde / İncele',
         badge: 'KRİTİK',
         href: '/budget'
@@ -138,8 +214,8 @@ export default function TimeContextualFeed({
 
   // 1.1 Ev Bakımı Acil Durumu
   if (homeData?.maintenanceRecords) {
-    const urgentHome = homeData.maintenanceRecords.filter((r: any) => r.status === 'urgent' || r.days_left <= 5);
-    urgentHome.slice(0, 1).forEach((r: any) => {
+    const urgentHome = homeData.maintenanceRecords.filter((r) => r.status === 'urgent' || r.days_left <= 5);
+    urgentHome.slice(0, 1).forEach((r) => {
       actions.push({
         id: `home-${r.id}`,
         level: 'critical',
@@ -155,8 +231,8 @@ export default function TimeContextualFeed({
 
   // 1.2 Günün 3 Odak Görevi (MIT)
   if (tasksData?.tasks) {
-    const mitPending = tasksData.tasks.filter((t: any) => t.is_mit === 1 && t.status !== 'completed');
-    mitPending.slice(0, 3).forEach((task: any) => {
+    const mitPending = tasksData.tasks.filter((t) => t.is_mit === 1 && t.status !== 'completed');
+    mitPending.slice(0, 3).forEach((task) => {
       const mitMeta = describeMitFeedItem(task, todayStr);
       actions.push({
         id: `mit-${task.id}`,
@@ -188,9 +264,8 @@ export default function TimeContextualFeed({
 
   // Su Tüketimi Kontrolü (Kullanıcının gerçek günlük su hedefi baz alınır)
   const waterConsumed = Number(wellnessData?.todayWater?.amount_ml ?? 0);
-  const waterGoal = Number(wellnessData?.todayWater?.goal_ml) > 0
-    ? Number(wellnessData.todayWater.goal_ml)
-    : 2500;
+  const rawWaterGoal = Number(wellnessData?.todayWater?.goal_ml);
+  const waterGoal = rawWaterGoal > 0 ? rawWaterGoal : 2500;
   if (waterConsumed < waterGoal) {
     actions.push({
       id: 'water-alert',
@@ -206,12 +281,12 @@ export default function TimeContextualFeed({
 
   // 3. Rutin Seviye (Emerald): Takviyeler, Kitap Okuma Hedefi, Alışveriş
   const supplements = wellnessData?.supplements;
-  if (supplements && (supplements.total > 0 && supplements.taken < supplements.total)) {
+  if (supplements && ((supplements.total ?? 0) > 0 && (supplements.taken ?? 0) < (supplements.total ?? 0))) {
     actions.push({
       id: 'supplements-todo',
       level: 'routine',
       category: 'Wellness & Takviye',
-      title: `Günlük Takviyeler: ${supplements.taken} / ${supplements.total} Alındı`,
+      title: `Günlük Takviyeler: ${supplements.taken ?? 0} / ${supplements.total ?? 0} Alındı`,
       subtitle: period === 'morning' ? 'Sabah dozlarınızı almayı unutmayın' : 'Kalan takviyelerinizi tamamlayın',
       actionText: 'Tümünü Al',
       badge: 'RUTİN',
@@ -242,13 +317,14 @@ export default function TimeContextualFeed({
   }
 
   // Alışveriş Listesi Bekleyen Kalemler
-  if (shoppingData?.summary?.remaining > 0) {
+  const shoppingSummary = shoppingData?.summary;
+  if (shoppingSummary && (shoppingSummary.remaining ?? 0) > 0) {
     actions.push({
       id: 'shopping-pending',
       level: 'routine',
       category: 'Market & Ev',
-      title: `${shoppingData.summary.remaining} Bekleyen Alışveriş Kalemi`,
-      subtitle: `Tahmini sepet: ${shoppingData.summary.remainingEstimated || 0} ₺`,
+      title: `${shoppingSummary.remaining} Bekleyen Alışveriş Kalemi`,
+      subtitle: `Tahmini sepet: ${shoppingSummary.remainingEstimated || 0} ₺`,
       actionText: 'Listeyi Aç',
       badge: 'PLAN',
       href: '/shopping'
@@ -356,12 +432,12 @@ export default function TimeContextualFeed({
       {/* Bugünün Alışkanlıkları Hızlı Şeridi */}
       {Array.isArray(habitsData?.habits) && (() => {
         const activeHabits = habitsData.habits.filter(
-          (h: any) => !h.is_archived && isHabitScheduledOnDate(h, todayStr)
+          (h) => !h.is_archived && isHabitScheduledOnDate(h, todayStr)
         );
         if (activeHabits.length === 0) return null;
 
         const logsMap = habitsData.selectedDateLogs || {};
-        const isHabitDone = (h: any) => {
+        const isHabitDone = (h: FeedHabit) => {
           const log = logsMap[h.id];
           const targetVal = Number(h.target_value || 1);
           return Boolean(log && (log.is_completed === 1 || Number(log.value || 0) >= targetVal));
@@ -403,7 +479,7 @@ export default function TimeContextualFeed({
               </Link>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {activeHabits.slice(0, 8).map((habit: any) => {
+              {activeHabits.slice(0, 8).map((habit) => {
                 const log = logsMap[habit.id];
                 const isDone = isHabitDone(habit);
                 const isQuant = habit.target_type === 'numeric' || habit.target_type === 'timer';

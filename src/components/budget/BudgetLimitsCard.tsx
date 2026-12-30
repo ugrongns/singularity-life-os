@@ -101,7 +101,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
       setSelectedCategoryId(first.id);
       setName(first.name);
       setLimit(first.monthly_budget_limit || '');
-      setGroup503020((first.group_50_30_20 as any) || 'needs');
+      setGroup503020((first.group_50_30_20 as 'needs' | 'wants' | 'savings') || 'needs');
       setIcon(first.icon || '🏷️');
     } else {
       setSelectedCategoryId('new');
@@ -126,7 +126,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
       if (cat) {
         setName(cat.name);
         setLimit(cat.monthly_budget_limit || '');
-        setGroup503020((cat.group_50_30_20 as any) || 'needs');
+        setGroup503020((cat.group_50_30_20 as 'needs' | 'wants' | 'savings') || 'needs');
         setIcon(cat.icon || '🏷️');
       }
     }
@@ -538,7 +538,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
                 <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>50 / 30 / 20 BÜTÇE KATEGORİ GRUBU *</label>
                 <select
                   value={group503020}
-                  onChange={e => setGroup503020(e.target.value as any)}
+                  onChange={e => setGroup503020(e.target.value as 'needs' | 'wants' | 'savings')}
                   style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)', fontWeight: 600 }}
                 >
                   <option value="needs">🛡️ %50 Zorunlu İhtiyaçlar (Kira, Fatura, Market, Ulaşım)</option>

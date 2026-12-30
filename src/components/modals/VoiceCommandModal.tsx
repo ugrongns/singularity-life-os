@@ -12,8 +12,33 @@ interface ActionItem {
   type: string;
   title: string;
   icon: string;
-  details: Record<string, any>;
+  details: Record<string, unknown>;
 }
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+type WindowWithSpeechRecognition = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+};
 
 export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceCommandModalProps) {
   const [isRecording, setIsRecording] = useState(false);
@@ -22,9 +47,9 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
-  const getExpenseCategoryLabel = (categoryId?: string): string => {
+  const getExpenseCategoryLabel = (categoryId?: unknown): string => {
     switch (categoryId) {
       case 'cat-ulasim':
       case 'cat-arac':
@@ -44,14 +69,15 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const win = window as WindowWithSpeechRecognition;
+      const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
       if (SpeechRecognition) {
         const recog = new SpeechRecognition();
         recog.lang = 'tr-TR';
         recog.continuous = false;
         recog.interimResults = true;
 
-        recog.onresult = (event: any) => {
+        recog.onresult = (event) => {
           let current = '';
           for (let i = 0; i < event.results.length; i++) {
             current += event.results[i][0].transcript;
@@ -59,7 +85,7 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
           setTranscript(current);
         };
 
-        recog.onerror = (event: any) => {
+        recog.onerror = (event) => {
           console.warn('Speech recognition error:', event.error);
           setIsRecording(false);
         };

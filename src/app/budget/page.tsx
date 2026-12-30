@@ -25,8 +25,46 @@ const CategoryDetailModal = dynamic(() => import('@/components/modals/CategoryDe
 const TransferModal = dynamic(() => import('@/components/modals/TransferModal'), { ssr: false });
 const BankCsvImportModal = dynamic(() => import('@/components/modals/BankCsvImportModal'), { ssr: false });
 
+type BudgetAccount = React.ComponentProps<typeof AccountsCard>['accounts'][number];
+type BudgetFamilyMember = NonNullable<React.ComponentProps<typeof AccountsCard>['familyMembers']>[number];
+type BudgetCategory = React.ComponentProps<typeof BudgetLimitsCard>['categories'][number];
+type BudgetForecast = React.ComponentProps<typeof FutureForecastCard>['forecast'];
+type BudgetMonthlySummary = React.ComponentProps<typeof BudgetLimitsCard>['monthlySummary'] & {
+  monthName?: string;
+  familyMembers?: BudgetFamilyMember[];
+  totalIncome?: number;
+  totalExpense?: number;
+  futureForecast?: BudgetForecast;
+  [key: string]: unknown;
+};
+type BudgetRecentTx = React.ComponentProps<typeof RecentTxCard>['transactions'][number] & {
+  is_mine?: boolean;
+  member_id?: string | null;
+};
+type BudgetUpcomingPayments = React.ComponentProps<typeof RecentTxCard>['upcomingPayments'];
+type BudgetSinkingFunds = React.ComponentProps<typeof SavingsGoalsCard>['funds'];
+type BudgetMarketRates = React.ComponentProps<typeof MarketRatesBar>['rates'];
+type BudgetCsvExistingTx = NonNullable<React.ComponentProps<typeof BankCsvImportModal>['existingTransactions']>[number];
+
+interface BudgetPageData {
+  accounts?: BudgetAccount[];
+  categories?: BudgetCategory[];
+  monthlySummary?: BudgetMonthlySummary;
+  recentTransactions?: BudgetRecentTx[];
+  safeDailyLimit?: {
+    safeDailyLimit: number;
+    remainingDaysInMonth: number;
+    [key: string]: unknown;
+  };
+  marketRates?: BudgetMarketRates;
+  upcomingPayments?: BudgetUpcomingPayments;
+  sinkingFunds?: BudgetSinkingFunds;
+  totalNetWorth?: number;
+  [key: string]: unknown;
+}
+
 export default function BudgetPage() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<BudgetPageData | null>(null);
   // ✅ Europe/Istanbul saat dilimi sabitli başlangıç ayı
   const initMonth = getTodayTurkeyDate().slice(0, 7);
   const [selectedMonth, setSelectedMonth] = useState<string>(initMonth);
@@ -35,7 +73,7 @@ export default function BudgetPage() {
   const [ratesLoading, setRatesLoading] = useState(false);
   const [isScanOpen, setIsScanOpen] = useState(false);
   const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
-  const [csvDuplicateTxs, setCsvDuplicateTxs] = useState<any[] | null>(null);
+  const [csvDuplicateTxs, setCsvDuplicateTxs] = useState<BudgetCsvExistingTx[] | null>(null);
   const [isManualOpen, setIsManualOpen] = useState(false);
   const [manualDraft, setManualDraft] = useState<ManualExpenseDraft | null>(null);
   const [quickFinanceText, setQuickFinanceText] = useState('');
@@ -55,7 +93,7 @@ export default function BudgetPage() {
       const res = await fetch('/api/market-rates?refresh=true');
       const j = await res.json();
       if (j.success && j.data) {
-        setData((prev: any) => ({ ...prev, marketRates: j.data }));
+        setData((prev) => (prev ? { ...prev, marketRates: j.data } : { marketRates: j.data }));
         showToast('📈 Canlı piyasa kurları güncellendi!');
       }
     } catch {
@@ -189,10 +227,10 @@ export default function BudgetPage() {
               const net = inc - exp;
               const saveRate = inc > 0 ? Math.round((net / inc) * 100) : 0;
               const topCats = [...(data?.categories || [])]
-                .filter((c: any) => c.type !== 'income' && (c.spent_this_month || 0) > 0)
-                .sort((a: any, b: any) => (b.spent_this_month || 0) - (a.spent_this_month || 0))
+                .filter((c) => c.type !== 'income' && (c.spent_this_month || 0) > 0)
+                .sort((a, b) => (b.spent_this_month || 0) - (a.spent_this_month || 0))
                 .slice(0, 3)
-                .map((c: any, idx: number) => `${idx + 1}. ${c.name}: ${formatTRY(c.spent_this_month)}`)
+                .map((c, idx: number) => `${idx + 1}. ${c.name}: ${formatTRY(c.spent_this_month || 0)}`)
                 .join('\n');
               const reportText = [
                 `📊 Singularity Finans Özeti — ${summary.monthName || selectedMonth}`,
@@ -385,8 +423,8 @@ export default function BudgetPage() {
           </button>
 
           {data.monthlySummary.familyMembers
-            .filter((m: any) => !m.is_current_user)
-            .map((m: any) => (
+            .filter((m) => !m.is_current_user)
+            .map((m) => (
               <button
                 key={m.id}
                 type="button"
@@ -415,14 +453,14 @@ export default function BudgetPage() {
 
       {/* İstemci Tarafı Filtrelenmiş Veriler ve Hesaplamalar */}
       {(() => {
-        const filteredAccounts = (data?.accounts || []).filter((acc: any) => {
+        const filteredAccounts = (data?.accounts || []).filter((acc) => {
           if (selectedMember === 'all') return true;
           if (selectedMember === 'mine') return acc.is_mine;
-          const targetMem = data?.monthlySummary?.familyMembers?.find((m: any) => m.id === selectedMember);
+          const targetMem = data?.monthlySummary?.familyMembers?.find((m) => m.id === selectedMember);
           return targetMem?.user_id ? acc.user_id === targetMem.user_id : true;
         });
 
-        const filteredRecentTx = (data?.recentTransactions || []).filter((tx: any) => {
+        const filteredRecentTx = (data?.recentTransactions || []).filter((tx) => {
           if (selectedMember === 'all') return true;
           if (selectedMember === 'mine') return tx.is_mine;
           return tx.member_id === selectedMember;
@@ -430,8 +468,8 @@ export default function BudgetPage() {
 
         // 4'lü Executive KPI Hesaplamaları
         const totalAssets = filteredAccounts
-          .filter((a: any) => a.type !== 'credit_card' && a.type !== 'loan')
-          .reduce((sum: number, a: any) => {
+          .filter((a) => a.type !== 'credit_card' && a.type !== 'loan')
+          .reduce((sum: number, a) => {
             const bal = Number(a.balance) || 0;
             const rate = getRate(a.currency);
             if (a.type === 'kmh' && bal < 0) return sum;
@@ -439,7 +477,7 @@ export default function BudgetPage() {
           }, 0);
 
         const totalDebts = filteredAccounts
-          .reduce((sum: number, a: any) => {
+          .reduce((sum: number, a) => {
             const bal = Number(a.balance) || 0;
             const rate = getRate(a.currency);
             if (a.type === 'credit_card' || a.type === 'loan') {

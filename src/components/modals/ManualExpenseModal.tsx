@@ -9,6 +9,9 @@ interface Account {
   balance: number;
   credit_limit?: number;
   overdraft_limit?: number;
+  owner_name?: string;
+  owner_avatar?: string;
+  is_joint?: boolean;
 }
 
 interface Category {
@@ -272,7 +275,7 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
                 onChange={e => setWalletId(e.target.value)}
                 style={{ width: '100%', padding: '10px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--surface)' }}
               >
-                {activeAccounts.map((acc: any) => {
+                {activeAccounts.map((acc) => {
                   const avail = acc.type === 'credit_card'
                     ? Math.max(0, (acc.credit_limit || 0) - acc.balance)
                     : acc.type === 'kmh'

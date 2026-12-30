@@ -6,11 +6,32 @@ import { Pill, Repeat, Check, ArrowUpRight } from 'lucide-react';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 import { isHabitScheduledOnDate } from '@/lib/habits-engine';
 
+type ScheduledHabit = Parameters<typeof isHabitScheduledOnDate>[0] & {
+  id: string;
+  title?: string;
+  icon?: string;
+  color?: string;
+  is_archived?: number | boolean;
+  target_type?: string;
+  target_value?: number | string;
+  unit?: string;
+};
+
+interface HabitLogItem {
+  is_completed?: number | boolean;
+  value?: number | string;
+}
+
 interface WellnessHabitsWidgetCardProps {
-  wellnessData?: any;
-  habitsData?: any;
+  wellnessData?: {
+    supplements?: { total?: number; taken?: number };
+  } | null;
+  habitsData?: {
+    habits?: ScheduledHabit[];
+    selectedDateLogs?: Record<string, HabitLogItem>;
+  } | null;
   onQuickTakeSupplements: () => Promise<void> | void;
-  onQuickToggleHabit: (habit: any) => Promise<void> | void;
+  onQuickToggleHabit: (habit: ScheduledHabit) => Promise<void> | void;
 }
 
 export default function WellnessHabitsWidgetCard({
@@ -27,10 +48,10 @@ export default function WellnessHabitsWidgetCard({
   const suppRemaining = Math.max(0, suppTotal - suppTaken);
 
   const rawHabits = Array.isArray(habitsData?.habits) ? habitsData.habits : [];
-  const activeHabits = rawHabits.filter((h: any) => !h.is_archived && isHabitScheduledOnDate(h, todayStr));
+  const activeHabits = rawHabits.filter((h) => !h.is_archived && isHabitScheduledOnDate(h, todayStr));
   const logsMap = habitsData?.selectedDateLogs || {};
 
-  const isHabitDone = (h: any) => {
+  const isHabitDone = (h: ScheduledHabit) => {
     const log = logsMap[h.id];
     const targetVal = Number(h.target_value || 1);
     return Boolean(log && (log.is_completed === 1 || Number(log.value || 0) >= targetVal));
@@ -142,7 +163,7 @@ export default function WellnessHabitsWidgetCard({
           </div>
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {activeHabits.slice(0, 10).map((habit: any) => {
+            {activeHabits.slice(0, 10).map((habit) => {
               const done = isHabitDone(habit);
               const log = logsMap[habit.id];
               const isQuant = habit.target_type === 'numeric' || habit.target_type === 'timer';

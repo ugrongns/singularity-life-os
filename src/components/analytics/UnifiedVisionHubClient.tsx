@@ -41,11 +41,18 @@ const TAB_ITEMS: Array<{
   { key: 'okr', label: 'OKR & Çeyrek Vizyonu', icon: Target, activeColor: '#10B981' }
 ];
 
+interface AnalyticsPayload {
+  holisticScore?: React.ComponentProps<typeof HolisticScoreCard>['scoreData'];
+  fireMetrics?: React.ComponentProps<typeof FireAnalyticsCard>['fireMetrics'];
+  inflationMetrics?: React.ComponentProps<typeof FireAnalyticsCard>['inflationMetrics'];
+  [key: string]: unknown;
+}
+
 export default function UnifiedVisionHubClient({
   initialTab = 'analytics'
 }: UnifiedVisionHubClientProps) {
   const [activeTab, setActiveTab] = useState<VisionHubTab>(initialTab);
-  const [analyticsData, setAnalyticsData] = useState<any>(null);
+  const [analyticsData, setAnalyticsData] = useState<AnalyticsPayload | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(initialTab === 'analytics');
   const [analyticsLoadedOnce, setAnalyticsLoadedOnce] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -84,9 +91,9 @@ export default function UnifiedVisionHubClient({
       } else {
         setFetchError(json?.error || 'Analitik verileri yüklenemedi.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('UnifiedVisionHub analytics fetch error:', err);
-      setFetchError(err?.message || 'Analitik verileri yüklenirken hata oluştu.');
+      setFetchError(err instanceof Error && err.message ? err.message : 'Analitik verileri yüklenirken hata oluştu.');
     } finally {
       setAnalyticsLoading(false);
     }

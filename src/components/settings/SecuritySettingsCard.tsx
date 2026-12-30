@@ -4,8 +4,20 @@ import ModalShell from '@/components/ui/ModalShell';
 
 const AVATAR_LIST = ['👑', '👤', '🚀', '🦁', '🦉', '⚡', '🌟', '🧘‍♂️', '💻', '🏎️', '💎', '🛡️'];
 
+interface SecurityUser {
+  id: string;
+  full_name?: string;
+  email?: string;
+  username?: string;
+  avatar_emoji?: string;
+  role?: string;
+  has_pin?: boolean;
+  family_id?: string | null;
+  is_master_account?: boolean;
+}
+
 export default function SecuritySettingsCard() {
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<SecurityUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'profile' | 'password' | 'pin'>('profile');

@@ -36,8 +36,10 @@ export default function VisionScoreWidgetCard({
   const avgOkrPct =
     keyResults.length > 0
       ? Math.round(
-          keyResults.reduce((acc, kr) => acc + calculateKeyResultProgress(kr as any), 0) /
-            keyResults.length
+          keyResults.reduce(
+            (acc, kr) => acc + calculateKeyResultProgress(kr as Parameters<typeof calculateKeyResultProgress>[0]),
+            0
+          ) / keyResults.length
         )
       : 0;
 

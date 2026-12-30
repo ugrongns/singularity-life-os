@@ -14,6 +14,44 @@ interface CategoryDetailModalProps {
   onAddExpense?: (categoryId: string) => void;
 }
 
+interface CategoryDetailTx {
+  id: string;
+  merchant: string;
+  amount: number;
+  transaction_date: string;
+  notes?: string;
+  receipt_image_url?: string | null;
+  wallet_name?: string;
+  wallet_type?: string;
+  member_name?: string;
+  member_avatar?: string;
+  is_installment?: number;
+  installment_number?: number;
+  total_installments?: number;
+}
+
+interface CategoryDetailPayload {
+  category?: {
+    id: string;
+    name: string;
+    type?: string;
+    icon?: string;
+    color?: string;
+    group_50_30_20?: string;
+    monthly_limit?: number;
+  };
+  monthlyBudgetLimit: number;
+  totalSpent: number;
+  remainingBudget: number;
+  budgetPercentage: number;
+  isCurrentMonth?: boolean;
+  daysRemaining: number;
+  dailyAllowance?: number;
+  txCount?: number;
+  averageSpent?: number;
+  transactions?: CategoryDetailTx[];
+}
+
 export default function CategoryDetailModal({
   isOpen,
   categoryId,
@@ -23,7 +61,7 @@ export default function CategoryDetailModal({
   onUpdate,
   onAddExpense
 }: CategoryDetailModalProps) {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<CategoryDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -142,8 +180,8 @@ export default function CategoryDetailModal({
       } else {
         setLimitError(json.error || 'Limit kaydedilemedi.');
       }
-    } catch (err: any) {
-      setLimitError(err.message || 'Bağlantı hatası.');
+    } catch (err: unknown) {
+      setLimitError(err instanceof Error && err.message ? err.message : 'Bağlantı hatası.');
     } finally {
       setSavingLimit(false);
     }
@@ -162,7 +200,7 @@ export default function CategoryDetailModal({
     wants: { label: '🎯 Yaşam & Keyfi (%30)', bg: '#FAF5FF', color: '#7E22CE', border: '#E9D5FF' },
     savings: { label: '💎 Tasarruf / Yatırım (%20)', bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' }
   };
-  const categoryRule = groupRules[data?.category?.group_50_30_20] || groupRules.needs;
+  const categoryRule = groupRules[data?.category?.group_50_30_20 || 'needs'] || groupRules.needs;
 
   // Notlardan ürün kalemlerini ayıklama yardımcısı
   const parseNotesDetails = (notes?: string) => {
@@ -551,7 +589,7 @@ export default function CategoryDetailModal({
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {data?.transactions?.map((tx: any) => {
+                  {data?.transactions?.map((tx) => {
                     const isExpanded = expandedTxIds[tx.id];
                     const noteInfo = parseNotesDetails(tx.notes);
                     const formattedDate = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'short' }).format(new Date(tx.transaction_date));
@@ -683,7 +721,7 @@ export default function CategoryDetailModal({
                               {tx.receipt_image_url && (
                                 <button
                                   type="button"
-                                  onClick={() => setPreviewImage(tx.receipt_image_url)}
+                                  onClick={() => setPreviewImage(tx.receipt_image_url || null)}
                                   className="btn-subtle"
                                   style={{
                                     fontSize: '11px',

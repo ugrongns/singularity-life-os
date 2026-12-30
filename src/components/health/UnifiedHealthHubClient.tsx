@@ -42,6 +42,53 @@ function parseTabParam(raw: string | null): HealthHubTab | null {
   return null;
 }
 
+type MacroSummaryProps = React.ComponentProps<typeof MacroSummaryCard>;
+type FastingProps = React.ComponentProps<typeof FastingTimerCard>;
+type FoodQualityScans = React.ComponentProps<typeof FoodQualityScoreCard>['scans'];
+type WellnessCardProps = React.ComponentProps<typeof WellnessCard>;
+type CalendarBarProps = React.ComponentProps<typeof DailyTrackerCalendarBar>;
+type ScaleLogsList = React.ComponentProps<typeof SmartScaleTrendDashboard>['logs'];
+type EditProfileData = React.ComponentProps<typeof EditHealthProfileModal>['profile'];
+type SupplementEditItem = React.ComponentProps<typeof AddSupplementModal>['item'];
+
+interface NutritionTabPayload {
+  summary: MacroSummaryProps['summary'];
+  meals?: MacroSummaryProps['meals'];
+  todayMeals?: MacroSummaryProps['meals'];
+  profile?: EditProfileData;
+  [key: string]: unknown;
+}
+
+interface FastingTabPayload {
+  isActive: boolean;
+  protocol: string;
+  activeSession?: { protocol?: string; start_time?: string } | null;
+  elapsedText?: string;
+  remainingText?: string;
+  progressPercent?: number;
+  currentPhase?: string;
+  phaseColor?: string;
+  phaseDescription?: string;
+  startTime?: string;
+  targetEndTime?: string;
+  [key: string]: unknown;
+}
+
+interface WellnessTabPayload {
+  supplements?: WellnessCardProps['supplements'];
+  todayMood?: WellnessCardProps['todayMood'];
+  todaySleep?: WellnessCardProps['todaySleep'];
+  todayWater?: WellnessCardProps['todayWater'];
+  moodHistory?: WellnessCardProps['moodHistory'];
+  sleepHistory?: WellnessCardProps['sleepHistory'];
+  waterHistory?: WellnessCardProps['waterHistory'];
+  aiInsight?: WellnessCardProps['aiInsight'];
+  isToday?: boolean;
+  calendarHistory?: CalendarBarProps['calendarHistory'];
+  scaleLogs?: Array<{ id: string; [key: string]: unknown }>;
+  [key: string]: unknown;
+}
+
 export default function UnifiedHealthHubClient({
   initialTab = 'nutrition',
   isBoostRoute = false
@@ -56,21 +103,21 @@ export default function UnifiedHealthHubClient({
   const [waterUpdating, setWaterUpdating] = useState(false);
 
   // Sekme 1: Beslenme & Oruç verileri
-  const [nutritionData, setNutritionData] = useState<any>(null);
-  const [fastingData, setFastingData] = useState<any>(null);
-  const [foodScanData, setFoodScanData] = useState<any[]>([]);
+  const [nutritionData, setNutritionData] = useState<NutritionTabPayload | null>(null);
+  const [fastingData, setFastingData] = useState<(FastingProps['fastingData'] & FastingTabPayload) | null>(null);
+  const [foodScanData, setFoodScanData] = useState<FoodQualityScans>([]);
   const [nutritionLoadedKey, setNutritionLoadedKey] = useState<string | null>(null);
   const [nutritionLoading, setNutritionLoading] = useState(false);
   const [isLabSectionOpen, setIsLabSectionOpen] = useState(false);
 
   // Sekme 2: Rutin, Uyku & Takviye verileri
-  const [wellnessData, setWellnessData] = useState<any>(null);
+  const [wellnessData, setWellnessData] = useState<WellnessTabPayload | null>(null);
   const [wellnessLoadedKey, setWellnessLoadedKey] = useState<string | null>(null);
   const [wellnessLoading, setWellnessLoading] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
   // Sekme 3: Antrenman & Vücut (Akıllı Tartı) verileri
-  const [scaleLogs, setScaleLogs] = useState<any[]>([]);
+  const [scaleLogs, setScaleLogs] = useState<ScaleLogsList>([]);
   const [scaleProfile, setScaleProfile] = useState<{
     gender: 'male' | 'female' | null;
     height_cm: number | null;
@@ -92,7 +139,7 @@ export default function UnifiedHealthHubClient({
   const [defaultMealType, setDefaultMealType] = useState<string | undefined>(undefined);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isSuppOpen, setIsSuppOpen] = useState(false);
-  const [suppEditItem, setSuppEditItem] = useState<any>(null);
+  const [suppEditItem, setSuppEditItem] = useState<SupplementEditItem>(null);
   const [isScaleModalOpen, setIsScaleModalOpen] = useState(false);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -375,7 +422,7 @@ export default function UnifiedHealthHubClient({
           const pct = currentTarget > 0 ? Math.min(100, Math.round((nextAmount / currentTarget) * 100)) : 0;
           setWaterData({ consumed_ml: nextAmount, target_ml: currentTarget, percentage: pct });
           if (selectedDate === today) {
-            setWellnessData((prev: any) =>
+            setWellnessData((prev) =>
               prev ? { ...prev, todayWater: { amount_ml: nextAmount, goal_ml: currentTarget } } : prev
             );
           }
@@ -396,7 +443,7 @@ export default function UnifiedHealthHubClient({
           const pct = target > 0 ? Math.min(100, Math.round((consumed / target) * 100)) : 0;
           setWaterData({ consumed_ml: consumed, target_ml: target, percentage: pct });
           if (selectedDate === today) {
-            setWellnessData((prev: any) =>
+            setWellnessData((prev) =>
               prev ? { ...prev, todayWater: { amount_ml: consumed, goal_ml: target } } : prev
             );
           }
@@ -425,7 +472,7 @@ export default function UnifiedHealthHubClient({
         const consumed = waterData?.consumed_ml ?? 0;
         const pct = target > 0 ? Math.min(100, Math.round((consumed / target) * 100)) : 0;
         setWaterData({ consumed_ml: consumed, target_ml: target, percentage: pct });
-        setWellnessData((prev: any) =>
+        setWellnessData((prev) =>
           prev ? { ...prev, todayWater: { ...(prev.todayWater || { amount_ml: consumed }), goal_ml: target } } : prev
         );
         showToast(json.message || `🎯 Günlük su hedefi ${target} ml olarak güncellendi.`);
@@ -546,9 +593,9 @@ export default function UnifiedHealthHubClient({
         showToast(json.message || 'Akıllı tartı ölçümü silindi.');
         void fetchBodyTab(selectedMemberId, true);
         if (wellnessData) {
-          setWellnessData((prev: any) =>
+          setWellnessData((prev) =>
             prev && Array.isArray(prev.scaleLogs)
-              ? { ...prev, scaleLogs: prev.scaleLogs.filter((l: any) => l.id !== logId) }
+              ? { ...prev, scaleLogs: prev.scaleLogs.filter((l) => l.id !== logId) }
               : prev
           );
         }
@@ -872,8 +919,8 @@ export default function UnifiedHealthHubClient({
           ) : (
             <WellnessCard
               supplements={wellnessData?.supplements || { morning: [], evening: [], with_meal: [], total: 0, taken: 0, all: [] }}
-              todayMood={wellnessData?.todayMood}
-              todaySleep={wellnessData?.todaySleep}
+              todayMood={wellnessData?.todayMood ?? null}
+              todaySleep={wellnessData?.todaySleep ?? null}
               todayWater={wellnessData?.todayWater || { amount_ml: waterData?.consumed_ml ?? 0, goal_ml: waterData?.target_ml ?? 2500 }}
               moodHistory={wellnessData?.moodHistory || []}
               sleepHistory={wellnessData?.sleepHistory || []}
@@ -885,7 +932,18 @@ export default function UnifiedHealthHubClient({
               onNotify={showToast}
               onResetDay={handleResetDay}
               onOpenAddSupplement={(item) => {
-                setSuppEditItem(item || null);
+                setSuppEditItem(
+                  item
+                    ? {
+                        ...item,
+                        total_pills: item.total_pills ?? undefined,
+                        remaining_pills: item.remaining_pills ?? undefined,
+                        notes: item.notes ?? undefined,
+                        form_type: item.form_type ?? undefined,
+                        unit: item.unit ?? undefined
+                      }
+                    : null
+                );
                 setIsSuppOpen(true);
               }}
               onRefresh={() => {

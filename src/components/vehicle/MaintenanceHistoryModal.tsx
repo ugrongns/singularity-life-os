@@ -14,14 +14,40 @@ const SERVICE_TYPE_LABELS: Record<string, string> = {
   diger: 'Diğer İşlemler'
 };
 
+interface MaintenanceVehicle {
+  id: string;
+  plate?: string;
+  make?: string;
+  model?: string;
+  year?: number | string;
+  current_km?: number;
+  maintenance_interval_km?: number;
+  maintenance_interval_months?: number;
+  last_maintenance_km?: number | null;
+  last_maintenance_date?: string | null;
+}
+
+interface MaintenanceHistoryItem {
+  id: string;
+  vehicle_id?: string;
+  service_date?: string;
+  km_at_service?: number;
+  type?: string;
+  service_type?: string;
+  description?: string;
+  cost: number;
+  service_provider?: string;
+  notes?: string;
+}
+
 interface MaintenanceHistoryModalProps {
   isOpen: boolean;
-  vehicle?: any;
+  vehicle?: MaintenanceVehicle | null;
   onClose: () => void;
 }
 
 export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: MaintenanceHistoryModalProps) {
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<MaintenanceHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
@@ -32,8 +58,8 @@ export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: Ma
       const res = await fetch(`/api/vehicles/maintenance${vehicle?.id ? `?vehicle_id=${encodeURIComponent(vehicle.id)}` : ''}`);
       const json = await res.json().catch(() => ({ success: false }));
       if (res.ok && json.success) {
-        const raw = json.data || [];
-        const filtered = vehicle?.id ? raw.filter((item: any) => item.vehicle_id === vehicle.id) : raw;
+        const raw: MaintenanceHistoryItem[] = json.data || [];
+        const filtered = vehicle?.id ? raw.filter((item) => item.vehicle_id === vehicle.id) : raw;
         setHistory(filtered);
       } else {
         setFetchError(json.error || 'Servis geçmişi yüklenemedi.');
@@ -291,7 +317,7 @@ export default function MaintenanceHistoryModal({ isOpen, vehicle, onClose }: Ma
                         <span style={{ background: 'var(--blue-bg)', color: 'var(--blue)', padding: '2px 6px', borderRadius: '4px', fontSize: '11px' }}>
                           {item.km_at_service ? `${Number(item.km_at_service).toLocaleString('tr-TR')} KM` : 'KM Belirtilmedi'}
                         </span>
-                        <span>{SERVICE_TYPE_LABELS[item.type] || item.type || 'Bakım'}</span>
+                        <span>{(item.type ? SERVICE_TYPE_LABELS[item.type] : undefined) || item.type || 'Bakım'}</span>
                       </span>
 
                       <span className="tabular-nums" style={{ fontWeight: 900, color: 'var(--text-main)', fontSize: '14px' }}>

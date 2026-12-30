@@ -64,17 +64,67 @@ const CommandPaletteModal = dynamic(() => import('@/components/modals/CommandPal
 const OnboardingModal = dynamic(() => import('@/components/auth/OnboardingModal'), { ssr: false });
 const LockScreenModal = dynamic(() => import('@/components/auth/LockScreenModal'), { ssr: false });
 
+interface LayoutUser {
+  id: string;
+  full_name: string;
+  username?: string;
+  email?: string;
+  avatar_emoji?: string;
+  role?: string;
+  is_master_account?: boolean;
+  family_id?: string | null;
+  [key: string]: unknown;
+}
+
+interface LayoutNotificationItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  module: string;
+  icon: string;
+  days_left: number;
+  priority: 'critical' | 'warning' | 'info';
+  due_date: string;
+}
+
+interface LayoutNotificationsData {
+  notifications: LayoutNotificationItem[];
+  critical: number;
+  warning: number;
+}
+
+interface QuickAccountItem {
+  id: string;
+  name: string;
+  type: string;
+  balance: number;
+  currency?: string;
+  credit_limit?: number;
+  overdraft_limit?: number;
+  is_active?: number;
+  owner_name?: string;
+  owner_avatar?: string;
+  is_joint?: boolean;
+}
+
+interface QuickCategoryItem {
+  id: string;
+  name: string;
+  type?: string;
+  icon?: string;
+}
+
 interface SharedLayoutProps {
   children: ReactNode;
-  notifications?: { notifications: any[]; critical: number; warning: number };
+  notifications?: LayoutNotificationsData;
   skipSessionFetch?: boolean;
 }
 
 // Sayfa geçişlerinde (route navigation) tekrar tekrar beyaz ekran ve oturum/bildirim sorgusu oluşmasını önleyen istemci önbellekleri (60 sn TTL)
 const CLIENT_CACHE_TTL_MS = 60_000;
-let _clientSessionCache: { isInitialized: boolean; isAuthenticated: boolean; user: any; fetchedAt: number } | null = null;
-let _clientNotifCache: { data: { notifications: any[]; critical: number; warning: number }; fetchedAt: number } | null = null;
-let _inFlightNotifPromise: Promise<{ notifications: any[]; critical: number; warning: number } | null> | null = null;
+let _clientSessionCache: { isInitialized: boolean; isAuthenticated: boolean; user: LayoutUser | null; fetchedAt: number } | null = null;
+let _clientNotifCache: { data: LayoutNotificationsData; fetchedAt: number } | null = null;
+let _inFlightNotifPromise: Promise<LayoutNotificationsData | null> | null = null;
 
 /**
  * Ana Sayfa composite yanıtından gelen oturum verisiyle SharedLayout istemci önbelleğini besler
@@ -83,7 +133,7 @@ let _inFlightNotifPromise: Promise<{ notifications: any[]; critical: number; war
 export function seedClientSessionCache(session: {
   is_initialized?: boolean;
   is_authenticated?: boolean;
-  user?: any;
+  user?: LayoutUser | null;
 }) {
   _clientSessionCache = {
     isInitialized: session.is_initialized ?? true,
@@ -93,7 +143,7 @@ export function seedClientSessionCache(session: {
   };
 }
 
-async function fetchNotificationsCached(): Promise<{ notifications: any[]; critical: number; warning: number } | null> {
+async function fetchNotificationsCached(): Promise<LayoutNotificationsData | null> {
   if (_clientNotifCache && Date.now() - _clientNotifCache.fetchedAt < CLIENT_CACHE_TTL_MS) {
     return _clientNotifCache.data;
   }
@@ -137,7 +187,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
   const [authSession, setAuthSession] = useState<{
     isInitialized: boolean;
     isAuthenticated: boolean;
-    user: any;
+    user: LayoutUser | null;
     loading: boolean;
   }>(() => ({
     isInitialized: _clientSessionCache ? _clientSessionCache.isInitialized : true,
@@ -150,14 +200,14 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
     return typeof window !== 'undefined' && sessionStorage.getItem('singularity_locked') === 'true';
   });
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const [cachedNotifs, setCachedNotifs] = useState<{ notifications: any[]; critical: number; warning: number }>(
+  const [cachedNotifs, setCachedNotifs] = useState<LayoutNotificationsData>(
     () => notifications || _clientNotifCache?.data || { notifications: [], critical: 0, warning: 0 }
   );
 
   // Hızlı işlem modalları için hesap + kategori + aile üyesi verisi (ihtiyaca göre lazy yüklenir)
   const [quickData, setQuickData] = useState<{
-    accounts: any[];
-    categories: any[];
+    accounts: QuickAccountItem[];
+    categories: QuickCategoryItem[];
     members: Array<{ id: string; name: string; avatar: string }>;
   }>({ accounts: [], categories: [], members: [] });
   const quickBudgetLoadedRef = useRef(false);
@@ -286,8 +336,8 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
       void fetch('/api/auth/lock', { method: 'POST' }).catch(() => {});
     };
 
-    const onOpenModalEvent = (e: any) => {
-      const modal = e.detail?.modal;
+    const onOpenModalEvent = (e: Event) => {
+      const modal = (e as CustomEvent<{ modal?: typeof activeModal }>).detail?.modal;
       if (modal) {
         if (modal === 'task') void loadQuickData('members');
         else if (modal === 'receipt' || modal === 'manual') void loadQuickData('budget');

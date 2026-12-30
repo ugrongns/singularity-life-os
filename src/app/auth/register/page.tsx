@@ -139,8 +139,8 @@ export default function RegisterPage() {
       } else {
         setErrorMsg(json.error || 'Kayıt sırasında bir hata oluştu.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Sunucuya bağlanılamadı.');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error && err.message ? err.message : 'Sunucuya bağlanılamadı.');
     } finally {
       setLoading(false);
     }

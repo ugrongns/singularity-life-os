@@ -39,6 +39,13 @@ interface Account {
   interest_rate_late?: number;
   min_payment_percent?: number;
   overdraft_limit?: number;
+  user_id?: string | null;
+  is_joint?: boolean;
+  is_family_shared?: number | boolean;
+  owner_name?: string;
+  owner_avatar?: string;
+  is_mine?: boolean;
+  can_edit?: boolean;
 }
 
 interface AccountsCardProps {
@@ -58,7 +65,8 @@ interface AccountsCardProps {
     EUR_TRY?: number;
     GBP_TRY?: number;
     GOLD_GRAM_TRY?: number;
-    [key: string]: any;
+    GOLD_CEYREK_TRY?: number;
+    BTC_TRY?: number;
   } | null;
 }
 
@@ -243,8 +251,8 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
     setOverdraftLimit(acc.overdraft_limit ?? '');
     setCurrency(acc.currency || 'TRY');
 
-    setOwnerUserId((acc as any).user_id || ((acc as any).is_joint ? 'joint' : ''));
-    setIsFamilyShared((acc as any).is_family_shared !== 0);
+    setOwnerUserId(acc.user_id || (acc.is_joint ? 'joint' : ''));
+    setIsFamilyShared(acc.is_family_shared !== 0 && acc.is_family_shared !== false);
 
     setErrorMsg(null);
     setIsModalOpen(true);
@@ -605,23 +613,23 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                       <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>
                         {acc.name}
                       </span>
-                      {(acc as any).owner_name && (
+                      {acc.owner_name && (
                         <span style={{
                           fontSize: '10px',
                           fontWeight: 700,
                           padding: '1px 6px',
                           borderRadius: '4px',
-                          background: (acc as any).is_joint 
+                          background: acc.is_joint 
                             ? 'rgba(16, 185, 129, 0.12)' 
-                            : ((acc as any).is_mine ? 'rgba(59, 130, 246, 0.12)' : 'rgba(236, 72, 153, 0.12)'),
-                          color: (acc as any).is_joint 
+                            : (acc.is_mine ? 'rgba(59, 130, 246, 0.12)' : 'rgba(236, 72, 153, 0.12)'),
+                          color: acc.is_joint 
                             ? '#059669' 
-                            : ((acc as any).is_mine ? '#2563EB' : '#DB2777'),
-                          border: `1px solid ${(acc as any).is_joint 
+                            : (acc.is_mine ? '#2563EB' : '#DB2777'),
+                          border: `1px solid ${acc.is_joint 
                             ? 'rgba(16, 185, 129, 0.2)' 
-                            : ((acc as any).is_mine ? 'rgba(59, 130, 246, 0.2)' : 'rgba(236, 72, 153, 0.2)')}`
+                            : (acc.is_mine ? 'rgba(59, 130, 246, 0.2)' : 'rgba(236, 72, 153, 0.2)')}`
                         }}>
-                          {(acc as any).owner_avatar} {(acc as any).owner_name}
+                          {acc.owner_avatar} {acc.owner_name}
                         </span>
                       )}
                       {isCreditCard && !acc.name.toLowerCase().includes('kredi kart') && (
@@ -803,7 +811,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                   </button>
                 )}
 
-                {!isLoan && !isTimeDeposit && (acc as any).can_edit !== false && (
+                {!isLoan && !isTimeDeposit && acc.can_edit !== false && (
                   <button
                     onClick={() => openReconcileModal(acc)}
                     title="Bakiye Mutabakatı Yap (Banka / Cüzdan ile Eşitle)"
@@ -853,7 +861,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                   </button>
                 )}
 
-                {(acc as any).can_edit !== false && (
+                {acc.can_edit !== false && (
                   <>
                     <button
                       onClick={() => openEditModal(acc)}

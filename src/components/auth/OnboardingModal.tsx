@@ -2,9 +2,18 @@
 import { useState } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
 
+interface OnboardingUser {
+  id: string;
+  full_name: string;
+  username?: string;
+  email?: string;
+  avatar_emoji?: string;
+  [key: string]: unknown;
+}
+
 interface Props {
   isOpen: boolean;
-  onSuccess: (user: any) => void;
+  onSuccess: (user: OnboardingUser) => void;
 }
 
 const AVATAR_OPTIONS = ['👤', '👑', '🚀', '🦁', '🦉', '⚡', '🌟', '🧘‍♂️', '💻', '🏎️'];
@@ -97,8 +106,8 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
       } else {
         setErrorMsg(json.error || 'Kayıt sırasında bir hata oluştu.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Sunucu bağlantı hatası.');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error && err.message ? err.message : 'Sunucu bağlantı hatası.');
     } finally {
       setLoading(false);
     }

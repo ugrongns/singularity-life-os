@@ -140,8 +140,8 @@ export default function AddMealModal({ isOpen, memberId, initialMealType, onClos
             setSuggestions(json.data.suggestions);
           }
         }
-      } catch (err: any) {
-        if (err?.name !== 'AbortError') {
+      } catch (err: unknown) {
+        if (!(err instanceof Error) || err.name !== 'AbortError') {
           setSuggestions([]);
         }
       } finally {

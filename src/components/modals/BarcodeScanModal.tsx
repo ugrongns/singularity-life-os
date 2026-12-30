@@ -12,18 +12,48 @@ interface BarcodeScanModalProps {
   onSuccess: (msg: string) => void;
 }
 
+interface BarcodeScanResult {
+  id?: string;
+  not_found?: boolean;
+  product_name: string;
+  brand?: string;
+  barcode?: string;
+  health_score: number;
+  risk_level?: string;
+  additives_detected?: string[] | string;
+  pesticide_risk_summary?: string;
+  alternative_suggestions?: string[] | string;
+  micronutrient_profile?: string | null;
+  macros_per_100g?: {
+    calories?: number | string;
+    protein?: number | string;
+    carbs?: number | string;
+    fat?: number | string;
+  };
+  [key: string]: unknown;
+}
+
+interface BarcodeDetectorInstance {
+  detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+}
+
+type WindowWithBarcodeAndAudio = Window & {
+  BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorInstance;
+  webkitAudioContext?: typeof AudioContext;
+};
+
 export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess }: BarcodeScanModalProps) {
   const [step, setStep] = useState<'upload' | 'live_camera' | 'scanning' | 'result'>('upload');
   const [barcodeInput, setBarcodeInput] = useState('');
-  const [result, setResult] = useState<any | null>(null);
+  const [result, setResult] = useState<BarcodeScanResult | null>(null);
   const [isNutrientModalOpen, setIsNutrientModalOpen] = useState(false);
   const [selectedNutrientFood, setSelectedNutrientFood] = useState('');
   const [selectedNutrientProfile, setSelectedNutrientProfile] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const scanIntervalRef = useRef<any>(null);
-  const timeoutRef = useRef<any>(null);
+  const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isDeciding, setIsDeciding] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [macroCal, setMacroCal] = useState<string>('0');
@@ -31,7 +61,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
   const [macroCarb, setMacroCarb] = useState<string>('0');
   const [macroFat, setMacroFat] = useState<string>('0');
 
-  const initMacrosFromResult = (data: any) => {
+  const initMacrosFromResult = (data: BarcodeScanResult | null) => {
     const m = data?.macros_per_100g;
     setMacroCal(m && Number.isFinite(Number(m.calories)) ? String(m.calories) : '0');
     setMacroPro(m && Number.isFinite(Number(m.protein)) ? String(m.protein) : '0');
@@ -84,8 +114,9 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
           videoRef.current.play();
 
           // BarcodeDetector API kontrolü (Chrome / Safari / Edge Native Barcode API)
-          if ('BarcodeDetector' in window) {
-            const barcodeDetector = new (window as any).BarcodeDetector({
+          const win = window as WindowWithBarcodeAndAudio;
+          if (win.BarcodeDetector) {
+            const barcodeDetector = new win.BarcodeDetector({
               formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'qr_code']
             });
 
@@ -98,13 +129,16 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
                     if (code) {
                       stopLiveCamera();
                       try {
-                        const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-                        const osc = ctx.createOscillator();
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(880, ctx.currentTime);
-                        osc.connect(ctx.destination);
-                        osc.start();
-                        osc.stop(ctx.currentTime + 0.15);
+                        const AudioCtx = window.AudioContext || win.webkitAudioContext;
+                        if (AudioCtx) {
+                          const ctx = new AudioCtx();
+                          const osc = ctx.createOscillator();
+                          osc.type = 'sine';
+                          osc.frequency.setValueAtTime(880, ctx.currentTime);
+                          osc.connect(ctx.destination);
+                          osc.start();
+                          osc.stop(ctx.currentTime + 0.15);
+                        }
                       } catch {}
                       handleManualScan(code);
                     }

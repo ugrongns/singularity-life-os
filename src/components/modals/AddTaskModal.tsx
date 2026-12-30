@@ -33,7 +33,7 @@ interface HabitOption {
 interface AddTaskModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (msg?: string, data?: any) => void;
+  onSuccess: (msg?: string, data?: { task_id?: string; follow_up_action?: import('@/lib/tasks-engine').CrossModuleFollowUp | null; [key: string]: unknown }) => void;
   members?: Array<{ id: string; name: string; avatar: string }>;
   habits?: HabitOption[];
   initialData?: Partial<TaskItem> | null;
@@ -148,9 +148,9 @@ export default function AddTaskModal({
       .then((res) => res.json())
       .then((json) => {
         if (cancelled || !json?.success) return;
-        const list = (json.data?.habits || [])
-          .filter((h: any) => h.is_archived !== 1)
-          .map((h: any) => ({ id: h.id, title: h.title, color: h.color }));
+        const list = ((json.data?.habits || []) as Array<{ id: string; title: string; color?: string; is_archived?: number }>)
+          .filter((h) => h.is_archived !== 1)
+          .map((h) => ({ id: h.id, title: h.title, color: h.color }));
         setFetchedHabits(list);
       })
       .catch(() => {});
@@ -236,7 +236,7 @@ export default function AddTaskModal({
 
     try {
       const isEditing = Boolean(initialData?.id);
-      const payload: any = {
+      const payload: Record<string, unknown> = {
         action: isEditing ? 'update' : 'create',
         title: title.trim(),
         description: description.trim() || null,
@@ -281,8 +281,8 @@ export default function AddTaskModal({
 
       onSuccess(json.message || (isEditing ? 'Görev güncellendi.' : 'Yeni görev eklendi! 🎯'), json.data);
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Bağlantı hatası.');
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : 'Bağlantı hatası.');
     } finally {
       setLoading(false);
     }

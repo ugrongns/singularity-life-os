@@ -5,10 +5,26 @@ import { ShieldCheck, X } from 'lucide-react';
 import { TurkishPlateBadge } from '@/components/vehicle/VehicleFleetCard';
 import { diffTurkeyCalendarDays } from '@/lib/date-utils';
 
+interface LegalVehicle {
+  id: string;
+  plate: string;
+  brand?: string;
+  model?: string;
+  make?: string;
+  year?: number | string;
+}
+
+interface LegalReminder {
+  id?: string;
+  type: string;
+  due_date?: string | null;
+  policy_no?: string | null;
+}
+
 interface EditVehicleLegalModalProps {
   isOpen: boolean;
-  vehicle: any;
-  legalReminders: any[];
+  vehicle: LegalVehicle | null;
+  legalReminders: LegalReminder[];
   onClose: () => void;
   onSuccess: (msg?: string) => void;
 }

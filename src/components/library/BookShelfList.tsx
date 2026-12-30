@@ -311,20 +311,22 @@ export default function BookShelfList({
           WebkitOverflowScrolling: 'touch'
         }}
       >
-        {[
-          { id: 'reading', label: '📖 Okunuyor', count: readingBooks.length, color: '#6366F1' },
-          { id: 'all', label: '📚 Tümü', count: ownedBooks.length, color: 'var(--text-main)' },
-          { id: 'completed', label: '🏆 Tamamlandı', count: completedBooks.length, color: '#10B981' },
-          { id: 'wishlist', label: '📌 Okunacak', count: wishlistBooks.length, color: '#F59E0B' },
-          { id: 'to_buy', label: '🛒 Alınacaklar', count: toBuyBooks.length, color: '#0EA5E9' },
-          { id: 'lent', label: '🤝 Emanet', count: lentBooks.length, color: '#EC4899' }
-        ].map(tab => {
+        {(
+          [
+            { id: 'reading', label: '📖 Okunuyor', count: readingBooks.length, color: '#6366F1' },
+            { id: 'all', label: '📚 Tümü', count: ownedBooks.length, color: 'var(--text-main)' },
+            { id: 'completed', label: '🏆 Tamamlandı', count: completedBooks.length, color: '#10B981' },
+            { id: 'wishlist', label: '📌 Okunacak', count: wishlistBooks.length, color: '#F59E0B' },
+            { id: 'to_buy', label: '🛒 Alınacaklar', count: toBuyBooks.length, color: '#0EA5E9' },
+            { id: 'lent', label: '🤝 Emanet', count: lentBooks.length, color: '#EC4899' }
+          ] as const
+        ).map(tab => {
           const isSelected = activeTab === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id)}
               style={{
                 flex: '1 0 auto',
                 padding: '6px 12px',

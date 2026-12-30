@@ -9,21 +9,32 @@ const AddVaultItemModal = dynamic(() => import('@/components/modals/AddVaultItem
 const AddImportantDateModal = dynamic(() => import('@/components/modals/AddImportantDateModal'), { ssr: false });
 const AddPetModal = dynamic(() => import('@/components/modals/AddPetModal'), { ssr: false });
 
+type VaultCardProps = React.ComponentProps<typeof DigitalVaultCard>;
+type VaultEditItem = React.ComponentProps<typeof AddVaultItemModal>['item'];
+type DateEditItem = React.ComponentProps<typeof AddImportantDateModal>['item'];
+type PetEditItem = React.ComponentProps<typeof AddPetModal>['item'];
+
+interface VaultPageData {
+  vaultItems?: VaultCardProps['vaultItems'];
+  importantDates?: VaultCardProps['importantDates'];
+  pets?: VaultCardProps['pets'];
+}
+
 export default function VaultPage() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<VaultPageData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Modals
   const [isVaultOpen, setIsVaultOpen] = useState(false);
-  const [vaultEditItem, setVaultEditItem] = useState<any>(null);
+  const [vaultEditItem, setVaultEditItem] = useState<VaultEditItem>(null);
 
   const [isDateOpen, setIsDateOpen] = useState(false);
-  const [dateEditItem, setDateEditItem] = useState<any>(null);
+  const [dateEditItem, setDateEditItem] = useState<DateEditItem>(null);
 
   const [isPetOpen, setIsPetOpen] = useState(false);
-  const [petEditItem, setPetEditItem] = useState<any>(null);
+  const [petEditItem, setPetEditItem] = useState<PetEditItem>(null);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -41,7 +52,7 @@ export default function VaultPage() {
       } else {
         setError(vaultJ.error || 'Kasa verileri yüklenemedi.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       setError('Kasa verilerine erişilemedi. Lütfen bağlantınızı kontrol edin.');
     } finally {

@@ -255,7 +255,7 @@ export default function ShoppingListCard({
         const suggestions = Array.isArray(json.data?.matchedSuggestions) ? json.data.matchedSuggestions : [];
         if (suggestions.length > 0) {
           setReceiptReview(
-            suggestions.map((s: any) => ({
+            suggestions.map((s: { itemId: string; itemName: string; receiptName: string; suggestedPrice?: number | string }) => ({
               itemId: s.itemId,
               itemName: s.itemName,
               receiptName: s.receiptName,

@@ -16,8 +16,71 @@ import {
   Edit3
 } from 'lucide-react';
 
+interface FleetVehicle {
+  id: string;
+  plate: string;
+  brand?: string;
+  make?: string;
+  model?: string;
+  year?: number | string;
+  current_km?: number;
+  fuel_type?: string;
+  tank_capacity_liters?: number;
+  maintenance_interval_km?: number;
+  maintenance_interval_months?: number;
+  last_maintenance_km?: number | null;
+  last_maintenance_date?: string | null;
+}
+
+interface FleetLegalReminder {
+  id: string;
+  type: string;
+  due_date: string;
+  days_left?: number;
+  policy_no?: string | null;
+}
+
+interface FleetFuelLog {
+  id: string;
+  fuel_date?: string;
+  date?: string;
+  liters?: number;
+  total_cost?: number;
+  total_amount?: number;
+  km?: number;
+  km_at_fill?: number;
+  is_full_tank?: number;
+  fuel_station?: string;
+  price_per_liter?: number;
+}
+
+interface VehicleFleetData {
+  vehicle?: FleetVehicle | null;
+  vehicles?: FleetVehicle[];
+  maintenance?: {
+    remainingKm?: number;
+    nextServiceKm?: number;
+    cycleStartKm?: number;
+    kmProgressPercentage?: number;
+    isOverdue?: boolean;
+    remainingDays?: number | null;
+    nextServiceDate?: string | null;
+    lastMaintenanceKm?: number | null;
+    lastMaintenanceDate?: string | null;
+  };
+  maintenanceRecords?: unknown[];
+  recentFuels?: FleetFuelLog[];
+  legalReminders?: FleetLegalReminder[];
+  consumption?: {
+    avgLitersPer100Km?: number;
+    avgCostPerKm?: number;
+    totalLiters?: number;
+    totalFuelCost?: number;
+  };
+}
+
 interface VehicleFleetCardProps {
-  data: any;
+  data: VehicleFleetData | null;
   selectedVehicleId?: string;
   onSelectVehicle?: (vehicleId: string) => void;
   onOpenHistory?: () => void;
@@ -324,7 +387,7 @@ export default function VehicleFleetCard({
             minWidth: 0
           }}
         >
-          {data.vehicles.map((v: any) => {
+          {data.vehicles.map((v) => {
             const isSelected = v.id === vehicle.id;
             return (
               <button
@@ -678,7 +741,7 @@ export default function VehicleFleetCard({
             minWidth: 0
           }}
         >
-          {legalReminders.map((rem: any) => {
+          {legalReminders.map((rem) => {
             const daysLeft = typeof rem.days_left === 'number'
               ? rem.days_left
               : (diffTurkeyCalendarDays(rem.due_date) ?? 0);
@@ -747,7 +810,7 @@ export default function VehicleFleetCard({
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {recentFuels.slice(0, 3).map((fuel: any) => (
+            {recentFuels.slice(0, 3).map((fuel) => (
               <div 
                 key={fuel.id} 
                 style={{ 
