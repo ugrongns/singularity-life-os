@@ -133,15 +133,15 @@ export default function MacroSummaryCard({
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(99, 102, 241, 0.12)',
-              color: '#6366F1',
+              backgroundColor: 'var(--indigo-bg)',
+              color: 'var(--indigo)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0
             }}
           >
-            <Flame size={18} color="#6366F1" />
+            <Flame size={18} color="var(--indigo)" />
           </div>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
@@ -199,7 +199,7 @@ export default function MacroSummaryCard({
             justifyContent: 'center',
             gap: '6px',
             background: 'var(--primary)',
-            boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)',
+            boxShadow: 'none',
             borderRadius: '8px',
             border: 'none',
             color: 'var(--primary-contrast)',
@@ -247,7 +247,7 @@ export default function MacroSummaryCard({
               borderRadius: '8px'
             }}
           >
-            <FileText size={14} color="#6366F1" />
+            <FileText size={14} color="var(--indigo)" />
             <span>Diyet Planı</span>
           </button>
         )}
@@ -275,8 +275,8 @@ export default function MacroSummaryCard({
           >
             <defs>
               <linearGradient id="calorieRingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor={isOverCalorieLimit ? '#EF4444' : '#10B981'} />
-                <stop offset="100%" stopColor={isOverCalorieLimit ? 'var(--rose)' : '#34D399'} />
+                <stop offset="0%" style={{ stopColor: isOverCalorieLimit ? 'var(--rose)' : 'var(--emerald)' }} />
+                <stop offset="100%" style={{ stopColor: isOverCalorieLimit ? 'var(--rose)' : 'var(--emerald)' }} />
               </linearGradient>
             </defs>
 
@@ -333,7 +333,7 @@ export default function MacroSummaryCard({
               style={{
                 fontSize: '9px',
                 fontWeight: 800,
-                color: isOverCalorieLimit ? '#EF4444' : '#10B981',
+                color: isOverCalorieLimit ? 'var(--rose)' : 'var(--emerald)',
                 marginTop: '2px'
               }}
             >
@@ -347,8 +347,8 @@ export default function MacroSummaryCard({
           {/* Protein (Indigo) */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>
-              <span style={{ color: '#6366F1', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#6366F1', flexShrink: 0 }} />
+              <span style={{ color: 'var(--indigo)', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--indigo)', flexShrink: 0 }} />
                 <span>🥩 Protein</span>
               </span>
               <span className="tabular-nums" style={{ color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
@@ -371,8 +371,8 @@ export default function MacroSummaryCard({
           {/* Karbonhidrat (Amber) */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>
-              <span style={{ color: '#F59E0B', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#F59E0B', flexShrink: 0 }} />
+              <span style={{ color: 'var(--amber)', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--amber)', flexShrink: 0 }} />
                 <span>🌾 Karbonhidrat</span>
               </span>
               <span className="tabular-nums" style={{ color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
@@ -384,7 +384,7 @@ export default function MacroSummaryCard({
                 style={{
                   width: `${Math.min(100, percentages.carbs)}%`,
                   height: '100%',
-                  background: 'linear-gradient(90deg, #F59E0B 0%, #FBBF24 100%)',
+                  background: 'var(--amber)',
                   borderRadius: '999px',
                   transition: 'width 0.5s ease'
                 }}
@@ -395,8 +395,8 @@ export default function MacroSummaryCard({
           {/* Sağlıklı Yağ (Emerald) */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>
-              <span style={{ color: '#10B981', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10B981', flexShrink: 0 }} />
+              <span style={{ color: 'var(--emerald)', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--emerald)', flexShrink: 0 }} />
                 <span>🥑 Sağlıklı Yağ</span>
               </span>
               <span className="tabular-nums" style={{ color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
@@ -427,9 +427,9 @@ export default function MacroSummaryCard({
             gap: '8px',
             padding: '8px 12px',
             borderRadius: 'var(--radius-md)',
-            background: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            color: '#EF4444',
+            background: 'var(--rose-bg)',
+            border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+            color: 'var(--rose)',
             fontSize: '12px',
             fontWeight: 800
           }}
@@ -443,8 +443,8 @@ export default function MacroSummaryCard({
       {!hideWaterBar && (
       <div
         style={{
-          background: 'rgba(14, 165, 233, 0.08)',
-          border: '1px solid rgba(14, 165, 233, 0.25)',
+          background: 'var(--surface-subtle)',
+          border: '1px solid var(--border)',
           borderRadius: 'var(--radius-md)',
           padding: '10px 14px',
           display: 'flex',
@@ -454,22 +454,22 @@ export default function MacroSummaryCard({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Droplets className="w-4 h-4 text-sky-400" />
+            <Droplets className="w-4 h-4" style={{ color: 'var(--blue)' }} />
             <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
               Günlük Su: {water.consumed_ml} <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>/ {water.target_ml} ml</span>
             </span>
           </div>
-          <span style={{ fontSize: '11px', fontWeight: 800, color: '#0284C7' }}>
+          <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--blue)' }}>
             %{water.percentage}
           </span>
         </div>
 
-        <div style={{ height: '6px', backgroundColor: 'rgba(14, 165, 233, 0.2)', borderRadius: '999px', overflow: 'hidden' }}>
+        <div style={{ height: '6px', backgroundColor: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
           <div
             style={{
               width: `${Math.min(100, water.percentage)}%`,
               height: '100%',
-              backgroundColor: '#0284C7',
+              backgroundColor: 'var(--blue)',
               borderRadius: '999px',
               transition: 'width 0.5s ease'
             }}
@@ -486,9 +486,9 @@ export default function MacroSummaryCard({
                 padding: '5px 8px',
                 fontSize: '11px',
                 fontWeight: 700,
-                color: '#0284C7',
+                color: 'var(--blue)',
                 backgroundColor: 'var(--surface)',
-                border: '1px solid rgba(14, 165, 233, 0.3)',
+                border: '1px solid var(--border)',
                 borderRadius: '6px',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease'
@@ -504,9 +504,9 @@ export default function MacroSummaryCard({
                 padding: '5px 8px',
                 fontSize: '11px',
                 fontWeight: 700,
-                color: '#0284C7',
+                color: 'var(--blue)',
                 backgroundColor: 'var(--surface)',
-                border: '1px solid rgba(14, 165, 233, 0.3)',
+                border: '1px solid var(--border)',
                 borderRadius: '6px',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease'
@@ -526,7 +526,7 @@ export default function MacroSummaryCard({
             Günün Öğün Kayıtları ({meals.length})
           </span>
           <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            Kalan: <strong style={{ color: '#10B981' }}>{remainingCalories} kcal</strong>
+            Kalan: <strong style={{ color: 'var(--emerald)' }}>{remainingCalories} kcal</strong>
           </span>
         </div>
 
@@ -639,9 +639,9 @@ export default function MacroSummaryCard({
                           <div>
                             <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{meal.name}</div>
                             <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', gap: '6px' }}>
-                              <span style={{ color: '#6366F1' }}>P: {Math.round((meal.protein_g || 0) * 10) / 10}g</span>
-                              <span style={{ color: '#F59E0B' }}>C: {Math.round((meal.carbs_g || 0) * 10) / 10}g</span>
-                              <span style={{ color: '#10B981' }}>Y: {Math.round((meal.fat_g || 0) * 10) / 10}g</span>
+                              <span style={{ color: 'var(--indigo)' }}>P: {Math.round((meal.protein_g || 0) * 10) / 10}g</span>
+                              <span style={{ color: 'var(--amber)' }}>C: {Math.round((meal.carbs_g || 0) * 10) / 10}g</span>
+                              <span style={{ color: 'var(--emerald)' }}>Y: {Math.round((meal.fat_g || 0) * 10) / 10}g</span>
                             </div>
                           </div>
 

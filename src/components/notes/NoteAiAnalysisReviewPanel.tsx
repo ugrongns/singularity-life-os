@@ -85,8 +85,8 @@ export default function NoteAiAnalysisReviewPanel({
       style={{
         padding: '12px',
         borderRadius: '10px',
-        border: '1px solid rgba(99, 102, 241, 0.5)',
-        background: 'rgba(99, 102, 241, 0.06)',
+        border: '1px solid var(--border)',
+        background: 'var(--surface-subtle)',
         display: 'flex',
         flexDirection: 'column',
         gap: '10px'
@@ -94,7 +94,7 @@ export default function NoteAiAnalysisReviewPanel({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Sparkles size={15} style={{ color: '#6366F1' }} />
+          <Sparkles size={15} style={{ color: 'var(--indigo)' }} />
           <span style={{ fontSize: '12px', fontWeight: 900, color: 'var(--text-main)' }}>
             AI Analiz Önerileri (Onay Kalkanı)
           </span>
@@ -102,8 +102,8 @@ export default function NoteAiAnalysisReviewPanel({
             style={{
               fontSize: '10px',
               fontWeight: 700,
-              color: '#10B981',
-              background: 'rgba(16, 185, 129, 0.12)',
+              color: 'var(--emerald)',
+              background: 'var(--emerald-bg)',
               padding: '2px 7px',
               borderRadius: '999px',
               display: 'inline-flex',
@@ -141,7 +141,7 @@ export default function NoteAiAnalysisReviewPanel({
               type="checkbox"
               checked={includeSummary}
               onChange={e => setIncludeSummary(e.target.checked)}
-              style={{ accentColor: '#6366F1' }}
+              style={{ accentColor: 'var(--primary)' }}
             />
             <span>Notun başına AI Özeti olarak ekle</span>
           </label>
@@ -172,7 +172,7 @@ export default function NoteAiAnalysisReviewPanel({
                       prev.map((row, rIdx) => (rIdx === idx ? { ...row, selected: e.target.checked } : row))
                     )
                   }
-                  style={{ accentColor: '#10B981', flexShrink: 0 }}
+                  style={{ accentColor: 'var(--emerald)', flexShrink: 0 }}
                 />
                 <input
                   type="text"
@@ -212,9 +212,9 @@ export default function NoteAiAnalysisReviewPanel({
                     fontSize: '11px',
                     fontWeight: 700,
                     cursor: 'pointer',
-                    border: `1px solid ${active ? '#6366F1' : 'var(--border)'}`,
-                    background: active ? 'rgba(99, 102, 241, 0.16)' : 'var(--surface)',
-                    color: active ? '#6366F1' : 'var(--text-muted)'
+                    border: `1px solid ${active ? 'var(--border-strong)' : 'var(--border)'}`,
+                    background: active ? 'var(--surface-active)' : 'var(--surface)',
+                    color: active ? 'var(--text-main)' : 'var(--text-muted)'
                   }}
                 >
                   {active ? '✓ ' : '+ '}#{tag}
@@ -245,15 +245,15 @@ export default function NoteAiAnalysisReviewPanel({
                     textAlign: 'left',
                     padding: '6px 9px',
                     borderRadius: '8px',
-                    border: `1px solid ${active ? '#6366F1' : 'var(--border)'}`,
-                    background: active ? 'rgba(99, 102, 241, 0.14)' : 'var(--surface)',
+                    border: `1px solid ${active ? 'var(--border-strong)' : 'var(--border)'}`,
+                    background: active ? 'var(--surface-active)' : 'var(--surface)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '2px'
                   }}
                 >
-                  <span style={{ fontSize: '11px', fontWeight: 800, color: active ? '#6366F1' : 'var(--text-main)' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)' }}>
                     {active ? '✓ ' : '+ '}[[{rel.title}]]
                   </span>
                   <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{rel.reason}</span>
@@ -293,9 +293,9 @@ export default function NoteAiAnalysisReviewPanel({
             style={{
               padding: '6px 12px',
               borderRadius: '8px',
-              border: '1px solid rgba(16, 185, 129, 0.45)',
-              background: 'rgba(16, 185, 129, 0.12)',
-              color: '#10B981',
+              border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
+              background: 'var(--emerald-bg)',
+              color: 'var(--emerald)',
               fontSize: '11px',
               fontWeight: 800,
               cursor: 'pointer',

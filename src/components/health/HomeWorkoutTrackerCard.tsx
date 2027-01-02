@@ -62,13 +62,13 @@ export interface WorkoutSession {
 }
 
 const SPORT_CONFIGS: Record<string, { icon: string; label: string; color: string; bg: string }> = {
-  cycling: { icon: '🚴', label: 'Bisiklet', color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.12)' },
-  running: { icon: '🏃', label: 'Koşu', color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)' },
-  walking: { icon: '🚶', label: 'Yürüyüş', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.12)' },
-  swimming: { icon: '🏊', label: 'Yüzme', color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.12)' },
-  strength: { icon: '🏋️', label: 'Kuvvet', color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.12)' },
-  hiit: { icon: '⚡', label: 'Kardiyo', color: '#EC4899', bg: 'rgba(236, 72, 153, 0.12)' },
-  other: { icon: '🏅', label: 'Antrenman', color: '#6B7280', bg: 'rgba(107, 114, 128, 0.12)' }
+  cycling: { icon: '🚴', label: 'Bisiklet', color: 'var(--blue)', bg: 'var(--blue-bg)' },
+  running: { icon: '🏃', label: 'Koşu', color: 'var(--emerald)', bg: 'var(--emerald-bg)' },
+  walking: { icon: '🚶', label: 'Yürüyüş', color: 'var(--amber)', bg: 'var(--amber-bg)' },
+  swimming: { icon: '🏊', label: 'Yüzme', color: 'var(--blue)', bg: 'var(--blue-bg)' },
+  strength: { icon: '🏋️', label: 'Kuvvet', color: 'var(--indigo)', bg: 'var(--indigo-bg)' },
+  hiit: { icon: '⚡', label: 'Kardiyo', color: 'var(--rose)', bg: 'var(--rose-bg)' },
+  other: { icon: '🏅', label: 'Antrenman', color: 'var(--text-muted)', bg: 'var(--surface-active)' }
 };
 
 interface HomeWorkoutTrackerCardProps {
@@ -178,15 +178,15 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
-              color: '#EF4444',
+              backgroundColor: 'var(--rose-bg)',
+              color: 'var(--rose)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0
             }}
           >
-            <Trophy size={18} color="#EF4444" />
+            <Trophy size={18} color="var(--rose)" />
           </div>
           <div style={{ minWidth: 0 }}>
             <h2 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -229,7 +229,7 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
               {stravaConnected ? 'Strava Eşitle' : 'Strava Bağla'}
             </span>
             {stravaConnected && (
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10B981', display: 'inline-block' }} />
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--emerald)', display: 'inline-block' }} />
             )}
           </button>
 
@@ -243,15 +243,15 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
               padding: '0 14px',
               fontSize: '12px',
               fontWeight: 800,
-              background: 'linear-gradient(135deg, #EF4444 0%, var(--rose) 100%)',
-              boxShadow: '0 2px 8px rgba(239, 68, 68, 0.25)',
+              background: 'var(--primary)',
+              boxShadow: 'none',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '6px',
               borderRadius: '8px',
               border: 'none',
-              color: '#ffffff',
+              color: 'var(--primary-contrast)',
               whiteSpace: 'nowrap',
               boxSizing: 'border-box',
               cursor: 'pointer'
@@ -273,21 +273,21 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
       >
         <div style={{ backgroundColor: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px', textAlign: 'center' }}>
           <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)' }}>TOPLAM MESAFE</div>
-          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: '#10B981', marginTop: '2px' }}>
+          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--emerald)', marginTop: '2px' }}>
             {totalKm} <span style={{ fontSize: '11px', fontWeight: 600 }}>km</span>
           </div>
         </div>
 
         <div style={{ backgroundColor: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px', textAlign: 'center' }}>
           <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)' }}>YAKILAN ENERJİ</div>
-          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: '#EF4444', marginTop: '2px' }}>
+          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--rose)', marginTop: '2px' }}>
             {totalCalories} <span style={{ fontSize: '11px', fontWeight: 600 }}>kcal</span>
           </div>
         </div>
 
         <div style={{ backgroundColor: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px', textAlign: 'center' }}>
           <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)' }}>AKTİF SÜRE</div>
-          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: '#6366F1', marginTop: '2px' }}>
+          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--indigo)', marginTop: '2px' }}>
             {Math.floor(totalMinutes / 60)}s {totalMinutes % 60}d
           </div>
         </div>
@@ -312,16 +312,16 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
             style={{
               textAlign: 'center',
               padding: '24px 16px',
-              backgroundColor: 'rgba(244, 63, 94, 0.08)',
+              backgroundColor: 'var(--rose-bg)',
               borderRadius: 'var(--radius-lg)',
-              border: '1px solid rgba(244, 63, 94, 0.3)',
+              border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               gap: '10px'
             }}
           >
-            <div style={{ fontSize: '13px', fontWeight: 700, color: '#F43F5E' }}>
+            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--rose)' }}>
               ⚠️ {fetchError}
             </div>
             <button
@@ -332,9 +332,9 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
                 fontSize: '12px',
                 fontWeight: 700,
                 borderRadius: '8px',
-                border: '1px solid rgba(244, 63, 94, 0.4)',
+                border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
                 background: 'var(--surface)',
-                color: '#F43F5E',
+                color: 'var(--rose)',
                 cursor: 'pointer'
               }}
             >
@@ -417,8 +417,8 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
                               fontWeight: 800,
                               padding: '2px 6px',
                               borderRadius: '4px',
-                              backgroundColor: wk.source === 'strava' ? 'rgba(252, 76, 2, 0.15)' : 'rgba(99, 102, 241, 0.15)',
-                              color: wk.source === 'strava' ? '#FC4C02' : '#6366F1'
+                              backgroundColor: wk.source === 'strava' ? 'var(--amber-bg)' : 'var(--indigo-bg)',
+                              color: wk.source === 'strava' ? 'var(--amber)' : 'var(--indigo)'
                             }}
                           >
                             {wk.source === 'strava' ? 'STRAVA' : 'AI VISION'}
@@ -452,7 +452,7 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
 
                   {/* Kalori */}
                   {wk.calories !== undefined && wk.calories > 0 && (
-                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: '#EF4444' }}>
+                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: 'var(--rose)' }}>
                       🔥 {wk.calories} kcal
                     </span>
                   )}
@@ -466,28 +466,28 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
 
                   {/* Pace (Koşu) */}
                   {wk.avg_pace && (
-                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: '#10B981' }}>
+                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: 'var(--emerald)' }}>
                       ⏱️ Pace: {wk.avg_pace}
                     </span>
                   )}
 
                   {/* Kalp Atış Hızı */}
                   {wk.avg_heart_rate !== undefined && wk.avg_heart_rate > 0 && (
-                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: '#EC4899' }}>
+                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: 'var(--rose)' }}>
                       ❤️ {wk.avg_heart_rate} bpm
                     </span>
                   )}
 
                   {/* Yüzme Havuz & Kulaç */}
                   {isSwim && wk.swim_stroke_count !== undefined && (
-                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: '#06B6D4' }}>
+                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: 'var(--blue)' }}>
                       🏊 SWOLF: {wk.swim_avg_swolf || '-'} • {wk.swim_stroke_count} Kulaç
                     </span>
                   )}
 
                   {/* Kuvvet Antrenmanı Tonajı */}
                   {isStrength && wk.total_volume_kg > 0 && (
-                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: '#8B5CF6' }}>
+                    <span style={{ backgroundColor: 'var(--surface)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontWeight: 700, color: 'var(--indigo)' }}>
                       🏋️ Hacim: {wk.total_volume_kg} kg
                     </span>
                   )}
@@ -503,7 +503,7 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
                       {wk.exercises.map((ex, idx) => (
                         <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-main)' }}>
                           <span>{ex.exercise_name}</span>
-                          <span className="tabular-nums" style={{ color: '#8B5CF6', fontWeight: 700 }}>
+                          <span className="tabular-nums" style={{ color: 'var(--indigo)', fontWeight: 700 }}>
                             {ex.sets?.length || 0} Set • Max {ex.max_weight_kg || 0} kg
                           </span>
                         </div>

@@ -91,7 +91,7 @@ export default function FocusCountdownTicker({
           padding: '2px 8px',
           borderRadius: '999px',
           backgroundColor: 'var(--surface)',
-          color: countdown.isFinished ? '#F59E0B' : '#10B981',
+          color: countdown.isFinished ? 'var(--amber)' : 'var(--emerald)',
           border: '1px solid var(--border)',
           flexShrink: 0
         }}
@@ -107,10 +107,9 @@ export default function FocusCountdownTicker({
       role="region"
       aria-label="Aktif odak seansı zamanlayıcısı"
       style={{
-        background: countdown.isFinished
-          ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(245, 158, 11, 0.12))'
-          : 'linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(59, 130, 246, 0.08))',
-        border: '1px solid rgba(16, 185, 129, 0.45)',
+        background: 'var(--surface-subtle)',
+        border: '1px solid color-mix(in oklab, var(--emerald) 35%, transparent)',
+        boxShadow: 'none',
         padding: '16px 18px',
         display: 'flex',
         flexDirection: 'column',
@@ -124,9 +123,9 @@ export default function FocusCountdownTicker({
               minWidth: '82px',
               padding: '8px 12px',
               borderRadius: '10px',
-              background: 'rgba(16, 185, 129, 0.18)',
-              border: '1px solid rgba(16, 185, 129, 0.4)',
-              color: '#10B981',
+              background: 'var(--emerald-bg)',
+              border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
+              color: 'var(--emerald)',
               fontSize: '20px',
               fontWeight: 900,
               textAlign: 'center',
@@ -137,7 +136,7 @@ export default function FocusCountdownTicker({
             {countdown.formattedRemaining}
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '10px', fontWeight: 800, color: '#10B981', letterSpacing: '0.4px' }}>
+            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--emerald)', letterSpacing: '0.4px' }}>
               {countdown.isFinished
                 ? `🎉 ${countdown.plannedMinutes} DK ODAK SEANSI TAMAMLANDI!`
                 : `⏱️ ODAK SEANSI AKTİF (${countdown.plannedMinutes} DK POMODORO)`}
@@ -186,9 +185,9 @@ export default function FocusCountdownTicker({
                   padding: '7px 11px',
                   minHeight: '36px',
                   borderRadius: '8px',
-                  border: '1px solid rgba(59, 130, 246, 0.4)',
-                  background: 'rgba(59, 130, 246, 0.12)',
-                  color: '#3B82F6',
+                  border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
+                  background: 'var(--blue-bg)',
+                  color: 'var(--blue)',
                   cursor: 'pointer'
                 }}
               >
@@ -215,12 +214,12 @@ export default function FocusCountdownTicker({
         </div>
       </div>
 
-      <div style={{ width: '100%', height: '6px', background: 'var(--surface-subtle)', borderRadius: '999px', overflow: 'hidden' }}>
+      <div style={{ width: '100%', height: '6px', background: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
         <div
           style={{
             width: `${countdown.progressPercent}%`,
             height: '100%',
-            background: 'var(--primary)',
+            background: 'var(--emerald)',
             transition: 'width 0.4s ease'
           }}
         />

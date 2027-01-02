@@ -42,32 +42,32 @@ const COLUMNS: Array<{
     id: 'backlog',
     title: 'Backlog (Tarihsiz)',
     icon: '📥',
-    color: '#8B5CF6',
-    bg: 'rgba(139, 92, 246, 0.1)',
+    color: 'var(--indigo)',
+    bg: 'var(--indigo-bg)',
     emptyText: 'Tarihsiz bekleyen görev yok'
   },
   {
     id: 'todo',
     title: 'Yapılacak (Planlı)',
     icon: '📋',
-    color: '#3B82F6',
-    bg: 'rgba(59, 130, 246, 0.1)',
+    color: 'var(--blue)',
+    bg: 'var(--blue-bg)',
     emptyText: 'Planlı yapılacak görev yok'
   },
   {
     id: 'in_progress',
     title: 'Sürüyor (Odak)',
     icon: '🔥',
-    color: '#F59E0B',
-    bg: 'rgba(245, 158, 11, 0.1)',
+    color: 'var(--amber)',
+    bg: 'var(--amber-bg)',
     emptyText: 'Şu an odakta görev yok'
   },
   {
     id: 'completed',
     title: 'Tamamlandı',
     icon: '✅',
-    color: '#10B981',
-    bg: 'rgba(16, 185, 129, 0.1)',
+    color: 'var(--emerald)',
+    bg: 'var(--emerald-bg)',
     emptyText: 'Henüz tamamlanan görev yok'
   }
 ];
@@ -312,7 +312,7 @@ export default function TaskKanbanBoard({
                   }}
                   style={{
                     background: 'var(--surface)',
-                    border: `1px solid ${isInFocus ? 'rgba(16, 185, 129, 0.5)' : 'var(--border)'}`,
+                    border: `1px solid ${isInFocus ? 'color-mix(in oklab, var(--emerald) 40%, transparent)' : 'var(--border)'}`,
                     borderLeft: `3px solid ${isDone ? 'var(--border)' : pillarCfg.color}`,
                     borderRadius: '10px',
                     padding: '10px',
@@ -341,7 +341,7 @@ export default function TaskKanbanBoard({
                         flex: 1
                       }}
                     >
-                      {task.is_mit === 1 && !isDone && <Flame size={12} color="#F59E0B" style={{ display: 'inline', marginRight: '4px', verticalAlign: '-1px' }} />}
+                      {task.is_mit === 1 && !isDone && <Flame size={12} color="var(--amber)" style={{ display: 'inline', marginRight: '4px', verticalAlign: '-1px' }} />}
                       {task.title}
                     </button>
                     <span style={{ fontSize: '10px' }} title={priorityCfg.label}>{priorityCfg.badge}</span>
@@ -358,7 +358,7 @@ export default function TaskKanbanBoard({
                       </span>
                     )}
                     {isInFocus && (
-                      <span style={{ fontSize: '10px', fontWeight: 900, color: '#10B981', background: 'rgba(16, 185, 129, 0.14)', padding: '2px 6px', borderRadius: '5px', fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 900, color: 'var(--emerald)', background: 'var(--emerald-bg)', padding: '2px 6px', borderRadius: '5px', fontVariantNumeric: 'tabular-nums' }}>
                         ⏱️ <FocusCountdownTicker task={task} variant="inline" />
                       </span>
                     )}
@@ -378,8 +378,8 @@ export default function TaskKanbanBoard({
                           minHeight: '30px',
                           borderRadius: '6px',
                           border: '1px solid var(--border)',
-                          background: isInFocus ? 'rgba(245, 158, 11, 0.14)' : 'var(--surface-subtle)',
-                          color: isInFocus ? '#F59E0B' : 'var(--text-main)',
+                          background: isInFocus ? 'var(--amber-bg)' : 'var(--surface-subtle)',
+                          color: isInFocus ? 'var(--amber)' : 'var(--text-main)',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '4px',
@@ -426,9 +426,9 @@ export default function TaskKanbanBoard({
                         padding: '4px 8px',
                         minHeight: '30px',
                         borderRadius: '6px',
-                        border: `1px solid ${isDone ? 'var(--border)' : 'rgba(16, 185, 129, 0.4)'}`,
-                        background: isDone ? 'var(--surface-subtle)' : 'rgba(16, 185, 129, 0.12)',
-                        color: isDone ? 'var(--text-muted)' : '#10B981',
+                        border: `1px solid ${isDone ? 'var(--border)' : 'color-mix(in oklab, var(--emerald) 35%, transparent)'}`,
+                        background: isDone ? 'var(--surface-subtle)' : 'var(--emerald-bg)',
+                        color: isDone ? 'var(--text-muted)' : 'var(--emerald)',
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '4px',

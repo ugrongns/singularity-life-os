@@ -131,12 +131,13 @@ export default function WellnessHabitsWidgetCard({
               padding: '5px 10px',
               borderRadius: '7px',
               border: 'none',
-              background: '#10B981',
-              color: '#FFFFFF',
+              background: 'var(--primary)',
+              color: 'var(--primary-contrast)',
               fontSize: '11px',
               fontWeight: 800,
               cursor: 'pointer',
-              whiteSpace: 'nowrap'
+              whiteSpace: 'nowrap',
+              boxShadow: 'none'
             }}
           >
             <Check size={12} />
@@ -185,8 +186,8 @@ export default function WellnessHabitsWidgetCard({
                     fontSize: '11px',
                     fontWeight: 700,
                     cursor: 'pointer',
-                    border: `1px solid ${done ? 'rgba(16, 185, 129, 0.45)' : 'var(--border)'}`,
-                    background: done ? 'rgba(16, 185, 129, 0.14)' : 'var(--surface-subtle)',
+                    border: `1px solid ${done ? 'color-mix(in oklab, var(--emerald) 35%, transparent)' : 'var(--border)'}`,
+                    background: done ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
                     color: done ? 'var(--emerald)' : 'var(--text-main)'
                   }}
                 >

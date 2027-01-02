@@ -75,7 +75,7 @@ export default function VaultAiSearchPanel({
       aria-label="Notlarımla Sor-Yanıtla AI Paneli"
       style={{
         padding: '12px 14px',
-        border: '1px solid rgba(99, 102, 241, 0.45)',
+        border: '1px solid var(--border)',
         display: 'flex',
         flexDirection: 'column',
         gap: '10px'
@@ -83,7 +83,7 @@ export default function VaultAiSearchPanel({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Sparkles size={15} style={{ color: '#6366F1' }} />
+          <Sparkles size={15} style={{ color: 'var(--indigo)' }} />
           <span style={{ fontSize: '13px', fontWeight: 900, color: 'var(--text-main)' }}>
             Notlarımla Sor-Yanıtla (İkinci Beyin Arama)
           </span>
@@ -136,8 +136,8 @@ export default function VaultAiSearchPanel({
           style={{
             padding: '8px 10px',
             borderRadius: '8px',
-            background: 'rgba(220, 38, 38, 0.1)',
-            border: '1px solid rgba(220, 38, 38, 0.3)',
+            background: 'var(--rose-bg)',
+            border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
             color: 'var(--rose)',
             fontSize: '12px',
             fontWeight: 700
@@ -186,7 +186,7 @@ export default function VaultAiSearchPanel({
                       gap: '3px'
                     }}
                   >
-                    <span style={{ fontSize: '11px', fontWeight: 800, color: '#6366F1', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--indigo)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                       <FileText size={11} />
                       <span>{c.title}</span>
                     </span>

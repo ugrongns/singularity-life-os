@@ -117,22 +117,18 @@ export default function TaskCardItem({
         flexDirection: 'column',
         gap: '10px',
         borderColor: isInFocus
-          ? 'rgba(16, 185, 129, 0.55)'
+          ? 'color-mix(in oklab, var(--emerald) 40%, transparent)'
           : isRoutine && !isDone
-            ? 'rgba(6, 182, 212, 0.35)'
+            ? 'color-mix(in oklab, var(--blue) 30%, transparent)'
             : undefined,
-        background: isInFocus
-          ? 'rgba(16, 185, 129, 0.05)'
-          : isDone
-            ? 'rgba(255, 255, 255, 0.01)'
-            : isRoutine
-              ? 'rgba(6, 182, 212, 0.03)'
-              : 'var(--surface)',
+        background: isInFocus || isDone
+          ? 'var(--surface-subtle)'
+          : 'var(--surface)',
         opacity: isDone ? 0.75 : 1,
         transition: 'all 0.15s ease'
       }}
     >
-      {renderLeftAccent(isDone ? 'var(--border)' : isInFocus ? '#10B981' : isRoutine ? '#06B6D4' : pillarCfg.color)}
+      {renderLeftAccent(isDone ? 'var(--border)' : isInFocus ? 'var(--emerald)' : isRoutine ? 'var(--blue)' : pillarCfg.color)}
       {/* Üst Kısım: Checkbox + Başlık + Aksiyonlar */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px 12px' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: '200px', flex: '1 1 200px' }}>
@@ -150,12 +146,12 @@ export default function TaskCardItem({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: isDone ? '#10B981' : 'var(--text-muted)',
+              color: isDone ? 'var(--emerald)' : 'var(--text-muted)',
               flexShrink: 0
             }}
             aria-label={isDone ? 'Görevi geri al' : 'Görevi tamamla'}
           >
-            {isDone ? <CheckCircle2 size={22} color="#10B981" /> : <Circle size={22} />}
+            {isDone ? <CheckCircle2 size={22} color="var(--emerald)" /> : <Circle size={22} />}
           </button>
 
           <div
@@ -216,24 +212,24 @@ export default function TaskCardItem({
 
               {/* MIT Rozeti */}
               {task.is_mit === 1 && (
-                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                  <Flame size={11} fill="#F59E0B" /> MIT Odak
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--amber-bg)', color: 'var(--amber)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Flame size={11} fill="var(--amber)" /> MIT Odak
                 </span>
               )}
 
               {/* Aktif Odak / Toplam Pomodoro Rozeti */}
               {isInFocus && (
-                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--emerald-bg)', color: '#10B981', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px', fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--emerald-bg)', color: 'var(--emerald)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px', fontVariantNumeric: 'tabular-nums' }}>
                   <Timer size={10} /> Odakta • <FocusCountdownTicker task={task} variant="inline" />
                 </span>
               )}
               {!isInFocus && task.status === 'in_progress' && (
-                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--amber-bg)', color: 'var(--amber)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                   <Timer size={10} /> Devam Ediyor
                 </span>
               )}
               {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0 && !focusSummary && (
-                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.12)', color: '#3B82F6', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--blue-bg)', color: 'var(--blue)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                   <Clock size={10} /> {formatPlannedDurationLabel(task.focus_planned_minutes)}
                 </span>
               )}
@@ -252,7 +248,7 @@ export default function TaskCardItem({
                     fontSize: '10px',
                     padding: '1px 6px',
                     borderRadius: '4px',
-                    background: 'rgba(16, 185, 129, 0.14)',
+                    background: 'var(--emerald-bg)',
                     color: 'var(--emerald)',
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -284,7 +280,7 @@ export default function TaskCardItem({
 
               {/* Tekrarlama */}
               {task.recurrence && task.recurrence !== 'none' && (
-                <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '4px', background: 'rgba(6, 182, 212, 0.14)', color: '#22D3EE', border: '1px solid rgba(6, 182, 212, 0.32)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '4px', background: 'var(--blue-bg)', color: 'var(--blue)', border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                   <Repeat size={10} /> {formatRecurrenceLabel(task.recurrence, task.recurrence_rule_json)}
                   {task.recurrence_limit ? ` (${task.recurrence_count ?? 1}/${task.recurrence_limit})` : ''}
                   {!task.recurrence_limit && task.recurrence_end_date ? ` · Bitiş: ${formatTurkishDisplayDate(task.recurrence_end_date)}` : ''}
@@ -299,9 +295,9 @@ export default function TaskCardItem({
                     fontSize: '10px',
                     padding: '1px 6px',
                     borderRadius: '4px',
-                    background: 'rgba(16, 185, 129, 0.14)',
+                    background: 'var(--emerald-bg)',
                     color: 'var(--emerald)',
-                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
                     fontWeight: 800,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -327,9 +323,9 @@ export default function TaskCardItem({
                     fontSize: '10px',
                     padding: '1px 6px',
                     borderRadius: '4px',
-                    background: 'rgba(245, 158, 11, 0.14)',
-                    color: '#D97706',
-                    border: '1px solid rgba(245, 158, 11, 0.3)',
+                    background: 'var(--amber-bg)',
+                    color: 'var(--amber)',
+                    border: '1px solid color-mix(in oklab, var(--amber) 30%, transparent)',
                     fontWeight: 700
                   }}
                 >
@@ -339,7 +335,7 @@ export default function TaskCardItem({
 
               {/* Aile Paylaşımı / Üye */}
               {task.is_family_shared === 1 && (
-                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(236, 72, 153, 0.12)', color: '#EC4899', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--rose-bg)', color: 'var(--rose)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                   <Users size={10} /> {task.assigned_member_name ? `${task.assigned_member_avatar || '👤'} ${task.assigned_member_name}` : 'Aile'}
                 </span>
               )}
@@ -352,9 +348,9 @@ export default function TaskCardItem({
                     fontSize: '10px',
                     padding: '1px 6px',
                     borderRadius: '4px',
-                    background: 'rgba(16, 185, 129, 0.12)',
-                    color: '#059669',
-                    border: '1px solid rgba(16, 185, 129, 0.25)',
+                    background: 'var(--emerald-bg)',
+                    color: 'var(--emerald)',
+                    border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
                     fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -373,7 +369,7 @@ export default function TaskCardItem({
                   style={{
                     border: '1px solid var(--border)',
                     background: 'var(--surface-subtle)',
-                    color: task.subtasks_progress.percent === 100 ? '#10B981' : 'var(--text-main)',
+                    color: task.subtasks_progress.percent === 100 ? 'var(--emerald)' : 'var(--text-main)',
                     fontSize: '10px',
                     fontWeight: 700,
                     padding: '1px 6px',
@@ -402,9 +398,9 @@ export default function TaskCardItem({
                       fontWeight: 800,
                       padding: '2px 7px',
                       borderRadius: '4px',
-                      border: '1px solid rgba(236, 72, 153, 0.35)',
-                      background: 'rgba(236, 72, 153, 0.1)',
-                      color: '#EC4899',
+                      border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+                      background: 'var(--rose-bg)',
+                      color: 'var(--rose)',
                       textDecoration: 'none',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -429,13 +425,13 @@ export default function TaskCardItem({
               disabled={deleteActionLoading || reschedulingId !== null}
               onClick={() => onSkipOccurrence(task)}
               style={{
-                ...actionIconBtnStyle(false, '#06B6D4'),
+                ...actionIconBtnStyle(false, 'var(--blue)'),
                 width: 'auto',
                 padding: '0 8px',
                 fontSize: '10px',
                 fontWeight: 800,
-                background: 'rgba(6, 182, 212, 0.12)',
-                border: '1px solid rgba(6, 182, 212, 0.35)'
+                background: 'var(--blue-bg)',
+                border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)'
               }}
               title="Önceki tekrarı atla ve sonraki periyoda geç"
             >
@@ -450,13 +446,13 @@ export default function TaskCardItem({
               onClick={() => onRescheduleTask(task.id, todayStr)}
               aria-label={`${task.title} görevini bugüne al`}
               style={{
-                ...actionIconBtnStyle(false, '#F59E0B'),
+                ...actionIconBtnStyle(false, 'var(--amber)'),
                 width: 'auto',
                 padding: '0 8px',
                 fontSize: '10px',
                 fontWeight: 800,
-                background: 'rgba(245, 158, 11, 0.12)',
-                border: '1px solid rgba(245, 158, 11, 0.35)'
+                background: 'var(--amber-bg)',
+                border: '1px solid color-mix(in oklab, var(--amber) 30%, transparent)'
               }}
               title="Bugüne al"
             >
@@ -470,13 +466,13 @@ export default function TaskCardItem({
               onClick={() => onRescheduleTask(task.id, shiftTurkeyDate(todayStr, 1))}
               aria-label={`${task.title} görevini yarına ertele`}
               style={{
-                ...actionIconBtnStyle(false, isOverdue ? '#3B82F6' : 'var(--text-muted)'),
+                ...actionIconBtnStyle(false, isOverdue ? 'var(--blue)' : 'var(--text-muted)'),
                 width: 'auto',
                 padding: '0 8px',
                 fontSize: '10px',
                 fontWeight: 700,
-                background: isOverdue ? 'rgba(59, 130, 246, 0.1)' : 'var(--surface-subtle)',
-                border: isOverdue ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid var(--border)'
+                background: isOverdue ? 'var(--blue-bg)' : 'var(--surface-subtle)',
+                border: isOverdue ? '1px solid color-mix(in oklab, var(--blue) 30%, transparent)' : '1px solid var(--border)'
               }}
               title="Yarına ertele"
             >
@@ -494,13 +490,13 @@ export default function TaskCardItem({
                 disabled={schedulingTaskId === task.id}
                 onClick={() => onQuickScheduleToday(task)}
                 style={{
-                  ...actionIconBtnStyle(false, isAlreadyScheduled ? '#10B981' : '#6366F1'),
+                  ...actionIconBtnStyle(false, isAlreadyScheduled ? 'var(--emerald)' : 'var(--indigo)'),
                   background: isAlreadyScheduled
-                    ? 'rgba(16, 185, 129, 0.14)'
-                    : 'rgba(99, 102, 241, 0.08)',
+                    ? 'var(--emerald-bg)'
+                    : 'var(--indigo-bg)',
                   border: isAlreadyScheduled
-                    ? '1px solid rgba(16, 185, 129, 0.45)'
-                    : '1px solid rgba(99, 102, 241, 0.28)'
+                    ? '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)'
+                    : '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)'
                 }}
                 title={
                   scheduled
@@ -527,9 +523,9 @@ export default function TaskCardItem({
               disabled={focusSubmittingId !== null}
               onClick={() => (isInFocus ? onPauseFocus(task.id) : onStartFocus(task.id, task.focus_planned_minutes ?? focusDurationMinutes))}
               style={{
-                ...actionIconBtnStyle(false, isInFocus ? '#10B981' : 'var(--text-muted)'),
-                background: isInFocus ? 'rgba(16, 185, 129, 0.15)' : 'var(--surface-subtle)',
-                border: `1px solid ${isInFocus ? 'rgba(16, 185, 129, 0.45)' : 'var(--border)'}`
+                ...actionIconBtnStyle(false, isInFocus ? 'var(--emerald)' : 'var(--text-muted)'),
+                background: isInFocus ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+                border: `1px solid ${isInFocus ? 'color-mix(in oklab, var(--emerald) 30%, transparent)' : 'var(--border)'}`
               }}
               title={isInFocus ? 'Odak sayacını duraklat' : `Odaklan (${task.focus_planned_minutes ?? focusDurationMinutes} dk)`}
               aria-label={isInFocus ? `${task.title} odağını duraklat` : `${task.title} için odak başlat`}
@@ -543,11 +539,11 @@ export default function TaskCardItem({
             <button
               type="button"
               onClick={() => onToggleMit(task.id)}
-              style={actionIconBtnStyle(task.is_mit === 1, task.is_mit === 1 ? '#F59E0B' : 'var(--text-muted)')}
+              style={actionIconBtnStyle(task.is_mit === 1, task.is_mit === 1 ? 'var(--amber)' : 'var(--text-muted)')}
               title={task.is_mit === 1 ? 'Odak listesinden çıkar' : 'Günün odağına (MIT) al'}
               aria-label={task.is_mit === 1 ? 'Odak listesinden çıkar' : 'Günün odağına al'}
             >
-              <Flame size={15} fill={task.is_mit === 1 ? '#F59E0B' : 'none'} />
+              <Flame size={15} fill={task.is_mit === 1 ? 'var(--amber)' : 'none'} />
             </button>
           )}
 
@@ -622,7 +618,7 @@ export default function TaskCardItem({
                 }}
               >
                 {st.is_completed ? (
-                  <CheckCircle2 size={16} color="#10B981" style={{ flexShrink: 0 }} />
+                  <CheckCircle2 size={16} color="var(--emerald)" style={{ flexShrink: 0 }} />
                 ) : (
                   <Circle size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
                 )}
@@ -635,9 +631,9 @@ export default function TaskCardItem({
                       fontWeight: 700,
                       padding: '1px 6px',
                       borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      color: '#059669',
-                      border: '1px solid rgba(16, 185, 129, 0.25)',
+                      background: 'var(--emerald-bg)',
+                      color: 'var(--emerald)',
+                      border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '3px',

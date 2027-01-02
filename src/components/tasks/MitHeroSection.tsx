@@ -53,8 +53,9 @@ export default function MitHeroSection({
     <div
       className="card"
       style={{
-        background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(16, 185, 129, 0.05))',
-        border: '1px solid rgba(245, 158, 11, 0.25)',
+        background: 'var(--surface-hero)',
+        border: '1px solid var(--border)',
+        boxShadow: 'none',
         padding: '18px 20px',
         display: 'flex',
         flexDirection: 'column',
@@ -68,8 +69,8 @@ export default function MitHeroSection({
               width: '36px',
               height: '36px',
               borderRadius: '10px',
-              background: 'rgba(245, 158, 11, 0.2)',
-              color: '#F59E0B',
+              background: 'var(--amber-bg)',
+              color: 'var(--amber)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -89,9 +90,11 @@ export default function MitHeroSection({
                   fontWeight: 800,
                   padding: '2px 8px',
                   borderRadius: '999px',
-                  background: completedMitCount >= mitTargetCount ? 'var(--emerald-bg)' : 'rgba(245, 158, 11, 0.15)',
-                  color: completedMitCount >= mitTargetCount ? 'var(--emerald)' : '#F59E0B',
-                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  background: completedMitCount >= mitTargetCount ? 'var(--emerald-bg)' : 'var(--amber-bg)',
+                  color: completedMitCount >= mitTargetCount ? 'var(--emerald)' : 'var(--amber)',
+                  border: completedMitCount >= mitTargetCount
+                    ? '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)'
+                    : '1px solid color-mix(in oklab, var(--amber) 30%, transparent)',
                   whiteSpace: 'nowrap',
                   flexShrink: 0
                 }}
@@ -134,8 +137,9 @@ export default function MitHeroSection({
                     padding: '4px 7px',
                     borderRadius: '6px',
                     border: 'none',
-                    background: isSelected ? 'var(--emerald)' : 'transparent',
-                    color: isSelected ? '#FFFFFF' : 'var(--text-muted)',
+                    background: isSelected ? 'var(--primary)' : 'transparent',
+                    color: isSelected ? 'var(--primary-contrast)' : 'var(--text-muted)',
+                    boxShadow: 'none',
                     cursor: 'pointer'
                   }}
                 >
@@ -163,12 +167,12 @@ export default function MitHeroSection({
       </div>
 
       {/* MIT İlerleme Çubuğu */}
-      <div style={{ width: '100%', height: '6px', background: 'var(--surface-subtle)', borderRadius: '3px', overflow: 'hidden' }}>
+      <div style={{ width: '100%', height: '6px', background: 'var(--border)', borderRadius: '3px', overflow: 'hidden' }}>
         <div
           style={{
             width: `${mitPercent}%`,
             height: '100%',
-            background: mitPercent === 100 ? '#10B981' : 'var(--emerald)',
+            background: 'var(--emerald)',
             transition: 'width 0.3s ease'
           }}
         />
@@ -200,7 +204,7 @@ export default function MitHeroSection({
                   color: 'var(--text-muted)',
                   cursor: 'pointer',
                   minHeight: '42px',
-                  background: 'rgba(255, 255, 255, 0.01)',
+                  background: 'transparent',
                   transition: 'all 0.15s ease'
                 }}
               >
@@ -219,24 +223,20 @@ export default function MitHeroSection({
             <div
               key={task.id}
               style={{
-                background: isInFocus
-                  ? 'rgba(16, 185, 129, 0.1)'
-                  : isDone
-                    ? 'rgba(16, 185, 129, 0.08)'
-                    : 'var(--surface)',
+                background: isInFocus || isDone ? 'var(--surface-subtle)' : 'var(--surface)',
                 border: `1px solid ${
                   isInFocus
-                    ? '#10B981'
+                    ? 'color-mix(in oklab, var(--emerald) 40%, transparent)'
                     : isDone
-                      ? 'rgba(16, 185, 129, 0.3)'
-                      : 'rgba(245, 158, 11, 0.35)'
+                      ? 'color-mix(in oklab, var(--emerald) 25%, transparent)'
+                      : 'var(--border)'
                 }`,
                 borderRadius: 'var(--radius-md)',
                 padding: '12px 14px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '8px',
-                boxShadow: isInFocus ? '0 0 0 1px rgba(16, 185, 129, 0.25)' : '0 2px 8px rgba(0,0,0,0.04)'
+                boxShadow: 'none'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
@@ -256,11 +256,11 @@ export default function MitHeroSection({
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0,
-                      color: isDone ? '#10B981' : 'var(--text-muted)'
+                      color: isDone ? 'var(--emerald)' : 'var(--text-muted)'
                     }}
                     aria-label={isDone ? 'Görevi geri al' : 'Görevi tamamla'}
                   >
-                    {isDone ? <CheckCircle2 size={20} color="#10B981" /> : <Circle size={20} />}
+                    {isDone ? <CheckCircle2 size={20} color="var(--emerald)" /> : <Circle size={20} />}
                   </button>
                   <div
                     style={{ minWidth: 0, flex: 1, cursor: onViewTask ? 'pointer' : 'default' }}
@@ -295,17 +295,17 @@ export default function MitHeroSection({
                         {pillarCfg.icon} {pillarCfg.label}
                       </span>
                       {isInFocus && (
-                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--emerald-bg)', color: '#10B981', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--emerald-bg)', color: 'var(--emerald)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                           ⏱️ <FocusCountdownTicker task={task} variant="inline" />
                         </span>
                       )}
                       {task.due_time?.trim() && (
-                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.14)', color: 'var(--amber)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--amber-bg)', color: 'var(--amber)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                           🕐 {task.due_time.trim()}
                         </span>
                       )}
                       {task.focus_planned_minutes != null && Number(task.focus_planned_minutes) > 0 && !focusSummary && (
-                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.12)', color: '#3B82F6', fontWeight: 700 }}>
+                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '4px', background: 'var(--blue-bg)', color: 'var(--blue)', fontWeight: 700 }}>
                           ⏳ {formatPlannedDurationLabel(task.focus_planned_minutes)}
                         </span>
                       )}
@@ -332,11 +332,11 @@ export default function MitHeroSection({
                       disabled={focusSubmittingId !== null}
                       onClick={() => (isInFocus ? onPauseFocus(task.id) : onStartFocus(task.id, task.focus_planned_minutes ?? focusDurationMinutes))}
                       style={{
-                        background: isInFocus ? 'rgba(16, 185, 129, 0.16)' : 'transparent',
-                        border: isInFocus ? '1px solid rgba(16, 185, 129, 0.35)' : 'none',
+                        background: isInFocus ? 'var(--emerald-bg)' : 'transparent',
+                        border: isInFocus ? '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)' : 'none',
                         borderRadius: '8px',
                         cursor: 'pointer',
-                        color: isInFocus ? '#10B981' : 'var(--text-muted)',
+                        color: isInFocus ? 'var(--emerald)' : 'var(--text-muted)',
                         minWidth: '44px',
                         minHeight: '44px',
                         margin: '-8px 0 0 0',
@@ -359,7 +359,7 @@ export default function MitHeroSection({
                       background: 'transparent',
                       border: 'none',
                       cursor: 'pointer',
-                      color: '#F59E0B',
+                      color: 'var(--amber)',
                       minWidth: '44px',
                       minHeight: '44px',
                       margin: '-8px -8px 0 0',
@@ -371,7 +371,7 @@ export default function MitHeroSection({
                     title="Odak listesinden çıkar"
                     aria-label="Odak listesinden çıkar"
                   >
-                    <Flame size={16} fill="#F59E0B" />
+                    <Flame size={16} fill="var(--amber)" />
                   </button>
                 </div>
               </div>

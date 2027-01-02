@@ -77,7 +77,7 @@ export default function FirstStepsCard({
       style={{
         marginBottom: '12px',
         padding: '14px 16px',
-        border: '1px solid rgba(16, 185, 129, 0.35)',
+        border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
         background: 'var(--surface)',
       }}
     >
@@ -146,7 +146,7 @@ export default function FirstStepsCard({
           height: '6px',
           width: '100%',
           borderRadius: '999px',
-          background: 'var(--surface-subtle)',
+          background: 'var(--border)',
           overflow: 'hidden',
           marginBottom: '10px',
         }}
@@ -155,7 +155,7 @@ export default function FirstStepsCard({
           style={{
             height: '100%',
             width: `${progressPercent}%`,
-            background: '#10B981',
+            background: 'var(--emerald)',
             borderRadius: '999px',
             transition: 'width 0.25s ease',
           }}
@@ -180,9 +180,9 @@ export default function FirstStepsCard({
               gap: '8px',
               padding: '8px 10px',
               borderRadius: 'var(--radius-md)',
-              border: step.done ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid var(--border)',
-              background: step.done ? 'rgba(16, 185, 129, 0.08)' : 'var(--surface-subtle)',
-              color: step.done ? '#059669' : 'var(--text-main)',
+              border: step.done ? '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)' : '1px solid var(--border)',
+              background: step.done ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+              color: step.done ? 'var(--emerald)' : 'var(--text-main)',
               textDecoration: 'none',
               fontSize: '12px',
               fontWeight: step.done ? 700 : 600,
@@ -190,7 +190,7 @@ export default function FirstStepsCard({
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
               {step.done ? (
-                <CheckCircle2 size={15} color="#10B981" style={{ flexShrink: 0 }} />
+                <CheckCircle2 size={15} color="var(--emerald)" style={{ flexShrink: 0 }} />
               ) : (
                 <Circle size={15} color="var(--text-muted)" style={{ flexShrink: 0 }} />
               )}

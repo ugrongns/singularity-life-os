@@ -276,8 +276,8 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                             {tx.member_name && (
                               <span style={{
                                 fontSize: '9px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px',
-                                background: tx.is_mine ? 'rgba(59, 130, 246, 0.12)' : 'rgba(236, 72, 153, 0.12)',
-                                color: tx.is_mine ? '#2563EB' : '#DB2777'
+                                background: tx.is_mine ? 'var(--blue-bg)' : 'var(--rose-bg)',
+                                color: tx.is_mine ? 'var(--blue)' : 'var(--rose)'
                               }}>
                                 {tx.member_name}
                               </span>
@@ -305,7 +305,7 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                           <span>{formatDate(tx.transaction_date)}</span>
                           {isInstallment && (
                             <span style={{
-                              background: 'rgba(245, 158, 11, 0.15)', color: '#D97706',
+                              background: 'var(--amber-bg)', color: 'var(--amber)',
                               padding: '1px 5px', borderRadius: '4px', fontWeight: 700, fontSize: '10px'
                             }}>
                               💳 {tx.installment_number || 1}/{totalInst} Taksit
@@ -329,7 +329,7 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                                   type="button"
                                   disabled={deletingId === tx.id}
                                   onClick={() => handleDeleteTx(tx.id)}
-                                  style={{ background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
+                                  style={{ background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
                                 >
                                   {deletingId === tx.id ? '...' : 'Sil'}
                                 </button>
@@ -387,14 +387,14 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                               {tx.member_name && (
                                 <span style={{
                                   fontWeight: 700, padding: '1px 5px', borderRadius: '4px',
-                                  background: tx.is_mine ? 'rgba(59, 130, 246, 0.12)' : 'rgba(236, 72, 153, 0.12)',
-                                  color: tx.is_mine ? '#2563EB' : '#DB2777'
+                                  background: tx.is_mine ? 'var(--blue-bg)' : 'var(--rose-bg)',
+                                  color: tx.is_mine ? 'var(--blue)' : 'var(--rose)'
                                 }}>
                                   {tx.member_avatar || '👤'} {tx.member_name}
                                 </span>
                               )}
                               {isInstallment && (
-                                <span style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#D97706', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
+                                <span style={{ background: 'var(--amber-bg)', color: 'var(--amber)', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
                                   💳 {tx.installment_number || 1}/{totalInst}
                                 </span>
                               )}
@@ -431,7 +431,7 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                                     type="button"
                                     disabled={deletingId === tx.id}
                                     onClick={() => handleDeleteTx(tx.id)}
-                                    style={{ background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '4px', padding: '2px 5px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
+                                    style={{ background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)', borderRadius: '4px', padding: '2px 5px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
                                   >
                                     {deletingId === tx.id ? '...' : 'Sil'}
                                   </button>
@@ -499,7 +499,7 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                     padding: '12px 14px',
                     background: isUrgent ? 'var(--rose-bg)' : 'var(--surface-subtle)',
                     borderRadius: 'var(--radius-md)',
-                    border: isUrgent ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border)',
+                    border: isUrgent ? '1px solid color-mix(in oklab, var(--rose) 30%, transparent)' : '1px solid var(--border)',
                     cursor: isCardDue ? 'pointer' : 'default',
                     transition: 'all 0.2s ease'
                   }}
@@ -513,7 +513,7 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                     </div>
                     <div style={{ fontSize: '11px', color: isUrgent ? 'var(--rose)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
                       <span>📅 {formatDate(pay.due_date)}</span>
-                      <span style={{ fontWeight: 800, color: isUrgent ? 'var(--rose)' : '#2563EB' }}>
+                      <span style={{ fontWeight: 800, color: isUrgent ? 'var(--rose)' : 'var(--blue)' }}>
                         • {pay.days_left === 0 ? 'Bugün Son Gün!' : pay.days_left < 0 ? `${Math.abs(pay.days_left)} gün gecikti` : `${pay.days_left} gün kaldı`}
                       </span>
                     </div>

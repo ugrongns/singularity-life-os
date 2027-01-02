@@ -242,7 +242,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
 
       {/* Gelir ve Harcama Özeti */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
-        <div style={{ background: 'var(--emerald-bg)', padding: '10px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+        <div style={{ background: 'var(--surface-subtle)', padding: '10px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
           <div className="editorial-eyebrow" style={{ fontSize: '9.5px' }}>Aylık Toplam Gelir</div>
           <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 700, color: 'var(--emerald)', marginTop: '3px' }}>
             +{formatTRY(monthlySummary.totalIncome || 0)}
@@ -303,7 +303,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
           {/* Segmented Dağılım Çubuğu */}
           <div style={{ display: 'flex', height: '8px', borderRadius: '4px', overflow: 'hidden', gap: '2px', background: 'var(--border)', marginBottom: '10px' }}>
             {monthlySummary.memberBreakdown.map((m, idx) => {
-              const colors = ['#3B82F6', '#EC4899', '#10B981', '#F59E0B', '#8B5CF6'];
+              const colors = ['var(--blue)', 'var(--rose)', 'var(--emerald)', 'var(--amber)', 'var(--indigo)'];
               const color = colors[idx % colors.length];
               return (
                 <div
@@ -322,7 +322,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
           {/* Bireyler Rozet Listesi */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
             {monthlySummary.memberBreakdown.map((m, idx) => {
-              const colors = ['#3B82F6', '#EC4899', '#10B981', '#F59E0B', '#8B5CF6'];
+              const colors = ['var(--blue)', 'var(--rose)', 'var(--emerald)', 'var(--amber)', 'var(--indigo)'];
               const color = colors[idx % colors.length];
               return (
                 <div
@@ -366,8 +366,10 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
               <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--blue)' }}>50 / 30 / 20 Bütçe Dengesi Skoru</span>
             </div>
             <div style={{
-              background: scoreData.score >= 80 ? 'var(--emerald)' : scoreData.score >= 60 ? 'var(--blue)' : 'var(--rose)',
-              color: 'white', padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 900, whiteSpace: 'nowrap'
+              background: scoreData.score >= 80 ? 'var(--emerald-bg)' : scoreData.score >= 60 ? 'var(--blue-bg)' : 'var(--rose-bg)',
+              color: scoreData.score >= 80 ? 'var(--emerald)' : scoreData.score >= 60 ? 'var(--blue)' : 'var(--rose)',
+              border: `1px solid color-mix(in oklab, ${scoreData.score >= 80 ? 'var(--emerald)' : scoreData.score >= 60 ? 'var(--blue)' : 'var(--rose)'} 30%, transparent)`,
+              padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 900, whiteSpace: 'nowrap'
             }}>
               {scoreData.score} / 100 — {scoreData.grade}
             </div>
@@ -424,7 +426,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
                   <span style={{
                     fontSize: '9px', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', whiteSpace: 'nowrap',
                     background: cat.group_50_30_20 === 'needs' ? 'var(--blue-bg)' : cat.group_50_30_20 === 'wants' ? 'var(--amber-bg)' : 'var(--emerald-bg)',
-                    color: cat.group_50_30_20 === 'needs' ? '#0369A1' : cat.group_50_30_20 === 'wants' ? 'var(--amber)' : '#15803D'
+                    color: cat.group_50_30_20 === 'needs' ? 'var(--blue)' : cat.group_50_30_20 === 'wants' ? 'var(--amber)' : 'var(--emerald)'
                   }}>
                     {cat.group_50_30_20 === 'needs' ? '%50 İhtiyaç' : cat.group_50_30_20 === 'wants' ? '%30 İstek' : '%20 Birikim'}
                   </span>
@@ -473,16 +475,16 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
             </div>
 
             {errorMsg && (
-              <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+              <div style={{ background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
                 {errorMsg}
               </div>
             )}
 
             {/* Maksimum İzin Verilen Tavan Bilgisi */}
             {monthlySummary.maxAllowedCap && (
-              <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '10px 12px', borderRadius: '8px', marginBottom: '14px', fontSize: '11px', fontWeight: 600 }}>
+              <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', color: 'var(--text-muted)', padding: '10px 12px', borderRadius: '8px', marginBottom: '14px', fontSize: '11px', fontWeight: 600 }}>
                 <span>🛡️ Maksimum Bütçe Tavan Sınırı (Gelir + Kart Limitleri): </span>
-                <strong style={{ color: '#0F172A' }}>{formatTRY(monthlySummary.maxAllowedCap)}</strong>
+                <strong style={{ color: 'var(--text-main)' }}>{formatTRY(monthlySummary.maxAllowedCap)}</strong>
               </div>
             )}
 
@@ -575,7 +577,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
                     onClick={handleDelete}
                     disabled={deleting}
                     style={{
-                      background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid var(--rose-bg)',
+                      background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
                       borderRadius: 'var(--radius-md)', padding: '10px 14px', fontSize: '12px', fontWeight: 700,
                       cursor: 'pointer'
                     }}

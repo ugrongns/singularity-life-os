@@ -217,15 +217,16 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                backgroundColor: 'rgba(99, 102, 241, 0.12)',
-                color: '#6366F1',
+                backgroundColor: 'var(--surface-subtle)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-muted)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0
               }}
             >
-              <Bookmark size={16} color="#6366F1" />
+              <Bookmark size={16} />
             </div>
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
@@ -246,9 +247,9 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                 padding: '4px 10px',
                 fontSize: '11px',
                 fontWeight: 700,
-                backgroundColor: showAddForm ? 'var(--surface-subtle)' : '#6366F1',
-                color: showAddForm ? 'var(--text-main)' : '#ffffff',
-                border: 'none',
+                backgroundColor: showAddForm ? 'var(--surface-subtle)' : 'var(--primary)',
+                color: showAddForm ? 'var(--text-main)' : 'var(--primary-contrast)',
+                border: showAddForm ? '1px solid var(--border)' : '1px solid var(--primary)',
                 borderRadius: '6px',
                 cursor: 'pointer',
                 display: 'inline-flex',
@@ -301,8 +302,8 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
           <form autoComplete="off"
             onSubmit={handleAddQuote}
             style={{
-              background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(139, 92, 246, 0.04) 100%)',
-              border: '1px solid rgba(99, 102, 241, 0.25)',
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--border)',
               padding: '14px',
               borderRadius: 'var(--radius-md)',
               display: 'flex',
@@ -531,7 +532,7 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                 style={{
                   background: 'var(--surface-subtle)',
                   border: '1px solid var(--border)',
-                  borderLeft: '4px solid #6366F1',
+                  borderLeft: '3px solid var(--primary)',
                   borderRadius: 'var(--radius-md)',
                   padding: '14px',
                   display: 'flex',
@@ -548,7 +549,7 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                       left: 0,
                       top: '-6px',
                       fontSize: '24px',
-                      color: 'rgba(99, 102, 241, 0.4)',
+                      color: 'var(--text-subtle)',
                       fontFamily: 'serif',
                       lineHeight: '1'
                     }}
@@ -573,9 +574,9 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                   <div
                     style={{
                       fontSize: '11px',
-                      color: 'var(--indigo)',
-                      background: 'rgba(99, 102, 241, 0.08)',
-                      border: '1px solid rgba(99, 102, 241, 0.15)',
+                      color: 'var(--text-main)',
+                      background: 'var(--surface)',
+                      border: '1px solid var(--border)',
                       padding: '6px 10px',
                       borderRadius: '6px',
                       display: 'flex',
@@ -583,7 +584,7 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                       gap: '5px'
                     }}
                   >
-                    <Sparkles size={13} color="#6366F1" style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <Sparkles size={13} style={{ color: 'var(--indigo)', flexShrink: 0, marginTop: '2px' }} />
                     <span style={{ lineHeight: '1.4' }}>
                       <strong>Çıkarım:</strong> {q.reflection_note}
                     </span>
@@ -647,9 +648,9 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                         fontSize: '10px',
                         fontWeight: 700,
                         borderRadius: '5px',
-                        border: '1px solid rgba(99, 102, 241, 0.35)',
-                        background: 'rgba(99, 102, 241, 0.08)',
-                        color: '#6366F1',
+                        border: '1px solid var(--border-strong)',
+                        background: 'var(--surface)',
+                        color: 'var(--text-main)',
                         cursor: exportingNoteId === q.id ? 'not-allowed' : 'pointer',
                         opacity: exportingNoteId === q.id ? 0.6 : 1
                       }}
@@ -668,8 +669,8 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                             fontWeight: 700,
                             borderRadius: '5px',
                             border: 'none',
-                            backgroundColor: '#EF4444',
-                            color: '#FFFFFF',
+                            backgroundColor: 'var(--rose)',
+                            color: 'var(--primary-contrast)',
                             cursor: deletingId === q.id ? 'not-allowed' : 'pointer',
                             whiteSpace: 'nowrap'
                           }}

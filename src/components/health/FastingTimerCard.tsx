@@ -94,7 +94,7 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
     setIsToggling(false);
   };
 
-  const currentColor = liveMetrics?.phaseColor || fastingData.phaseColor || '#8B5CF6';
+  const currentColor = liveMetrics?.phaseColor || fastingData.phaseColor || 'var(--indigo)';
 
   return (
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '100%' }}>
@@ -106,15 +106,15 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(139, 92, 246, 0.12)',
-              color: '#8B5CF6',
+              backgroundColor: 'var(--indigo-bg)',
+              color: 'var(--indigo)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0
             }}
           >
-            <Clock size={18} color="#8B5CF6" />
+            <Clock size={18} color="var(--indigo)" />
           </div>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
@@ -156,9 +156,9 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
               fontWeight: 800,
               padding: '4px 10px',
               borderRadius: '999px',
-              backgroundColor: fastingData.isActive ? 'rgba(16, 185, 129, 0.15)' : 'var(--surface-subtle)',
-              color: fastingData.isActive ? '#10B981' : 'var(--text-muted)',
-              border: `1px solid ${fastingData.isActive ? 'rgba(16, 185, 129, 0.3)' : 'var(--border)'}`,
+              backgroundColor: fastingData.isActive ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+              color: fastingData.isActive ? 'var(--emerald)' : 'var(--text-muted)',
+              border: `1px solid ${fastingData.isActive ? 'color-mix(in oklab, var(--emerald) 30%, transparent)' : 'var(--border)'}`,
               display: 'inline-flex',
               alignItems: 'center',
               gap: '5px'
@@ -169,8 +169,8 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
                 width: '6px',
                 height: '6px',
                 borderRadius: '50%',
-                backgroundColor: fastingData.isActive ? '#10B981' : 'var(--text-muted)',
-                boxShadow: fastingData.isActive ? '0 0 6px #10B981' : 'none'
+                backgroundColor: fastingData.isActive ? 'var(--emerald)' : 'var(--text-muted)',
+                boxShadow: 'none'
               }}
             />
             {fastingData.isActive ? `Aktif (${fastingData.protocol || '16:8'})` : 'Pasif'}
@@ -199,8 +199,8 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
               >
                 <defs>
                   <linearGradient id="fastingRingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#8B5CF6" />
-                    <stop offset="100%" stopColor="#EC4899" />
+                    <stop offset="0%" style={{ stopColor: 'var(--indigo)' }} />
+                    <stop offset="100%" style={{ stopColor: 'var(--rose)' }} />
                   </linearGradient>
                 </defs>
 
@@ -257,7 +257,7 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
                   style={{
                     fontSize: '10px',
                     fontWeight: 700,
-                    color: '#8B5CF6',
+                    color: 'var(--indigo)',
                     marginTop: '2px'
                   }}
                 >
@@ -287,7 +287,7 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
             </div>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Hedefe Kalan</div>
-              <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 800, color: '#8B5CF6', marginTop: '2px' }}>
+              <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 800, color: 'var(--indigo)', marginTop: '2px' }}>
                 {liveMetrics?.remainingText || fastingData.remainingText || 'Tamamlandı'}
               </div>
             </div>
@@ -296,8 +296,8 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
           {/* Metabolik Faz Kartı */}
           <div
             style={{
-              backgroundColor: 'rgba(139, 92, 246, 0.08)',
-              border: '1px solid rgba(139, 92, 246, 0.25)',
+              backgroundColor: 'var(--surface-subtle)',
+              border: '1px solid var(--border)',
               borderRadius: 'var(--radius-md)',
               padding: '12px',
               display: 'flex',
@@ -326,9 +326,9 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
               padding: '11px',
               fontSize: '12px',
               fontWeight: 800,
-              backgroundColor: 'rgba(244, 63, 94, 0.1)',
-              color: '#F43F5E',
-              border: '1px solid rgba(244, 63, 94, 0.3)',
+              backgroundColor: 'var(--rose-bg)',
+              color: 'var(--rose)',
+              border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
               borderRadius: 'var(--radius-md)',
               cursor: 'pointer',
               display: 'flex',
@@ -338,7 +338,7 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
               transition: 'all 0.15s ease'
             }}
           >
-            <Square size={14} color="#F43F5E" />
+            <Square size={14} color="var(--rose)" />
             <span>{isToggling ? 'İşleniyor...' : '🛑 Orucu Tamamla & Yeme Penceresini Aç'}</span>
           </button>
         </div>
@@ -365,9 +365,9 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
                       gridColumn: isLast ? '1 / -1' : 'auto',
                       padding: isLast ? '10px 14px' : '10px 8px',
                       borderRadius: '8px',
-                      border: isSelected ? '1px solid #8B5CF6' : '1px solid var(--border)',
-                      backgroundColor: isSelected ? 'rgba(139, 92, 246, 0.12)' : 'var(--surface-subtle)',
-                      color: isSelected ? '#8B5CF6' : 'var(--text-main)',
+                      border: isSelected ? '1px solid var(--indigo)' : '1px solid var(--border)',
+                      backgroundColor: isSelected ? 'var(--indigo-bg)' : 'var(--surface-subtle)',
+                      color: isSelected ? 'var(--indigo)' : 'var(--text-main)',
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: isLast ? 'row' : 'column',
@@ -380,7 +380,7 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
                     <span style={{ fontSize: '13px', fontWeight: 800 }}>
                       {isLast ? `${proto.id} (24 Saat Tam Oruç)` : proto.id}
                     </span>
-                    <span style={{ fontSize: '10px', color: isSelected ? '#8B5CF6' : 'var(--text-muted)', fontWeight: isLast ? 700 : 500 }}>
+                    <span style={{ fontSize: '10px', color: isSelected ? 'var(--indigo)' : 'var(--text-muted)', fontWeight: isLast ? 700 : 500 }}>
                       {proto.tag}
                     </span>
                   </button>
@@ -402,7 +402,7 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
             }}
           >
             <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Zap size={14} color="#F59E0B" />
+              <Zap size={14} color="var(--amber)" />
               <span>Seçili Protokol: {selectedProtocol}</span>
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
@@ -427,18 +427,18 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
               fontSize: '13px',
               fontWeight: 800,
               background: 'var(--primary)',
-              boxShadow: '0 4px 14px rgba(139, 92, 246, 0.3)',
+              boxShadow: 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '8px',
               borderRadius: '8px',
               border: 'none',
-              color: '#ffffff',
+              color: 'var(--primary-contrast)',
               cursor: 'pointer'
             }}
           >
-            <Play size={15} fill="#ffffff" />
+            <Play size={15} fill="currentColor" />
             <span>{isToggling ? 'Başlatılıyor...' : `${selectedProtocol} Orucu Başlat`}</span>
           </button>
         </div>

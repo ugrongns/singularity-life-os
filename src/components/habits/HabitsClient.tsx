@@ -442,8 +442,8 @@ const NUMERIC_UNIT_PRESETS = [
           role="alert"
           style={{
             padding: '10px 14px',
-            borderColor: 'rgba(244, 63, 94, 0.45)',
-            background: 'rgba(244, 63, 94, 0.08)',
+            borderColor: 'color-mix(in oklab, var(--rose) 30%, transparent)',
+            background: 'var(--rose-bg)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -456,7 +456,7 @@ const NUMERIC_UNIT_PRESETS = [
             type="button"
             onClick={() => void fetchHabits()}
             className="btn-subtle"
-            style={{ padding: '5px 10px', fontSize: '11px', fontWeight: 800, borderRadius: '6px', border: '1px solid rgba(244, 63, 94, 0.4)', color: 'var(--rose)', cursor: 'pointer' }}
+            style={{ padding: '5px 10px', fontSize: '11px', fontWeight: 800, borderRadius: '6px', border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)', color: 'var(--rose)', cursor: 'pointer' }}
           >
             🔄 Yeniden Dene
           </button>
@@ -526,14 +526,14 @@ const NUMERIC_UNIT_PRESETS = [
             <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               Alışkanlık Sağlık Skoru
             </div>
-            <div style={{ fontSize: '26px', fontWeight: 900, color: '#10B981', marginTop: '2px' }}>
+            <div style={{ fontSize: '26px', fontWeight: 900, color: 'var(--emerald)', marginTop: '2px' }}>
               {healthScore} <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>/ 100</span>
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
               Son 30 gün tutarlılık + seri puanı
             </div>
           </div>
-          <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: 'rgba(16, 185, 129, 0.14)', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: 'var(--emerald-bg)', color: 'var(--emerald)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Sparkles size={24} />
           </div>
         </div>
@@ -541,7 +541,7 @@ const NUMERIC_UNIT_PRESETS = [
         <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <Award size={13} style={{ color: '#F59E0B' }} /> Rozetler ({unlockedBadges.length}/7)
+              <Award size={13} style={{ color: 'var(--amber)' }} /> Rozetler ({unlockedBadges.length}/7)
             </span>
           </div>
           <div className="no-scrollbar" style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
@@ -552,8 +552,8 @@ const NUMERIC_UNIT_PRESETS = [
                 style={{
                   padding: '5px 9px',
                   borderRadius: '999px',
-                  border: `1px solid ${b.unlocked ? 'rgba(245, 158, 11, 0.45)' : 'var(--border)'}`,
-                  background: b.unlocked ? 'rgba(245, 158, 11, 0.12)' : 'var(--surface-subtle)',
+                  border: `1px solid ${b.unlocked ? 'color-mix(in oklab, var(--amber) 35%, transparent)' : 'var(--border)'}`,
+                  background: b.unlocked ? 'var(--amber-bg)' : 'var(--surface-subtle)',
                   opacity: b.unlocked ? 1 : 0.45,
                   fontSize: '11px',
                   fontWeight: 700,
@@ -637,12 +637,12 @@ const NUMERIC_UNIT_PRESETS = [
                             <div style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                               <span>{habit.category}</span>
                               {habit.frequency_type === 'flexible_weekly' && st && (
-                                <span style={{ color: st.weeklyQuotaSatisfied ? '#10B981' : '#F59E0B', fontWeight: 800 }}>
+                                <span style={{ color: st.weeklyQuotaSatisfied ? 'var(--emerald)' : 'var(--amber)', fontWeight: 800 }}>
                                   • Bu hafta {st.weeklyCompletedCount}/{st.weeklyTargetCount}
                                 </span>
                               )}
                               {habit.linked_module && (
-                                <span style={{ color: '#3B82F6', fontWeight: 700 }}>
+                                <span style={{ color: 'var(--blue)', fontWeight: 700 }}>
                                   • Otomatik ({habit.linked_module === 'reading' ? 'Okuma' : habit.linked_module === 'workout' ? 'Spor' : habit.linked_module === 'calorie_limit' ? 'Kalori Limiti' : 'Su'})
                                 </span>
                               )}
@@ -662,9 +662,9 @@ const NUMERIC_UNIT_PRESETS = [
                                 minHeight: '44px',
                                 padding: '0 10px',
                                 borderRadius: '10px',
-                                border: `1px solid ${isDone ? '#10B981' : habit.color}`,
-                                background: isDone ? 'rgba(16, 185, 129, 0.14)' : 'var(--surface-subtle)',
-                                color: isDone ? '#10B981' : habit.color,
+                                border: `1px solid ${isDone ? 'var(--emerald)' : habit.color}`,
+                                background: isDone ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+                                color: isDone ? 'var(--emerald)' : habit.color,
                                 fontSize: '12px',
                                 fontWeight: 900,
                                 cursor: busyHabitIds.has(habit.id) ? 'wait' : 'pointer',
@@ -682,9 +682,9 @@ const NUMERIC_UNIT_PRESETS = [
                                 width: '44px',
                                 height: '44px',
                                 borderRadius: '10px',
-                                border: `1px solid ${isDone ? '#10B981' : 'var(--border)'}`,
-                                background: isDone ? '#10B981' : 'var(--surface-subtle)',
-                                color: isDone ? '#FFFFFF' : 'var(--text-muted)',
+                                border: `1px solid ${isDone ? 'var(--emerald)' : 'var(--border)'}`,
+                                background: isDone ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+                                color: isDone ? 'var(--emerald)' : 'var(--text-muted)',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -705,9 +705,9 @@ const NUMERIC_UNIT_PRESETS = [
                               width: '44px',
                               height: '44px',
                               borderRadius: '12px',
-                              border: `1px solid ${isDone ? '#10B981' : 'var(--border)'}`,
-                              background: isDone ? '#10B981' : 'var(--surface-subtle)',
-                              color: isDone ? '#FFFFFF' : 'var(--text-muted)',
+                              border: `1px solid ${isDone ? 'var(--emerald)' : 'var(--border)'}`,
+                              background: isDone ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+                              color: isDone ? 'var(--emerald)' : 'var(--text-muted)',
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -747,7 +747,7 @@ const NUMERIC_UNIT_PRESETS = [
                               />
                             ))}
                           </div>
-                          <span style={{ fontSize: '11px', fontWeight: 800, color: st.currentStreak > 0 ? '#F59E0B' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 800, color: st.currentStreak > 0 ? 'var(--amber)' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
                             <Flame size={12} /> {st.currentStreak} gün
                           </span>
                         </div>
@@ -1013,15 +1013,15 @@ const NUMERIC_UNIT_PRESETS = [
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '14px' }}>
               <div style={{ padding: '10px', borderRadius: '8px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>Güncel Seri</div>
-                <div style={{ fontSize: '16px', fontWeight: 900, color: '#F59E0B' }}>{statsByHabit[detailHabit.id].currentStreak} gün</div>
+                <div style={{ fontSize: '16px', fontWeight: 900, color: 'var(--amber)' }}>{statsByHabit[detailHabit.id].currentStreak} gün</div>
               </div>
               <div style={{ padding: '10px', borderRadius: '8px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>En Uzun Seri</div>
-                <div style={{ fontSize: '16px', fontWeight: 900, color: '#10B981' }}>{statsByHabit[detailHabit.id].longestStreak} gün</div>
+                <div style={{ fontSize: '16px', fontWeight: 900, color: 'var(--emerald)' }}>{statsByHabit[detailHabit.id].longestStreak} gün</div>
               </div>
               <div style={{ padding: '10px', borderRadius: '8px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>30g Tutarlılık</div>
-                <div style={{ fontSize: '16px', fontWeight: 900, color: '#3B82F6' }}>%{statsByHabit[detailHabit.id].consistency30dPercent}</div>
+                <div style={{ fontSize: '16px', fontWeight: 900, color: 'var(--blue)' }}>%{statsByHabit[detailHabit.id].consistency30dPercent}</div>
               </div>
             </div>
 
@@ -1057,8 +1057,8 @@ const NUMERIC_UNIT_PRESETS = [
                     width: '100%',
                     padding: '8px 10px',
                     borderRadius: '8px',
-                    border: '1px solid rgba(239, 68, 68, 0.35)',
-                    background: 'rgba(239, 68, 68, 0.08)'
+                    border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+                    background: 'var(--rose-bg)'
                   }}
                 >
                   <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rose)' }}>
@@ -1083,9 +1083,9 @@ const NUMERIC_UNIT_PRESETS = [
                         fontSize: '12px',
                         fontWeight: 700,
                         borderRadius: '8px',
-                        border: 'none',
-                        background: 'var(--rose)',
-                        color: '#FFFFFF',
+                        border: '1px solid color-mix(in oklab, var(--rose) 45%, transparent)',
+                        background: 'var(--rose-bg)',
+                        color: 'var(--rose)',
                         cursor: deletingHabit ? 'wait' : 'pointer'
                       }}
                     >
@@ -1123,8 +1123,8 @@ const NUMERIC_UNIT_PRESETS = [
                       fontSize: '12px',
                       fontWeight: 700,
                       borderRadius: '8px',
-                      border: '1px solid rgba(239, 68, 68, 0.35)',
-                      background: 'rgba(239, 68, 68, 0.08)',
+                      border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+                      background: 'var(--rose-bg)',
                       color: 'var(--rose)',
                       cursor: 'pointer',
                       display: 'inline-flex',

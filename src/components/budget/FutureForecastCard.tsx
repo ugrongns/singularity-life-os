@@ -53,8 +53,8 @@ export default function FutureForecastCard({ forecast, selectedMonth, onSelectMo
               key={item.monthStr}
               onClick={() => onSelectMonth(item.monthStr)}
               style={{
-                background: isSelected ? 'var(--indigo-bg)' : 'var(--surface-subtle)',
-                border: isSelected ? '2px solid var(--indigo)' : '1px solid var(--border)',
+                background: isSelected ? 'var(--surface-active)' : 'var(--surface-subtle)',
+                border: isSelected ? '1.5px solid var(--primary)' : '1px solid var(--border)',
                 borderRadius: 'var(--radius-lg)',
                 padding: '12px',
                 cursor: 'pointer',
@@ -67,7 +67,9 @@ export default function FutureForecastCard({ forecast, selectedMonth, onSelectMo
               {isCurrentMonth && (
                 <span style={{
                   position: 'absolute', top: '8px', right: '8px',
-                  background: '#10B981', color: 'white', fontSize: '9px', fontWeight: 800,
+                  background: 'var(--emerald-bg)', color: 'var(--emerald)',
+                  border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
+                  fontSize: '9px', fontWeight: 800,
                   padding: '1px 6px', borderRadius: '4px'
                 }}>
                   Bu Ay
@@ -76,7 +78,9 @@ export default function FutureForecastCard({ forecast, selectedMonth, onSelectMo
               {isPast && !isCurrentMonth && (
                 <span style={{
                   position: 'absolute', top: '8px', right: '8px',
-                  background: '#6B7280', color: 'white', fontSize: '9px', fontWeight: 700,
+                  background: 'var(--surface-active)', color: 'var(--text-muted)',
+                  border: '1px solid var(--border)',
+                  fontSize: '9px', fontWeight: 700,
                   padding: '1px 6px', borderRadius: '4px'
                 }}>
                   Geçmiş
@@ -84,7 +88,7 @@ export default function FutureForecastCard({ forecast, selectedMonth, onSelectMo
               )}
 
               {/* Ay Adı */}
-              <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? 'var(--indigo)' : 'var(--text-main)', marginBottom: '4px', paddingRight: isPast || isCurrentMonth ? '42px' : '0' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? 'var(--text-main)' : 'var(--text-main)', marginBottom: '4px', paddingRight: isPast || isCurrentMonth ? '42px' : '0' }}>
                 {item.monthName}
               </div>
 
@@ -96,22 +100,22 @@ export default function FutureForecastCard({ forecast, selectedMonth, onSelectMo
               {/* Gerçek harcama varsa göster, yoksa taksit göster */}
               {hasRealData ? (
                 <div style={{ marginTop: '6px' }}>
-                  <div className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900, color: '#EF4444' }}>
+                  <div className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900, color: 'var(--rose)' }}>
                     {formatTRY(item.totalExpense)}
                   </div>
                   {item.totalIncome > 0 && (
-                    <div className="tabular-nums" style={{ fontSize: '10px', fontWeight: 700, color: '#10B981' }}>
+                    <div className="tabular-nums" style={{ fontSize: '10px', fontWeight: 700, color: 'var(--emerald)' }}>
                       Gelir: {formatTRY(item.totalIncome)}
                     </div>
                   )}
                   {item.committedAmount > 0 && (
-                    <div className="tabular-nums" style={{ fontSize: '10px', fontWeight: 600, color: '#6366F1' }}>
+                    <div className="tabular-nums" style={{ fontSize: '10px', fontWeight: 600, color: 'var(--indigo)' }}>
                       Taksit: {formatTRY(item.committedAmount)}
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: item.committedAmount > 0 ? 'var(--indigo)' : '#10B981', marginTop: '6px' }}>
+                <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: item.committedAmount > 0 ? 'var(--indigo)' : 'var(--emerald)', marginTop: '6px' }}>
                   {formatTRY(item.committedAmount)}
                 </div>
               )}
@@ -128,8 +132,8 @@ export default function FutureForecastCard({ forecast, selectedMonth, onSelectMo
                     style={{
                       width: `${item.commitmentPercentage}%`,
                       backgroundColor:
-                        item.commitmentPercentage > 40 ? '#EF4444' :
-                        item.commitmentPercentage > 20 ? '#F59E0B' : '#10B981'
+                        item.commitmentPercentage > 40 ? 'var(--rose)' :
+                        item.commitmentPercentage > 20 ? 'var(--amber)' : 'var(--emerald)'
                     }}
                   />
                 </div>

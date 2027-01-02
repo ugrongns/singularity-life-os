@@ -86,11 +86,11 @@ interface Props {
 }
 
 const MOODS = [
-  { emoji: '😄', label: 'Harika', score: 5, color: '#10B981' },
-  { emoji: '😊', label: 'İyi',    score: 4, color: '#34D399' },
-  { emoji: '😐', label: 'Normal', score: 3, color: '#F59E0B' },
-  { emoji: '😔', label: 'Düşük',  score: 2, color: '#F97316' },
-  { emoji: '😤', label: 'Stresli', score: 1, color: '#EF4444' }
+  { emoji: '😄', label: 'Harika', score: 5, color: 'var(--emerald)' },
+  { emoji: '😊', label: 'İyi',    score: 4, color: 'var(--emerald)' },
+  { emoji: '😐', label: 'Normal', score: 3, color: 'var(--amber)' },
+  { emoji: '😔', label: 'Düşük',  score: 2, color: 'var(--amber)' },
+  { emoji: '😤', label: 'Stresli', score: 1, color: 'var(--rose)' }
 ];
 
 function getDaysPassed(lastTakenDate?: string | null) {
@@ -477,8 +477,8 @@ export default function WellnessCard({
       <div
         key={s.id}
         style={{
-          backgroundColor: isTaken ? 'rgba(16, 185, 129, 0.06)' : isLowStock ? 'rgba(245, 158, 11, 0.06)' : 'var(--surface-subtle)',
-          border: `1px solid ${isTaken ? 'rgba(16, 185, 129, 0.25)' : isLowStock ? 'rgba(245, 158, 11, 0.3)' : 'var(--border)'}`,
+          backgroundColor: 'var(--surface-subtle)',
+          border: `1px solid ${isTaken ? 'color-mix(in oklab, var(--emerald) 30%, transparent)' : isLowStock ? 'color-mix(in oklab, var(--amber) 30%, transparent)' : 'var(--border)'}`,
           borderRadius: '12px',
           padding: '10px 12px',
           display: 'flex',
@@ -514,8 +514,8 @@ export default function WellnessCard({
                 style={{
                   fontSize: '10px',
                   fontWeight: 800,
-                  color: '#F59E0B',
-                  backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                  color: 'var(--amber)',
+                  backgroundColor: 'var(--amber-bg)',
                   padding: '2px 6px',
                   borderRadius: '4px'
                 }}
@@ -558,9 +558,9 @@ export default function WellnessCard({
                   fontWeight: 800,
                   padding: '2px 6px',
                   borderRadius: '4px',
-                  backgroundColor: isLowStock ? 'rgba(239, 68, 68, 0.12)' : 'var(--surface)',
-                  color: isLowStock ? '#EF4444' : 'var(--text-muted)',
-                  border: isLowStock ? '1px solid rgba(239, 68, 68, 0.25)' : '1px solid var(--border)'
+                  backgroundColor: isLowStock ? 'var(--rose-bg)' : 'var(--surface)',
+                  color: isLowStock ? 'var(--rose)' : 'var(--text-muted)',
+                  border: isLowStock ? '1px solid color-mix(in oklab, var(--rose) 30%, transparent)' : '1px solid var(--border)'
                 }}
               >
                 {isLowStock ? `⚠️ Kalan: ${s.remaining_pills} ${getFormUnit(s)} (Kritik)` : `📦 ${s.remaining_pills} ${getFormUnit(s)}`}
@@ -580,15 +580,15 @@ export default function WellnessCard({
                   padding: '6px 14px',
                   fontSize: '12px',
                   fontWeight: 800,
-                  backgroundColor: '#10B981',
-                  color: '#fff',
+                  backgroundColor: 'var(--primary)',
+                  color: 'var(--primary-contrast)',
                   border: 'none',
                   borderRadius: '8px',
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '4px',
-                  boxShadow: '0 2px 6px rgba(16, 185, 129, 0.3)',
+                  boxShadow: 'none',
                   transition: 'all 0.15s ease'
                 }}
               >
@@ -597,8 +597,8 @@ export default function WellnessCard({
               </button>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#10B981', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                  <CheckCircle2 size={14} color="#10B981" />
+                <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--emerald)', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                  <CheckCircle2 size={14} color="var(--emerald)" />
                   <span>
                     Alındı
                     {s.taken_at ? ` (${new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }).format(new Date(s.taken_at))})` : ''}
@@ -660,15 +660,15 @@ export default function WellnessCard({
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(16, 185, 129, 0.12)',
-              color: '#10B981',
+              backgroundColor: 'var(--emerald-bg)',
+              color: 'var(--emerald)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0
             }}
           >
-            <Pill size={18} color="#10B981" />
+            <Pill size={18} color="var(--emerald)" />
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -682,9 +682,9 @@ export default function WellnessCard({
                     fontWeight: 700,
                     padding: '2px 8px',
                     borderRadius: '999px',
-                    backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                    color: '#60A5FA',
-                    border: '1px solid rgba(59, 130, 246, 0.3)',
+                    backgroundColor: 'var(--blue-bg)',
+                    color: 'var(--blue)',
+                    border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
                     whiteSpace: 'nowrap'
                   }}
                 >
@@ -712,9 +712,10 @@ export default function WellnessCard({
                 padding: '6px 12px',
                 fontSize: '11px',
                 fontWeight: 800,
-                backgroundColor: '#10B981',
+                backgroundColor: 'var(--primary)',
+                color: 'var(--primary-contrast)',
                 borderRadius: '8px',
-                boxShadow: '0 2px 6px rgba(16, 185, 129, 0.25)',
+                boxShadow: 'none',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
@@ -752,14 +753,14 @@ export default function WellnessCard({
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.backgroundColor = 'var(--surface)';
-                e.currentTarget.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+                e.currentTarget.style.borderColor = 'var(--border-strong)';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.backgroundColor = 'var(--surface-subtle)';
                 e.currentTarget.style.borderColor = 'var(--border)';
               }}
             >
-              <Plus size={14} style={{ color: '#10B981', flexShrink: 0 }} />
+              <Plus size={14} style={{ color: 'var(--emerald)', flexShrink: 0 }} />
               <span>Yeni Takviye</span>
             </button>
           )}
@@ -777,8 +778,8 @@ export default function WellnessCard({
         {/* BENTO 1: AKILLI SU SAYACI */}
         <div
           style={{
-            backgroundColor: 'rgba(14, 165, 233, 0.06)',
-            border: '1px solid rgba(14, 165, 233, 0.25)',
+            backgroundColor: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)',
             padding: '12px',
             display: 'flex',
@@ -788,12 +789,12 @@ export default function WellnessCard({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 800, color: '#0284C7' }}>
-              <Droplets size={16} color="#0284C7" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 800, color: 'var(--blue)' }}>
+              <Droplets size={16} color="var(--blue)" />
               <span>Su Takibi</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#0284C7' }}>
+              <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: 'var(--blue)' }}>
                 %{waterProgress}
               </span>
               <button
@@ -804,7 +805,7 @@ export default function WellnessCard({
                 }}
                 title="Günlük Su Hedefini Düzenle"
                 aria-label="Günlük Su Hedefini Düzenle"
-                style={{ background: 'none', border: 'none', color: '#0284C7', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center' }}
+                style={{ background: 'none', border: 'none', color: 'var(--blue)', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center' }}
               >
                 <Edit2 size={12} />
               </button>
@@ -821,12 +822,12 @@ export default function WellnessCard({
                 value={goalInput}
                 onChange={e => setGoalInput(e.target.value)}
                 aria-label="Günlük su hedefi ml"
-                style={{ flex: 1, minWidth: 0, padding: '5px 8px', fontSize: '12px', fontWeight: 700, borderRadius: '6px', border: '1px solid rgba(14, 165, 233, 0.4)', backgroundColor: 'var(--surface)', color: 'var(--text-main)' }}
+                style={{ flex: 1, minWidth: 0, padding: '5px 8px', fontSize: '12px', fontWeight: 700, borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text-main)' }}
               />
               <button
                 type="button"
                 onClick={handleSaveWaterGoal}
-                style={{ padding: '5px 10px', fontSize: '11px', fontWeight: 800, backgroundColor: '#0284C7', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+                style={{ padding: '5px 10px', fontSize: '11px', fontWeight: 800, backgroundColor: 'var(--primary)', color: 'var(--primary-contrast)', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
               >
                 Kaydet
               </button>
@@ -838,12 +839,12 @@ export default function WellnessCard({
               </div>
 
               {/* İlerleme Çubuğu */}
-              <div style={{ height: '6px', backgroundColor: 'rgba(14, 165, 233, 0.2)', borderRadius: '999px', overflow: 'hidden', marginTop: '4px' }}>
+              <div style={{ height: '6px', backgroundColor: 'var(--border)', borderRadius: '999px', overflow: 'hidden', marginTop: '4px' }}>
                 <div
                   style={{
                     width: `${waterProgress}%`,
                     height: '100%',
-                    backgroundColor: '#0284C7',
+                    backgroundColor: 'var(--blue)',
                     borderRadius: '999px',
                     transition: 'width 0.4s ease'
                   }}
@@ -883,9 +884,9 @@ export default function WellnessCard({
                 padding: '4px 6px',
                 fontSize: '10px',
                 fontWeight: 700,
-                color: '#0284C7',
+                color: 'var(--blue)',
                 backgroundColor: 'var(--surface)',
-                border: '1px solid rgba(14, 165, 233, 0.3)',
+                border: '1px solid var(--border)',
                 borderRadius: '6px',
                 cursor: 'pointer'
               }}
@@ -901,9 +902,9 @@ export default function WellnessCard({
                 padding: '4px 6px',
                 fontSize: '10px',
                 fontWeight: 700,
-                color: '#0284C7',
+                color: 'var(--blue)',
                 backgroundColor: 'var(--surface)',
-                border: '1px solid rgba(14, 165, 233, 0.3)',
+                border: '1px solid var(--border)',
                 borderRadius: '6px',
                 cursor: 'pointer'
               }}
@@ -917,8 +918,8 @@ export default function WellnessCard({
         <div
           onClick={() => setIsSleepModalOpen(true)}
           style={{
-            backgroundColor: 'rgba(139, 92, 246, 0.06)',
-            border: '1px solid rgba(139, 92, 246, 0.25)',
+            backgroundColor: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)',
             padding: '12px',
             display: 'flex',
@@ -931,11 +932,11 @@ export default function WellnessCard({
           title="Uyku kaydını güncellemek için tıklayın"
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 800, color: '#8B5CF6' }}>
-              <Moon size={16} color="#8B5CF6" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 800, color: 'var(--indigo)' }}>
+              <Moon size={16} color="var(--indigo)" />
               <span>Uyku & Dinlenme</span>
             </div>
-            <Edit2 size={12} color="#A78BFA" />
+            <Edit2 size={12} color="var(--indigo)" />
           </div>
 
           <div>
@@ -950,7 +951,7 @@ export default function WellnessCard({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             {todaySleep ? (
               <>
-                <span style={{ fontSize: '10px', fontWeight: 800, color: '#8B5CF6' }}>
+                <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--indigo)' }}>
                   {'★'.repeat(Math.max(1, Math.min(5, todaySleep.quality_rating)))}{'☆'.repeat(5 - Math.max(1, Math.min(5, todaySleep.quality_rating)))}
                 </span>
                 <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Kalite</span>
@@ -958,7 +959,7 @@ export default function WellnessCard({
             ) : (
               <>
                 <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>Henüz girilmedi</span>
-                <span style={{ fontSize: '10px', fontWeight: 800, color: '#8B5CF6' }}>+ Uyku Gir</span>
+                <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--indigo)' }}>+ Uyku Gir</span>
               </>
             )}
           </div>
@@ -967,8 +968,8 @@ export default function WellnessCard({
         {/* BENTO 3: GÜNLÜK RUH HALİ, ENERJİ & STRES */}
         <div
           style={{
-            backgroundColor: 'rgba(16, 185, 129, 0.06)',
-            border: '1px solid rgba(16, 185, 129, 0.25)',
+            backgroundColor: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)',
             padding: '12px',
             display: 'flex',
@@ -978,12 +979,12 @@ export default function WellnessCard({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 800, color: '#10B981' }}>
-              <Smile size={16} color="#10B981" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 800, color: 'var(--emerald)' }}>
+              <Smile size={16} color="var(--emerald)" />
               <span>Mod & Enerji</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '10px', fontWeight: 800, color: selectedMood !== null ? '#10B981' : 'var(--text-muted)' }}>
+              <span style={{ fontSize: '10px', fontWeight: 800, color: selectedMood !== null ? 'var(--emerald)' : 'var(--text-muted)' }}>
                 {selectedMood !== null ? `⚡ ${energyLevel}/5` : '⚡ —'}
               </span>
               <button
@@ -991,7 +992,7 @@ export default function WellnessCard({
                 onClick={() => setIsMoodModalOpen(true)}
                 title="Mod, Enerji, Stres ve Not Düzenle"
                 aria-label="Mod, Enerji, Stres ve Not Düzenle"
-                style={{ background: 'none', border: 'none', color: '#10B981', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center' }}
+                style={{ background: 'none', border: 'none', color: 'var(--emerald)', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center' }}
               >
                 <Edit2 size={12} />
               </button>
@@ -1025,7 +1026,7 @@ export default function WellnessCard({
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', color: 'var(--text-muted)' }}>
             <span>Stres: <strong>{selectedMood !== null ? `${stressLevel}/5` : '—'}</strong></span>
-            <span style={{ color: selectedMood !== null ? '#10B981' : 'var(--text-muted)', fontWeight: 700 }}>
+            <span style={{ color: selectedMood !== null ? 'var(--emerald)' : 'var(--text-muted)', fontWeight: 700 }}>
               {MOODS.find(m => m.score === selectedMood)?.label || 'Seçilmedi'}
             </span>
           </div>
@@ -1049,7 +1050,7 @@ export default function WellnessCard({
             <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               GÜNLÜK TAKVİYE TAMAMLAMA ({takenDaily} / {totalDaily})
             </span>
-            <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 900, color: '#10B981' }}>
+            <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 900, color: 'var(--emerald)' }}>
               %{suppProgress}
             </span>
           </div>
@@ -1104,7 +1105,7 @@ export default function WellnessCard({
                   gap: '6px',
                   borderRadius: '10px',
                   background: 'var(--primary)',
-                  boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
+                  boxShadow: 'none',
                   border: 'none',
                   color: 'var(--primary-contrast)',
                   cursor: 'pointer',
@@ -1122,31 +1123,31 @@ export default function WellnessCard({
             {renderTimingSection(
               dailySupps.filter(s => s.timing === 'morning'),
               'Sabah Rutini (Aç / Tok)',
-              <Sun size={15} color="#F59E0B" />,
-              '#F59E0B'
+              <Sun size={15} color="var(--amber)" />,
+              'var(--amber)'
             )}
 
             {/* 2. Öğle / Yemekle Birlikte */}
             {renderTimingSection(
               dailySupps.filter(s => s.timing === 'with_meal' || s.timing === 'lunch'),
               'Öğle & Yemekle Birlikte',
-              <Sunset size={15} color="#10B981" />,
-              '#10B981'
+              <Sunset size={15} color="var(--emerald)" />,
+              'var(--emerald)'
             )}
 
             {/* 3. Akşam / Gece */}
             {renderTimingSection(
               dailySupps.filter(s => s.timing === 'evening' || s.timing === 'night'),
               'Akşam & Yatmadan Önce',
-              <Moon size={15} color="#8B5CF6" />,
-              '#8B5CF6'
+              <Moon size={15} color="var(--indigo)" />,
+              'var(--indigo)'
             )}
 
             {/* 4. Periyodik (Kaç Günde Bir) */}
             {intervalSupps.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, color: '#6366F1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  <Clock size={15} color="#6366F1" />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, color: 'var(--indigo)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  <Clock size={15} color="var(--indigo)" />
                   <span>Periyodik / Aralıklarla Alınanlar ({intervalSupps.length})</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1155,7 +1156,7 @@ export default function WellnessCard({
                     const interval = s.interval_days || 2;
                     const isDue = !s.is_taken_today && daysPassed >= interval;
                     return (
-                      <div key={s.id} style={{ borderLeft: `3px solid ${isDue ? '#EF4444' : '#6366F1'}` }}>
+                      <div key={s.id} style={{ borderLeft: `3px solid ${isDue ? 'var(--rose)' : 'var(--indigo)'}` }}>
                         {renderSupplementRow(s)}
                       </div>
                     );
@@ -1167,8 +1168,8 @@ export default function WellnessCard({
             {/* 5. İhtiyaç Halinde / Düzensiz */}
             {asNeededSupps.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, color: '#EC4899', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  <Shield size={15} color="#EC4899" />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, color: 'var(--rose)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  <Shield size={15} color="var(--rose)" />
                   <span>İhtiyaç Halinde / S.O.S ({asNeededSupps.length})</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1237,9 +1238,9 @@ export default function WellnessCard({
                         flex: 1,
                         padding: '8px',
                         borderRadius: '6px',
-                        border: sleepForm.quality_rating === star ? '1px solid #8B5CF6' : '1px solid var(--border)',
-                        background: sleepForm.quality_rating === star ? 'rgba(139, 92, 246, 0.15)' : 'var(--surface)',
-                        color: sleepForm.quality_rating === star ? '#8B5CF6' : 'var(--text-muted)',
+                        border: sleepForm.quality_rating === star ? '1px solid var(--indigo)' : '1px solid var(--border)',
+                        background: sleepForm.quality_rating === star ? 'var(--indigo-bg)' : 'var(--surface)',
+                        color: sleepForm.quality_rating === star ? 'var(--indigo)' : 'var(--text-muted)',
                         fontWeight: 800,
                         cursor: 'pointer'
                       }}
@@ -1350,9 +1351,9 @@ export default function WellnessCard({
                         flex: 1,
                         padding: '8px',
                         borderRadius: '6px',
-                        border: energyLevel === val ? '1px solid #10B981' : '1px solid var(--border)',
-                        background: energyLevel === val ? 'rgba(16, 185, 129, 0.15)' : 'var(--surface)',
-                        color: energyLevel === val ? '#10B981' : 'var(--text-muted)',
+                        border: energyLevel === val ? '1px solid var(--emerald)' : '1px solid var(--border)',
+                        background: energyLevel === val ? 'var(--emerald-bg)' : 'var(--surface)',
+                        color: energyLevel === val ? 'var(--emerald)' : 'var(--text-muted)',
                         fontWeight: 800,
                         cursor: 'pointer'
                       }}
@@ -1375,9 +1376,9 @@ export default function WellnessCard({
                         flex: 1,
                         padding: '8px',
                         borderRadius: '6px',
-                        border: stressLevel === val ? '1px solid #F59E0B' : '1px solid var(--border)',
-                        background: stressLevel === val ? 'rgba(245, 158, 11, 0.15)' : 'var(--surface)',
-                        color: stressLevel === val ? '#F59E0B' : 'var(--text-muted)',
+                        border: stressLevel === val ? '1px solid var(--amber)' : '1px solid var(--border)',
+                        background: stressLevel === val ? 'var(--amber-bg)' : 'var(--surface)',
+                        color: stressLevel === val ? 'var(--amber)' : 'var(--text-muted)',
                         fontWeight: 800,
                         cursor: 'pointer'
                       }}

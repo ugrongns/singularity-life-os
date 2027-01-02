@@ -262,7 +262,7 @@ export default function BackupStatusCard({ db_size_kb }: Props) {
           onClick={() => setShowEncModal(true)} disabled={encrypting || restoring}
           style={{
             padding: '12px 8px', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px',
-            background: 'linear-gradient(135deg, var(--indigo), #3730A3)', color: 'white', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 700, cursor: 'pointer'
+            background: 'var(--primary)', color: 'var(--primary-contrast)', border: '1px solid var(--primary)', borderRadius: 'var(--radius-md)', fontWeight: 700, cursor: 'pointer'
           }}
         >
           🔐 AES-256

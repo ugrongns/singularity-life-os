@@ -309,9 +309,9 @@ export default function DigitalVaultCard({
                 padding: '8px 14px',
                 fontSize: '12px',
                 fontWeight: 800,
-                background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(59, 130, 246, 0.1))',
-                color: 'var(--indigo)',
-                border: '1px solid rgba(99, 102, 241, 0.3)',
+                background: 'var(--surface-subtle)',
+                color: 'var(--text-main)',
+                border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-md)',
                 cursor: 'pointer'
               }}
@@ -629,7 +629,7 @@ export default function DigitalVaultCard({
                     {/* Üst Kategori & Sahip Etiketleri */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                       <span style={{
-                        fontSize: '11px', fontWeight: 800, color: 'var(--indigo)', background: 'rgba(99, 102, 241, 0.1)',
+                        fontSize: '11px', fontWeight: 700, color: 'var(--indigo)', background: 'var(--indigo-bg)',
                         padding: '2px 8px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px'
                       }}>
                         <span>{icon}</span>

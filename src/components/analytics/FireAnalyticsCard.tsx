@@ -117,10 +117,10 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
 
   // Tasarruf Oranı Rozeti
   const getSavingsBadge = (rate: number) => {
-    if (rate >= 60) return { label: '🚀 Ekstrem Hızlandırıcı', color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)' };
-    if (rate >= 40) return { label: '⚡ Hızlı FIRE', color: '#6366F1', bg: 'rgba(99, 102, 241, 0.12)' };
-    if (rate >= 20) return { label: '👍 Dengeli Tasarruf', color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.12)' };
-    return { label: '🌱 Başlangıç', color: 'var(--amber)', bg: 'rgba(245, 158, 11, 0.12)' };
+    if (rate >= 60) return { label: '🚀 Ekstrem Hızlandırıcı', color: 'var(--emerald)', bg: 'var(--emerald-bg)' };
+    if (rate >= 40) return { label: '⚡ Hızlı FIRE', color: 'var(--indigo)', bg: 'var(--indigo-bg)' };
+    if (rate >= 20) return { label: '👍 Dengeli Tasarruf', color: 'var(--blue)', bg: 'var(--blue-bg)' };
+    return { label: '🌱 Başlangıç', color: 'var(--amber)', bg: 'var(--amber-bg)' };
   };
 
   const savingsBadge = getSavingsBadge(savingsRatePercent);
@@ -175,7 +175,7 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
         </div>
         <span style={{
           fontSize: '11px', fontWeight: 800, padding: '4px 10px', borderRadius: 'var(--radius-full)',
-          background: 'var(--indigo-bg)', color: 'var(--indigo)', border: '1px solid rgba(99, 102, 241, 0.3)',
+          background: 'var(--indigo-bg)', color: 'var(--indigo)', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)',
           whiteSpace: 'nowrap', flexShrink: 0
         }}>
           %4 Kuralı Modeli
@@ -305,7 +305,7 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
             style={{
               width: `${Math.min(100, Math.max(0, fireProgressPercent))}%`,
               background: 'linear-gradient(90deg, var(--scale-rose), var(--scale-taupe), var(--scale-sage))',
-              boxShadow: fireProgressPercent > 0 ? '0 0 12px rgba(99, 102, 241, 0.4)' : 'none',
+              boxShadow: 'none',
               transition: 'width 0.8s ease'
             }}
           />
@@ -376,7 +376,7 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
                       fontSize: '9px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px',
                       background: isCompleted ? 'var(--emerald-bg)' : 'var(--surface)',
                       color: isCompleted ? 'var(--emerald)' : m.color,
-                      border: `1px solid ${isCompleted ? 'var(--emerald)' : m.color}40`,
+                      border: `1px solid color-mix(in oklab, ${isCompleted ? 'var(--emerald)' : m.color} 30%, transparent)`,
                       display: 'inline-block', marginTop: '2px'
                     }}>
                       {formatMilestoneProgress(m.progress, isCompleted)}
@@ -391,7 +391,7 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
                     style={{
                       width: `${Math.min(100, Math.max(0, m.progress))}%`,
                       backgroundColor: m.color,
-                      boxShadow: m.progress > 0 ? `0 0 8px ${m.color}60` : 'none',
+                      boxShadow: 'none',
                       transition: 'width 0.8s ease'
                     }}
                   />
@@ -486,7 +486,7 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
               </button>
             )}
             {tuikError && (
-              <div style={{ width: '100%', fontSize: '11px', color: '#EF4444', fontWeight: 600 }}>
+              <div style={{ width: '100%', fontSize: '11px', color: 'var(--rose)', fontWeight: 600 }}>
                 {tuikError}
               </div>
             )}
@@ -509,8 +509,8 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
           </div>
 
           <div style={{ background: 'var(--surface)', padding: '8px 6px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '10px', color: savingVsOfficialTuikPercent !== null && savingVsOfficialTuikPercent < 0 ? '#F43F5E' : 'var(--emerald)' }}>Reel Avantaj</div>
-            <div style={{ fontSize: '14px', fontWeight: 900, color: savingVsOfficialTuikPercent !== null && savingVsOfficialTuikPercent < 0 ? '#F43F5E' : 'var(--emerald)', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ fontSize: '10px', color: savingVsOfficialTuikPercent !== null && savingVsOfficialTuikPercent < 0 ? 'var(--rose)' : 'var(--emerald)' }}>Reel Avantaj</div>
+            <div style={{ fontSize: '14px', fontWeight: 900, color: savingVsOfficialTuikPercent !== null && savingVsOfficialTuikPercent < 0 ? 'var(--rose)' : 'var(--emerald)', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
               {savingVsOfficialTuikPercent !== null ? formatRealAdvantage(savingVsOfficialTuikPercent) : '—'}
             </div>
           </div>

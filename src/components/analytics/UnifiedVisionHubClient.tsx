@@ -37,8 +37,8 @@ const TAB_ITEMS: Array<{
   icon: typeof BarChart3;
   activeColor: string;
 }> = [
-  { key: 'analytics', label: 'Yaşam Skoru & FIRE', icon: BarChart3, activeColor: '#8B5CF6' },
-  { key: 'okr', label: 'OKR & Çeyrek Vizyonu', icon: Target, activeColor: '#10B981' }
+  { key: 'analytics', label: 'Yaşam Skoru & FIRE', icon: BarChart3, activeColor: 'var(--indigo)' },
+  { key: 'okr', label: 'OKR & Çeyrek Vizyonu', icon: Target, activeColor: 'var(--emerald)' }
 ];
 
 interface AnalyticsPayload {
@@ -210,7 +210,7 @@ export default function UnifiedVisionHubClient({
                   border: isActive ? '1px solid var(--border)' : '1px solid transparent',
                   backgroundColor: isActive ? 'var(--surface)' : 'transparent',
                   color: isActive ? tab.activeColor : 'var(--text-muted)',
-                  boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                  boxShadow: 'none',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                   transition: 'all 0.15s ease'

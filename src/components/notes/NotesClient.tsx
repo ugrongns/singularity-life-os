@@ -1368,7 +1368,7 @@ export default function NotesClient() {
         icon="📝"
         title="İkinci Beyin & Notlar Yükleniyor..."
         description="Klasörler, Markdown notlar ve çift yönlü bağlantılar hazırlanıyor"
-        color="#6366F1"
+        color="var(--indigo)"
       />
     );
   }
@@ -1442,9 +1442,9 @@ export default function NotesClient() {
               fontSize: '11px',
               fontWeight: 800,
               borderRadius: '999px',
-              border: `1px solid ${showVaultAi ? '#10B981' : 'rgba(139, 92, 246, 0.5)'}`,
-              background: showVaultAi ? 'rgba(16, 185, 129, 0.14)' : 'rgba(139, 92, 246, 0.14)',
-              color: showVaultAi ? '#10B981' : '#8B5CF6',
+              border: `1px solid ${showVaultAi ? 'color-mix(in oklab, var(--emerald) 40%, transparent)' : 'var(--border)'}`,
+              background: showVaultAi ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+              color: showVaultAi ? 'var(--emerald)' : 'var(--text-main)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '5px',
@@ -1465,9 +1465,9 @@ export default function NotesClient() {
               fontSize: '11px',
               fontWeight: 800,
               borderRadius: '999px',
-              border: '1px solid rgba(99, 102, 241, 0.45)',
-              background: 'rgba(99, 102, 241, 0.14)',
-              color: '#6366F1',
+              border: '1px solid var(--border)',
+              background: 'var(--surface-subtle)',
+              color: 'var(--text-main)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '5px',
@@ -1548,9 +1548,9 @@ export default function NotesClient() {
               borderRadius: '999px',
               fontSize: '11px',
               fontWeight: 800,
-              border: `1px solid ${selectedFolderFilter === f.id ? '#6366F1' : 'var(--border)'}`,
-              background: selectedFolderFilter === f.id ? 'rgba(99, 102, 241, 0.14)' : 'var(--surface-subtle)',
-              color: selectedFolderFilter === f.id ? '#6366F1' : 'var(--text-main)',
+              border: `1px solid ${selectedFolderFilter === f.id ? 'var(--border-strong)' : 'var(--border)'}`,
+              background: selectedFolderFilter === f.id ? 'var(--surface-active)' : 'var(--surface-subtle)',
+              color: selectedFolderFilter === f.id ? 'var(--text-main)' : 'var(--text-muted)',
               whiteSpace: 'nowrap',
               flexShrink: 0,
               cursor: 'pointer'
@@ -1570,7 +1570,7 @@ export default function NotesClient() {
                 alignItems: 'center',
                 borderRadius: '999px',
                 border: `1px solid ${isSelected ? folder.color : 'var(--border)'}`,
-                background: isSelected ? 'rgba(99, 102, 241, 0.14)' : 'var(--surface-subtle)',
+                background: isSelected ? 'var(--surface-active)' : 'var(--surface-subtle)',
                 flexShrink: 0,
                 overflow: 'hidden'
               }}
@@ -1648,8 +1648,8 @@ export default function NotesClient() {
             gap: '8px',
             padding: '8px 12px',
             borderRadius: '10px',
-            border: '1px solid rgba(220, 38, 38, 0.4)',
-            background: 'rgba(220, 38, 38, 0.08)',
+            border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+            background: 'var(--rose-bg)',
             fontSize: '12px',
             color: 'var(--text-main)'
           }}
@@ -1668,7 +1668,7 @@ export default function NotesClient() {
                 borderRadius: '8px',
                 border: 'none',
                 background: 'var(--rose)',
-                color: '#FFFFFF',
+                color: 'var(--primary-contrast)',
                 fontSize: '11px',
                 fontWeight: 800,
                 cursor: 'pointer'
@@ -1744,8 +1744,8 @@ export default function NotesClient() {
                       textAlign: 'left',
                       padding: '10px 12px',
                       borderRadius: '10px',
-                      border: `1px solid ${isSelected ? '#6366F1' : 'var(--border)'}`,
-                      background: isSelected ? 'rgba(99, 102, 241, 0.08)' : 'var(--surface-subtle)',
+                      border: `1px solid ${isSelected ? 'var(--border-strong)' : 'var(--border)'}`,
+                      background: isSelected ? 'var(--surface-active)' : 'var(--surface-subtle)',
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -1770,12 +1770,12 @@ export default function NotesClient() {
                       </span>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                         {backlinksCount > 0 && (
-                          <span style={{ color: '#6366F1', fontWeight: 700 }} title={`${backlinksCount} geri bağlantı`}>
+                          <span style={{ color: 'var(--indigo)', fontWeight: 700 }} title={`${backlinksCount} geri bağlantı`}>
                             🔗 {backlinksCount}
                           </span>
                         )}
                         {noteStats.totalTasks > 0 && (
-                          <span style={{ color: noteStats.completedTasks === noteStats.totalTasks ? '#10B981' : '#6366F1', fontWeight: 700 }}>
+                          <span style={{ color: noteStats.completedTasks === noteStats.totalTasks ? 'var(--emerald)' : 'var(--indigo)', fontWeight: 700 }}>
                             ☑ {noteStats.completedTasks}/{noteStats.totalTasks}
                           </span>
                         )}
@@ -1822,16 +1822,16 @@ export default function NotesClient() {
                       borderRadius: '999px',
                       background:
                         saveStatus === 'error'
-                          ? 'rgba(220, 38, 38, 0.12)'
+                          ? 'var(--rose-bg)'
                           : saveStatus === 'dirty' || saveStatus === 'saving'
-                            ? 'rgba(245, 158, 11, 0.12)'
-                            : 'rgba(16, 185, 129, 0.12)',
+                            ? 'var(--amber-bg)'
+                            : 'var(--emerald-bg)',
                       color:
                         saveStatus === 'error'
                           ? 'var(--rose)'
                           : saveStatus === 'dirty' || saveStatus === 'saving'
-                            ? '#D97706'
-                            : '#10B981'
+                            ? 'var(--amber)'
+                            : 'var(--emerald)'
                     }}
                   >
                     {saveStatus === 'saving' && <Loader2 size={12} className="animate-spin" />}
@@ -1879,9 +1879,9 @@ export default function NotesClient() {
                           style={{
                             padding: '4px 9px',
                             borderRadius: '6px',
-                            border: 'none',
-                            background: active ? '#6366F1' : 'transparent',
-                            color: active ? '#FFFFFF' : 'var(--text-muted)',
+                            border: active ? '1px solid var(--border-strong)' : '1px solid transparent',
+                            background: active ? 'var(--surface-active)' : 'transparent',
+                            color: active ? 'var(--text-main)' : 'var(--text-muted)',
                             fontSize: '11px',
                             fontWeight: 700,
                             display: 'inline-flex',
@@ -1907,9 +1907,9 @@ export default function NotesClient() {
                       fontSize: '11px',
                       fontWeight: 800,
                       borderRadius: '8px',
-                      border: '1px solid rgba(139, 92, 246, 0.45)',
-                      background: 'rgba(139, 92, 246, 0.12)',
-                      color: '#8B5CF6',
+                      border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)',
+                      background: 'var(--indigo-bg)',
+                      color: 'var(--indigo)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
@@ -1944,9 +1944,9 @@ export default function NotesClient() {
                       fontSize: '11px',
                       fontWeight: 700,
                       borderRadius: '8px',
-                      border: `1px solid ${draftFamilyShared ? '#10B981' : 'var(--border)'}`,
+                      border: `1px solid ${draftFamilyShared ? 'color-mix(in oklab, var(--emerald) 30%, transparent)' : 'var(--border)'}`,
                       background: draftFamilyShared ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
-                      color: draftFamilyShared ? '#10B981' : 'var(--text-muted)',
+                      color: draftFamilyShared ? 'var(--emerald)' : 'var(--text-muted)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
@@ -1994,7 +1994,7 @@ export default function NotesClient() {
                           borderRadius: '7px',
                           border: 'none',
                           background: 'var(--rose)',
-                          color: '#FFFFFF',
+                          color: 'var(--primary-contrast)',
                           fontSize: '11px',
                           fontWeight: 800,
                           cursor: actionBusy ? 'not-allowed' : 'pointer'
@@ -2174,9 +2174,9 @@ export default function NotesClient() {
                       style={{
                         padding: '4px 8px',
                         borderRadius: '6px',
-                        border: tool.key === 'wikilink' ? '1px solid rgba(99, 102, 241, 0.45)' : '1px solid var(--border)',
-                        background: tool.key === 'wikilink' ? 'rgba(99, 102, 241, 0.1)' : 'var(--surface-subtle)',
-                        color: tool.key === 'wikilink' ? '#6366F1' : 'var(--text-main)',
+                        border: tool.key === 'wikilink' ? '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)' : '1px solid var(--border)',
+                        background: tool.key === 'wikilink' ? 'var(--indigo-bg)' : 'var(--surface-subtle)',
+                        color: tool.key === 'wikilink' ? 'var(--indigo)' : 'var(--text-main)',
                         fontSize: '11px',
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -2252,9 +2252,9 @@ export default function NotesClient() {
                           maxHeight: '240px',
                           overflowY: 'auto',
                           borderRadius: '10px',
-                          border: '1px solid #6366F1',
+                          border: '1px solid var(--border-strong)',
                           background: 'var(--surface)',
-                          boxShadow: '0 12px 30px rgba(15, 23, 42, 0.28)',
+                          boxShadow: 'var(--shadow-lg)',
                           zIndex: 35,
                           padding: '6px'
                         }}
@@ -2287,7 +2287,7 @@ export default function NotesClient() {
                                   padding: '7px 8px',
                                   borderRadius: '7px',
                                   border: 'none',
-                                  background: selected ? 'rgba(99, 102, 241, 0.16)' : 'transparent',
+                                  background: selected ? 'var(--surface-active)' : 'transparent',
                                   color: 'var(--text-main)',
                                   cursor: 'pointer',
                                   display: 'flex',
@@ -2296,9 +2296,9 @@ export default function NotesClient() {
                                 }}
                               >
                                 {item.isNew ? (
-                                  <PlusCircle size={14} style={{ color: '#F59E0B', flexShrink: 0 }} />
+                                  <PlusCircle size={14} style={{ color: 'var(--amber)', flexShrink: 0 }} />
                                 ) : (
-                                  <Link2 size={14} style={{ color: '#6366F1', flexShrink: 0 }} />
+                                  <Link2 size={14} style={{ color: 'var(--indigo)', flexShrink: 0 }} />
                                 )}
                                 <div style={{ minWidth: 0, flex: 1 }}>
                                   <div style={{ fontSize: '12px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -2325,9 +2325,9 @@ export default function NotesClient() {
                           maxHeight: '240px',
                           overflowY: 'auto',
                           borderRadius: '10px',
-                          border: '1px solid #6366F1',
+                          border: '1px solid var(--border-strong)',
                           background: 'var(--surface)',
-                          boxShadow: '0 12px 30px rgba(15, 23, 42, 0.28)',
+                          boxShadow: 'var(--shadow-lg)',
                           zIndex: 30,
                           padding: '6px'
                         }}
@@ -2360,7 +2360,7 @@ export default function NotesClient() {
                                   padding: '7px 8px',
                                   borderRadius: '7px',
                                   border: 'none',
-                                  background: selected ? 'rgba(99, 102, 241, 0.14)' : 'transparent',
+                                  background: selected ? 'var(--surface-active)' : 'transparent',
                                   color: 'var(--text-main)',
                                   cursor: 'pointer',
                                   display: 'flex',
@@ -2380,7 +2380,7 @@ export default function NotesClient() {
                                     justifyContent: 'center',
                                     fontSize: '11px',
                                     fontWeight: 900,
-                                    color: '#6366F1',
+                                    color: 'var(--indigo)',
                                     flexShrink: 0
                                   }}
                                 >
@@ -2445,7 +2445,7 @@ export default function NotesClient() {
                   {activeOutgoingLinks.length > 0 && (
                     <div>
                       <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <GitBranch size={12} style={{ color: '#6366F1' }} />
+                        <GitBranch size={12} style={{ color: 'var(--indigo)' }} />
                         <span>Giden Bağlantılar ({activeOutgoingLinks.length})</span>
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -2458,12 +2458,12 @@ export default function NotesClient() {
                               padding: '4px 9px',
                               borderRadius: '999px',
                               border: link.targetNoteId
-                                ? '1px solid rgba(99, 102, 241, 0.4)'
-                                : '1px dashed rgba(245, 158, 11, 0.55)',
+                                ? '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)'
+                                : '1px dashed color-mix(in oklab, var(--amber) 45%, transparent)',
                               background: link.targetNoteId
-                                ? 'rgba(99, 102, 241, 0.12)'
-                                : 'rgba(245, 158, 11, 0.1)',
-                              color: link.targetNoteId ? '#6366F1' : '#D97706',
+                                ? 'var(--indigo-bg)'
+                                : 'var(--amber-bg)',
+                              color: link.targetNoteId ? 'var(--indigo)' : 'var(--amber)',
                               fontSize: '11px',
                               fontWeight: 700,
                               cursor: 'pointer',
@@ -2484,7 +2484,7 @@ export default function NotesClient() {
                   {activeBacklinks.length > 0 && (
                     <div>
                       <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <Link2 size={12} style={{ color: '#10B981' }} />
+                        <Link2 size={12} style={{ color: 'var(--emerald)' }} />
                         <span>Bu Nota Bağlananlar — Backlinks ({activeBacklinks.length})</span>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -2508,7 +2508,7 @@ export default function NotesClient() {
                                 gap: '2px'
                               }}
                             >
-                              <div style={{ fontSize: '12px', fontWeight: 800, color: '#6366F1', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--indigo)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <span>🔗 {bl.noteTitle}</span>
                                 {bl.updatedAt && (
                                   <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>
@@ -2547,12 +2547,12 @@ export default function NotesClient() {
                   <span>{activeStats.chars} karakter</span>
                   <span>~{activeStats.readingMinutes} dk okuma</span>
                   {activeStats.totalTasks > 0 && (
-                    <span style={{ color: activeStats.completedTasks === activeStats.totalTasks ? '#10B981' : '#6366F1', fontWeight: 800 }}>
+                    <span style={{ color: activeStats.completedTasks === activeStats.totalTasks ? 'var(--emerald)' : 'var(--indigo)', fontWeight: 800 }}>
                       ☑ {activeStats.completedTasks}/{activeStats.totalTasks} görev tamamlandı
                     </span>
                   )}
                   {(activeBacklinks.length > 0 || activeOutgoingLinks.length > 0) && (
-                    <span style={{ color: '#6366F1', fontWeight: 700 }}>
+                    <span style={{ color: 'var(--indigo)', fontWeight: 700 }}>
                       🔗 {activeBacklinks.length} gelen • {activeOutgoingLinks.length} giden
                     </span>
                   )}

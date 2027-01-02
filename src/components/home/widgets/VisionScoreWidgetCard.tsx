@@ -61,7 +61,7 @@ export default function VisionScoreWidgetCard({
         </div>
         <Link
           href="/analytics"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '11px', fontWeight: 700, color: '#8B5CF6', textDecoration: 'none', whiteSpace: 'nowrap' }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '11px', fontWeight: 700, color: 'var(--indigo)', textDecoration: 'none', whiteSpace: 'nowrap' }}
         >
           <span>Vizyon</span>
           <ArrowUpRight size={13} />
@@ -90,15 +90,15 @@ export default function VisionScoreWidgetCard({
       <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
-            <Target size={14} style={{ color: '#10B981' }} />
+            <Target size={14} style={{ color: 'var(--emerald)' }} />
             <span>OKR Hedefleri ({objectives.length})</span>
           </span>
-          <span className="tabular-nums" style={{ fontSize: '12px', fontWeight: 800, color: '#10B981' }}>
+          <span className="tabular-nums" style={{ fontSize: '12px', fontWeight: 800, color: 'var(--emerald)' }}>
             %{avgOkrPct}
           </span>
         </div>
         <div style={{ height: '6px', background: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
-          <div style={{ width: `${Math.min(100, avgOkrPct)}%`, height: '100%', background: '#10B981', borderRadius: '999px' }} />
+          <div style={{ width: `${Math.min(100, avgOkrPct)}%`, height: '100%', background: 'var(--emerald)', borderRadius: '999px' }} />
         </div>
         <Link
           href="/analytics?tab=okr"

@@ -58,22 +58,22 @@ type ViewMode = 'single' | 'multi' | 'radar' | 'matrix';
 type ChartType = 'line' | 'area' | 'bar' | 'scatter';
 
 const METRIC_OPTIONS = [
-  { key: 'weight_kg', label: 'Ağırlık', unit: 'Kg', color: '#10B981', icon: '⚖️' },
-  { key: 'bmi', label: 'BMI', unit: '', color: '#F59E0B', icon: '📐' },
-  { key: 'body_fat_percent', label: 'Vücut Yağ Oranı', unit: '%', color: '#EF4444', icon: '💧' },
-  { key: 'body_fat_mass_kg', label: 'Vücut Yağ Ağırlığı', unit: 'Kg', color: '#EF4444', icon: '⚖️' },
-  { key: 'skeletal_muscle_percent', label: 'İskelet Kası %', unit: '%', color: '#3B82F6', icon: '🦴' },
-  { key: 'skeletal_muscle_mass_kg', label: 'İskelet Kası Ağırlığı', unit: 'Kg', color: '#3B82F6', icon: '🏋️' },
-  { key: 'muscle_percent', label: 'Kas Oranı', unit: '%', color: '#8B5CF6', icon: '💪' },
-  { key: 'muscle_mass_kg', label: 'Kas Ağırlığı', unit: 'Kg', color: '#8B5CF6', icon: '🏋️‍♂️' },
-  { key: 'water_percent', label: 'Su Oranı', unit: '%', color: '#06B6D4', icon: '🌊' },
-  { key: 'water_mass_kg', label: 'Vücut Sıvı Ağırlığı', unit: 'Kg', color: '#06B6D4', icon: '💧' },
+  { key: 'weight_kg', label: 'Ağırlık', unit: 'Kg', color: 'var(--emerald)', icon: '⚖️' },
+  { key: 'bmi', label: 'BMI', unit: '', color: 'var(--amber)', icon: '📐' },
+  { key: 'body_fat_percent', label: 'Vücut Yağ Oranı', unit: '%', color: 'var(--rose)', icon: '💧' },
+  { key: 'body_fat_mass_kg', label: 'Vücut Yağ Ağırlığı', unit: 'Kg', color: 'var(--rose)', icon: '⚖️' },
+  { key: 'skeletal_muscle_percent', label: 'İskelet Kası %', unit: '%', color: 'var(--blue)', icon: '🦴' },
+  { key: 'skeletal_muscle_mass_kg', label: 'İskelet Kası Ağırlığı', unit: 'Kg', color: 'var(--blue)', icon: '🏋️' },
+  { key: 'muscle_percent', label: 'Kas Oranı', unit: '%', color: 'var(--indigo)', icon: '💪' },
+  { key: 'muscle_mass_kg', label: 'Kas Ağırlığı', unit: 'Kg', color: 'var(--indigo)', icon: '🏋️‍♂️' },
+  { key: 'water_percent', label: 'Su Oranı', unit: '%', color: 'var(--blue)', icon: '🌊' },
+  { key: 'water_mass_kg', label: 'Vücut Sıvı Ağırlığı', unit: 'Kg', color: 'var(--blue)', icon: '💧' },
   { key: 'visceral_fat_rating', label: 'İç Organ Yağı (V-Yağ)', unit: '', color: 'var(--rose)', icon: '⚠️' },
-  { key: 'bone_mass_kg', label: 'Kemik Kütlesi', unit: 'Kg', color: '#6B7280', icon: '🦴' },
-  { key: 'bmr_calories', label: 'Bazal Metabolizma', unit: 'kcal', color: '#F59E0B', icon: '🔥' },
-  { key: 'protein_percent', label: 'Protein Oranı', unit: '%', color: '#10B981', icon: '🥩' },
-  { key: 'obesity_degree_percent', label: 'Obezite Derecesi', unit: '%', color: '#EF4444', icon: '📈' },
-  { key: 'metabolic_age', label: 'Metabolik Yaş', unit: 'Yaş', color: '#EC4899', icon: '🎂' }
+  { key: 'bone_mass_kg', label: 'Kemik Kütlesi', unit: 'Kg', color: 'var(--text-muted)', icon: '🦴' },
+  { key: 'bmr_calories', label: 'Bazal Metabolizma', unit: 'kcal', color: 'var(--amber)', icon: '🔥' },
+  { key: 'protein_percent', label: 'Protein Oranı', unit: '%', color: 'var(--emerald)', icon: '🥩' },
+  { key: 'obesity_degree_percent', label: 'Obezite Derecesi', unit: '%', color: 'var(--rose)', icon: '📈' },
+  { key: 'metabolic_age', label: 'Metabolik Yaş', unit: 'Yaş', color: 'var(--rose)', icon: '🎂' }
 ];
 
 function parseScaleTimestamp(rawDate: string): number {
@@ -217,10 +217,10 @@ export function SmartScaleTrendDashboard({
     const diff = Math.round((latestValue - prevValue) * 100) / 100;
     if (diff > 0) {
       deltaText = `+${diff} ${currentOption.unit} (Son ölçüme göre)`;
-      deltaColor = selectedMetric.includes('fat') ? '#EF4444' : '#10B981';
+      deltaColor = selectedMetric.includes('fat') ? 'var(--rose)' : 'var(--emerald)';
     } else if (diff < 0) {
       deltaText = `${diff} ${currentOption.unit} (Son ölçüme göre)`;
-      deltaColor = selectedMetric.includes('fat') ? '#10B981' : '#EF4444';
+      deltaColor = selectedMetric.includes('fat') ? 'var(--emerald)' : 'var(--rose)';
     } else {
       deltaText = 'Değişim yok';
     }
@@ -267,11 +267,11 @@ export function SmartScaleTrendDashboard({
 
   // 5 Bölgeli Yatay Bant Koordinatları (SVG y ekseni yukarıdan aşağı artar)
   const zoneBands = [
-    { key: 'critical_high', from: activeThreshold.highCritical, to: yMax, fill: 'rgba(239, 68, 68, 0.09)' },
-    { key: 'high', from: activeThreshold.healthyMax, to: activeThreshold.highCritical, fill: 'rgba(245, 158, 11, 0.09)' },
-    { key: 'healthy', from: activeThreshold.healthyMin, to: activeThreshold.healthyMax, fill: 'rgba(16, 185, 129, 0.14)' },
-    { key: 'low', from: activeThreshold.lowCritical, to: activeThreshold.healthyMin, fill: 'rgba(245, 158, 11, 0.09)' },
-    { key: 'critical_low', from: yMin, to: activeThreshold.lowCritical, fill: 'rgba(239, 68, 68, 0.09)' }
+    { key: 'critical_high', from: activeThreshold.highCritical, to: yMax, fill: 'color-mix(in oklab, var(--rose) 10%, transparent)' },
+    { key: 'high', from: activeThreshold.healthyMax, to: activeThreshold.highCritical, fill: 'color-mix(in oklab, var(--amber) 10%, transparent)' },
+    { key: 'healthy', from: activeThreshold.healthyMin, to: activeThreshold.healthyMax, fill: 'color-mix(in oklab, var(--emerald) 14%, transparent)' },
+    { key: 'low', from: activeThreshold.lowCritical, to: activeThreshold.healthyMin, fill: 'color-mix(in oklab, var(--amber) 10%, transparent)' },
+    { key: 'critical_low', from: yMin, to: activeThreshold.lowCritical, fill: 'color-mix(in oklab, var(--rose) 10%, transparent)' }
   ]
     .map(b => {
       const topVal = Math.min(yMax, b.to);
@@ -286,10 +286,10 @@ export function SmartScaleTrendDashboard({
     .filter((b): b is { key: string; from: number; to: number; fill: string; y: number; height: number } => b !== null);
 
   const thresholdLines = [
-    { key: 'highCritical', val: activeThreshold.highCritical, label: `Kritik ${activeThreshold.highCritical}`, color: '#EF4444', dash: '3 3' },
-    { key: 'healthyMax', val: activeThreshold.healthyMax, label: `Üst ${activeThreshold.healthyMax}`, color: '#10B981', dash: '5 3' },
-    { key: 'healthyMin', val: activeThreshold.healthyMin, label: `Alt ${activeThreshold.healthyMin}`, color: '#10B981', dash: '5 3' },
-    { key: 'lowCritical', val: activeThreshold.lowCritical, label: `Kritik ${activeThreshold.lowCritical}`, color: '#EF4444', dash: '3 3' }
+    { key: 'highCritical', val: activeThreshold.highCritical, label: `Kritik ${activeThreshold.highCritical}`, color: 'var(--rose)', dash: '3 3' },
+    { key: 'healthyMax', val: activeThreshold.healthyMax, label: `Üst ${activeThreshold.healthyMax}`, color: 'var(--emerald)', dash: '5 3' },
+    { key: 'healthyMin', val: activeThreshold.healthyMin, label: `Alt ${activeThreshold.healthyMin}`, color: 'var(--emerald)', dash: '5 3' },
+    { key: 'lowCritical', val: activeThreshold.lowCritical, label: `Kritik ${activeThreshold.lowCritical}`, color: 'var(--rose)', dash: '3 3' }
   ].filter(line => line.val >= yMin && line.val <= yMax);
 
   const linePathD = points.length > 0
@@ -394,7 +394,7 @@ export function SmartScaleTrendDashboard({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* Üst Kart: Akıllı Tartı Taraması Butonu & Özeti */}
-      <div className="glass-card" style={{ padding: '18px', background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(59, 130, 246, 0.08) 100%)', border: '1px solid rgba(16, 185, 129, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+      <div className="glass-card" style={{ padding: '18px', background: 'var(--surface-hero)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span>⚖️</span> Akıllı Tartı & Biyo-İmpedans Analitiği
@@ -414,7 +414,8 @@ export function SmartScaleTrendDashboard({
             padding: '10px 16px',
             fontWeight: 800,
             background: 'var(--primary)',
-            boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
+            color: 'var(--primary-contrast)',
+            boxShadow: 'none',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '8px'
@@ -442,7 +443,7 @@ export function SmartScaleTrendDashboard({
           <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span>🎯 Referans Profili (Sağlıklı Eşik Kalibrasyonu)</span>
             {!localGender && (
-              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B' }}>
+              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '999px', background: 'var(--amber-bg)', color: 'var(--amber)' }}>
                 Varsayılan: Erkek
               </span>
             )}
@@ -472,8 +473,8 @@ export function SmartScaleTrendDashboard({
                     fontWeight: 800,
                     border: 'none',
                     cursor: savingProfile ? 'wait' : 'pointer',
-                    background: active ? '#10B981' : 'transparent',
-                    color: active ? '#FFFFFF' : 'var(--text-muted)'
+                    background: active ? 'var(--primary)' : 'transparent',
+                    color: active ? 'var(--primary-contrast)' : 'var(--text-muted)'
                   }}
                 >
                   {opt.label}
@@ -537,9 +538,9 @@ export function SmartScaleTrendDashboard({
                 borderRadius: '6px',
                 fontSize: '11px',
                 fontWeight: 800,
-                border: '1px solid rgba(16, 185, 129, 0.4)',
-                background: 'rgba(16, 185, 129, 0.14)',
-                color: '#10B981',
+                border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
+                background: 'var(--emerald-bg)',
+                color: 'var(--emerald)',
                 cursor: savingProfile ? 'wait' : 'pointer'
               }}
             >
@@ -571,8 +572,8 @@ export function SmartScaleTrendDashboard({
                 border: 'none',
                 cursor: 'pointer',
                 background: viewMode === tab.id ? 'var(--primary)' : 'var(--surface-subtle)',
-                color: viewMode === tab.id ? '#FFFFFF' : 'var(--text-main)',
-                boxShadow: viewMode === tab.id ? '0 4px 12px rgba(59, 130, 246, 0.3)' : 'none',
+                color: viewMode === tab.id ? 'var(--primary-contrast)' : 'var(--text-main)',
+                boxShadow: 'none',
                 transition: 'all 0.2s ease'
               }}
             >
@@ -599,8 +600,8 @@ export function SmartScaleTrendDashboard({
                       fontWeight: 800,
                       border: 'none',
                       cursor: 'pointer',
-                      background: active ? '#10B981' : 'transparent',
-                      color: active ? '#FFFFFF' : 'var(--text-muted)'
+                      background: active ? 'var(--primary)' : 'transparent',
+                      color: active ? 'var(--primary-contrast)' : 'var(--text-muted)'
                     }}
                   >
                     {opt.label}
@@ -629,7 +630,7 @@ export function SmartScaleTrendDashboard({
             style={{
               padding: '14px 16px',
               marginBottom: '12px',
-              borderLeft: '4px solid #10B981',
+              borderLeft: '4px solid var(--emerald)',
               display: 'flex',
               flexDirection: 'column',
               gap: '10px'
@@ -656,9 +657,9 @@ export function SmartScaleTrendDashboard({
                       borderRadius: '6px',
                       fontSize: '11px',
                       fontWeight: 800,
-                      border: `1px solid ${targetFatPct === pct ? '#10B981' : 'var(--border)'}`,
-                      background: targetFatPct === pct ? 'rgba(16, 185, 129, 0.14)' : 'var(--surface-subtle)',
-                      color: targetFatPct === pct ? '#10B981' : 'var(--text-muted)',
+                      border: `1px solid ${targetFatPct === pct ? 'var(--emerald)' : 'var(--border)'}`,
+                      background: targetFatPct === pct ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+                      color: targetFatPct === pct ? 'var(--emerald)' : 'var(--text-muted)',
                       cursor: 'pointer'
                     }}
                   >
@@ -671,21 +672,21 @@ export function SmartScaleTrendDashboard({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
               <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>Yağsız Kütle (LBM)</div>
-                <div style={{ fontSize: '15px', fontWeight: 900, color: '#3B82F6' }}>{lbmKg.toFixed(1)} kg</div>
+                <div style={{ fontSize: '15px', fontWeight: 900, color: 'var(--blue)' }}>{lbmKg.toFixed(1)} kg</div>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>%{targetFatPct} Yağda Hedef Kilo</div>
-                <div style={{ fontSize: '15px', fontWeight: 900, color: '#10B981' }}>{targetWeightKg.toFixed(1)} kg</div>
+                <div style={{ fontSize: '15px', fontWeight: 900, color: 'var(--emerald)' }}>{targetWeightKg.toFixed(1)} kg</div>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>Verilecek Net Yağ</div>
-                <div style={{ fontSize: '15px', fontWeight: 900, color: fatToLoseKg > 0 ? '#F59E0B' : '#10B981' }}>
+                <div style={{ fontSize: '15px', fontWeight: 900, color: fatToLoseKg > 0 ? 'var(--amber)' : 'var(--emerald)' }}>
                   {fatToLoseKg > 0 ? `${fatToLoseKg.toFixed(1)} kg` : 'Hedefe Ulaşıldı 🎉'}
                 </div>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>Günlük Protein Koçu (1.8g/LBM)</div>
-                <div style={{ fontSize: '15px', fontWeight: 900, color: '#8B5CF6' }}>{dailyProteinG} g/gün</div>
+                <div style={{ fontSize: '15px', fontWeight: 900, color: 'var(--indigo)' }}>{dailyProteinG} g/gün</div>
               </div>
             </div>
           </div>
@@ -735,8 +736,8 @@ export function SmartScaleTrendDashboard({
                         fontWeight: 700,
                         border: 'none',
                         cursor: 'pointer',
-                        background: chartType === item.type ? currentOption.color : 'transparent',
-                        color: chartType === item.type ? '#FFFFFF' : 'var(--text-muted)',
+                        background: chartType === item.type ? 'var(--primary)' : 'transparent',
+                        color: chartType === item.type ? 'var(--primary-contrast)' : 'var(--text-muted)',
                         transition: 'all 0.2s ease'
                       }}
                     >
@@ -766,8 +767,8 @@ export function SmartScaleTrendDashboard({
                         fontWeight: 700,
                         border: 'none',
                         cursor: 'pointer',
-                        background: yAxisMode === item.mode ? '#10B981' : 'transparent',
-                        color: yAxisMode === item.mode ? '#FFFFFF' : 'var(--text-muted)',
+                        background: yAxisMode === item.mode ? 'var(--primary)' : 'transparent',
+                        color: yAxisMode === item.mode ? 'var(--primary-contrast)' : 'var(--text-muted)',
                         transition: 'all 0.2s ease'
                       }}
                     >
@@ -800,7 +801,7 @@ export function SmartScaleTrendDashboard({
                   {latestValue !== null ? `${latestValue} ${currentOption.unit}` : 'Veri Yok'}
                 </div>
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#10B981', marginTop: '2px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--emerald)', marginTop: '2px' }}>
                 Sağlıklı Aralık: {activeThreshold.healthyMin} – {activeThreshold.healthyMax} {currentOption.unit}
               </div>
               <div style={{ fontSize: '11px', fontWeight: 700, color: deltaColor }}>
@@ -815,8 +816,8 @@ export function SmartScaleTrendDashboard({
               <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} style={{ width: '100%', height: 'auto', minHeight: '240px', overflow: 'visible' }}>
                 <defs>
                   <linearGradient id={`grad-${selectedMetric}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={currentOption.color} stopOpacity="0.35" />
-                    <stop offset="100%" stopColor={currentOption.color} stopOpacity="0.0" />
+                    <stop offset="0%" style={{ stopColor: currentOption.color }} stopOpacity="0.35" />
+                    <stop offset="100%" style={{ stopColor: currentOption.color }} stopOpacity="0.0" />
                   </linearGradient>
                   <clipPath id={`clip-${selectedMetric}`}>
                     <rect x={paddingLeft} y={paddingTop} width={chartWidth} height={chartHeight} />
@@ -832,7 +833,7 @@ export function SmartScaleTrendDashboard({
                       y={band.y}
                       width={chartWidth}
                       height={band.height}
-                      fill={band.fill}
+                      style={{ fill: band.fill }}
                     />
                   ))}
                 </g>
@@ -842,8 +843,8 @@ export function SmartScaleTrendDashboard({
                   const yPos = valToY(tick);
                   return (
                     <g key={i}>
-                      <line x1={paddingLeft} y1={yPos} x2={svgWidth - paddingRight} y2={yPos} stroke="var(--border)" strokeDasharray="4 4" strokeOpacity="0.55" />
-                      <text x={paddingLeft - 10} y={yPos + 4} textAnchor="end" fontSize="10" fontWeight="600" fill="var(--text-muted)">{tick}</text>
+                      <line x1={paddingLeft} y1={yPos} x2={svgWidth - paddingRight} y2={yPos} style={{ stroke: 'var(--border)' }} strokeDasharray="4 4" strokeOpacity="0.55" />
+                      <text x={paddingLeft - 10} y={yPos + 4} textAnchor="end" fontSize="10" fontWeight="600" style={{ fill: 'var(--text-muted)' }}>{tick}</text>
                     </g>
                   );
                 })}
@@ -858,7 +859,7 @@ export function SmartScaleTrendDashboard({
                         y1={yPos}
                         x2={svgWidth - paddingRight}
                         y2={yPos}
-                        stroke={line.color}
+                        style={{ stroke: line.color }}
                         strokeWidth="1.25"
                         strokeDasharray={line.dash}
                         strokeOpacity="0.85"
@@ -869,7 +870,7 @@ export function SmartScaleTrendDashboard({
                         textAnchor="start"
                         fontSize="9"
                         fontWeight="800"
-                        fill={line.color}
+                        style={{ fill: line.color }}
                       >
                         {line.label}
                       </text>
@@ -882,7 +883,7 @@ export function SmartScaleTrendDashboard({
                 )}
 
                 {(chartType === 'line' || chartType === 'area') && points.length > 1 && (
-                  <path d={linePathD} fill="none" stroke={currentOption.color} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d={linePathD} fill="none" style={{ stroke: currentOption.color }} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
                 )}
 
                 {chartType === 'bar' && points.map((p, idx) => {
@@ -906,7 +907,7 @@ export function SmartScaleTrendDashboard({
                       onMouseEnter={() => setHoveredPoint({ idx, val: p.val, date: p.date, x: p.x, y: p.y })}
                       onMouseLeave={() => setHoveredPoint(null)}
                     >
-                      <circle cx={p.x} cy={p.y} r={hoveredPoint?.idx === idx ? '7.5' : '5.5'} fill={p.status.color} stroke="#FFFFFF" strokeWidth="2" style={{ transition: 'all 0.2s ease' }} />
+                      <circle cx={p.x} cy={p.y} r={hoveredPoint?.idx === idx ? '7.5' : '5.5'} fill={p.status.color} strokeWidth="2" style={{ stroke: 'var(--surface)', transition: 'all 0.2s ease' }} />
                       {showLabel && hoveredPoint?.idx !== idx && (
                         <text x={p.x} y={p.y - 11} textAnchor="middle" fontSize="10.5" fontWeight="800" fill={p.status.color}>
                           {p.val} {currentOption.unit}
@@ -914,8 +915,8 @@ export function SmartScaleTrendDashboard({
                       )}
                       {showLabel && (
                         <>
-                          <text x={p.x} y={paddingTop + chartHeight + 18} textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--text-main)">{dateStr}</text>
-                          {timeStr && <text x={p.x} y={paddingTop + chartHeight + 30} textAnchor="middle" fontSize="9" fontWeight="500" fill="var(--text-muted)">{timeStr}</text>}
+                          <text x={p.x} y={paddingTop + chartHeight + 18} textAnchor="middle" fontSize="10" fontWeight="700" style={{ fill: 'var(--text-main)' }}>{dateStr}</text>
+                          {timeStr && <text x={p.x} y={paddingTop + chartHeight + 30} textAnchor="middle" fontSize="9" fontWeight="500" style={{ fill: 'var(--text-muted)' }}>{timeStr}</text>}
                         </>
                       )}
                     </g>
@@ -932,8 +933,8 @@ export function SmartScaleTrendDashboard({
                   const by = Math.max(4, pt.y - boxH - 12);
                   return (
                     <g pointerEvents="none">
-                      <rect x={bx} y={by} width={boxW} height={boxH} rx="7" fill="#0F172A" stroke={pt.status.color} strokeWidth="1.5" />
-                      <text x={bx + boxW / 2} y={by + 15} textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#FFFFFF">
+                      <rect x={bx} y={by} width={boxW} height={boxH} rx="7" style={{ fill: 'var(--surface-elevated)' }} stroke={pt.status.color} strokeWidth="1.5" />
+                      <text x={bx + boxW / 2} y={by + 15} textAnchor="middle" fontSize="10.5" fontWeight="800" style={{ fill: 'var(--text-main)' }}>
                         {pt.val} {currentOption.unit} • {pt.date.slice(0, 10)}
                       </text>
                       <text x={bx + boxW / 2} y={by + 30} textAnchor="middle" fontSize="9.5" fontWeight="800" fill={pt.status.color}>
@@ -961,19 +962,19 @@ export function SmartScaleTrendDashboard({
                 }}
               >
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
-                  <span style={{ color: '#EF4444', fontWeight: 700 }}>
+                  <span style={{ color: 'var(--rose)', fontWeight: 700 }}>
                     ● Çok Düşük (&lt;{activeThreshold.lowCritical})
                   </span>
-                  <span style={{ color: '#F59E0B', fontWeight: 700 }}>
+                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>
                     ● Sınır Alt ({activeThreshold.lowCritical}–{activeThreshold.healthyMin})
                   </span>
-                  <span style={{ color: '#10B981', fontWeight: 800 }}>
+                  <span style={{ color: 'var(--emerald)', fontWeight: 800 }}>
                     ● Sağlıklı ({activeThreshold.healthyMin}–{activeThreshold.healthyMax})
                   </span>
-                  <span style={{ color: '#F59E0B', fontWeight: 700 }}>
+                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>
                     ● Sınır Üst ({activeThreshold.healthyMax}–{activeThreshold.highCritical})
                   </span>
-                  <span style={{ color: '#EF4444', fontWeight: 700 }}>
+                  <span style={{ color: 'var(--rose)', fontWeight: 700 }}>
                     ● Çok Yüksek (&gt;{activeThreshold.highCritical})
                   </span>
                 </div>
@@ -1018,10 +1019,10 @@ export function SmartScaleTrendDashboard({
                       borderRadius: '20px',
                       fontSize: '12px',
                       fontWeight: 700,
-                      border: `1px solid ${opt.color}`,
+                      border: isSelected ? `1px solid color-mix(in oklab, ${opt.color} 45%, transparent)` : '1px solid var(--border)',
                       cursor: 'pointer',
-                      background: isSelected ? opt.color : 'transparent',
-                      color: isSelected ? '#FFFFFF' : opt.color,
+                      background: isSelected ? `color-mix(in oklab, ${opt.color} 14%, transparent)` : 'transparent',
+                      color: isSelected ? opt.color : 'var(--text-muted)',
                       transition: 'all 0.2s ease'
                     }}
                   >
@@ -1067,8 +1068,8 @@ export function SmartScaleTrendDashboard({
                   const yPos = paddingTop + chartHeight - (pct / 100) * chartHeight;
                   return (
                     <g key={idx}>
-                      <line x1={paddingLeft} y1={yPos} x2={svgWidth - paddingRight} y2={yPos} stroke="var(--border)" strokeDasharray="4 4" strokeOpacity="0.5" />
-                      <text x={paddingLeft - 10} y={yPos + 4} textAnchor="end" fontSize="10" fontWeight="600" fill="var(--text-muted)">%{pct}</text>
+                      <line x1={paddingLeft} y1={yPos} x2={svgWidth - paddingRight} y2={yPos} style={{ stroke: 'var(--border)' }} strokeDasharray="4 4" strokeOpacity="0.5" />
+                      <text x={paddingLeft - 10} y={yPos + 4} textAnchor="end" fontSize="10" fontWeight="600" style={{ fill: 'var(--text-muted)' }}>%{pct}</text>
                     </g>
                   );
                 })}
@@ -1099,7 +1100,7 @@ export function SmartScaleTrendDashboard({
                   return (
                     <g key={metricKey}>
                       {mPoints.length > 1 && (
-                        <path d={pathD} fill="none" stroke={opt.color} strokeWidth="2.5" strokeLinecap="round" opacity="0.9" />
+                        <path d={pathD} fill="none" style={{ stroke: opt.color }} strokeWidth="2.5" strokeLinecap="round" opacity="0.9" />
                       )}
                       {mPoints.map((p, pIdx) => (
                         <circle
@@ -1107,10 +1108,8 @@ export function SmartScaleTrendDashboard({
                           cx={p.x}
                           cy={p.y}
                           r="4.5"
-                          fill={opt.color}
-                          stroke="#FFFFFF"
                           strokeWidth="1.5"
-                          style={{ cursor: 'pointer' }}
+                          style={{ fill: opt.color, stroke: 'var(--surface)', cursor: 'pointer' }}
                           onMouseEnter={() => setHoveredMulti({
                             label: opt.label,
                             valueText: `${p.rawV} ${opt.unit}`.trim(),
@@ -1133,7 +1132,7 @@ export function SmartScaleTrendDashboard({
                   const x = getPlotX(i, filteredLogs.length);
                   const dateStr = l.measurement_date.split(' ')[0].split('-').slice(1).join('/');
                   return (
-                    <text key={i} x={x} y={paddingTop + chartHeight + 20} textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--text-main)">
+                    <text key={i} x={x} y={paddingTop + chartHeight + 20} textAnchor="middle" fontSize="10" fontWeight="700" style={{ fill: 'var(--text-main)' }}>
                       {dateStr}
                     </text>
                   );
@@ -1148,8 +1147,7 @@ export function SmartScaleTrendDashboard({
                       width="136"
                       height="26"
                       rx="6"
-                      fill="#0F172A"
-                      stroke={hoveredMulti.color}
+                      style={{ fill: 'var(--surface-elevated)', stroke: hoveredMulti.color }}
                       strokeWidth="1.5"
                     />
                     <text
@@ -1158,7 +1156,7 @@ export function SmartScaleTrendDashboard({
                       textAnchor="middle"
                       fontSize="10"
                       fontWeight="800"
-                      fill="#FFFFFF"
+                      style={{ fill: 'var(--text-main)' }}
                     >
                       {hoveredMulti.label}: {hoveredMulti.valueText}
                     </text>
@@ -1190,16 +1188,18 @@ export function SmartScaleTrendDashboard({
                   const polyPoints = radarMetrics.map((_, i) => getRadarCoordinates(i, level));
                   const pathD = polyPoints.reduce((acc, p, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`, '') + ' Z';
                   return (
-                    <path key={lIdx} d={pathD} fill="none" stroke="var(--border)" strokeDasharray={level === 1.0 ? 'none' : '3 3'} strokeOpacity="0.7" />
+                    <path key={lIdx} d={pathD} fill="none" style={{ stroke: 'var(--border)' }} strokeDasharray={level === 1.0 ? 'none' : '3 3'} strokeOpacity="0.7" />
                   );
                 })}
 
                 {/* Sağlıklı Aralık Referans Bandı (Yeşil Halka) */}
                 <path
                   d={radarHealthyBandD}
-                  fill="rgba(16, 185, 129, 0.16)"
                   fillRule="evenodd"
-                  stroke="rgba(16, 185, 129, 0.45)"
+                  style={{
+                    fill: 'color-mix(in oklab, var(--emerald) 14%, transparent)',
+                    stroke: 'color-mix(in oklab, var(--emerald) 40%, transparent)'
+                  }}
                   strokeWidth="1"
                   strokeDasharray="3 3"
                 />
@@ -1212,28 +1212,36 @@ export function SmartScaleTrendDashboard({
                   const valLabel = pt.hasValue ? `${pt.val}${rm.unit ? ` ${rm.unit}` : ''}` : '—';
                   return (
                     <g key={i}>
-                      <line x1={radarCenterX} y1={radarCenterY} x2={endPos.x} y2={endPos.y} stroke="var(--border)" strokeOpacity="0.6" />
+                      <line x1={radarCenterX} y1={radarCenterY} x2={endPos.x} y2={endPos.y} style={{ stroke: 'var(--border)' }} strokeOpacity="0.6" />
                       <text
                         x={labelPos.x}
                         y={labelPos.y}
                         textAnchor={labelPos.textAnchor}
                         fontSize="11"
                         fontWeight="800"
-                        fill="var(--text-main)"
+                        style={{ fill: 'var(--text-main)' }}
                       >
                         <tspan x={labelPos.x} dy="0">{rm.label}</tspan>
-                        <tspan x={labelPos.x} dy="13" fill={pt.status?.color || '#10B981'} fontSize="10" fontWeight="900">{valLabel}</tspan>
+                        <tspan x={labelPos.x} dy="13" style={{ fill: pt.status?.color || 'var(--emerald)' }} fontSize="10" fontWeight="900">{valLabel}</tspan>
                       </text>
                     </g>
                   );
                 })}
 
                 {/* Son Ölçüm Veri Poligonu */}
-                <path d={radarPolygonD} fill="rgba(59, 130, 246, 0.2)" stroke="#3B82F6" strokeWidth="2.5" strokeLinejoin="round" />
+                <path
+                  d={radarPolygonD}
+                  style={{
+                    fill: 'color-mix(in oklab, var(--blue) 18%, transparent)',
+                    stroke: 'var(--blue)'
+                  }}
+                  strokeWidth="2.5"
+                  strokeLinejoin="round"
+                />
 
                 {/* Veri Noktaları (Durum Renginde) */}
                 {latestRadarPoints.map((p, i) => (
-                  <circle key={i} cx={p.x} cy={p.y} r="5.5" fill={p.status?.color || '#3B82F6'} stroke="#FFFFFF" strokeWidth="2" />
+                  <circle key={i} cx={p.x} cy={p.y} r="5.5" style={{ fill: p.status?.color || 'var(--blue)', stroke: 'var(--surface)' }} strokeWidth="2" />
                 ))}
               </svg>
             </div>
@@ -1242,7 +1250,7 @@ export function SmartScaleTrendDashboard({
           )}
           {latestLog && (
             <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
-              Yeşil halka: referans sağlıklı aralık • Nokta rengi: <strong style={{ color: '#10B981' }}>Sağlıklı</strong> / <strong style={{ color: '#F59E0B' }}>Sınırda</strong> / <strong style={{ color: '#EF4444' }}>Kritik</strong>
+              Yeşil halka: referans sağlıklı aralık • Nokta rengi: <strong style={{ color: 'var(--emerald)' }}>Sağlıklı</strong> / <strong style={{ color: 'var(--amber)' }}>Sınırda</strong> / <strong style={{ color: 'var(--rose)' }}>Kritik</strong>
             </div>
           )}
         </div>
@@ -1262,13 +1270,13 @@ export function SmartScaleTrendDashboard({
             </div>
             {latestLog && (
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', fontSize: '11px', fontWeight: 800 }}>
-                <span style={{ padding: '4px 8px', borderRadius: '999px', background: 'rgba(16, 185, 129, 0.14)', color: '#10B981' }}>
+                <span style={{ padding: '4px 8px', borderRadius: '999px', background: 'var(--emerald-bg)', color: 'var(--emerald)' }}>
                   ✓ {matrixSummaryCounts.healthy} Sağlıklı
                 </span>
-                <span style={{ padding: '4px 8px', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B' }}>
+                <span style={{ padding: '4px 8px', borderRadius: '999px', background: 'var(--amber-bg)', color: 'var(--amber)' }}>
                   ! {matrixSummaryCounts.borderline} Sınırda
                 </span>
-                <span style={{ padding: '4px 8px', borderRadius: '999px', background: 'rgba(239, 68, 68, 0.14)', color: '#EF4444' }}>
+                <span style={{ padding: '4px 8px', borderRadius: '999px', background: 'var(--rose-bg)', color: 'var(--rose)' }}>
                   ✕ {matrixSummaryCounts.critical} Kritik
                 </span>
               </div>
@@ -1292,10 +1300,10 @@ export function SmartScaleTrendDashboard({
                 const diff = Math.round((currentVal - previousVal) * 100) / 100;
                 if (diff > 0) {
                   diffText = `▲ +${diff} ${opt.unit}`;
-                  diffColor = opt.key.includes('fat') ? '#EF4444' : '#10B981';
+                  diffColor = opt.key.includes('fat') ? 'var(--rose)' : 'var(--emerald)';
                 } else if (diff < 0) {
                   diffText = `▼ ${diff} ${opt.unit}`;
-                  diffColor = opt.key.includes('fat') ? '#10B981' : '#EF4444';
+                  diffColor = opt.key.includes('fat') ? 'var(--emerald)' : 'var(--rose)';
                 } else {
                   diffText = '= Değişim yok';
                 }
@@ -1344,7 +1352,7 @@ export function SmartScaleTrendDashboard({
                     </span>
                     {sparklineD && (
                       <svg width="60" height="20" style={{ overflow: 'visible', flexShrink: 0 }}>
-                        <path d={sparklineD} fill="none" stroke={evalStatus?.color || opt.color} strokeWidth="2" strokeLinecap="round" />
+                        <path d={sparklineD} fill="none" style={{ stroke: evalStatus?.color || opt.color }} strokeWidth="2" strokeLinecap="round" />
                       </svg>
                     )}
                   </div>
@@ -1372,11 +1380,11 @@ export function SmartScaleTrendDashboard({
                   {/* 5 Segmentli İki Yönlü Sağlık Ölçeği */}
                   <div style={{ position: 'relative', width: '100%', paddingTop: '4px', paddingBottom: '2px' }}>
                     <div style={{ display: 'flex', width: '100%', height: '6px', borderRadius: '999px', overflow: 'hidden', background: 'var(--border)' }}>
-                      <div style={{ width: `${seg1}%`, background: '#EF4444', opacity: 0.7 }} />
-                      <div style={{ width: `${seg2}%`, background: '#F59E0B', opacity: 0.75 }} />
-                      <div style={{ width: `${seg3}%`, background: '#10B981', opacity: 0.85 }} />
-                      <div style={{ width: `${seg4}%`, background: '#F59E0B', opacity: 0.75 }} />
-                      <div style={{ width: `${seg5}%`, background: '#EF4444', opacity: 0.7 }} />
+                      <div style={{ width: `${seg1}%`, background: 'var(--rose)', opacity: 0.7 }} />
+                      <div style={{ width: `${seg2}%`, background: 'var(--amber)', opacity: 0.75 }} />
+                      <div style={{ width: `${seg3}%`, background: 'var(--emerald)', opacity: 0.85 }} />
+                      <div style={{ width: `${seg4}%`, background: 'var(--amber)', opacity: 0.75 }} />
+                      <div style={{ width: `${seg5}%`, background: 'var(--rose)', opacity: 0.7 }} />
                     </div>
                     {gaugePct !== null && (
                       <div
@@ -1388,9 +1396,9 @@ export function SmartScaleTrendDashboard({
                           width: '10px',
                           height: '12px',
                           borderRadius: '3px',
-                          background: evalStatus?.color || '#FFFFFF',
-                          border: '2px solid #FFFFFF',
-                          boxShadow: '0 1px 4px rgba(0,0,0,0.4)'
+                          background: evalStatus?.color || 'var(--text-main)',
+                          border: '2px solid var(--surface)',
+                          boxShadow: 'none'
                         }}
                       />
                     )}
@@ -1459,7 +1467,7 @@ export function SmartScaleTrendDashboard({
                   >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900, color: '#10B981' }}>
+                        <span className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900, color: 'var(--emerald)' }}>
                           {log.weight_kg} Kg
                         </span>
                         <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
@@ -1472,13 +1480,13 @@ export function SmartScaleTrendDashboard({
                           <span>BMI: <strong style={{ color: 'var(--text-main)' }}>{log.bmi}</strong></span>
                         )}
                         {log.body_fat_percent !== null && log.body_fat_percent !== undefined && (
-                          <span>Yağ: <strong style={{ color: '#EF4444' }}>%{log.body_fat_percent}</strong></span>
+                          <span>Yağ: <strong style={{ color: 'var(--rose)' }}>%{log.body_fat_percent}</strong></span>
                         )}
                         {log.muscle_percent !== null && log.muscle_percent !== undefined && (
-                          <span>Kas: <strong style={{ color: '#8B5CF6' }}>%{log.muscle_percent}</strong></span>
+                          <span>Kas: <strong style={{ color: 'var(--indigo)' }}>%{log.muscle_percent}</strong></span>
                         )}
                         {log.water_percent !== null && log.water_percent !== undefined && (
-                          <span>Su: <strong style={{ color: '#06B6D4' }}>%{log.water_percent}</strong></span>
+                          <span>Su: <strong style={{ color: 'var(--blue)' }}>%{log.water_percent}</strong></span>
                         )}
                         {log.notes && (
                           <span style={{ fontStyle: 'italic' }}>• {log.notes}</span>
@@ -1506,7 +1514,7 @@ export function SmartScaleTrendDashboard({
                         borderRadius: '8px',
                         border: '1px solid var(--border)',
                         backgroundColor: 'var(--surface)',
-                        color: '#EF4444',
+                        color: 'var(--rose)',
                         cursor: isDeleting ? 'wait' : 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',

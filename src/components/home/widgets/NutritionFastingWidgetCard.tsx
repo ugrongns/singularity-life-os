@@ -101,7 +101,7 @@ export default function NutritionFastingWidgetCard({
               {calConsumed} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {calTarget} kcal</span>
             </div>
             <div className="tabular-nums" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              Protein: <strong style={{ color: '#6366F1' }}>{protConsumed}g</strong> / {protTarget}g
+              Protein: <strong style={{ color: 'var(--indigo)' }}>{protConsumed}g</strong> / {protTarget}g
             </div>
           </div>
           <button
@@ -113,8 +113,8 @@ export default function NutritionFastingWidgetCard({
               gap: '5px',
               padding: '6px 10px',
               borderRadius: '8px',
-              border: '1px solid rgba(245, 158, 11, 0.35)',
-              background: 'rgba(245, 158, 11, 0.12)',
+              border: '1px solid color-mix(in oklab, var(--amber) 35%, transparent)',
+              background: 'var(--amber-bg)',
               color: 'var(--amber)',
               fontSize: '11px',
               fontWeight: 800,
@@ -136,8 +136,8 @@ export default function NutritionFastingWidgetCard({
         style={{
           padding: '10px 12px',
           borderRadius: '10px',
-          background: isFastingActive ? 'rgba(245, 158, 11, 0.1)' : 'var(--surface-subtle)',
-          border: `1px solid ${isFastingActive ? 'rgba(245, 158, 11, 0.35)' : 'var(--border)'}`,
+          background: isFastingActive ? 'var(--amber-bg)' : 'var(--surface-subtle)',
+          border: `1px solid ${isFastingActive ? 'color-mix(in oklab, var(--amber) 35%, transparent)' : 'var(--border)'}`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -146,7 +146,7 @@ export default function NutritionFastingWidgetCard({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <Clock size={15} style={{ color: isFastingActive ? '#F59E0B' : 'var(--text-muted)', flexShrink: 0 }} />
+          <Clock size={15} style={{ color: isFastingActive ? 'var(--amber)' : 'var(--text-muted)', flexShrink: 0 }} />
           <div>
             <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
               {isFastingActive ? `Oruç Aktif (${protocol})` : 'Aralıklı Oruç Hazır'}
@@ -166,13 +166,14 @@ export default function NutritionFastingWidgetCard({
             gap: '4px',
             padding: '5px 10px',
             borderRadius: '7px',
-            border: 'none',
-            background: isFastingActive ? '#EF4444' : '#10B981',
-            color: '#FFFFFF',
+            border: isFastingActive ? '1px solid color-mix(in oklab, var(--rose) 35%, transparent)' : 'none',
+            background: isFastingActive ? 'var(--rose-bg)' : 'var(--primary)',
+            color: isFastingActive ? 'var(--rose)' : 'var(--primary-contrast)',
             fontSize: '11px',
             fontWeight: 800,
             cursor: fastingBusy ? 'wait' : 'pointer',
-            whiteSpace: 'nowrap'
+            whiteSpace: 'nowrap',
+            boxShadow: 'none'
           }}
         >
           {isFastingActive ? <Square size={11} /> : <Play size={11} />}
@@ -186,19 +187,19 @@ export default function NutritionFastingWidgetCard({
           marginTop: 'auto',
           padding: '10px 12px',
           borderRadius: '10px',
-          background: 'rgba(14, 165, 233, 0.08)',
-          border: '1px solid rgba(14, 165, 233, 0.25)',
+          background: 'var(--surface-subtle)',
+          border: '1px solid var(--border)',
           display: 'flex',
           flexDirection: 'column',
           gap: '8px'
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', fontWeight: 800 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#0284C7' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--blue)' }}>
             <Droplets size={14} />
             <span>Su: {waterConsumed} / {waterTarget} ml</span>
           </span>
-          <span className="tabular-nums" style={{ color: '#0284C7' }}>%{waterPct}</span>
+          <span className="tabular-nums" style={{ color: 'var(--blue)' }}>%{waterPct}</span>
         </div>
         <div style={{ display: 'flex', gap: '6px' }}>
           {waterConsumed > 0 && (
@@ -215,7 +216,7 @@ export default function NutritionFastingWidgetCard({
             type="button"
             disabled={waterBusy}
             onClick={() => void handleWaterClick(250)}
-            style={{ flex: 1, padding: '4px 8px', fontSize: '11px', fontWeight: 800, borderRadius: '6px', border: '1px solid rgba(14, 165, 233, 0.35)', background: 'var(--surface)', color: '#0284C7', cursor: 'pointer' }}
+            style={{ flex: 1, padding: '4px 8px', fontSize: '11px', fontWeight: 800, borderRadius: '6px', border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)', background: 'var(--surface)', color: 'var(--blue)', cursor: 'pointer' }}
           >
             +250 ml
           </button>
@@ -223,7 +224,7 @@ export default function NutritionFastingWidgetCard({
             type="button"
             disabled={waterBusy}
             onClick={() => void handleWaterClick(500)}
-            style={{ flex: 1, padding: '4px 8px', fontSize: '11px', fontWeight: 800, borderRadius: '6px', border: '1px solid rgba(14, 165, 233, 0.35)', background: 'var(--surface)', color: '#0284C7', cursor: 'pointer' }}
+            style={{ flex: 1, padding: '4px 8px', fontSize: '11px', fontWeight: 800, borderRadius: '6px', border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)', background: 'var(--surface)', color: 'var(--blue)', cursor: 'pointer' }}
           >
             +500 ml
           </button>

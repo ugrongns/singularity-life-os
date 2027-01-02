@@ -75,15 +75,15 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(236, 72, 153, 0.12)',
-              color: '#EC4899',
+              backgroundColor: 'var(--rose-bg)',
+              color: 'var(--rose)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0
             }}
           >
-            <Tag size={18} color="#EC4899" />
+            <Tag size={18} color="var(--rose)" />
           </div>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
@@ -120,11 +120,11 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
           padding: '10px 14px',
           fontSize: '12px',
           fontWeight: 800,
-          background: 'linear-gradient(135deg, #EC4899 0%, #D946EF 100%)',
-          boxShadow: '0 2px 8px rgba(236, 72, 153, 0.25)',
+          background: 'var(--primary)',
+          boxShadow: 'none',
           borderRadius: '8px',
           border: 'none',
-          color: '#ffffff',
+          color: 'var(--primary-contrast)',
           cursor: 'pointer'
         }}
       >
@@ -181,9 +181,9 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
 
                   <span
                     style={{
-                      backgroundColor: isClean ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)',
-                      color: isClean ? '#10B981' : '#F43F5E',
-                      border: `1px solid ${isClean ? 'rgba(16, 185, 129, 0.3)' : 'rgba(244, 63, 94, 0.3)'}`,
+                      backgroundColor: isClean ? 'var(--emerald-bg)' : 'var(--rose-bg)',
+                      color: isClean ? 'var(--emerald)' : 'var(--rose)',
+                      border: `1px solid ${isClean ? 'color-mix(in oklab, var(--emerald) 30%, transparent)' : 'color-mix(in oklab, var(--rose) 30%, transparent)'}`,
                       fontSize: '11px',
                       fontWeight: 800,
                       padding: '3px 8px',
@@ -219,10 +219,10 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
                   <div
                     style={{
                       fontSize: '11px',
-                      color: isClean ? '#10B981' : '#F43F5E',
+                      color: isClean ? 'var(--emerald)' : 'var(--rose)',
                       lineHeight: 1.4,
-                      backgroundColor: isClean ? 'rgba(16, 185, 129, 0.08)' : 'rgba(244, 63, 94, 0.08)',
-                      border: `1px solid ${isClean ? 'rgba(16, 185, 129, 0.25)' : 'rgba(244, 63, 94, 0.25)'}`,
+                      backgroundColor: isClean ? 'var(--emerald-bg)' : 'var(--rose-bg)',
+                      border: `1px solid ${isClean ? 'color-mix(in oklab, var(--emerald) 30%, transparent)' : 'color-mix(in oklab, var(--rose) 30%, transparent)'}`,
                       padding: '6px 10px',
                       borderRadius: '6px'
                     }}
@@ -234,7 +234,7 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
                 {/* Pestisit Bilgisi */}
                 {scan.pesticide_risk_summary && (
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Leaf className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <Leaf className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--emerald)' }} />
                     <span><strong>Pestisit:</strong> {scan.pesticide_risk_summary}</span>
                   </div>
                 )}
@@ -253,7 +253,7 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
                     backgroundColor: 'var(--surface)',
                     border: '1px solid var(--border)',
                     borderRadius: '6px',
-                    color: '#10B981',
+                    color: 'var(--emerald)',
                     fontSize: '11px',
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -263,7 +263,7 @@ export default function FoodQualityScoreCard({ scans: initialScans, memberId, on
                     gap: '4px'
                   }}
                 >
-                  <Sparkles className="w-3 h-3 text-emerald-500" />
+                  <Sparkles className="w-3 h-3" style={{ color: 'var(--emerald)' }} />
                   <span>360° Vitamin & Mineral Laboratuvarı ➔</span>
                 </button>
               </div>

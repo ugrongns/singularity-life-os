@@ -803,8 +803,8 @@ export default function TasksClient({
   );
 
   const actionIconBtnStyle = (highlight?: boolean, color?: string): React.CSSProperties => ({
-    background: highlight ? 'rgba(245, 158, 11, 0.15)' : 'var(--surface-subtle)',
-    border: `1px solid ${highlight ? 'rgba(245, 158, 11, 0.3)' : 'var(--border)'}`,
+    background: highlight ? 'var(--amber-bg)' : 'var(--surface-subtle)',
+    border: `1px solid ${highlight ? 'color-mix(in oklab, var(--amber) 30%, transparent)' : 'var(--border)'}`,
     borderRadius: '8px',
     minWidth: '44px',
     minHeight: '44px',
@@ -839,7 +839,7 @@ export default function TasksClient({
             gap: '12px',
             padding: '8px 10px 8px 16px',
             maxWidth: 'calc(100vw - 24px)',
-            borderColor: 'rgba(6, 182, 212, 0.45)',
+            borderColor: 'var(--border-strong)',
             zIndex: 1100
           }}
         >
@@ -847,7 +847,7 @@ export default function TasksClient({
             style={{
               fontSize: '12px',
               fontWeight: 600,
-              color: 'rgba(255, 255, 255, 0.85)',
+              color: 'var(--primary-contrast)',
               minWidth: 0,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -855,7 +855,7 @@ export default function TasksClient({
             }}
           >
             {undoToast.isRoutine ? '🔄 Rutin siliniyor:' : '🗑️ Görev siliniyor:'}{' '}
-            <strong style={{ color: '#FFFFFF', fontWeight: 700 }}>
+            <strong style={{ color: 'var(--primary-contrast)', fontWeight: 700 }}>
               {undoToast.title.length > 28 ? `${undoToast.title.slice(0, 28)}…` : undoToast.title}
             </strong>
           </span>
@@ -868,9 +868,9 @@ export default function TasksClient({
               gap: '4px',
               padding: '5px 12px',
               borderRadius: 'var(--radius-full)',
-              border: '1px solid rgba(6, 182, 212, 0.5)',
-              background: 'rgba(6, 182, 212, 0.18)',
-              color: '#22D3EE',
+              border: '1px solid var(--border-strong)',
+              background: 'var(--surface)',
+              color: 'var(--text-main)',
               fontSize: '12px',
               fontWeight: 800,
               cursor: 'pointer',
@@ -891,8 +891,9 @@ export default function TasksClient({
           aria-label="Bağlı modül onay kısayolu"
           style={{
             padding: '12px 16px',
-            borderColor: 'rgba(236, 72, 153, 0.45)',
-            background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.1), rgba(59, 130, 246, 0.06))',
+            borderColor: 'color-mix(in oklab, var(--rose) 30%, transparent)',
+            background: 'var(--surface-subtle)',
+            boxShadow: 'none',
             display: 'flex',
             flexDirection: 'row',
             alignItems: 'center',
@@ -1017,12 +1018,12 @@ export default function TasksClient({
           >
             {(
               [
-                { id: 'today', label: '☀️ Bugün', count: tabCounts.today, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.15)' },
-                { id: 'upcoming', label: '📅 Yaklaşan', count: tabCounts.upcoming, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.15)' },
-                { id: 'backlog', label: '📥 Backlog', count: tabCounts.backlog, color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.15)' },
-                { id: 'recurring', label: '🔄 Periyodik İşler', count: tabCounts.recurring, color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.15)' },
-                { id: 'bridge', label: '🌉 Sistem Köprüsü', count: tabCounts.bridge, color: '#EC4899', bg: 'rgba(236, 72, 153, 0.15)' },
-                { id: 'completed', label: '✅ Tamamlananlar', count: tabCounts.completed, color: '#10B981', bg: 'rgba(16, 185, 129, 0.15)' },
+                { id: 'today', label: '☀️ Bugün', count: tabCounts.today, color: 'var(--amber)', bg: 'var(--amber-bg)' },
+                { id: 'upcoming', label: '📅 Yaklaşan', count: tabCounts.upcoming, color: 'var(--blue)', bg: 'var(--blue-bg)' },
+                { id: 'backlog', label: '📥 Backlog', count: tabCounts.backlog, color: 'var(--indigo)', bg: 'var(--indigo-bg)' },
+                { id: 'recurring', label: '🔄 Periyodik İşler', count: tabCounts.recurring, color: 'var(--blue)', bg: 'var(--blue-bg)' },
+                { id: 'bridge', label: '🌉 Sistem Köprüsü', count: tabCounts.bridge, color: 'var(--rose)', bg: 'var(--rose-bg)' },
+                { id: 'completed', label: '✅ Tamamlananlar', count: tabCounts.completed, color: 'var(--emerald)', bg: 'var(--emerald-bg)' },
               ] as const
             ).map((tab, tabIdx, allTabs) => {
               const isSelected = !selectedDate && activeTab === tab.id;
@@ -1079,9 +1080,9 @@ export default function TasksClient({
                       fontSize: '10px',
                       padding: '1px 6px',
                       borderRadius: '999px',
-                      background: isSelected ? tab.color : 'var(--surface)',
-                      color: isSelected ? '#FFFFFF' : 'var(--text-muted)',
-                      border: isSelected ? 'none' : '1px solid var(--border)',
+                      background: 'var(--surface)',
+                      color: isSelected ? tab.color : 'var(--text-muted)',
+                      border: `1px solid ${isSelected ? `color-mix(in oklab, ${tab.color} 30%, transparent)` : 'var(--border)'}`,
                       fontWeight: 800
                     }}
                   >
@@ -1284,9 +1285,9 @@ export default function TasksClient({
                   fontWeight: 700,
                   padding: '3px 8px',
                   borderRadius: '4px',
-                  border: `1px solid ${selectedMember === 'all' ? '#EC4899' : 'var(--border)'}`,
-                  background: selectedMember === 'all' ? 'rgba(236, 72, 153, 0.12)' : 'var(--surface-subtle)',
-                  color: selectedMember === 'all' ? '#EC4899' : 'var(--text-muted)',
+                  border: `1px solid ${selectedMember === 'all' ? 'var(--rose)' : 'var(--border)'}`,
+                  background: selectedMember === 'all' ? 'var(--rose-bg)' : 'var(--surface-subtle)',
+                  color: selectedMember === 'all' ? 'var(--rose)' : 'var(--text-muted)',
                   cursor: 'pointer',
                   flexShrink: 0,
                   whiteSpace: 'nowrap',
@@ -1307,9 +1308,9 @@ export default function TasksClient({
                       fontWeight: 700,
                       padding: '3px 8px',
                       borderRadius: '4px',
-                      border: `1px solid ${isSelected ? '#EC4899' : 'var(--border)'}`,
-                      background: isSelected ? 'rgba(236, 72, 153, 0.12)' : 'var(--surface-subtle)',
-                      color: isSelected ? '#EC4899' : 'var(--text-muted)',
+                      border: `1px solid ${isSelected ? 'var(--rose)' : 'var(--border)'}`,
+                      background: isSelected ? 'var(--rose-bg)' : 'var(--surface-subtle)',
+                      color: isSelected ? 'var(--rose)' : 'var(--text-muted)',
                       cursor: 'pointer',
                       flexShrink: 0,
                       whiteSpace: 'nowrap',
@@ -1355,12 +1356,12 @@ export default function TasksClient({
                 gap: '8px',
                 padding: '8px 12px',
                 borderRadius: 'var(--radius-md)',
-                border: '1px solid rgba(59, 130, 246, 0.35)',
-                background: 'rgba(59, 130, 246, 0.08)',
+                border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
+                background: 'var(--blue-bg)',
                 fontSize: '12px'
               }}
             >
-              <span style={{ fontWeight: 800, color: '#3B82F6' }}>
+              <span style={{ fontWeight: 800, color: 'var(--blue)' }}>
                 📅 Seçili Gün Filtresi: {formatTurkishDisplayDate(selectedDate, true)}
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1375,9 +1376,9 @@ export default function TasksClient({
                     fontWeight: 700,
                     padding: '4px 8px',
                     borderRadius: '6px',
-                    border: '1px solid rgba(59, 130, 246, 0.35)',
+                    border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
                     background: 'var(--surface)',
-                    color: '#3B82F6',
+                    color: 'var(--blue)',
                     cursor: 'pointer'
                   }}
                 >
@@ -1417,8 +1418,8 @@ export default function TasksClient({
                 gap: '8px',
                 padding: '9px 12px',
                 borderRadius: 'var(--radius-md)',
-                border: '1px solid rgba(244, 63, 94, 0.35)',
-                background: 'rgba(244, 63, 94, 0.08)',
+                border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+                background: 'var(--rose-bg)',
                 fontSize: '12px'
               }}
             >
@@ -1435,9 +1436,9 @@ export default function TasksClient({
                   padding: '5px 10px',
                   minHeight: '32px',
                   borderRadius: '6px',
-                  border: '1px solid rgba(245, 158, 11, 0.4)',
+                  border: '1px solid color-mix(in oklab, var(--amber) 35%, transparent)',
                   background: 'var(--surface)',
-                  color: '#F59E0B',
+                  color: 'var(--amber)',
                   cursor: 'pointer',
                   opacity: reschedulingId !== null ? 0.6 : 1
                 }}
@@ -1487,9 +1488,9 @@ export default function TasksClient({
                 fontWeight: 800,
                 padding: '6px 9px',
                 borderRadius: '8px',
-                border: `1px solid ${quickIsMit ? '#F59E0B' : 'var(--border)'}`,
-                background: quickIsMit ? 'rgba(245, 158, 11, 0.14)' : 'var(--surface-subtle)',
-                color: quickIsMit ? '#F59E0B' : 'var(--text-muted)',
+                border: `1px solid ${quickIsMit ? 'var(--amber)' : 'var(--border)'}`,
+                background: quickIsMit ? 'var(--amber-bg)' : 'var(--surface-subtle)',
+                color: quickIsMit ? 'var(--amber)' : 'var(--text-muted)',
                 cursor: 'pointer'
               }}
               title="Günün 3 Odağı (MIT) olarak işaretle"
@@ -1639,8 +1640,8 @@ export default function TasksClient({
                       gap: '8px',
                       padding: '10px 12px',
                       borderRadius: 'var(--radius-lg)',
-                      border: '1px solid rgba(244, 63, 94, 0.3)',
-                      background: 'rgba(244, 63, 94, 0.04)'
+                      border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+                      background: 'var(--surface-subtle)'
                     }}
                   >
                     <div
@@ -1683,9 +1684,9 @@ export default function TasksClient({
                           padding: '5px 10px',
                           minHeight: '32px',
                           borderRadius: '6px',
-                          border: '1px solid rgba(245, 158, 11, 0.4)',
+                          border: '1px solid color-mix(in oklab, var(--amber) 35%, transparent)',
                           background: 'var(--surface)',
-                          color: '#F59E0B',
+                          color: 'var(--amber)',
                           cursor: 'pointer',
                           opacity: reschedulingId !== null ? 0.6 : 1
                         }}

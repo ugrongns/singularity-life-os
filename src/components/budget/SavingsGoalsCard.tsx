@@ -144,7 +144,7 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Target size={18} style={{ color: '#10B981' }} />
+          <Target size={18} style={{ color: 'var(--emerald)' }} />
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
               Birikim Hedefleri (Sinking Funds)
@@ -199,7 +199,7 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
             const pct = fund.target_amount > 0 ? Math.min(100, Math.round((fund.current_amount / fund.target_amount) * 100)) : 0;
             const remaining = Math.max(0, fund.target_amount - fund.current_amount);
             const daysLeft = fund.target_date ? diffTurkeyCalendarDays(fund.target_date, todayTr) : null;
-            const accent = fund.color || '#10B981';
+            const accent = fund.color || 'var(--emerald)';
             const dailyNeeded = daysLeft && daysLeft > 0 && remaining > 0 ? Math.ceil(remaining / daysLeft) : null;
 
             return (
@@ -239,9 +239,9 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
                           fontWeight: 800,
                           padding: '3px 7px',
                           borderRadius: '6px',
-                          border: '1px solid var(--rose)',
-                          background: 'var(--rose)',
-                          color: '#FFFFFF',
+                          border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)',
+                          background: 'var(--rose-bg)',
+                          color: 'var(--rose)',
                           cursor: deletingId === fund.id ? 'not-allowed' : 'pointer'
                         }}
                       >

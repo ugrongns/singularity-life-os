@@ -72,8 +72,8 @@ export default function UpcomingBillsBudgetWidgetCard({
               gap: '4px',
               padding: '5px 9px',
               borderRadius: '8px',
-              border: '1px solid rgba(16, 185, 129, 0.35)',
-              background: 'rgba(16, 185, 129, 0.12)',
+              border: '1px solid color-mix(in oklab, var(--emerald) 35%, transparent)',
+              background: 'var(--emerald-bg)',
               color: 'var(--emerald)',
               fontSize: '11px',
               fontWeight: 800,
@@ -116,8 +116,8 @@ export default function UpcomingBillsBudgetWidgetCard({
                   gap: '8px',
                   padding: '7px 10px',
                   borderRadius: '8px',
-                  background: isUrgent ? 'rgba(244, 63, 94, 0.08)' : 'var(--surface-subtle)',
-                  border: `1px solid ${isUrgent ? 'rgba(244, 63, 94, 0.3)' : 'var(--border)'}`
+                  background: isUrgent ? 'var(--rose-bg)' : 'var(--surface-subtle)',
+                  border: `1px solid ${isUrgent ? 'color-mix(in oklab, var(--rose) 30%, transparent)' : 'var(--border)'}`
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
@@ -149,7 +149,7 @@ export default function UpcomingBillsBudgetWidgetCard({
             Bütçe Limit Takibi
           </div>
           {topLimits.map((cat) => {
-            const barColor = cat.pct >= 100 ? '#EF4444' : cat.pct >= 80 ? '#F59E0B' : '#10B981';
+            const barColor = cat.pct >= 100 ? 'var(--rose)' : cat.pct >= 80 ? 'var(--amber)' : 'var(--emerald)';
             return (
               <div key={cat.id} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700 }}>

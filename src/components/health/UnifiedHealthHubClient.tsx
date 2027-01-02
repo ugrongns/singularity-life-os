@@ -674,9 +674,9 @@ export default function UnifiedHealthHubClient({
             gap: '12px',
             padding: '12px 14px',
             borderRadius: 'var(--radius-md)',
-            backgroundColor: 'rgba(244, 63, 94, 0.1)',
-            border: '1px solid rgba(244, 63, 94, 0.3)',
-            color: '#F43F5E',
+            backgroundColor: 'var(--rose-bg)',
+            border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+            color: 'var(--rose)',
             fontSize: '12px',
             fontWeight: 700,
             flexWrap: 'wrap'
@@ -692,12 +692,12 @@ export default function UnifiedHealthHubClient({
             }}
             style={{
               background: 'none',
-              border: '1px solid rgba(244, 63, 94, 0.4)',
+              border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
               borderRadius: '6px',
               padding: '4px 10px',
               fontSize: '11px',
               fontWeight: 700,
-              color: '#F43F5E',
+              color: 'var(--rose)',
               cursor: 'pointer',
               whiteSpace: 'nowrap'
             }}
@@ -801,8 +801,8 @@ export default function UnifiedHealthHubClient({
                         width: '32px',
                         height: '32px',
                         borderRadius: '8px',
-                        backgroundColor: 'rgba(20, 184, 166, 0.12)',
-                        color: '#14B8A6',
+                        backgroundColor: 'var(--emerald-bg)',
+                        color: 'var(--emerald)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -833,9 +833,9 @@ export default function UnifiedHealthHubClient({
                         fontSize: '11px',
                         fontWeight: 800,
                         borderRadius: '8px',
-                        border: '1px solid rgba(6, 182, 212, 0.35)',
-                        backgroundColor: 'rgba(6, 182, 212, 0.1)',
-                        color: '#06B6D4',
+                        border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
+                        backgroundColor: 'var(--blue-bg)',
+                        color: 'var(--blue)',
                         cursor: 'pointer',
                         whiteSpace: 'nowrap'
                       }}

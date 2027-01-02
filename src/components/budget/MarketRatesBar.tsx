@@ -22,8 +22,8 @@ export default function MarketRatesBar({ rates, onRefresh, loading = false }: Ma
     if (!changeStr) return null;
     const isNegative = changeStr.includes('-');
     const isZero = changeStr.includes('0,00') || changeStr.includes('0.00');
-    const bg = isZero ? 'var(--surface-subtle)' : isNegative ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)';
-    const color = isZero ? 'var(--text-muted)' : isNegative ? 'var(--rose)' : '#059669';
+    const bg = isZero ? 'var(--surface-subtle)' : isNegative ? 'var(--rose-bg)' : 'var(--emerald-bg)';
+    const color = isZero ? 'var(--text-muted)' : isNegative ? 'var(--rose)' : 'var(--emerald)';
     const icon = isZero ? '•' : isNegative ? '▼' : '▲';
 
     return (
@@ -127,7 +127,7 @@ export default function MarketRatesBar({ rates, onRefresh, loading = false }: Ma
       borderRadius: 'var(--radius-xl)',
       padding: '14px 16px',
       marginBottom: '16px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+      boxShadow: 'var(--shadow-sm)'
     }}>
       {/* Üst Başlık & Kaynak Şeridi */}
       <div style={{
@@ -167,8 +167,8 @@ export default function MarketRatesBar({ rates, onRefresh, loading = false }: Ma
             fontWeight: 700,
             padding: '3px 8px',
             borderRadius: 'var(--radius-full)',
-            background: 'rgba(16, 185, 129, 0.08)',
-            border: '1px solid rgba(16, 185, 129, 0.25)',
+            background: 'var(--emerald-bg)',
+            border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
             color: 'var(--emerald)',
             whiteSpace: 'nowrap'
           }}>
@@ -176,9 +176,9 @@ export default function MarketRatesBar({ rates, onRefresh, loading = false }: Ma
               width: '6px',
               height: '6px',
               borderRadius: '50%',
-              background: '#10B981',
+              background: 'var(--emerald)',
               display: 'inline-block',
-              boxShadow: '0 0 6px #10B981'
+              boxShadow: 'none'
             }} />
             <span>{sourceName}</span>
           </div>
@@ -292,7 +292,7 @@ export default function MarketRatesBar({ rates, onRefresh, loading = false }: Ma
               columnGap: '6px',
               rowGap: '2px',
               paddingTop: '4px',
-              borderTop: '1px solid rgba(0,0,0,0.05)',
+              borderTop: '1px solid var(--border)',
               fontSize: '10px'
             }}>
               <div style={{

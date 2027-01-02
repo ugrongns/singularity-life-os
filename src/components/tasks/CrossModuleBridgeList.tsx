@@ -86,10 +86,10 @@ export default function CrossModuleBridgeList({
               gap: '12px'
             }}
           >
-            {renderLeftAccent(action.priority === 'critical' ? '#EF4444' : '#F59E0B')}
+            {renderLeftAccent(action.priority === 'critical' ? 'var(--rose)' : 'var(--amber)')}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, flex: '1 1 220px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: action.priority === 'critical' ? '#EF4444' : '#F59E0B' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: action.priority === 'critical' ? 'var(--rose)' : 'var(--amber)' }}>
                   {action.priority === 'critical' ? '🚨 ACİL' : '⚠️ YAKLAŞAN'}
                 </span>
                 <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)' }}>

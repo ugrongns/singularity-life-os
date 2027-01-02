@@ -117,7 +117,7 @@ export default function TaskCalendarPanel({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 900, color: 'var(--text-main)' }}>
-            <Calendar size={16} color="#F59E0B" />
+            <Calendar size={16} color="var(--amber)" />
             <span>{MONTH_NAMES_TR[viewMonth]} {viewYear}</span>
           </div>
 
@@ -148,9 +148,9 @@ export default function TaskCalendarPanel({
                 height: '28px',
                 padding: '0 10px',
                 borderRadius: '6px',
-                border: `1px solid ${isViewingTodayMonth && selectedDate === todayStr ? '#F59E0B' : 'var(--border)'}`,
-                background: isViewingTodayMonth && selectedDate === todayStr ? 'rgba(245, 158, 11, 0.14)' : 'var(--surface-subtle)',
-                color: isViewingTodayMonth && selectedDate === todayStr ? '#F59E0B' : 'var(--text-main)',
+                border: `1px solid ${isViewingTodayMonth && selectedDate === todayStr ? 'var(--amber)' : 'var(--border)'}`,
+                background: isViewingTodayMonth && selectedDate === todayStr ? 'var(--amber-bg)' : 'var(--surface-subtle)',
+                color: isViewingTodayMonth && selectedDate === todayStr ? 'var(--amber)' : 'var(--text-main)',
                 fontSize: '11px',
                 fontWeight: 700,
                 cursor: 'pointer'
@@ -184,19 +184,19 @@ export default function TaskCalendarPanel({
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, flexWrap: 'wrap' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#F59E0B' }} /> MIT
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--amber)' }} /> MIT
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#EF4444' }} /> Gecikmiş
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--rose)' }} /> Gecikmiş
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10B981' }} /> Tamam
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--emerald)' }} /> Tamam
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#06B6D4' }} /> Rutin
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--blue)' }} /> Rutin
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#EC4899' }} /> Köprü
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--indigo)' }} /> Köprü
             </span>
           </div>
 
@@ -262,14 +262,14 @@ export default function TaskCalendarPanel({
                 padding: '5px 6px',
                 borderRadius: '8px',
                 border: isSelected
-                  ? '1.5px solid #3B82F6'
+                  ? '1.5px solid var(--blue)'
                   : day.isToday
-                    ? '1.5px solid #F59E0B'
+                    ? '1.5px solid var(--amber)'
                     : '1px solid var(--border)',
                 background: isSelected
-                  ? 'rgba(59, 130, 246, 0.12)'
+                  ? 'var(--blue-bg)'
                   : day.isToday
-                    ? 'rgba(245, 158, 11, 0.08)'
+                    ? 'var(--amber-bg)'
                     : day.isCurrentMonth
                       ? 'var(--surface-subtle)'
                       : 'transparent',
@@ -289,7 +289,7 @@ export default function TaskCalendarPanel({
                   style={{
                     fontSize: '12px',
                     fontWeight: day.isToday || isSelected ? 900 : 700,
-                    color: isSelected ? '#3B82F6' : day.isToday ? '#F59E0B' : 'var(--text-main)',
+                    color: isSelected ? 'var(--blue)' : day.isToday ? 'var(--amber)' : 'var(--text-main)',
                     lineHeight: 1
                   }}
                 >
@@ -304,14 +304,14 @@ export default function TaskCalendarPanel({
                       padding: '1px 4px',
                       borderRadius: '999px',
                       background: allDoneDay
-                        ? 'rgba(16, 185, 129, 0.16)'
+                        ? 'var(--emerald-bg)'
                         : day.overdueCount > 0
-                          ? 'rgba(239, 68, 68, 0.16)'
+                          ? 'var(--rose-bg)'
                           : 'var(--surface)',
                       color: allDoneDay
-                        ? '#10B981'
+                        ? 'var(--emerald)'
                         : day.overdueCount > 0
-                          ? '#EF4444'
+                          ? 'var(--rose)'
                           : 'var(--text-muted)',
                       border: '1px solid var(--border)',
                       lineHeight: 1.2
@@ -325,22 +325,22 @@ export default function TaskCalendarPanel({
               {/* Durum Noktaları */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '3px', minHeight: '8px', flexWrap: 'wrap' }}>
                 {day.mitCount > 0 && (
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#F59E0B' }} title="MIT Odak" />
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--amber)' }} title="MIT Odak" />
                 )}
                 {day.overdueCount > 0 && (
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#EF4444' }} title="Gecikmiş görev" />
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--rose)' }} title="Gecikmiş görev" />
                 )}
                 {day.pendingCount > 0 && day.mitCount === 0 && day.overdueCount === 0 && (
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3B82F6' }} title="Açık görev" />
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--blue)' }} title="Açık görev" />
                 )}
                 {allDoneDay && (
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10B981' }} title="Tüm görevler tamam" />
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--emerald)' }} title="Tüm görevler tamam" />
                 )}
                 {day.virtualRecurrences.length > 0 && (
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#06B6D4' }} title="Planlı rutin önizlemesi" />
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--blue)' }} title="Planlı rutin önizlemesi" />
                 )}
                 {day.bridgeActions.length > 0 && (
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#EC4899' }} title="Sistem köprüsü hatırlatıcısı" />
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--indigo)' }} title="Sistem köprüsü hatırlatıcısı" />
                 )}
                 {!hasActivity && <span style={{ width: '1px', height: '6px', opacity: 0 }} />}
               </div>
@@ -383,9 +383,9 @@ export default function TaskCalendarPanel({
                   fontWeight: 800,
                   padding: '5px 10px',
                   borderRadius: '6px',
-                  border: '1px solid rgba(59, 130, 246, 0.35)',
-                  background: 'rgba(59, 130, 246, 0.14)',
-                  color: '#3B82F6',
+                  border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
+                  background: 'var(--blue-bg)',
+                  color: 'var(--blue)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '4px',
@@ -427,8 +427,8 @@ export default function TaskCalendarPanel({
                   style={{
                     padding: '7px 10px',
                     borderRadius: '8px',
-                    border: '1px dashed rgba(236, 72, 153, 0.35)',
-                    background: 'rgba(236, 72, 153, 0.06)',
+                    border: '1px dashed color-mix(in oklab, var(--indigo) 35%, transparent)',
+                    background: 'var(--surface-subtle)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -437,7 +437,7 @@ export default function TaskCalendarPanel({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: '1 1 200px' }}>
-                    <AlertTriangle size={13} color={action.priority === 'critical' ? '#EF4444' : '#F59E0B'} />
+                    <AlertTriangle size={13} color={action.priority === 'critical' ? 'var(--rose)' : 'var(--amber)'} />
                     <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>
                       {action.title}
                     </span>
@@ -453,9 +453,9 @@ export default function TaskCalendarPanel({
                       fontWeight: 800,
                       padding: '4px 9px',
                       borderRadius: '6px',
-                      border: '1px solid rgba(236, 72, 153, 0.35)',
+                      border: '1px solid color-mix(in oklab, var(--indigo) 35%, transparent)',
                       background: 'var(--surface)',
-                      color: '#EC4899',
+                      color: 'var(--indigo)',
                       cursor: 'pointer',
                       whiteSpace: 'nowrap'
                     }}
@@ -470,7 +470,7 @@ export default function TaskCalendarPanel({
           {/* Seçili Günün Sanal Tekrarlayan Rutin Önizlemeleri */}
           {selectedDayData && selectedDayData.virtualRecurrences.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-              <div style={{ fontSize: '10px', fontWeight: 800, color: '#06B6D4', display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--blue)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                 <Repeat size={11} />
                 <span>PLANLI RUTİN ÖNİZLEMESİ (Tıklayarak bu güne özel görev olarak somutlaştırabilirsiniz)</span>
               </div>
@@ -490,8 +490,8 @@ export default function TaskCalendarPanel({
                         padding: '5px 10px',
                         minHeight: '34px',
                         borderRadius: '6px',
-                        border: '1px dashed rgba(6, 182, 212, 0.5)',
-                        background: 'rgba(6, 182, 212, 0.08)',
+                        border: '1px dashed color-mix(in oklab, var(--blue) 45%, transparent)',
+                        background: 'var(--blue-bg)',
                         color: 'var(--text-main)',
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -505,11 +505,11 @@ export default function TaskCalendarPanel({
                       {vr.due_time && (
                         <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>({vr.due_time})</span>
                       )}
-                      {vr.is_mit === 1 && <Flame size={11} color="#F59E0B" />}
-                      <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(6, 182, 212, 0.16)', color: '#06B6D4', fontWeight: 800 }}>
+                      {vr.is_mit === 1 && <Flame size={11} color="var(--amber)" />}
+                      <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'var(--surface)', color: 'var(--blue)', fontWeight: 800 }}>
                         {recLabel}
                       </span>
-                      <Plus size={12} color="#06B6D4" />
+                      <Plus size={12} color="var(--blue)" />
                     </button>
                   );
                 })}

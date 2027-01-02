@@ -79,7 +79,7 @@ export default function SpendingHabitsCard() {
 
   // Tasarruf Oranı Renk Kuralı
   const sRate = summary.currentSavingsRate;
-  const sColor = sRate >= 30 ? '#10B981' : sRate >= 15 ? '#3B82F6' : sRate >= 0 ? '#F59E0B' : '#EF4444';
+  const sColor = sRate >= 30 ? 'var(--emerald)' : sRate >= 15 ? 'var(--blue)' : sRate >= 0 ? 'var(--amber)' : 'var(--rose)';
   const sStatusText = sRate >= 30 ? '🚀 Yüksek Birikim' : sRate >= 15 ? '✓ Sağlıklı Tasarruf' : sRate >= 0 ? '⚠️ Kritik Denge' : '🚨 Net Borçlanma';
 
   return (
@@ -92,15 +92,15 @@ export default function SpendingHabitsCard() {
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(16, 185, 129, 0.12)',
-              color: '#10B981',
+              backgroundColor: 'var(--emerald-bg)',
+              color: 'var(--emerald)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0
             }}
           >
-            <ShieldCheck size={18} color="#10B981" />
+            <ShieldCheck size={18} color="var(--emerald)" />
           </div>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
@@ -119,9 +119,9 @@ export default function SpendingHabitsCard() {
             fontWeight: 800,
             padding: '4px 10px',
             borderRadius: '999px',
-            backgroundColor: summary.targetAchieved ? 'rgba(16, 185, 129, 0.15)' : 'var(--surface-subtle)',
-            color: summary.targetAchieved ? '#10B981' : 'var(--text-main)',
-            border: `1px solid ${summary.targetAchieved ? 'rgba(16, 185, 129, 0.3)' : 'var(--border)'}`,
+            backgroundColor: summary.targetAchieved ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+            color: summary.targetAchieved ? 'var(--emerald)' : 'var(--text-main)',
+            border: `1px solid ${summary.targetAchieved ? 'color-mix(in oklab, var(--emerald) 30%, transparent)' : 'var(--border)'}`,
             display: 'inline-flex',
             alignItems: 'center',
             gap: '5px'
@@ -143,10 +143,8 @@ export default function SpendingHabitsCard() {
         {/* No-Spend Takvim Rozeti */}
         <div
           style={{
-            background: summary.targetAchieved
-              ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(16, 185, 129, 0.04))'
-              : 'linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(59, 130, 246, 0.04))',
-            border: `1px solid ${summary.targetAchieved ? 'rgba(16, 185, 129, 0.3)' : 'rgba(59, 130, 246, 0.3)'}`,
+            background: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)',
             padding: '12px',
             display: 'flex',
@@ -154,10 +152,10 @@ export default function SpendingHabitsCard() {
             gap: '4px'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: summary.targetAchieved ? '#10B981' : '#3B82F6', fontSize: '11px', fontWeight: 800 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: summary.targetAchieved ? 'var(--emerald)' : 'var(--blue)', fontSize: '11px', fontWeight: 800 }}>
             <ShieldCheck size={14} /> NO-SPEND GÜNLERİ
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 900, color: summary.targetAchieved ? '#10B981' : 'var(--text-main)' }}>
+          <div style={{ fontSize: '20px', fontWeight: 900, color: summary.targetAchieved ? 'var(--emerald)' : 'var(--text-main)' }}>
             {summary.noSpendDaysThisMonth} <span style={{ fontSize: '12px', fontWeight: 700 }}>/ {summary.daysPassedInMonth} gün</span>
           </div>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
@@ -170,8 +168,8 @@ export default function SpendingHabitsCard() {
         {/* Tasarruf Oranı İbresi */}
         <div
           style={{
-            background: `linear-gradient(135deg, ${sColor}18, ${sColor}05)`,
-            border: `1px solid ${sColor}44`,
+            background: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)',
             padding: '12px',
             display: 'flex',
@@ -203,14 +201,14 @@ export default function SpendingHabitsCard() {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 800 }}>
-            <span style={{ color: '#3B82F6' }}>Hafta İçi: %{summary.weekdayPercent}</span>
-            <span style={{ color: '#8B5CF6' }}>Hafta Sonu: %{summary.weekendPercent}</span>
+            <span style={{ color: 'var(--blue)' }}>Hafta İçi: %{summary.weekdayPercent}</span>
+            <span style={{ color: 'var(--indigo)' }}>Hafta Sonu: %{summary.weekendPercent}</span>
           </div>
 
           {/* İki Kademeli Oran Çubuğu */}
           <div style={{ display: 'flex', height: '8px', borderRadius: '4px', overflow: 'hidden', background: 'var(--border)' }}>
-            <div style={{ width: `${summary.weekdayPercent}%`, background: '#3B82F6' }} title={`Hafta İçi: %${summary.weekdayPercent}`} />
-            <div style={{ width: `${summary.weekendPercent}%`, background: '#8B5CF6' }} title={`Hafta Sonu: %${summary.weekendPercent}`} />
+            <div style={{ width: `${summary.weekdayPercent}%`, background: 'var(--blue)' }} title={`Hafta İçi: %${summary.weekdayPercent}`} />
+            <div style={{ width: `${summary.weekendPercent}%`, background: 'var(--indigo)' }} title={`Hafta Sonu: %${summary.weekendPercent}`} />
           </div>
 
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
@@ -234,15 +232,15 @@ export default function SpendingHabitsCard() {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Calendar size={14} color="#10B981" />
+            <Calendar size={14} color="var(--emerald)" />
             <span>Haftanın Günlerine Göre Harcama Yoğunluğu (Son 90 Gün)</span>
           </div>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', gap: '8px' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: '#3B82F6' }} /> Hafta İçi
+              <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: 'var(--blue)' }} /> Hafta İçi
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: '#8B5CF6' }} /> Hafta Sonu
+              <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: 'var(--indigo)' }} /> Hafta Sonu
             </span>
           </div>
         </div>
@@ -282,7 +280,7 @@ export default function SpendingHabitsCard() {
                       width={barWidth}
                       height={barHeight}
                       rx={3}
-                      fill={isWeekend ? '#8B5CF6' : '#3B82F6'}
+                      fill={isWeekend ? 'var(--indigo)' : 'var(--blue)'}
                     />
                   )}
 
@@ -305,7 +303,7 @@ export default function SpendingHabitsCard() {
                     textAnchor="middle"
                     fontSize="9"
                     fontWeight="bold"
-                    fill={isWeekend ? '#8B5CF6' : 'var(--text-muted)'}
+                    fill={isWeekend ? 'var(--indigo)' : 'var(--text-muted)'}
                   >
                     {d.name}
                   </text>
@@ -320,9 +318,9 @@ export default function SpendingHabitsCard() {
       <div
         style={{
           background: summary.peakPeriods.isImpulsiveSalarySpike
-            ? 'rgba(239, 68, 68, 0.08)'
+            ? 'var(--rose-bg)'
             : 'var(--surface-subtle)',
-          border: `1px solid ${summary.peakPeriods.isImpulsiveSalarySpike ? 'rgba(239, 68, 68, 0.3)' : 'var(--border)'}`,
+          border: `1px solid ${summary.peakPeriods.isImpulsiveSalarySpike ? 'color-mix(in oklab, var(--rose) 30%, transparent)' : 'var(--border)'}`,
           borderRadius: 'var(--radius-md)',
           padding: '12px 14px',
           display: 'flex',
@@ -337,8 +335,8 @@ export default function SpendingHabitsCard() {
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              background: summary.peakPeriods.isImpulsiveSalarySpike ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-              color: summary.peakPeriods.isImpulsiveSalarySpike ? '#EF4444' : '#10B981',
+              background: summary.peakPeriods.isImpulsiveSalarySpike ? 'var(--rose-bg)' : 'var(--emerald-bg)',
+              color: summary.peakPeriods.isImpulsiveSalarySpike ? 'var(--rose)' : 'var(--emerald)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -365,7 +363,7 @@ export default function SpendingHabitsCard() {
       {summary.savingsRateTrend.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <TrendingUp size={14} color="#3B82F6" />
+            <TrendingUp size={14} color="var(--blue)" />
             <span>Son 3 Ayın Tasarruf & Nakit Akışı Seyri</span>
           </div>
 
@@ -388,7 +386,7 @@ export default function SpendingHabitsCard() {
                   <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)' }}>
                     {m.monthLabel.split(' ')[0]}
                   </div>
-                  <div style={{ fontSize: '16px', fontWeight: 900, color: isPositive ? '#10B981' : '#EF4444' }}>
+                  <div style={{ fontSize: '16px', fontWeight: 900, color: isPositive ? 'var(--emerald)' : 'var(--rose)' }}>
                     %{m.savingsRate}
                   </div>
                   <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>

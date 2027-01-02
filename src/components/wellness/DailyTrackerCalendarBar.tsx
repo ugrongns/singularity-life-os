@@ -140,7 +140,7 @@ export default function DailyTrackerCalendarBar({
         display: 'flex',
         flexDirection: 'column',
         gap: '12px',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
+        boxShadow: 'none'
       }}
     >
       {/* 1. Üst Navigasyon & Tarih Seçici Çubuğu */}
@@ -187,21 +187,21 @@ export default function DailyTrackerCalendarBar({
                 fontSize: '13px',
                 fontWeight: 800,
                 borderRadius: '8px',
-                backgroundColor: isToday ? 'rgba(99, 102, 241, 0.12)' : 'var(--surface-subtle)',
-                color: isToday ? '#6366F1' : 'var(--text-main)',
-                border: isToday ? '1px solid rgba(99, 102, 241, 0.3)' : '1px solid var(--border)',
+                backgroundColor: isToday ? 'var(--indigo-bg)' : 'var(--surface-subtle)',
+                color: isToday ? 'var(--indigo)' : 'var(--text-main)',
+                border: isToday ? '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)' : '1px solid var(--border)',
                 transition: 'all 0.15s ease',
                 pointerEvents: 'none'
               }}
             >
-              <Calendar size={15} color={isToday ? '#6366F1' : 'var(--text-muted)'} />
+              <Calendar size={15} color={isToday ? 'var(--indigo)' : 'var(--text-muted)'} />
               <span>{formatTurkishDisplayDate(selectedDate)}</span>
               {isToday && (
                 <span
                   style={{
                     fontSize: '10px',
-                    backgroundColor: '#6366F1',
-                    color: 'white',
+                    backgroundColor: 'var(--primary)',
+                    color: 'var(--primary-contrast)',
                     padding: '1px 6px',
                     borderRadius: '999px',
                     fontWeight: 900
@@ -274,9 +274,9 @@ export default function DailyTrackerCalendarBar({
                 fontSize: '12px',
                 fontWeight: 800,
                 borderRadius: '8px',
-                backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                color: '#10B981',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
+                backgroundColor: 'var(--emerald-bg)',
+                color: 'var(--emerald)',
+                border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease'
               }}
@@ -351,14 +351,14 @@ export default function DailyTrackerCalendarBar({
                 gap: '3px',
                 cursor: 'pointer',
                 border: isSelected
-                  ? '2px solid #6366F1'
+                  ? '2px solid var(--primary)'
                   : '1px solid var(--border)',
                 backgroundColor: isSelected
-                  ? 'rgba(99, 102, 241, 0.16)'
+                  ? 'var(--surface-active)'
                   : day.isToday
-                  ? 'rgba(99, 102, 241, 0.06)'
+                  ? 'var(--surface-hero)'
                   : 'var(--surface-subtle)',
-                boxShadow: isSelected ? '0 0 10px rgba(99, 102, 241, 0.25)' : 'none',
+                boxShadow: 'none',
                 transition: 'all 0.15s ease'
               }}
               title={`${formatTurkishDisplayDate(day.date)} (${day.supplementsTaken}/${day.supplementsTotal} Takviye, ${day.waterAmount} ml Su)`}
@@ -368,7 +368,7 @@ export default function DailyTrackerCalendarBar({
                 style={{
                   fontSize: '10px',
                   fontWeight: 700,
-                  color: isSelected ? '#6366F1' : 'var(--text-muted)',
+                  color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
                   textTransform: 'uppercase'
                 }}
               >
@@ -380,7 +380,7 @@ export default function DailyTrackerCalendarBar({
                 style={{
                   fontSize: '14px',
                   fontWeight: 900,
-                  color: isSelected ? 'var(--text-main)' : 'var(--text-main)',
+                  color: 'var(--text-main)',
                   lineHeight: 1
                 }}
               >
@@ -389,13 +389,13 @@ export default function DailyTrackerCalendarBar({
 
               {/* Tamamlanma Rozet Noktaları */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
-                {/* Takviye Durumu (Mor / Gri) */}
+                {/* Takviye Durumu (Indigo / Gri) */}
                 <span
                   style={{
                     width: '5px',
                     height: '5px',
                     borderRadius: '50%',
-                    backgroundColor: day.supplementsTaken > 0 ? '#8B5CF6' : 'rgba(255,255,255,0.15)',
+                    backgroundColor: day.supplementsTaken > 0 ? 'var(--indigo)' : 'var(--border-strong)',
                     display: 'inline-block'
                   }}
                   title={`Takviye: ${day.supplementsTaken}/${day.supplementsTotal}`}
@@ -407,7 +407,7 @@ export default function DailyTrackerCalendarBar({
                     width: '5px',
                     height: '5px',
                     borderRadius: '50%',
-                    backgroundColor: day.waterAmount > 0 ? '#06B6D4' : 'rgba(255,255,255,0.15)',
+                    backgroundColor: day.waterAmount > 0 ? 'var(--blue)' : 'var(--border-strong)',
                     display: 'inline-block'
                   }}
                   title={`Su: ${day.waterAmount} ml`}
@@ -420,7 +420,7 @@ export default function DailyTrackerCalendarBar({
                       width: '5px',
                       height: '5px',
                       borderRadius: '50%',
-                      backgroundColor: '#10B981',
+                      backgroundColor: 'var(--emerald)',
                       display: 'inline-block'
                     }}
                     title="Tüm Hedefler Başarıyla Tamamlandı!"
@@ -440,11 +440,11 @@ export default function DailyTrackerCalendarBar({
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: '8px 12px',
-            backgroundColor: 'rgba(245, 158, 11, 0.1)',
-            border: '1px solid rgba(245, 158, 11, 0.25)',
+            backgroundColor: 'var(--amber-bg)',
+            border: '1px solid color-mix(in oklab, var(--amber) 30%, transparent)',
             borderRadius: '8px',
             fontSize: '12px',
-            color: '#D97706'
+            color: 'var(--amber)'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -460,7 +460,7 @@ export default function DailyTrackerCalendarBar({
             style={{
               background: 'none',
               border: 'none',
-              color: '#D97706',
+              color: 'var(--amber)',
               fontWeight: 800,
               fontSize: '11px',
               cursor: 'pointer',

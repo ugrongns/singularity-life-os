@@ -65,7 +65,7 @@ function renderInlineContent(
           <mark
             key={index}
             style={{
-              background: 'rgba(245, 158, 11, 0.24)',
+              background: 'var(--amber-bg)',
               color: 'var(--text-main)',
               padding: '1px 4px',
               borderRadius: '4px'
@@ -83,8 +83,8 @@ function renderInlineContent(
               fontSize: '12px',
               padding: '1px 5px',
               borderRadius: '5px',
-              background: 'rgba(99, 102, 241, 0.12)',
-              color: '#6366F1'
+              background: 'var(--indigo-bg)',
+              color: 'var(--indigo)'
             }}
           >
             {token.value}
@@ -115,9 +115,11 @@ function renderInlineContent(
               padding: '1px 6px',
               margin: '0 1px',
               borderRadius: '6px',
-              border: exists ? '1px solid rgba(99, 102, 241, 0.35)' : '1px dashed rgba(245, 158, 11, 0.55)',
-              background: exists ? 'rgba(99, 102, 241, 0.12)' : 'rgba(245, 158, 11, 0.1)',
-              color: exists ? '#6366F1' : '#D97706',
+              border: exists
+                ? '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)'
+                : '1px dashed color-mix(in oklab, var(--amber) 45%, transparent)',
+              background: exists ? 'var(--indigo-bg)' : 'var(--amber-bg)',
+              color: exists ? 'var(--indigo)' : 'var(--amber)',
               fontSize: '12px',
               fontWeight: 700,
               cursor: options?.onWikiLinkClick ? 'pointer' : 'default',
@@ -139,7 +141,7 @@ function renderInlineContent(
             rel={isExternal ? 'noopener noreferrer' : undefined}
             onClick={e => e.stopPropagation()}
             style={{
-              color: '#6366F1',
+              color: 'var(--indigo)',
               textDecoration: 'underline',
               textUnderlineOffset: '2px',
               display: 'inline-flex',
@@ -178,8 +180,8 @@ function CodeBlockView({ language, code }: { language: string; code: string }) {
         margin: '6px 0',
         borderRadius: '8px',
         border: '1px solid var(--border)',
-        background: 'rgba(15, 23, 42, 0.92)',
-        color: '#E2E8F0',
+        background: 'var(--surface-chrome)',
+        color: 'var(--text-main)',
         overflow: 'hidden'
       }}
     >
@@ -189,9 +191,9 @@ function CodeBlockView({ language, code }: { language: string; code: string }) {
           justifyContent: 'space-between',
           alignItems: 'center',
           padding: '5px 10px',
-          borderBottom: '1px solid rgba(148, 163, 184, 0.2)',
+          borderBottom: '1px solid var(--border)',
           fontSize: '10px',
-          color: '#94A3B8',
+          color: 'var(--text-muted)',
           fontWeight: 700,
           textTransform: 'uppercase',
           letterSpacing: '0.04em'
@@ -204,7 +206,7 @@ function CodeBlockView({ language, code }: { language: string; code: string }) {
           style={{
             background: 'transparent',
             border: 'none',
-            color: copied ? '#34D399' : '#CBD5E1',
+            color: copied ? 'var(--emerald)' : 'var(--text-muted)',
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
@@ -237,26 +239,26 @@ function CodeBlockView({ language, code }: { language: string; code: string }) {
 function getCalloutTheme(variant: CalloutVariant) {
   if (variant === 'warning') {
     return {
-      border: '#F59E0B',
-      bg: 'rgba(245, 158, 11, 0.1)',
-      color: '#D97706',
+      border: 'var(--amber)',
+      bg: 'var(--amber-bg)',
+      color: 'var(--amber)',
       label: 'Uyarı',
       Icon: AlertTriangle
     };
   }
   if (variant === 'tip') {
     return {
-      border: '#10B981',
-      bg: 'rgba(16, 185, 129, 0.1)',
-      color: '#059669',
+      border: 'var(--emerald)',
+      bg: 'var(--emerald-bg)',
+      color: 'var(--emerald)',
       label: 'İpucu',
       Icon: Lightbulb
     };
   }
   return {
-    border: '#6366F1',
-    bg: 'rgba(99, 102, 241, 0.1)',
-    color: '#6366F1',
+    border: 'var(--indigo)',
+    bg: 'var(--indigo-bg)',
+    color: 'var(--indigo)',
     label: 'Bilgi',
     Icon: Info
   };
@@ -357,8 +359,8 @@ export default function MarkdownRenderer({
               style={{
                 margin: '4px 0',
                 padding: '6px 12px',
-                borderLeft: '3px solid #6366F1',
-                background: 'rgba(99, 102, 241, 0.07)',
+                borderLeft: '3px solid var(--border-strong)',
+                background: 'var(--surface-subtle)',
                 borderRadius: '6px',
                 fontSize: '13px',
                 color: 'var(--text-main)'
@@ -410,7 +412,7 @@ export default function MarkdownRenderer({
                     marginTop: '3px',
                     width: '15px',
                     height: '15px',
-                    accentColor: '#6366F1',
+                    accentColor: 'var(--primary)',
                     cursor: onToggleChecklist ? 'pointer' : 'default',
                     flexShrink: 0
                   }}
@@ -436,9 +438,9 @@ export default function MarkdownRenderer({
                   style={{
                     padding: '2px 7px',
                     borderRadius: '999px',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
-                    background: 'rgba(16, 185, 129, 0.1)',
-                    color: '#10B981',
+                    border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
+                    background: 'var(--emerald-bg)',
+                    color: 'var(--emerald)',
                     fontSize: '10px',
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -469,7 +471,7 @@ export default function MarkdownRenderer({
                 gap: '7px'
               }}
             >
-              <span style={{ color: '#6366F1', fontWeight: 900 }}>•</span>
+              <span style={{ color: 'var(--indigo)', fontWeight: 900 }}>•</span>
               <span style={{ flex: 1 }}>{renderInlineContent(b.text, inlineOpts)}</span>
             </div>
           );
@@ -486,7 +488,7 @@ export default function MarkdownRenderer({
                 gap: '7px'
               }}
             >
-              <span style={{ color: '#6366F1', fontWeight: 800, minWidth: '18px' }}>{b.number}.</span>
+              <span style={{ color: 'var(--indigo)', fontWeight: 800, minWidth: '18px' }}>{b.number}.</span>
               <span style={{ flex: 1 }}>{renderInlineContent(b.text, inlineOpts)}</span>
             </div>
           );
@@ -507,7 +509,7 @@ export default function MarkdownRenderer({
                 }}
               >
                 <thead>
-                  <tr style={{ background: 'rgba(99, 102, 241, 0.08)' }}>
+                  <tr style={{ background: 'var(--surface-subtle)' }}>
                     {b.headers.map((header, hIdx) => (
                       <th
                         key={hIdx}

@@ -53,19 +53,19 @@ const CONFIDENCE_STYLES: Record<
   { background: string; color: string; border: string }
 > = {
   on_track: {
-    background: 'rgba(16, 185, 129, 0.14)',
-    color: '#10B981',
-    border: '1px solid rgba(16, 185, 129, 0.32)',
+    background: 'var(--emerald-bg)',
+    color: 'var(--emerald)',
+    border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
   },
   needs_attention: {
-    background: 'rgba(245, 158, 11, 0.14)',
-    color: '#F59E0B',
-    border: '1px solid rgba(245, 158, 11, 0.32)',
+    background: 'var(--amber-bg)',
+    color: 'var(--amber)',
+    border: '1px solid color-mix(in oklab, var(--amber) 30%, transparent)',
   },
   at_risk: {
-    background: 'rgba(239, 68, 68, 0.14)',
-    color: '#EF4444',
-    border: '1px solid rgba(239, 68, 68, 0.32)',
+    background: 'var(--rose-bg)',
+    color: 'var(--rose)',
+    border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
   },
 };
 
@@ -437,7 +437,10 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
           aria-live="polite"
           style={{
             zIndex: 1200,
-            borderColor: toast.type === 'ok' ? 'rgba(16, 185, 129, 0.45)' : 'rgba(244, 63, 94, 0.45)',
+            background: 'var(--surface-elevated)',
+            borderColor: toast.type === 'ok'
+              ? 'color-mix(in oklab, var(--emerald) 35%, transparent)'
+              : 'color-mix(in oklab, var(--rose) 35%, transparent)',
             color: toast.type === 'ok' ? 'var(--emerald)' : 'var(--rose)',
           }}
         >
@@ -479,7 +482,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
             type="button"
             onClick={openCreateObjective}
             className="btn-primary"
-            style={{ padding: '8px 14px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#10B981', borderColor: '#059669' }}
+            style={{ padding: '8px 14px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'var(--primary)', color: 'var(--primary-contrast)', borderColor: 'var(--primary)', boxShadow: 'none' }}
           >
             <Plus size={15} />
             <span>Yeni Hedef</span>
@@ -506,9 +509,9 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
             Güven Durumu
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', marginTop: '10px', fontSize: '12px', fontWeight: 700 }}>
-            <span style={{ color: '#10B981', whiteSpace: 'nowrap' }}>● {summary.onTrackCount} Yolunda</span>
-            <span style={{ color: '#F59E0B', whiteSpace: 'nowrap' }}>● {summary.needsAttentionCount} Dikkat</span>
-            <span style={{ color: '#EF4444', whiteSpace: 'nowrap' }}>● {summary.atRiskCount} Risk</span>
+            <span style={{ color: 'var(--emerald)', whiteSpace: 'nowrap' }}>● {summary.onTrackCount} Yolunda</span>
+            <span style={{ color: 'var(--amber)', whiteSpace: 'nowrap' }}>● {summary.needsAttentionCount} Dikkat</span>
+            <span style={{ color: 'var(--rose)', whiteSpace: 'nowrap' }}>● {summary.atRiskCount} Risk</span>
           </div>
         </div>
 
@@ -540,7 +543,8 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
             fontWeight: 700,
             border: selectedPillar === 'all' ? '1px solid var(--primary)' : '1px solid var(--border)',
             background: selectedPillar === 'all' ? 'var(--primary)' : 'var(--surface)',
-            color: selectedPillar === 'all' ? '#FFFFFF' : 'var(--text-main)',
+            color: selectedPillar === 'all' ? 'var(--primary-contrast)' : 'var(--text-main)',
+            boxShadow: 'none',
             cursor: 'pointer',
           }}
         >
@@ -589,14 +593,14 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
           style={{
             padding: '28px 20px',
             textAlign: 'center',
-            border: '1px solid rgba(239, 68, 68, 0.35)',
+            border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             gap: '12px',
           }}
         >
-          <div style={{ fontSize: '14px', fontWeight: 800, color: '#EF4444' }}>
+          <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--rose)' }}>
             ⚠️ OKR Verileri Yüklenemedi
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
@@ -638,7 +642,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
             type="button"
             onClick={openCreateObjective}
             className="btn-primary"
-            style={{ padding: '9px 16px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#10B981', borderColor: '#059669' }}
+            style={{ padding: '9px 16px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'var(--primary)', color: 'var(--primary-contrast)', borderColor: 'var(--primary)', boxShadow: 'none' }}
           >
             <Plus size={15} />
             <span>İlk Hedefi Oluştur</span>
@@ -719,9 +723,9 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                               fontWeight: 700,
                               padding: '2px 8px',
                               borderRadius: '6px',
-                              background: 'rgba(236, 72, 153, 0.14)',
-                              color: '#EC4899',
-                              border: '1px solid rgba(236, 72, 153, 0.32)',
+                              background: 'var(--rose-bg)',
+                              color: 'var(--rose)',
+                              border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px',
@@ -743,7 +747,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                       )}
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', paddingTop: '2px' }}>
-                        <div style={{ flex: 1, height: '8px', borderRadius: '999px', background: 'var(--surface-subtle)', overflow: 'hidden' }}>
+                        <div style={{ flex: 1, height: '8px', borderRadius: '999px', background: 'var(--border)', overflow: 'hidden' }}>
                           <div
                             style={{
                               height: '100%',
@@ -770,8 +774,8 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                           style={{
                             padding: '6px 11px',
                             borderRadius: '9px',
-                            background: 'rgba(16, 185, 129, 0.16)',
-                            border: '1px solid rgba(16, 185, 129, 0.35)',
+                            background: 'var(--emerald-bg)',
+                            border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
                             color: 'var(--emerald)',
                             fontSize: '12px',
                             fontWeight: 700,
@@ -895,9 +899,9 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                                   style={{
                                     padding: '6px 9px',
                                     borderRadius: '8px',
-                                    background: 'rgba(16, 185, 129, 0.12)',
-                                    border: '1px solid rgba(16, 185, 129, 0.32)',
-                                    color: '#10B981',
+                                    background: 'var(--emerald-bg)',
+                                    border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
+                                    color: 'var(--emerald)',
                                     fontSize: '11px',
                                     fontWeight: 700,
                                     display: 'inline-flex',
@@ -917,8 +921,8 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                                     style={{
                                       padding: '6px 10px',
                                       borderRadius: '8px',
-                                      background: 'rgba(99, 102, 241, 0.16)',
-                                      border: '1px solid rgba(99, 102, 241, 0.35)',
+                                      background: 'var(--indigo-bg)',
+                                      border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)',
                                       color: 'var(--indigo)',
                                       fontSize: '12px',
                                       fontWeight: 700,
@@ -956,12 +960,12 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <div style={{ flex: 1, height: '6px', borderRadius: '999px', background: 'var(--surface-subtle)', overflow: 'hidden' }}>
+                              <div style={{ flex: 1, height: '6px', borderRadius: '999px', background: 'var(--border)', overflow: 'hidden' }}>
                                 <div
                                   style={{
                                     height: '100%',
                                     borderRadius: '999px',
-                                    background: '#10B981',
+                                    background: 'var(--emerald)',
                                     width: `${krPct}%`,
                                     transition: 'width 0.3s ease',
                                   }}
@@ -1176,8 +1180,10 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                     fontSize: '12px',
                     fontWeight: 800,
                     borderRadius: '10px',
-                    background: '#10B981',
-                    borderColor: '#059669',
+                    background: 'var(--primary)',
+                    color: 'var(--primary-contrast)',
+                    borderColor: 'var(--primary)',
+                    boxShadow: 'none',
                     opacity: submittingModal === 'obj' ? 0.65 : 1,
                   }}
                 >
@@ -1441,8 +1447,10 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                     fontSize: '12px',
                     fontWeight: 800,
                     borderRadius: '10px',
-                    background: '#10B981',
-                    borderColor: '#059669',
+                    background: 'var(--primary)',
+                    color: 'var(--primary-contrast)',
+                    borderColor: 'var(--primary)',
+                    boxShadow: 'none',
                     opacity: submittingModal === 'kr' ? 0.65 : 1,
                   }}
                 >
@@ -1565,8 +1573,10 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                     fontSize: '12px',
                     fontWeight: 800,
                     borderRadius: '10px',
-                    background: '#6366F1',
-                    borderColor: 'var(--indigo)',
+                    background: 'var(--primary)',
+                    color: 'var(--primary-contrast)',
+                    borderColor: 'var(--primary)',
+                    boxShadow: 'none',
                     opacity: submittingModal === 'ci' ? 0.65 : 1,
                   }}
                 >
@@ -1630,8 +1640,17 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                     await handleDeleteKr(target.id);
                   }
                 }}
-                className="btn-primary"
-                style={{ padding: '8px 16px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', background: '#EF4444', borderColor: 'var(--rose)' }}
+                style={{
+                  padding: '8px 16px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  borderRadius: '10px',
+                  background: 'var(--rose-bg)',
+                  border: '1px solid color-mix(in oklab, var(--rose) 45%, transparent)',
+                  color: 'var(--rose)',
+                  boxShadow: 'none',
+                  cursor: 'pointer'
+                }}
               >
                 Sil
               </button>

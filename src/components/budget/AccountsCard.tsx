@@ -471,8 +471,8 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
         margin: '12px 0 14px 0'
       }}>
         <div style={{
-          background: 'rgba(16, 185, 129, 0.06)',
-          border: '1px solid rgba(16, 185, 129, 0.2)',
+          background: 'var(--surface-subtle)',
+          border: '1px solid var(--border)',
           borderRadius: 'var(--radius-lg)',
           padding: '10px 12px'
         }}>
@@ -485,8 +485,8 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
         </div>
 
         <div style={{
-          background: 'rgba(239, 68, 68, 0.06)',
-          border: '1px solid rgba(239, 68, 68, 0.2)',
+          background: 'var(--surface-subtle)',
+          border: '1px solid var(--border)',
           borderRadius: 'var(--radius-lg)',
           padding: '10px 12px'
         }}>
@@ -499,8 +499,8 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
         </div>
 
         <div style={{
-          background: netLiquidity >= 0 ? 'rgba(59, 130, 246, 0.06)' : 'rgba(239, 68, 68, 0.06)',
-          border: netLiquidity >= 0 ? '1px solid rgba(59, 130, 246, 0.2)' : '1px solid rgba(239, 68, 68, 0.2)',
+          background: 'var(--surface-subtle)',
+          border: '1px solid var(--border)',
           borderRadius: 'var(--radius-lg)',
           padding: '10px 12px'
         }}>
@@ -547,7 +547,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                 border: 'none',
                 background: isSelected ? 'var(--surface)' : 'transparent',
                 color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
-                boxShadow: isSelected ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                boxShadow: 'none',
                 fontSize: '11px',
                 fontWeight: isSelected ? 800 : 600,
                 cursor: 'pointer',
@@ -563,8 +563,8 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                 fontWeight: 700,
                 padding: '1px 5px',
                 borderRadius: 'var(--radius-full)',
-                background: isSelected ? 'var(--indigo-bg)' : 'rgba(0,0,0,0.05)',
-                color: isSelected ? 'var(--indigo)' : 'var(--text-muted)'
+                background: isSelected ? 'var(--surface-active)' : 'transparent',
+                color: isSelected ? 'var(--text-main)' : 'var(--text-muted)'
               }}>
                 {tab.count}
               </span>
@@ -609,7 +609,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
               style={{
                 display: 'flex', flexDirection: 'column', gap: '8px',
                 background: 'var(--surface-subtle)', border: '1px solid var(--border)',
-                borderLeft: isCreditCard || isLoan ? '4px solid #EF4444' : '4px solid #10B981',
+                borderLeft: isCreditCard || isLoan ? '4px solid var(--rose)' : '4px solid var(--emerald)',
                 borderRadius: 'var(--radius-md)', padding: '12px 14px'
               }}
             >
@@ -630,14 +630,14 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                           padding: '1px 6px',
                           borderRadius: '4px',
                           background: acc.is_joint 
-                            ? 'rgba(16, 185, 129, 0.12)' 
-                            : (acc.is_mine ? 'rgba(59, 130, 246, 0.12)' : 'rgba(236, 72, 153, 0.12)'),
+                            ? 'var(--emerald-bg)' 
+                            : (acc.is_mine ? 'var(--blue-bg)' : 'var(--rose-bg)'),
                           color: acc.is_joint 
-                            ? '#059669' 
-                            : (acc.is_mine ? '#2563EB' : '#DB2777'),
+                            ? 'var(--emerald)' 
+                            : (acc.is_mine ? 'var(--blue)' : 'var(--rose)'),
                           border: `1px solid ${acc.is_joint 
-                            ? 'rgba(16, 185, 129, 0.2)' 
-                            : (acc.is_mine ? 'rgba(59, 130, 246, 0.2)' : 'rgba(236, 72, 153, 0.2)')}`
+                            ? 'color-mix(in oklab, var(--emerald) 25%, transparent)' 
+                            : (acc.is_mine ? 'color-mix(in oklab, var(--blue) 25%, transparent)' : 'color-mix(in oklab, var(--rose) 25%, transparent)')}`
                         }}>
                           {acc.owner_avatar} {acc.owner_name}
                         </span>
@@ -681,7 +681,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                     className="tabular-nums"
                     style={{
                       fontSize: '16px', fontWeight: 900, whiteSpace: 'nowrap',
-                      color: isCreditCard || isLoan ? 'var(--rose)' : (acc.type === 'kmh' && acc.balance < 0 ? 'var(--rose)' : '#10B981')
+                      color: isCreditCard || isLoan ? 'var(--rose)' : (acc.type === 'kmh' && acc.balance < 0 ? 'var(--rose)' : 'var(--emerald)')
                     }}
                   >
                     {formatMoney(acc.balance, acc.currency)}
@@ -702,14 +702,14 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', flexWrap: 'wrap', gap: '4px' }}>
                     <span>Limit: <strong style={{ color: 'var(--text-main)' }}>{formatMoney(creditLimit, acc.currency)}</strong></span>
-                    <span>Kullanılabilir: <strong style={{ color: '#059669' }}>{formatMoney(availableLimit, acc.currency)}</strong></span>
+                    <span>Kullanılabilir: <strong style={{ color: 'var(--emerald)' }}>{formatMoney(availableLimit, acc.currency)}</strong></span>
                     {creditLimit > 0 && (
                       <span style={{
                         fontWeight: 800,
                         padding: '1px 6px',
                         borderRadius: '4px',
-                        background: utilizationRate >= 75 ? 'rgba(239, 68, 68, 0.12)' : utilizationRate >= 50 ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)',
-                        color: utilizationRate >= 75 ? 'var(--rose)' : utilizationRate >= 50 ? '#D97706' : '#059669'
+                        background: utilizationRate >= 75 ? 'var(--rose-bg)' : utilizationRate >= 50 ? 'var(--amber-bg)' : 'var(--emerald-bg)',
+                        color: utilizationRate >= 75 ? 'var(--rose)' : utilizationRate >= 50 ? 'var(--amber)' : 'var(--emerald)'
                       }}>
                         %{utilizationRate} Dolu
                       </span>
@@ -776,8 +776,8 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                     onClick={() => onOpenCardStatement(acc.id)}
                     title="Ekstre Detaylarını Gör"
                     style={{
-                      background: 'rgba(99, 102, 241, 0.08)',
-                      border: '1px solid rgba(99, 102, 241, 0.25)',
+                      background: 'var(--indigo-bg)',
+                      border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)',
                       color: 'var(--indigo)',
                       padding: '6px 8px',
                       borderRadius: 'var(--radius-md)',
@@ -802,7 +802,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                     title="Vadeyi Kapat ve Parayı Aktar"
                     style={{
                       background: 'var(--emerald-bg)',
-                      border: '1px solid #10B981',
+                      border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
                       color: 'var(--emerald)',
                       padding: '6px 8px',
                       borderRadius: 'var(--radius-md)',
@@ -826,9 +826,9 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                     onClick={() => openReconcileModal(acc)}
                     title="Bakiye Mutabakatı Yap (Banka / Cüzdan ile Eşitle)"
                     style={{
-                      background: 'rgba(16, 185, 129, 0.08)',
-                      border: '1px solid rgba(16, 185, 129, 0.25)',
-                      color: '#059669',
+                      background: 'var(--emerald-bg)',
+                      border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
+                      color: 'var(--emerald)',
                       padding: '6px 8px',
                       borderRadius: 'var(--radius-md)',
                       fontSize: '11px',
@@ -850,14 +850,14 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                   <button
                     onClick={() => setLoanModalAcc(acc)}
                     style={{
-                      background: 'rgba(59, 130, 246, 0.08)',
-                      border: '1px solid rgba(59, 130, 246, 0.25)',
+                      background: 'var(--blue-bg)',
+                      border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
                       borderRadius: 'var(--radius-md)',
                       padding: '6px 8px',
                       cursor: 'pointer',
                       fontSize: '11px',
                       fontWeight: 700,
-                      color: '#2563EB',
+                      color: 'var(--blue)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -899,8 +899,8 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                     <button
                       onClick={() => handleDelete(acc.id, acc.name)}
                       style={{
-                        background: 'rgba(239, 68, 68, 0.06)',
-                        border: '1px solid rgba(239, 68, 68, 0.2)',
+                        background: 'var(--rose-bg)',
+                        border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
                         borderRadius: 'var(--radius-md)',
                         padding: '6px 8px',
                         cursor: 'pointer',
@@ -1132,8 +1132,8 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                             borderRadius: '6px',
                             border: 'none',
                             cursor: 'pointer',
-                            background: loanMode === 'new' ? 'var(--amber)' : 'transparent',
-                            color: loanMode === 'new' ? '#fff' : 'var(--text-muted)'
+                            background: loanMode === 'new' ? 'var(--primary)' : 'transparent',
+                            color: loanMode === 'new' ? 'var(--primary-contrast)' : 'var(--text-muted)'
                           }}
                         >
                           🆕 Yeni Kredi
@@ -1148,8 +1148,8 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                             borderRadius: '6px',
                             border: 'none',
                             cursor: 'pointer',
-                            background: loanMode === 'existing' ? 'var(--amber)' : 'transparent',
-                            color: loanMode === 'existing' ? '#fff' : 'var(--text-muted)'
+                            background: loanMode === 'existing' ? 'var(--primary)' : 'transparent',
+                            color: loanMode === 'existing' ? 'var(--primary-contrast)' : 'var(--text-muted)'
                           }}
                         >
                           🔄 Devam Eden Kredi
@@ -1157,7 +1157,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                       </div>
 
                       {loanMode === 'existing' && (
-                        <div style={{ background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.3)', color: 'var(--text-main)', padding: '8px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: 600 }}>
+                        <div style={{ background: 'var(--blue-bg)', border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)', color: 'var(--text-main)', padding: '8px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: 600 }}>
                           ℹ️ <strong>Banka hesabına nakit girişi yapılmayacaktır.</strong> Yalnızca kalan taksitler borç bakiyesine ve gelecek ödeme planına eklenir.
                         </div>
                       )}
@@ -1343,28 +1343,28 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                           <button
                             type="button"
                             onClick={() => setDeferredMonth(0)}
-                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
+                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid color-mix(in oklab, var(--amber) 30%, transparent)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
                           >
                             ⚡ Gelecek Ay
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeferredMonth(1)}
-                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
+                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid color-mix(in oklab, var(--amber) 30%, transparent)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
                           >
                             ⏳ 1 Ay Ertelemeli
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeferredMonth(2)}
-                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
+                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid color-mix(in oklab, var(--amber) 30%, transparent)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
                           >
                             ⏳ 2 Ay Ertelemeli
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeferredMonth(3)}
-                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
+                            style={{ padding: '4px 8px', fontSize: '10px', fontWeight: 800, background: 'var(--amber-bg)', border: '1px solid color-mix(in oklab, var(--amber) 30%, transparent)', color: 'var(--amber)', borderRadius: '4px', cursor: 'pointer' }}
                           >
                             ⏳ 3 Ay Ertelemeli
                           </button>
@@ -1524,7 +1524,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
               {type === 'credit_card' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {Number(balance) > Number(creditLimit) && Number(creditLimit) > 0 && (
-                    <div style={{ background: '#FFF7ED', border: '1px solid #FFD8A8', color: '#D97706', padding: '10px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 700 }}>
+                    <div style={{ background: 'var(--amber-bg)', border: '1px solid color-mix(in oklab, var(--amber) 35%, transparent)', color: 'var(--amber)', padding: '10px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 700 }}>
                       ⚠️ Kart Limiti Aşıldı (₺{(Number(balance) - Number(creditLimit)).toLocaleString('tr-TR')} Aşım). Faiz yansıması veya aşım izni nedeniyle borç kart limitini aşmış görünüyor.
                     </div>
                   )}
@@ -1655,7 +1655,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                 }}
               >
                 {errorMsg && (
-                  <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '10px' }}>
+                  <div style={{ background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '10px' }}>
                     {errorMsg}
                   </div>
                 )}

@@ -57,9 +57,9 @@ const TAB_ITEMS: Array<{
   icon: typeof CheckSquare;
   activeColor: string;
 }> = [
-  { key: 'tasks', label: 'Görevler & Odak', icon: CheckSquare, activeColor: '#F59E0B' },
-  { key: 'calendar', label: 'Zaman Bloklama', icon: CalendarIcon, activeColor: '#6366F1' },
-  { key: 'habits', label: 'Alışkanlıklar', icon: Repeat, activeColor: '#10B981' }
+  { key: 'tasks', label: 'Görevler & Odak', icon: CheckSquare, activeColor: 'var(--amber)' },
+  { key: 'calendar', label: 'Zaman Bloklama', icon: CalendarIcon, activeColor: 'var(--indigo)' },
+  { key: 'habits', label: 'Alışkanlıklar', icon: Repeat, activeColor: 'var(--emerald)' }
 ];
 
 export default function UnifiedPlanningHubClient({
@@ -286,7 +286,7 @@ export default function UnifiedPlanningHubClient({
                   border: isActive ? '1px solid var(--border)' : '1px solid transparent',
                   backgroundColor: isActive ? 'var(--surface)' : 'transparent',
                   color: isActive ? tab.activeColor : 'var(--text-muted)',
-                  boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                  boxShadow: 'none',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                   transition: 'all 0.15s ease'
@@ -312,15 +312,15 @@ export default function UnifiedPlanningHubClient({
               gap: '10px',
               padding: '8px 12px',
               borderRadius: '10px',
-              background: 'rgba(16, 185, 129, 0.12)',
-              border: '1px solid rgba(16, 185, 129, 0.38)'
+              background: 'var(--surface-subtle)',
+              border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: '1 1 200px' }}>
               <Timer
                 size={16}
                 style={{
-                  color: '#10B981',
+                  color: 'var(--emerald)',
                   flexShrink: 0
                 }}
               />
@@ -353,8 +353,9 @@ export default function UnifiedPlanningHubClient({
                   fontWeight: 800,
                   borderRadius: '7px',
                   border: 'none',
-                  backgroundColor: '#10B981',
-                  color: '#FFFFFF',
+                  backgroundColor: 'var(--primary)',
+                  color: 'var(--primary-contrast)',
+                  boxShadow: 'none',
                   cursor: focusBusy ? 'wait' : 'pointer',
                   whiteSpace: 'nowrap'
                 }}
@@ -421,8 +422,8 @@ export default function UnifiedPlanningHubClient({
                   style={{
                     marginBottom: '12px',
                     padding: '10px 14px',
-                    borderColor: 'rgba(244, 63, 94, 0.45)',
-                    background: 'rgba(244, 63, 94, 0.08)',
+                    borderColor: 'color-mix(in oklab, var(--rose) 30%, transparent)',
+                    background: 'var(--rose-bg)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -443,7 +444,7 @@ export default function UnifiedPlanningHubClient({
                         fontSize: '11px',
                         fontWeight: 800,
                         borderRadius: '6px',
-                        border: '1px solid rgba(244, 63, 94, 0.4)',
+                        border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
                         color: 'var(--rose)',
                         cursor: 'pointer'
                       }}

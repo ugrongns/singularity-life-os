@@ -412,7 +412,7 @@ export default function SecuritySettingsCard() {
             padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: 'var(--radius-md)',
             border: activeTab === 'profile' ? '1px solid var(--primary)' : '1px solid var(--border)',
             background: activeTab === 'profile' ? 'var(--primary)' : 'var(--surface-subtle)',
-            color: activeTab === 'profile' ? '#FFFFFF' : 'var(--text-muted)', cursor: 'pointer',
+            color: activeTab === 'profile' ? 'var(--primary-contrast)' : 'var(--text-muted)', cursor: 'pointer',
             transition: 'all 0.2s ease'
           }}
         >
@@ -425,7 +425,7 @@ export default function SecuritySettingsCard() {
             padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: 'var(--radius-md)',
             border: activeTab === 'password' ? '1px solid var(--primary)' : '1px solid var(--border)',
             background: activeTab === 'password' ? 'var(--primary)' : 'var(--surface-subtle)',
-            color: activeTab === 'password' ? '#FFFFFF' : 'var(--text-muted)', cursor: 'pointer',
+            color: activeTab === 'password' ? 'var(--primary-contrast)' : 'var(--text-muted)', cursor: 'pointer',
             transition: 'all 0.2s ease'
           }}
         >
@@ -438,7 +438,7 @@ export default function SecuritySettingsCard() {
             padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: 'var(--radius-md)',
             border: activeTab === 'pin' ? '1px solid var(--primary)' : '1px solid var(--border)',
             background: activeTab === 'pin' ? 'var(--primary)' : 'var(--surface-subtle)',
-            color: activeTab === 'pin' ? '#FFFFFF' : 'var(--text-muted)', cursor: 'pointer',
+            color: activeTab === 'pin' ? 'var(--primary-contrast)' : 'var(--text-muted)', cursor: 'pointer',
             transition: 'all 0.2s ease'
           }}
         >

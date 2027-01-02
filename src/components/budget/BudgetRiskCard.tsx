@@ -145,7 +145,7 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
           borderRadius: 'var(--radius-full)',
           background: totalRisks > 0 ? 'var(--rose-bg)' : (upcomingCards.length > 0 ? 'var(--amber-bg)' : 'var(--emerald-bg)'),
           color: totalRisks > 0 ? 'var(--rose)' : (upcomingCards.length > 0 ? 'var(--amber)' : 'var(--emerald)'),
-          border: `1px solid ${totalRisks > 0 ? 'rgba(239, 68, 68, 0.25)' : (upcomingCards.length > 0 ? 'rgba(245, 158, 11, 0.25)' : 'rgba(16, 185, 129, 0.25)')}`
+          border: `1px solid ${totalRisks > 0 ? 'color-mix(in oklab, var(--rose) 30%, transparent)' : (upcomingCards.length > 0 ? 'color-mix(in oklab, var(--amber) 30%, transparent)' : 'color-mix(in oklab, var(--emerald) 30%, transparent)')}`
         }}>
           {totalRisks > 0
             ? `● ${totalRisks} Riskli İşlem`
@@ -176,7 +176,7 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
               style={{
                 background: 'var(--rose-bg)',
                 border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
-                borderLeft: '4px solid #EF4444',
+                borderLeft: '4px solid var(--rose)',
                 borderRadius: 'var(--radius-lg)',
                 padding: '12px 14px',
                 display: 'flex',
@@ -189,8 +189,8 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{
                   width: '36px', height: '36px', borderRadius: '10px',
-                  background: 'var(--rose-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '18px', flexShrink: 0
+                  background: 'var(--surface)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '18px', flexShrink: 0, border: '1px solid var(--border)'
                 }}>
                   💳
                 </div>
@@ -200,15 +200,16 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                     <span style={{
                       fontSize: '10px',
                       fontWeight: 800,
-                      background: 'var(--rose)',
-                      color: '#FFFFFF',
+                      background: 'var(--surface)',
+                      color: 'var(--rose)',
+                      border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)',
                       padding: '2px 8px',
                       borderRadius: 'var(--radius-full)'
                     }}>
                       🔴 {card.daysOverdue} Gün Gecikmede!
                     </span>
                   </div>
-                  <div style={{ fontSize: '11px', color: '#7F1D1D', marginTop: '2px' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
                     Son Ödeme: {card.closed_due_date ? formatDateSafe(card.closed_due_date) : `Ayın ${card.due_day}. Günü`} • Gecikme Faizi: %{card.lateRatePercent}/ay
                   </div>
                 </div>
@@ -216,7 +217,7 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginLeft: 'auto' }}>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '10px', color: '#7F1D1D', fontWeight: 700 }}>Geciken Borç</div>
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>Geciken Borç</div>
                   <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: 'var(--rose)' }}>
                     ₺{card.overdueAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                   </div>
@@ -230,8 +231,8 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                     onClick={() => onOpenTransfer(card.id)}
                     title="Borcu Hemen Öde"
                     style={{
-                      background: 'var(--rose)',
-                      color: '#FFFFFF',
+                      background: 'var(--primary)',
+                      color: 'var(--primary-contrast)',
                       border: 'none',
                       padding: '7px 12px',
                       borderRadius: 'var(--radius-md)',
@@ -241,7 +242,8 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
-                      whiteSpace: 'nowrap'
+                      whiteSpace: 'nowrap',
+                      boxShadow: 'none'
                     }}
                   >
                     <span>⚡</span>
@@ -255,16 +257,21 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
           {/* 2. Yaklaşan Son Ödemeli Kartlar (Timeline Önceliği 2: Amber / Countdown) */}
           {upcomingCards.map(card => {
             const isUrgent = card.daysUntilDue <= 3;
-            const badgeBg = card.daysUntilDue === 0 ? 'var(--rose)' : isUrgent ? '#F59E0B' : 'rgba(59, 130, 246, 0.12)';
-            const badgeColor = card.daysUntilDue === 0 || isUrgent ? '#FFFFFF' : '#2563EB';
+            const badgeBg = card.daysUntilDue === 0 ? 'var(--rose-bg)' : isUrgent ? 'var(--surface)' : 'var(--blue-bg)';
+            const badgeColor = card.daysUntilDue === 0 ? 'var(--rose)' : isUrgent ? 'var(--amber)' : 'var(--blue)';
+            const badgeBorder = card.daysUntilDue === 0
+              ? 'color-mix(in oklab, var(--rose) 35%, transparent)'
+              : isUrgent
+              ? 'color-mix(in oklab, var(--amber) 35%, transparent)'
+              : 'color-mix(in oklab, var(--blue) 30%, transparent)';
 
             return (
               <div
                 key={card.id}
                 style={{
                   background: isUrgent ? 'var(--amber-bg)' : 'var(--surface-subtle)',
-                  border: `1px solid ${isUrgent ? '#FCD34D' : 'var(--border)'}`,
-                  borderLeft: `4px solid ${isUrgent ? '#F59E0B' : '#3B82F6'}`,
+                  border: `1px solid ${isUrgent ? 'color-mix(in oklab, var(--amber) 30%, transparent)' : 'var(--border)'}`,
+                  borderLeft: `4px solid ${isUrgent ? 'var(--amber)' : 'var(--blue)'}`,
                   borderRadius: 'var(--radius-lg)',
                   padding: '12px 14px',
                   display: 'flex',
@@ -277,7 +284,7 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div style={{
                     width: '36px', height: '36px', borderRadius: '10px',
-                    background: isUrgent ? 'var(--amber-bg)' : 'var(--surface)',
+                    background: 'var(--surface)', border: '1px solid var(--border)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: '18px', flexShrink: 0
                   }}>
@@ -291,6 +298,7 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                         fontWeight: 800,
                         background: badgeBg,
                         color: badgeColor,
+                        border: `1px solid ${badgeBorder}`,
                         padding: '2px 8px',
                         borderRadius: 'var(--radius-full)'
                       }}>
@@ -336,8 +344,8 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                         onClick={() => onOpenTransfer(card.id)}
                         title="Kart Borcunu Öde"
                         style={{
-                          background: isUrgent ? '#D97706' : 'var(--blue)',
-                          color: '#FFFFFF',
+                          background: 'var(--primary)',
+                          color: 'var(--primary-contrast)',
                           border: 'none',
                           padding: '6px 12px',
                           borderRadius: 'var(--radius-md)',
@@ -347,7 +355,8 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '4px',
-                          whiteSpace: 'nowrap'
+                          whiteSpace: 'nowrap',
+                          boxShadow: 'none'
                         }}
                       >
                         <span>Öde</span>
@@ -366,7 +375,7 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
               style={{
                 background: 'var(--blue-bg)',
                 border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
-                borderLeft: '4px solid #3B82F6',
+                borderLeft: '4px solid var(--blue)',
                 borderRadius: 'var(--radius-lg)',
                 padding: '12px 14px',
                 display: 'flex',
@@ -379,7 +388,7 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{
                   width: '36px', height: '36px', borderRadius: '10px',
-                  background: '#DBEAFE', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: '18px', flexShrink: 0
                 }}>
                   ⚡
@@ -387,11 +396,11 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--blue)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     <span>{kmh.name}</span>
-                    <span style={{ fontSize: '10px', background: '#DBEAFE', color: 'var(--blue)', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
+                    <span style={{ fontSize: '10px', background: 'var(--surface)', border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)', color: 'var(--blue)', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
                       KMH Kullanılıyor
                     </span>
                   </div>
-                  <div style={{ fontSize: '11px', color: '#1E3A8A', marginTop: '2px' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
                     KMH Limiti: ₺{(kmh.overdraft_limit || 0).toLocaleString('tr-TR')} • Aylık Faiz: %{kmh.monthlyRatePercent}
                   </div>
                 </div>
@@ -399,11 +408,11 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginLeft: 'auto' }}>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '10px', color: '#1E3A8A', fontWeight: 700 }}>Kullanılan Bakiye</div>
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>Kullanılan Bakiye</div>
                   <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: 'var(--blue)' }}>
                     ₺{kmh.usedAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                   </div>
-                  <div style={{ fontSize: '10px', color: '#2563EB', fontWeight: 800 }}>
+                  <div style={{ fontSize: '10px', color: 'var(--blue)', fontWeight: 800 }}>
                     ⏳ Ay Sonu Faiz: ~₺{kmh.estimatedMonthlyInterest.toLocaleString('tr-TR')}
                   </div>
                 </div>
@@ -413,8 +422,8 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                     onClick={() => onOpenTransfer(kmh.id)}
                     title="KMH Hesabına Para Aktar"
                     style={{
-                      background: '#2563EB',
-                      color: '#FFFFFF',
+                      background: 'var(--primary)',
+                      color: 'var(--primary-contrast)',
                       border: 'none',
                       padding: '7px 12px',
                       borderRadius: 'var(--radius-md)',
@@ -424,7 +433,8 @@ export const BudgetRiskCard: React.FC<BudgetRiskCardProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
-                      whiteSpace: 'nowrap'
+                      whiteSpace: 'nowrap',
+                      boxShadow: 'none'
                     }}
                   >
                     <span>Kapat</span>

@@ -234,7 +234,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
         </div>
 
         {r.interest_rate ? (
-          <div style={{ fontSize: '10px', marginTop: '3px', color: '#6B7280' }}>
+          <div style={{ fontSize: '10px', marginTop: '3px', color: 'var(--text-muted)' }}>
             Bugünkü Değer: {formatTRY(r.current_tl_value)} → Vade Sonu Değeri: <strong>{formatTRY(r.maturity_tl_value)}</strong>
           </div>
         ) : null}
@@ -243,7 +243,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, marginLeft: '12px' }}>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>Kalan</div>
-          <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: r.type === 'debt' ? 'var(--rose)' : '#059669' }}>
+          <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: r.type === 'debt' ? 'var(--rose)' : 'var(--emerald)' }}>
             {r.type === 'debt' ? '-' : '+'}{formatTRY(r.remaining_tl)}
           </div>
         </div>
@@ -260,7 +260,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
                 type="button"
                 disabled={deletingId === r.id}
                 onClick={() => handleDelete(r.id)}
-                style={{ background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '4px 7px', fontSize: '10px', fontWeight: 800, cursor: deletingId === r.id ? 'not-allowed' : 'pointer' }}
+                style={{ background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)', borderRadius: '6px', padding: '4px 7px', fontSize: '10px', fontWeight: 800, cursor: deletingId === r.id ? 'not-allowed' : 'pointer' }}
               >
                 {deletingId === r.id ? '...' : 'Sil'}
               </button>
@@ -295,7 +295,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
         </div>
         <button
           onClick={() => { setIsAddOpen(true); setError(null); setTxType('debt'); setPersonName(''); setIndexAmount(''); setDescription(''); setInterestRate(''); setDueDate(''); }}
-          style={{ background: 'var(--emerald-bg)', color: 'var(--emerald)', border: '1px solid var(--emerald)', borderRadius: 'var(--radius-full)', padding: '6px 14px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+          style={{ background: 'var(--emerald-bg)', color: 'var(--emerald)', border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)', borderRadius: 'var(--radius-full)', padding: '6px 14px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
         >
           ＋ Yeni Kayıt
         </button>
@@ -303,15 +303,15 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
 
       {/* Özet Satırı */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '16px' }}>
-        <div style={{ background: 'var(--rose-bg)', border: '1px solid var(--rose)', borderRadius: 'var(--radius-md)', padding: '10px 12px' }}>
+        <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px 12px' }}>
           <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>🔴 Borçlarım</div>
           <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: 'var(--rose)', marginTop: '3px' }}>{formatTRY(summary.totalDebt)}</div>
         </div>
-        <div style={{ background: 'var(--emerald-bg)', border: '1px solid var(--emerald)', borderRadius: 'var(--radius-md)', padding: '10px 12px' }}>
+        <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px 12px' }}>
           <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>🟢 Alacaklarım</div>
           <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: 'var(--emerald)', marginTop: '3px' }}>{formatTRY(summary.totalReceivable)}</div>
         </div>
-        <div style={{ background: summary.netPosition >= 0 ? 'var(--emerald-bg)' : 'var(--rose-bg)', border: `1px solid ${summary.netPosition >= 0 ? 'var(--emerald)' : 'var(--rose)'}`, borderRadius: 'var(--radius-md)', padding: '10px 12px' }}>
+        <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px 12px' }}>
           <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)' }}>📊 Net Pozisyon</div>
           <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: summary.netPosition >= 0 ? 'var(--emerald)' : 'var(--rose)', marginTop: '3px' }}>{summary.netPosition >= 0 ? '+' : ''}{formatTRY(summary.netPosition)}</div>
         </div>
@@ -362,7 +362,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
           {/* Alacaklar */}
           {activeReceivables.length > 0 && (
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#059669', marginBottom: '8px' }}>🟢 Kişilerden Alacaklarım</div>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--emerald)', marginBottom: '8px' }}>🟢 Kişilerden Alacaklarım</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {activeReceivables.map(r => <RecordRow key={r.id} r={r} />)}
               </div>
@@ -399,12 +399,28 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
               <button onClick={() => setIsAddOpen(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}>✕</button>
             </div>
 
-            {error && <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>{error}</div>}
+            {error && <div style={{ background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>{error}</div>}
 
             {/* Tür Seçici */}
             <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', background: 'var(--surface-subtle)', padding: '4px', borderRadius: 'var(--radius-md)' }}>
               {(['debt', 'receivable'] as const).map(t => (
-                <button key={t} type="button" onClick={() => setTxType(t)} style={{ flex: 1, padding: '8px', fontSize: '12px', fontWeight: 800, borderRadius: '6px', border: 'none', background: txType === t ? (t === 'debt' ? '#EF4444' : '#10B981') : 'transparent', color: txType === t ? 'white' : 'var(--text-muted)', cursor: 'pointer', transition: 'all 0.2s' }}>
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTxType(t)}
+                  style={{
+                    flex: 1,
+                    padding: '8px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    borderRadius: '6px',
+                    border: txType === t ? `1px solid color-mix(in oklab, ${t === 'debt' ? 'var(--rose)' : 'var(--emerald)'} 35%, transparent)` : '1px solid transparent',
+                    background: txType === t ? (t === 'debt' ? 'var(--rose-bg)' : 'var(--emerald-bg)') : 'transparent',
+                    color: txType === t ? (t === 'debt' ? 'var(--rose)' : 'var(--emerald)') : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s'
+                  }}
+                >
                   {t === 'debt' ? '🔴 Borç Aldım' : '🟢 Borç Verdim'}
                 </button>
               ))}
@@ -441,7 +457,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
 
               {/* Canlı TL Karşılığı Önizleme */}
               {indexAmount && indexType !== 'TRY' && (
-                <div style={{ background: 'var(--indigo-bg)', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)', borderRadius: '8px', padding: '8px 12px', fontSize: '12px', fontWeight: 700, color: '#3730A3' }}>
+                <div style={{ background: 'var(--indigo-bg)', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)', borderRadius: '8px', padding: '8px 12px', fontSize: '12px', fontWeight: 700, color: 'var(--indigo)' }}>
                   💡 Bugünkü TL Karşılığı:{' '}
                   {indexType === 'GOLD' && `${Number(indexAmount)} gr × ${GOLD_RATE.toLocaleString('tr-TR')} ₺/gr = ${(Number(indexAmount) * GOLD_RATE).toLocaleString('tr-TR')} ₺`}
                   {indexType === 'USD' && `$${Number(indexAmount)} × ${USD_RATE} ₺ = ${(Number(indexAmount) * USD_RATE).toLocaleString('tr-TR')} ₺`}
@@ -479,7 +495,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
 
               <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
                 <button type="button" onClick={() => setIsAddOpen(false)} className="btn-subtle" style={{ flex: 1, padding: '12px', fontWeight: 700 }}>İptal</button>
-                <button type="submit" disabled={saving} style={{ flex: 2, padding: '12px', fontWeight: 800, background: txType === 'debt' ? '#EF4444' : '#10B981', color: 'white', border: 'none', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: '13px' }}>
+                <button type="submit" disabled={saving} style={{ flex: 2, padding: '12px', fontWeight: 800, background: 'var(--primary)', color: 'var(--primary-contrast)', border: 'none', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: '13px', boxShadow: 'none' }}>
                   {saving ? 'Kaydediliyor...' : txType === 'debt' ? '🔴 Borcu Kaydet' : '🟢 Alacağı Kaydet'}
                 </button>
               </div>
@@ -507,7 +523,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
               </div>
             </div>
 
-            {error && <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>{error}</div>}
+            {error && <div style={{ background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)', color: 'var(--rose)', padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>{error}</div>}
 
             <form autoComplete="off" onSubmit={handlePay} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
@@ -516,10 +532,10 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
               </div>
 
               <div style={{ display: 'flex', gap: '6px' }}>
-                <button type="button" onClick={() => setPayAmount(selectedRecord.remaining_tl)} style={{ flex: 1, padding: '6px', fontSize: '10px', fontWeight: 800, background: 'var(--emerald-bg)', border: '1px solid #86EFAC', borderRadius: '6px', cursor: 'pointer', color: 'var(--emerald)' }}>
+                <button type="button" onClick={() => setPayAmount(selectedRecord.remaining_tl)} style={{ flex: 1, padding: '6px', fontSize: '10px', fontWeight: 800, background: 'var(--emerald-bg)', border: '1px solid color-mix(in oklab, var(--emerald) 35%, transparent)', borderRadius: '6px', cursor: 'pointer', color: 'var(--emerald)' }}>
                   ✅ Tamamını Öde
                 </button>
-                <button type="button" onClick={() => setPayAmount(Math.round(selectedRecord.remaining_tl / 2))} style={{ flex: 1, padding: '6px', fontSize: '10px', fontWeight: 800, background: 'var(--indigo-bg)', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)', borderRadius: '6px', cursor: 'pointer', color: '#3730A3' }}>
+                <button type="button" onClick={() => setPayAmount(Math.round(selectedRecord.remaining_tl / 2))} style={{ flex: 1, padding: '6px', fontSize: '10px', fontWeight: 800, background: 'var(--indigo-bg)', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)', borderRadius: '6px', cursor: 'pointer', color: 'var(--indigo)' }}>
                   ½ Yarısını Öde
                 </button>
               </div>

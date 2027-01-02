@@ -102,41 +102,41 @@ export default function LifeCalendarHeatmap() {
   const getCellColor = (cell: DayHeatmapCell): string => {
     switch (mode) {
       case 'holistic':
-        if (cell.dominantLevel === 3) return '#10B981'; // Mükemmel
-        if (cell.dominantLevel === 2) return 'rgba(16, 185, 129, 0.65)';
-        if (cell.dominantLevel === 1) return 'rgba(16, 185, 129, 0.3)';
-        return 'var(--surface-subtle)';
+        if (cell.dominantLevel === 3) return 'var(--emerald)'; // Mükemmel
+        if (cell.dominantLevel === 2) return 'color-mix(in oklab, var(--emerald) 65%, transparent)';
+        if (cell.dominantLevel === 1) return 'color-mix(in oklab, var(--emerald) 30%, transparent)';
+        return 'var(--surface-active)';
 
       case 'fasting':
-        if (cell.fastingHours >= 24) return '#EC4899'; // Tam otofaji & kök hücre
-        if (cell.fastingHours >= 16) return '#8B5CF6'; // Temel otofaji
-        if (cell.fastingHours >= 12) return '#3B82F6'; // Standart / ketozis
-        if (cell.fastingHours > 0) return 'rgba(59, 130, 246, 0.4)';
-        return 'var(--surface-subtle)';
+        if (cell.fastingHours >= 24) return 'var(--rose)'; // Tam otofaji & kök hücre
+        if (cell.fastingHours >= 16) return 'var(--indigo)'; // Temel otofaji
+        if (cell.fastingHours >= 12) return 'var(--blue)'; // Standart / ketozis
+        if (cell.fastingHours > 0) return 'color-mix(in oklab, var(--blue) 40%, transparent)';
+        return 'var(--surface-active)';
 
       case 'reading':
-        if (cell.pagesRead >= 35) return '#3B82F6'; // Yoğun okuma
-        if (cell.pagesRead >= 20) return 'rgba(59, 130, 246, 0.7)';
-        if (cell.pagesRead >= 10) return 'rgba(59, 130, 246, 0.45)';
-        if (cell.pagesRead > 0) return 'rgba(59, 130, 246, 0.25)';
-        return 'var(--surface-subtle)';
+        if (cell.pagesRead >= 35) return 'var(--blue)'; // Yoğun okuma
+        if (cell.pagesRead >= 20) return 'color-mix(in oklab, var(--blue) 70%, transparent)';
+        if (cell.pagesRead >= 10) return 'color-mix(in oklab, var(--blue) 45%, transparent)';
+        if (cell.pagesRead > 0) return 'color-mix(in oklab, var(--blue) 25%, transparent)';
+        return 'var(--surface-active)';
 
       case 'nospend':
-        if (cell.isNoSpend) return '#F59E0B'; // Altın No-Spend günü!
-        if (cell.spentAmount <= 250) return 'rgba(16, 185, 129, 0.35)'; // Düşük bütçe
-        return 'rgba(239, 68, 68, 0.35)'; // Harcama yapıldı
+        if (cell.isNoSpend) return 'var(--amber)'; // Altın No-Spend günü!
+        if (cell.spentAmount <= 250) return 'color-mix(in oklab, var(--emerald) 40%, transparent)'; // Düşük bütçe
+        return 'color-mix(in oklab, var(--rose) 35%, transparent)'; // Harcama yapıldı
 
       case 'tasks':
-        if ((cell.completedMitsCount ?? 0) >= 2 || (cell.completedTasksCount ?? 0) >= 5) return '#10B981'; // Zirve odak
-        if ((cell.completedMitsCount ?? 0) >= 1 || (cell.completedTasksCount ?? 0) >= 3) return 'rgba(16, 185, 129, 0.65)';
-        if ((cell.completedTasksCount ?? 0) >= 1) return 'rgba(16, 185, 129, 0.35)';
-        return 'var(--surface-subtle)';
+        if ((cell.completedMitsCount ?? 0) >= 2 || (cell.completedTasksCount ?? 0) >= 5) return 'var(--emerald)'; // Zirve odak
+        if ((cell.completedMitsCount ?? 0) >= 1 || (cell.completedTasksCount ?? 0) >= 3) return 'color-mix(in oklab, var(--emerald) 65%, transparent)';
+        if ((cell.completedTasksCount ?? 0) >= 1) return 'color-mix(in oklab, var(--emerald) 35%, transparent)';
+        return 'var(--surface-active)';
 
       case 'habits':
-        if ((cell.completedHabitsCount ?? 0) >= 4) return '#06B6D4';
-        if ((cell.completedHabitsCount ?? 0) >= 2) return 'rgba(6, 182, 212, 0.65)';
-        if ((cell.completedHabitsCount ?? 0) >= 1) return 'rgba(6, 182, 212, 0.35)';
-        return 'var(--surface-subtle)';
+        if ((cell.completedHabitsCount ?? 0) >= 4) return 'var(--blue)';
+        if ((cell.completedHabitsCount ?? 0) >= 2) return 'color-mix(in oklab, var(--blue) 65%, transparent)';
+        if ((cell.completedHabitsCount ?? 0) >= 1) return 'color-mix(in oklab, var(--blue) 35%, transparent)';
+        return 'var(--surface-active)';
     }
   };
 
@@ -200,16 +200,16 @@ export default function LifeCalendarHeatmap() {
   const totalHabitsTarget = summary.totalHabitsTarget ?? ((summary.activeHabitsCount ?? 0) > 0 ? 5 : 4);
   const legendSwatches =
     mode === 'fasting'
-      ? ['rgba(59, 130, 246, 0.4)', '#3B82F6', '#8B5CF6', '#EC4899']
+      ? ['color-mix(in oklab, var(--blue) 40%, transparent)', 'var(--blue)', 'var(--indigo)', 'var(--rose)']
       : mode === 'reading'
-      ? ['rgba(59, 130, 246, 0.25)', 'rgba(59, 130, 246, 0.45)', 'rgba(59, 130, 246, 0.7)', '#3B82F6']
+      ? ['color-mix(in oklab, var(--blue) 25%, transparent)', 'color-mix(in oklab, var(--blue) 45%, transparent)', 'color-mix(in oklab, var(--blue) 70%, transparent)', 'var(--blue)']
       : mode === 'nospend'
-      ? ['rgba(239, 68, 68, 0.35)', 'rgba(16, 185, 129, 0.35)', '#F59E0B']
+      ? ['color-mix(in oklab, var(--rose) 35%, transparent)', 'color-mix(in oklab, var(--emerald) 40%, transparent)', 'var(--amber)']
       : mode === 'habits'
-      ? ['var(--surface-subtle)', 'rgba(6, 182, 212, 0.35)', 'rgba(6, 182, 212, 0.65)', '#06B6D4']
+      ? ['var(--surface-active)', 'color-mix(in oklab, var(--blue) 35%, transparent)', 'color-mix(in oklab, var(--blue) 65%, transparent)', 'var(--blue)']
       : mode === 'tasks'
-      ? ['var(--surface-subtle)', 'rgba(16, 185, 129, 0.35)', 'rgba(16, 185, 129, 0.65)', '#10B981']
-      : ['var(--surface-subtle)', 'rgba(16, 185, 129, 0.3)', 'rgba(16, 185, 129, 0.65)', '#10B981'];
+      ? ['var(--surface-active)', 'color-mix(in oklab, var(--emerald) 35%, transparent)', 'color-mix(in oklab, var(--emerald) 65%, transparent)', 'var(--emerald)']
+      : ['var(--surface-active)', 'color-mix(in oklab, var(--emerald) 30%, transparent)', 'color-mix(in oklab, var(--emerald) 65%, transparent)', 'var(--emerald)'];
 
   return (
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -222,15 +222,15 @@ export default function LifeCalendarHeatmap() {
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                color: '#10B981',
+                backgroundColor: 'var(--emerald-bg)',
+                color: 'var(--emerald)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0
               }}
             >
-              <Sparkles size={18} color="#10B981" />
+              <Sparkles size={18} color="var(--emerald)" />
             </div>
             <div>
               <h2 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
@@ -259,8 +259,8 @@ export default function LifeCalendarHeatmap() {
                   padding: '3px 8px',
                   borderRadius: '6px',
                   border: '1px solid var(--border)',
-                  background: rangeDays === r.days ? 'var(--text-main)' : 'var(--surface-subtle)',
-                  color: rangeDays === r.days ? 'var(--bg-main)' : 'var(--text-muted)',
+                  background: rangeDays === r.days ? 'var(--primary)' : 'var(--surface-subtle)',
+                  color: rangeDays === r.days ? 'var(--primary-contrast)' : 'var(--text-muted)',
                   cursor: 'pointer'
                 }}
               >
@@ -280,9 +280,9 @@ export default function LifeCalendarHeatmap() {
               fontSize: '11px',
               fontWeight: 800,
               borderRadius: '999px',
-              border: `1px solid ${mode === 'holistic' ? '#10B981' : 'var(--border)'}`,
-              background: mode === 'holistic' ? 'rgba(16, 185, 129, 0.15)' : 'var(--surface-subtle)',
-              color: mode === 'holistic' ? '#10B981' : 'var(--text-main)',
+              border: `1px solid ${mode === 'holistic' ? 'color-mix(in oklab, var(--emerald) 35%, transparent)' : 'var(--border)'}`,
+              background: mode === 'holistic' ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+              color: mode === 'holistic' ? 'var(--emerald)' : 'var(--text-main)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
@@ -301,9 +301,9 @@ export default function LifeCalendarHeatmap() {
               fontSize: '11px',
               fontWeight: 800,
               borderRadius: '999px',
-              border: `1px solid ${mode === 'fasting' ? '#8B5CF6' : 'var(--border)'}`,
-              background: mode === 'fasting' ? 'rgba(139, 92, 246, 0.15)' : 'var(--surface-subtle)',
-              color: mode === 'fasting' ? '#8B5CF6' : 'var(--text-main)',
+              border: `1px solid ${mode === 'fasting' ? 'color-mix(in oklab, var(--indigo) 35%, transparent)' : 'var(--border)'}`,
+              background: mode === 'fasting' ? 'var(--indigo-bg)' : 'var(--surface-subtle)',
+              color: mode === 'fasting' ? 'var(--indigo)' : 'var(--text-main)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
@@ -322,9 +322,9 @@ export default function LifeCalendarHeatmap() {
               fontSize: '11px',
               fontWeight: 800,
               borderRadius: '999px',
-              border: `1px solid ${mode === 'reading' ? '#3B82F6' : 'var(--border)'}`,
-              background: mode === 'reading' ? 'rgba(59, 130, 246, 0.15)' : 'var(--surface-subtle)',
-              color: mode === 'reading' ? '#3B82F6' : 'var(--text-main)',
+              border: `1px solid ${mode === 'reading' ? 'color-mix(in oklab, var(--blue) 35%, transparent)' : 'var(--border)'}`,
+              background: mode === 'reading' ? 'var(--blue-bg)' : 'var(--surface-subtle)',
+              color: mode === 'reading' ? 'var(--blue)' : 'var(--text-main)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
@@ -343,9 +343,9 @@ export default function LifeCalendarHeatmap() {
               fontSize: '11px',
               fontWeight: 800,
               borderRadius: '999px',
-              border: `1px solid ${mode === 'nospend' ? '#F59E0B' : 'var(--border)'}`,
-              background: mode === 'nospend' ? 'rgba(245, 158, 11, 0.15)' : 'var(--surface-subtle)',
-              color: mode === 'nospend' ? '#F59E0B' : 'var(--text-main)',
+              border: `1px solid ${mode === 'nospend' ? 'color-mix(in oklab, var(--amber) 35%, transparent)' : 'var(--border)'}`,
+              background: mode === 'nospend' ? 'var(--amber-bg)' : 'var(--surface-subtle)',
+              color: mode === 'nospend' ? 'var(--amber)' : 'var(--text-main)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
@@ -364,9 +364,9 @@ export default function LifeCalendarHeatmap() {
               fontSize: '11px',
               fontWeight: 800,
               borderRadius: '999px',
-              border: `1px solid ${mode === 'tasks' ? '#10B981' : 'var(--border)'}`,
-              background: mode === 'tasks' ? 'rgba(16, 185, 129, 0.15)' : 'var(--surface-subtle)',
-              color: mode === 'tasks' ? '#10B981' : 'var(--text-main)',
+              border: `1px solid ${mode === 'tasks' ? 'color-mix(in oklab, var(--emerald) 35%, transparent)' : 'var(--border)'}`,
+              background: mode === 'tasks' ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+              color: mode === 'tasks' ? 'var(--emerald)' : 'var(--text-main)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
@@ -385,9 +385,9 @@ export default function LifeCalendarHeatmap() {
               fontSize: '11px',
               fontWeight: 800,
               borderRadius: '999px',
-              border: `1px solid ${mode === 'habits' ? '#06B6D4' : 'var(--border)'}`,
-              background: mode === 'habits' ? 'rgba(6, 182, 212, 0.15)' : 'var(--surface-subtle)',
-              color: mode === 'habits' ? '#06B6D4' : 'var(--text-main)',
+              border: `1px solid ${mode === 'habits' ? 'color-mix(in oklab, var(--blue) 35%, transparent)' : 'var(--border)'}`,
+              background: mode === 'habits' ? 'var(--blue-bg)' : 'var(--surface-subtle)',
+              color: mode === 'habits' ? 'var(--blue)' : 'var(--text-main)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
@@ -410,35 +410,35 @@ export default function LifeCalendarHeatmap() {
       >
         <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px' }}>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 800 }}>MÜKEMMEL GÜNLER</div>
-          <div style={{ fontSize: '18px', fontWeight: 900, color: '#10B981', marginTop: '2px' }}>
+          <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--emerald)', marginTop: '2px' }}>
             {summary.perfectDaysCount} <span style={{ fontSize: '11px', fontWeight: 700 }}>gün 🏆</span>
           </div>
         </div>
 
         <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px' }}>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 800 }}>ODAK & GÖREV</div>
-          <div style={{ fontSize: '18px', fontWeight: 900, color: '#10B981', marginTop: '2px' }}>
+          <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--emerald)', marginTop: '2px' }}>
             {summary.totalCompletedTasks ?? 0} <span style={{ fontSize: '11px', fontWeight: 700 }}>görev 🎯</span>
           </div>
         </div>
 
         <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px' }}>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 800 }}>ÖTOFAJİ DERİNLİĞİ</div>
-          <div style={{ fontSize: '18px', fontWeight: 900, color: '#8B5CF6', marginTop: '2px' }}>
+          <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--indigo)', marginTop: '2px' }}>
             {summary.totalAutophagyHours} <span style={{ fontSize: '11px', fontWeight: 700 }}>sa 🧬</span>
           </div>
         </div>
 
         <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px' }}>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 800 }}>OKUMA HACMİ</div>
-          <div style={{ fontSize: '18px', fontWeight: 900, color: '#3B82F6', marginTop: '2px' }}>
+          <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--blue)', marginTop: '2px' }}>
             {summary.totalPagesRead} <span style={{ fontSize: '11px', fontWeight: 700 }}>sayfa 📖</span>
           </div>
         </div>
 
         <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px' }}>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 800 }}>NO-SPEND GÜNLERİ</div>
-          <div style={{ fontSize: '18px', fontWeight: 900, color: '#F59E0B', marginTop: '2px' }}>
+          <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--amber)', marginTop: '2px' }}>
             {summary.totalNoSpendDays} <span style={{ fontSize: '11px', fontWeight: 700 }}>gün 🛡️</span>
           </div>
         </div>
@@ -511,7 +511,7 @@ export default function LifeCalendarHeatmap() {
                       height={cellSide}
                       rx={2.5}
                       fill={color}
-                      stroke={isSelected ? 'var(--text-main)' : 'rgba(255, 255, 255, 0.05)'}
+                      stroke={isSelected ? 'var(--text-main)' : 'var(--border)'}
                       strokeWidth={isSelected ? 1.5 : 0.5}
                       style={{ cursor: 'pointer', transition: 'all 0.15s ease' }}
                       onClick={() => setSelectedCell(cell)}
@@ -536,7 +536,7 @@ export default function LifeCalendarHeatmap() {
                 height: '10px',
                 borderRadius: '2px',
                 background: bg,
-                border: bg === 'var(--surface-subtle)' ? '1px solid var(--border)' : 'none'
+                border: bg === 'var(--surface-active)' ? '1px solid var(--border)' : 'none'
               }}
             />
           ))}
@@ -559,7 +559,7 @@ export default function LifeCalendarHeatmap() {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 800, color: 'var(--text-main)' }}>
-              <Calendar size={15} color="#10B981" />
+              <Calendar size={15} color="var(--emerald)" />
               <span>{selectedCell.dayLabel} ({selectedCell.date}) Günlük Analitiği</span>
             </div>
 
@@ -569,9 +569,9 @@ export default function LifeCalendarHeatmap() {
                 fontWeight: 800,
                 padding: '2px 8px',
                 borderRadius: '999px',
-                background: selectedCell.dominantLevel === 3 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-                color: selectedCell.dominantLevel === 3 ? '#10B981' : 'var(--text-muted)',
-                border: `1px solid ${selectedCell.dominantLevel === 3 ? 'rgba(16, 185, 129, 0.3)' : 'var(--border)'}`
+                background: selectedCell.dominantLevel === 3 ? 'var(--emerald-bg)' : 'var(--surface)',
+                color: selectedCell.dominantLevel === 3 ? 'var(--emerald)' : 'var(--text-muted)',
+                border: `1px solid ${selectedCell.dominantLevel === 3 ? 'color-mix(in oklab, var(--emerald) 30%, transparent)' : 'var(--border)'}`
               }}
             >
               {selectedCell.habitsMetCount} / {totalHabitsTarget} Alışkanlık Sağlandı {selectedCell.dominantLevel === 3 ? '🏆' : ''}
@@ -587,8 +587,8 @@ export default function LifeCalendarHeatmap() {
             }}
           >
             {/* Oruç */}
-            <div style={{ background: 'rgba(139, 92, 246, 0.08)', border: '1px solid rgba(139, 92, 246, 0.2)', borderRadius: '6px', padding: '8px 10px' }}>
-              <div style={{ fontSize: '10px', color: '#8B5CF6', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', padding: '8px 10px' }}>
+              <div style={{ fontSize: '10px', color: 'var(--indigo)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <Clock size={12} /> ORUÇ & ÖTOFAJİ
               </div>
               <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>
@@ -600,8 +600,8 @@ export default function LifeCalendarHeatmap() {
             </div>
 
             {/* Okuma */}
-            <div style={{ background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.2)', borderRadius: '6px', padding: '8px 10px' }}>
-              <div style={{ fontSize: '10px', color: '#3B82F6', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', padding: '8px 10px' }}>
+              <div style={{ fontSize: '10px', color: 'var(--blue)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <BookOpen size={12} /> KİTAP OKUMA
               </div>
               <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>
@@ -613,8 +613,8 @@ export default function LifeCalendarHeatmap() {
             </div>
 
             {/* Harcama */}
-            <div style={{ background: selectedCell.isNoSpend ? 'rgba(245, 158, 11, 0.08)' : 'rgba(239, 68, 68, 0.08)', border: `1px solid ${selectedCell.isNoSpend ? 'rgba(245, 158, 11, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`, borderRadius: '6px', padding: '8px 10px' }}>
-              <div style={{ fontSize: '10px', color: selectedCell.isNoSpend ? '#F59E0B' : '#EF4444', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', padding: '8px 10px' }}>
+              <div style={{ fontSize: '10px', color: selectedCell.isNoSpend ? 'var(--amber)' : 'var(--rose)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <ShieldCheck size={12} /> BÜTÇE & HARCAMA
               </div>
               <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>
@@ -626,8 +626,8 @@ export default function LifeCalendarHeatmap() {
             </div>
 
             {/* Su & Sağlık */}
-            <div style={{ background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '6px', padding: '8px 10px' }}>
-              <div style={{ fontSize: '10px', color: '#10B981', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', padding: '8px 10px' }}>
+              <div style={{ fontSize: '10px', color: 'var(--emerald)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <Droplet size={12} /> HİDRASYON
               </div>
               <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>
@@ -639,8 +639,8 @@ export default function LifeCalendarHeatmap() {
             </div>
 
             {/* Görev & Odak */}
-            <div style={{ background: 'rgba(139, 92, 246, 0.08)', border: '1px solid rgba(139, 92, 246, 0.2)', borderRadius: '6px', padding: '8px 10px' }}>
-              <div style={{ fontSize: '10px', color: '#8B5CF6', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', padding: '8px 10px' }}>
+              <div style={{ fontSize: '10px', color: 'var(--indigo)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <CheckSquare size={12} /> GÖREV & ODAK
               </div>
               <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>
@@ -653,8 +653,8 @@ export default function LifeCalendarHeatmap() {
 
             {/* Özel Alışkanlıklar */}
             {((summary.activeHabitsCount ?? 0) > 0 || (selectedCell.completedHabitsCount ?? 0) > 0) && (
-              <div style={{ background: 'rgba(6, 182, 212, 0.08)', border: '1px solid rgba(6, 182, 212, 0.2)', borderRadius: '6px', padding: '8px 10px' }}>
-                <div style={{ fontSize: '10px', color: '#06B6D4', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px', padding: '8px 10px' }}>
+                <div style={{ fontSize: '10px', color: 'var(--blue)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <span>🔁</span> ALIŞKANLIKLAR
                 </div>
                 <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>

@@ -60,7 +60,7 @@ const TAB_ITEMS: Array<{
     label: 'Antrenman & Vücut',
     href: '/health?tab=body',
     icon: Dumbbell,
-    activeColor: '#8B5CF6'
+    activeColor: 'var(--indigo)'
   }
 ];
 
@@ -166,7 +166,7 @@ export default function HealthSubNav({
               backgroundColor: isActive ? 'var(--surface)' : 'transparent',
               color: isActive ? tab.activeColor : 'var(--text-muted)',
               border: isActive ? '1px solid var(--border)' : '1px solid transparent',
-              boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              boxShadow: 'none',
               transition: 'all 0.15s ease',
               whiteSpace: 'nowrap',
               cursor: 'pointer'
@@ -184,7 +184,7 @@ export default function HealthSubNav({
                       fontWeight: 800,
                       padding: '1px 6px',
                       borderRadius: '999px',
-                      backgroundColor: isActive ? 'rgba(16, 185, 129, 0.14)' : 'var(--surface)',
+                      backgroundColor: isActive ? 'var(--surface-subtle)' : 'var(--surface)',
                       color: isActive ? tab.activeColor : 'var(--text-muted)',
                       border: '1px solid var(--border)'
                     }}
@@ -256,7 +256,7 @@ export default function HealthSubNav({
                   cursor: 'pointer',
                   backgroundColor: selectedMemberId === null ? 'var(--surface)' : 'transparent',
                   color: selectedMemberId === null ? 'var(--text-main)' : 'var(--text-muted)',
-                  boxShadow: selectedMemberId === null ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                  boxShadow: 'none',
                   borderWidth: '1px',
                   borderStyle: 'solid',
                   borderColor: selectedMemberId === null ? 'var(--border)' : 'transparent',
@@ -287,7 +287,7 @@ export default function HealthSubNav({
                       cursor: 'pointer',
                       backgroundColor: isSelected ? 'var(--surface)' : 'transparent',
                       color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
-                      boxShadow: isSelected ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                      boxShadow: 'none',
                       borderWidth: '1px',
                       borderStyle: 'solid',
                       borderColor: isSelected ? 'var(--border)' : 'transparent',
@@ -301,8 +301,8 @@ export default function HealthSubNav({
                         width: '16px',
                         height: '16px',
                         borderRadius: '50%',
-                        backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.2)' : 'var(--border)',
-                        color: isSelected ? '#6366F1' : 'var(--text-muted)',
+                        backgroundColor: isSelected ? 'var(--indigo-bg)' : 'var(--border)',
+                        color: isSelected ? 'var(--indigo)' : 'var(--text-muted)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -313,7 +313,7 @@ export default function HealthSubNav({
                       {member.name ? member.name.charAt(0).toUpperCase() : <User size={9} />}
                     </div>
                     <span>{member.name?.split(' ')[0] || 'Üye'}</span>
-                    {isSelected && <Check size={12} color="#6366F1" />}
+                    {isSelected && <Check size={12} color="var(--indigo)" />}
                   </button>
                 );
               })}
@@ -333,12 +333,12 @@ export default function HealthSubNav({
             gap: '8px 14px',
             padding: '7px 12px',
             borderRadius: '10px',
-            backgroundColor: 'rgba(14, 165, 233, 0.08)',
-            border: '1px solid rgba(14, 165, 233, 0.24)'
+            backgroundColor: 'var(--surface-subtle)',
+            border: '1px solid var(--border)'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 220px', minWidth: 0 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#0284C7', fontWeight: 800, fontSize: '12px', whiteSpace: 'nowrap' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--blue)', fontWeight: 800, fontSize: '12px', whiteSpace: 'nowrap' }}>
               <Droplets size={15} />
               <span>Günlük Su</span>
             </div>
@@ -359,7 +359,7 @@ export default function HealthSubNav({
                     fontSize: '11px',
                     fontWeight: 700,
                     borderRadius: '6px',
-                    border: '1px solid rgba(14, 165, 233, 0.45)',
+                    border: '1px solid var(--border)',
                     backgroundColor: 'var(--surface)',
                     color: 'var(--text-main)'
                   }}
@@ -371,8 +371,8 @@ export default function HealthSubNav({
                     padding: '3px 8px',
                     fontSize: '11px',
                     fontWeight: 800,
-                    backgroundColor: '#0284C7',
-                    color: '#fff',
+                    backgroundColor: 'var(--primary)',
+                    color: 'var(--primary-contrast)',
                     border: 'none',
                     borderRadius: '6px',
                     cursor: 'pointer'
@@ -386,18 +386,18 @@ export default function HealthSubNav({
                 <span className="tabular-nums" style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
                   {consumedMl} <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>/ {targetMl} ml</span>
                 </span>
-                <div style={{ flex: 1, minWidth: '50px', maxWidth: '160px', height: '6px', backgroundColor: 'rgba(14, 165, 233, 0.2)', borderRadius: '999px', overflow: 'hidden' }}>
+                <div style={{ flex: 1, minWidth: '50px', maxWidth: '160px', height: '6px', backgroundColor: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
                   <div
                     style={{
                       width: `${waterPct}%`,
                       height: '100%',
-                      backgroundColor: '#0284C7',
+                      backgroundColor: 'var(--blue)',
                       borderRadius: '999px',
                       transition: 'width 0.35s ease'
                     }}
                   />
                 </div>
-                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#0284C7', whiteSpace: 'nowrap' }}>
+                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: 'var(--blue)', whiteSpace: 'nowrap' }}>
                   %{waterPct}
                 </span>
                 {onUpdateWaterGoal && (
@@ -409,7 +409,7 @@ export default function HealthSubNav({
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: '#0284C7',
+                      color: 'var(--blue)',
                       cursor: 'pointer',
                       padding: '2px',
                       display: 'inline-flex',
@@ -453,9 +453,9 @@ export default function HealthSubNav({
                 padding: '4px 9px',
                 fontSize: '11px',
                 fontWeight: 800,
-                color: '#0284C7',
+                color: 'var(--blue)',
                 backgroundColor: 'var(--surface)',
-                border: '1px solid rgba(14, 165, 233, 0.35)',
+                border: '1px solid var(--border)',
                 borderRadius: '6px',
                 cursor: waterUpdating ? 'wait' : 'pointer',
                 whiteSpace: 'nowrap'
@@ -471,9 +471,9 @@ export default function HealthSubNav({
                 padding: '4px 9px',
                 fontSize: '11px',
                 fontWeight: 800,
-                color: '#0284C7',
+                color: 'var(--blue)',
                 backgroundColor: 'var(--surface)',
-                border: '1px solid rgba(14, 165, 233, 0.35)',
+                border: '1px solid var(--border)',
                 borderRadius: '6px',
                 cursor: waterUpdating ? 'wait' : 'pointer',
                 whiteSpace: 'nowrap'
