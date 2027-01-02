@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   LayoutGrid,
@@ -11,7 +11,10 @@ import {
   BookOpen,
   ExternalLink,
   CheckCircle2,
-  ShoppingCart
+  ShoppingCart,
+  Globe,
+  ChevronDown,
+  Check
 } from 'lucide-react';
 import BookCoverImage from '@/components/library/BookCoverImage';
 import { getBookLanguageShortCode, normalizeBookLanguage } from '@/lib/book-languages';
@@ -80,6 +83,8 @@ export default function BookShelfList({
   const [activeTab, setActiveTab] = useState<'reading' | 'all' | 'completed' | 'wishlist' | 'to_buy' | 'lent'>('reading');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [languageFilter, setLanguageFilter] = useState<string>('all');
+  const [isLanguageMenuOpen, setIsLanguageMenuOpen] = useState(false);
+  const languageMenuRef = useRef<HTMLDivElement | null>(null);
   const [selectedBookDetail, setSelectedBookDetail] = useState<Book | null>(null);
   const [hoveredBookId, setHoveredBookId] = useState<string | null>(null);
 
@@ -104,13 +109,45 @@ export default function BookShelfList({
     ? toBuyBooks
     : lentBooks;
 
+  const languageSource = activeTab === 'to_buy' ? toBuyBooks : ownedBooks;
   const availableLanguages = Array.from(
-    new Set(books.map(b => normalizeBookLanguage(b.language)))
+    new Set(languageSource.map(b => normalizeBookLanguage(b.language)))
   ).sort((a, b) => {
     if (a === 'Türkçe') return -1;
     if (b === 'Türkçe') return 1;
     return a.localeCompare(b, 'tr');
   });
+
+  const hasSelectedLanguage = languageFilter === 'all' || availableLanguages.includes(languageFilter);
+
+  useEffect(() => {
+    if (!hasSelectedLanguage) {
+      setLanguageFilter('all');
+    }
+  }, [hasSelectedLanguage]);
+
+  useEffect(() => {
+    if (!isLanguageMenuOpen) return;
+
+    const handleMouseDown = (event: MouseEvent) => {
+      if (languageMenuRef.current && !languageMenuRef.current.contains(event.target as Node)) {
+        setIsLanguageMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsLanguageMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isLanguageMenuOpen]);
 
   const currentList = languageFilter === 'all'
     ? rawCurrentList
@@ -142,40 +179,133 @@ export default function BookShelfList({
             </h2>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
               Toplam {ownedBooks.length} Eser • {completedBooks.length} Tamamlandı
+              {languageFilter !== 'all' ? ` • Filtre: ${languageFilter}` : ''}
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', maxWidth: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' }}>
           {/* Dil Filtresi */}
-          <select
-            value={languageFilter}
-            onChange={e => setLanguageFilter(e.target.value)}
-            aria-label="Dile göre filtrele"
+          <div
+            ref={languageMenuRef}
             style={{
+              position: 'relative',
+              display: 'inline-flex',
+              alignItems: 'center',
               height: '34px',
-              boxSizing: 'border-box',
-              backgroundColor: languageFilter === 'all' ? 'var(--surface-subtle)' : 'rgba(99, 102, 241, 0.12)',
-              border: languageFilter === 'all' ? '1px solid var(--border)' : '1px solid rgba(99, 102, 241, 0.4)',
-              color: languageFilter === 'all' ? 'var(--text-main)' : '#6366F1',
-              borderRadius: '8px',
-              padding: '0 8px',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              outline: 'none'
+              flexShrink: 0
             }}
           >
-            <option value="all" style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>🌐 Tüm Diller</option>
-            {availableLanguages.map(lang => (
-              <option key={lang} value={lang} style={{ background: 'var(--surface)', color: 'var(--text-main)' }}>
-                {lang}
-              </option>
-            ))}
-          </select>
+            <button
+              type="button"
+              className="library-lang-select"
+              onClick={() => setIsLanguageMenuOpen(prev => !prev)}
+              aria-haspopup="listbox"
+              aria-expanded={isLanguageMenuOpen}
+              aria-label="Dile göre filtrele"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                height: '34px',
+                padding: '0 10px',
+                boxSizing: 'border-box',
+                backgroundColor: languageFilter === 'all' ? 'var(--surface-subtle)' : 'rgba(99, 102, 241, 0.12)',
+                border: languageFilter === 'all' ? '1px solid var(--border)' : '1px solid rgba(99, 102, 241, 0.4)',
+                color: languageFilter === 'all' ? 'var(--text-main)' : '#6366F1',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                cursor: 'pointer'
+              }}
+            >
+              <Globe
+                size={13}
+                style={{
+                  flexShrink: 0,
+                  color: languageFilter === 'all' ? 'var(--text-muted)' : '#6366F1'
+                }}
+              />
+              <span>{languageFilter === 'all' ? 'Tüm Diller' : languageFilter}</span>
+              <ChevronDown
+                size={13}
+                style={{
+                  flexShrink: 0,
+                  color: languageFilter === 'all' ? 'var(--text-muted)' : '#6366F1',
+                  transform: isLanguageMenuOpen ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.15s ease'
+                }}
+              />
+            </button>
+
+            {isLanguageMenuOpen && (
+              <div
+                role="listbox"
+                aria-label="Dil seçenekleri"
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 6px)',
+                  left: 0,
+                  minWidth: '150px',
+                  zIndex: 40,
+                  backgroundColor: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '10px',
+                  padding: '4px',
+                  boxShadow: '0 10px 24px rgba(0, 0, 0, 0.12)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px'
+                }}
+              >
+                {[
+                  { value: 'all', label: 'Tüm Diller' },
+                  ...availableLanguages.map(lang => ({ value: lang, label: lang }))
+                ].map(opt => {
+                  const isSelected = languageFilter === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        setLanguageFilter(opt.value);
+                        setIsLanguageMenuOpen(false);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        width: '100%',
+                        padding: '7px 10px',
+                        borderRadius: '7px',
+                        border: 'none',
+                        backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                        color: isSelected ? '#6366F1' : 'var(--text-main)',
+                        fontSize: '12px',
+                        fontWeight: isSelected ? 700 : 500,
+                        textAlign: 'left',
+                        whiteSpace: 'nowrap',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <span>{opt.label}</span>
+                      {isSelected && <Check size={13} style={{ flexShrink: 0 }} />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           {/* Görünüm Değiştirici: Izgara (⊞) vs Liste (☰) */}
           <div
+            role="group"
+            aria-label="Görünüm modu"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -192,15 +322,18 @@ export default function BookShelfList({
               type="button"
               onClick={() => setViewMode('grid')}
               aria-label="Izgara görünümü"
+              aria-pressed={viewMode === 'grid'}
               style={{
                 background: viewMode === 'grid' ? 'var(--surface)' : 'transparent',
                 border: 'none',
                 color: viewMode === 'grid' ? '#6366F1' : 'var(--text-muted)',
-                padding: '5px 8px',
+                height: '100%',
+                padding: '0 8px',
                 borderRadius: '6px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '4px',
                 fontSize: '11px',
                 fontWeight: 700,
@@ -215,15 +348,18 @@ export default function BookShelfList({
               type="button"
               onClick={() => setViewMode('list')}
               aria-label="Liste görünümü"
+              aria-pressed={viewMode === 'list'}
               style={{
                 background: viewMode === 'list' ? 'var(--surface)' : 'transparent',
                 border: 'none',
                 color: viewMode === 'list' ? '#6366F1' : 'var(--text-muted)',
-                padding: '5px 8px',
+                height: '100%',
+                padding: '0 8px',
                 borderRadius: '6px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '4px',
                 fontSize: '11px',
                 fontWeight: 700,
@@ -243,17 +379,20 @@ export default function BookShelfList({
               onClick={onOpenAddToBuyModal}
               style={{
                 height: '34px',
+                boxSizing: 'border-box',
+                flexShrink: 0,
                 padding: '0 11px',
                 fontSize: '12px',
                 fontWeight: activeTab === 'to_buy' ? 800 : 700,
                 background: activeTab === 'to_buy'
                   ? 'linear-gradient(135deg, #0EA5E9 0%, #6366F1 100%)'
                   : 'var(--surface-subtle)',
-                border: activeTab === 'to_buy' ? 'none' : '1px solid var(--border)',
+                border: activeTab === 'to_buy' ? '1px solid transparent' : '1px solid var(--border)',
                 color: activeTab === 'to_buy' ? '#ffffff' : 'var(--text-main)',
                 boxShadow: activeTab === 'to_buy' ? '0 4px 12px rgba(14, 165, 233, 0.25)' : 'none',
                 display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '5px',
                 borderRadius: '8px',
                 cursor: 'pointer',
@@ -269,10 +408,13 @@ export default function BookShelfList({
           {/* Yeni Kitap Ekle Butonu */}
           <button
             type="button"
-            className={activeTab === 'to_buy' ? undefined : 'btn-primary'}
             onClick={onOpenAddBookModal}
             style={{
+              width: 'auto',
+              marginTop: 0,
               height: '34px',
+              boxSizing: 'border-box',
+              flexShrink: 0,
               padding: '0 12px',
               fontSize: '12px',
               fontWeight: activeTab === 'to_buy' ? 700 : 800,
@@ -282,9 +424,10 @@ export default function BookShelfList({
               boxShadow: activeTab === 'to_buy' ? 'none' : '0 4px 12px rgba(99, 102, 241, 0.25)',
               display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: '5px',
               borderRadius: '8px',
-              border: activeTab === 'to_buy' ? '1px solid var(--border)' : 'none',
+              border: activeTab === 'to_buy' ? '1px solid var(--border)' : '1px solid transparent',
               color: activeTab === 'to_buy' ? 'var(--text-main)' : '#ffffff',
               cursor: 'pointer',
               whiteSpace: 'nowrap',

@@ -647,10 +647,11 @@ export default function LibraryHeroCard({
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', width: '100%', minWidth: 0, flexWrap: 'wrap' }}>
               <button
                 type="button"
-                className="btn-primary"
                 onClick={() => onOpenSession(currentBook.id)}
                 style={{
                   flex: '1 1 auto',
+                  width: 'auto',
+                  marginTop: 0,
                   minWidth: '140px',
                   height: '36px',
                   padding: '6px 12px',
@@ -744,29 +745,243 @@ export default function LibraryHeroCard({
           </div>
         )}
 
-        {/* SAĞ: KPI VE HEDEF BENTO KUTULARI (2 Sütunlu Kompakt Izgara) */}
-        <div className="library-kpi-grid">
-          {/* KPI 1: YILLIK OKUMA HEDEFİ */}
-          <div
-            style={{
-              backgroundColor: 'rgba(16, 185, 129, 0.05)',
-              border: '1px solid rgba(16, 185, 129, 0.2)',
-              borderRadius: 'var(--radius-md)',
-              padding: '12px 10px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: '8px',
-              minWidth: 0,
-              boxSizing: 'border-box'
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 800, color: '#10B981', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-                  <Trophy size={13} color="#10B981" />
-                  <span>{currentYear} Hedefi</span>
+        {/* SAĞ: KPI, HEDEF, KUYRUK VE KOÇ KARTLARI (Alt Alta Yığın) */}
+        <div className="library-hero-side">
+          <div className="library-kpi-grid">
+            {/* KPI 1: YILLIK OKUMA HEDEFİ */}
+            <div
+              style={{
+                backgroundColor: 'rgba(16, 185, 129, 0.05)',
+                border: '1px solid rgba(16, 185, 129, 0.2)',
+                borderRadius: 'var(--radius-md)',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '8px',
+                minWidth: 0,
+                boxSizing: 'border-box'
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 800, color: '#10B981', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+                    <Trophy size={13} color="#10B981" />
+                    <span>{currentYear} Hedefi</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingTarget(!isEditingTarget)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-muted)',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '2px',
+                      padding: '2px'
+                    }}
+                    title="Yıllık hedefi güncelle"
+                  >
+                    <Edit3 size={11} />
+                    <span>{isEditingTarget ? 'Kapat' : 'Değiştir'}</span>
+                  </button>
                 </div>
+
+                {isEditingTarget ? (
+                  <form autoComplete="off" onSubmit={handleSaveTarget} style={{ display: 'flex', gap: '4px', alignItems: 'center', marginTop: '6px', flexWrap: 'wrap' }}>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={500}
+                      value={targetInput}
+                      onChange={e => setTargetInput(e.target.value)}
+                      style={{
+                        width: '54px',
+                        padding: '4px 6px',
+                        fontSize: '13px',
+                        fontWeight: 800,
+                        border: '1px solid #10B981',
+                        borderRadius: '6px',
+                        background: 'var(--surface)',
+                        color: 'var(--text-main)'
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingTarget}
+                      style={{
+                        padding: '4px 8px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        borderRadius: '6px',
+                        border: 'none',
+                        background: '#10B981',
+                        color: '#fff',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '3px'
+                      }}
+                    >
+                      <Check size={11} />
+                      <span>{savingTarget ? '...' : 'Kaydet'}</span>
+                    </button>
+                  </form>
+                ) : (
+                  <div style={{ marginTop: '6px' }}>
+                    <div className="tabular-nums" style={{ fontSize: '18px', fontWeight: 900, color: 'var(--text-main)', lineHeight: '1.1' }}>
+                      {profile.completedBooksCount} <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {profile.yearly_target_books}</span>
+                    </div>
+                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px', whiteSpace: 'nowrap' }}>
+                      Kitap Tamamlandı
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: 700, color: '#10B981', marginBottom: '4px' }}>
+                  <span>İlerleme</span>
+                  <span className="tabular-nums">%{profile.targetProgressPercent}</span>
+                </div>
+                <div style={{ height: '6px', backgroundColor: 'rgba(16, 185, 129, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      width: `${profile.targetProgressPercent}%`,
+                      height: '100%',
+                      backgroundColor: '#10B981',
+                      borderRadius: '999px',
+                      transition: 'width 0.4s ease'
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* KPI 2: OKUMA HIZI & WPM KALİBRASYONU */}
+            <div
+              style={{
+                backgroundColor: 'rgba(99, 102, 241, 0.05)',
+                border: '1px solid rgba(99, 102, 241, 0.2)',
+                borderRadius: 'var(--radius-md)',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '8px',
+                minWidth: 0,
+                boxSizing: 'border-box'
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 800, color: '#6366F1', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+                  <Zap size={13} color="#6366F1" />
+                  <span>Okuma Hızı</span>
+                </div>
+
+                <div style={{ marginTop: '6px' }}>
+                  <div className="tabular-nums" style={{ fontSize: '18px', fontWeight: 900, color: '#6366F1', lineHeight: '1.1' }}>
+                    {profile.calibrated_avg_wpm} <span style={{ fontSize: '11px', fontWeight: 700 }}>WPM</span>
+                  </div>
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px', whiteSpace: 'nowrap' }}>
+                    Ortalama Kelime / Dk
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  backgroundColor: 'rgba(99, 102, 241, 0.08)',
+                  padding: '5px 7px',
+                  borderRadius: '6px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  fontSize: '10px',
+                  gap: '4px',
+                  flexWrap: 'wrap'
+                }}
+              >
+                <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Sayfa Başı:</span>
+                <span className="tabular-nums" style={{ fontWeight: 800, color: '#6366F1', whiteSpace: 'nowrap' }}>
+                  ~{profile.avgMinutesPerPage} dk
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* GÜNLÜK SAYFA + AYLIK KİTAP HEDEF ŞERİDİ */}
+          <div className="library-kpi-grid">
+            {/* Günlük Sayfa & Süre */}
+            <div
+              style={{
+                backgroundColor: 'rgba(14, 165, 233, 0.06)',
+                border: '1px solid rgba(14, 165, 233, 0.2)',
+                borderRadius: 'var(--radius-md)',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '6px',
+                minWidth: 0,
+                boxSizing: 'border-box'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+                  <Target size={13} color="#38BDF8" />
+                  Bugünkü Okuma
+                </span>
+                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                  ⏱ {coach?.todayMinutes ?? 0} dk
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px', flexWrap: 'wrap' }}>
+                <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--text-main)' }}>
+                  {coach?.todayPages ?? 0} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {coach?.dailyTargetPages ?? profile.daily_target_pages ?? 30} sayfa</span>
+                </span>
+                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#38BDF8' }}>
+                  %{coach?.todayProgressPercent ?? 0}
+                </span>
+              </div>
+              <div style={{ height: '5px', backgroundColor: 'rgba(14, 165, 233, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    width: `${coach?.todayProgressPercent ?? 0}%`,
+                    height: '100%',
+                    backgroundColor: '#38BDF8',
+                    borderRadius: '999px',
+                    transition: 'width 0.4s ease'
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Aylık Kitap Hedefi */}
+            <div
+              style={{
+                backgroundColor: 'rgba(245, 158, 11, 0.06)',
+                border: '1px solid rgba(245, 158, 11, 0.2)',
+                borderRadius: 'var(--radius-md)',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '6px',
+                minWidth: 0,
+                boxSizing: 'border-box'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 800, color: '#F59E0B', textTransform: 'uppercase' }}>
+                  <BookOpen size={13} color="#F59E0B" />
+                  Bu Ayın Hedefi
+                </span>
                 <button
                   type="button"
                   onClick={() => setIsEditingTarget(!isEditingTarget)}
@@ -779,80 +994,28 @@ export default function LibraryHeroCard({
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '2px',
-                    padding: '2px'
+                    gap: '3px',
+                    padding: 0
                   }}
-                  title="Yıllık hedefi güncelle"
                 >
                   <Edit3 size={11} />
-                  <span>{isEditingTarget ? 'Kapat' : 'Değiştir'}</span>
+                  <span>{isEditingTarget ? 'Kapat' : 'Hedefleri Düzenle'}</span>
                 </button>
               </div>
-
-              {isEditingTarget ? (
-                <form autoComplete="off" onSubmit={handleSaveTarget} style={{ display: 'flex', gap: '4px', alignItems: 'center', marginTop: '6px', flexWrap: 'wrap' }}>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={500}
-                    value={targetInput}
-                    onChange={e => setTargetInput(e.target.value)}
-                    style={{
-                      width: '54px',
-                      padding: '4px 6px',
-                      fontSize: '13px',
-                      fontWeight: 800,
-                      border: '1px solid #10B981',
-                      borderRadius: '6px',
-                      background: 'var(--surface)',
-                      color: 'var(--text-main)'
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={savingTarget}
-                    style={{
-                      padding: '4px 8px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: '#10B981',
-                      color: '#fff',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '3px'
-                    }}
-                  >
-                    <Check size={11} />
-                    <span>{savingTarget ? '...' : 'Kaydet'}</span>
-                  </button>
-                </form>
-              ) : (
-                <div style={{ marginTop: '6px' }}>
-                  <div className="tabular-nums" style={{ fontSize: '18px', fontWeight: 900, color: 'var(--text-main)', lineHeight: '1.1' }}>
-                    {profile.completedBooksCount} <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {profile.yearly_target_books}</span>
-                  </div>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px', whiteSpace: 'nowrap' }}>
-                    Kitap Tamamlandı
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: 700, color: '#10B981', marginBottom: '4px' }}>
-                <span>İlerleme</span>
-                <span className="tabular-nums">%{profile.targetProgressPercent}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px', flexWrap: 'wrap' }}>
+                <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--text-main)' }}>
+                  {coach?.monthlyCompletedCount ?? 0} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {coach?.monthlyTargetBooks ?? profile.monthly_target_books ?? 2} kitap</span>
+                </span>
+                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#F59E0B' }}>
+                  %{coach?.monthlyProgressPercent ?? 0}
+                </span>
               </div>
-              <div style={{ height: '6px', backgroundColor: 'rgba(16, 185, 129, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
+              <div style={{ height: '5px', backgroundColor: 'rgba(245, 158, 11, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
                 <div
                   style={{
-                    width: `${profile.targetProgressPercent}%`,
+                    width: `${coach?.monthlyProgressPercent ?? 0}%`,
                     height: '100%',
-                    backgroundColor: '#10B981',
+                    backgroundColor: '#F59E0B',
                     borderRadius: '999px',
                     transition: 'width 0.4s ease'
                   }}
@@ -861,281 +1024,238 @@ export default function LibraryHeroCard({
             </div>
           </div>
 
-          {/* KPI 2: OKUMA HIZI & WPM KALİBRASYONU */}
-          <div
-            style={{
-              backgroundColor: 'rgba(99, 102, 241, 0.05)',
-              border: '1px solid rgba(99, 102, 241, 0.2)',
-              borderRadius: 'var(--radius-md)',
-              padding: '12px 10px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: '8px',
-              minWidth: 0,
-              boxSizing: 'border-box'
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 800, color: '#6366F1', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-                <Zap size={13} color="#6366F1" />
-                <span>Okuma Hızı</span>
-              </div>
-
-              <div style={{ marginTop: '6px' }}>
-                <div className="tabular-nums" style={{ fontSize: '18px', fontWeight: 900, color: '#6366F1', lineHeight: '1.1' }}>
-                  {profile.calibrated_avg_wpm} <span style={{ fontSize: '11px', fontWeight: 700 }}>WPM</span>
-                </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px', whiteSpace: 'nowrap' }}>
-                  Ortalama Kelime / Dk
-                </div>
-              </div>
-            </div>
-
+          {/* OKUMA KUYRUĞU SÜRESİ (MADDE 1 + MADDE 5) */}
+          {queueRunway && (
             <div
               style={{
-                backgroundColor: 'rgba(99, 102, 241, 0.08)',
-                padding: '5px 7px',
-                borderRadius: '6px',
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-md)',
+                border: queueRunway.status === 'saturated'
+                  ? '1px solid rgba(239, 68, 68, 0.35)'
+                  : queueRunway.status === 'buy_window_open'
+                  ? '1px solid rgba(14, 165, 233, 0.35)'
+                  : '1px solid var(--border)',
+                backgroundColor: queueRunway.status === 'saturated'
+                  ? 'rgba(239, 68, 68, 0.06)'
+                  : queueRunway.status === 'buy_window_open'
+                  ? 'rgba(14, 165, 233, 0.06)'
+                  : 'var(--surface-subtle)',
                 display: 'flex',
-                alignItems: 'center',
                 justifyContent: 'space-between',
-                fontSize: '10px',
-                gap: '4px',
-                flexWrap: 'wrap'
-              }}
-            >
-              <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Sayfa Başı:</span>
-              <span className="tabular-nums" style={{ fontWeight: 800, color: '#6366F1', whiteSpace: 'nowrap' }}>
-                ~{profile.avgMinutesPerPage} dk
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* GÜNLÜK SAYFA + AYLIK KİTAP HEDEF ŞERİDİ */}
-      <div
-        style={{
-          marginTop: '14px',
-          paddingTop: '12px',
-          borderTop: '1px solid var(--border)',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '10px'
-        }}
-      >
-        {/* Günlük Sayfa & Süre */}
-        <div
-          style={{
-            backgroundColor: 'rgba(14, 165, 233, 0.06)',
-            border: '1px solid rgba(14, 165, 233, 0.2)',
-            borderRadius: 'var(--radius-md)',
-            padding: '10px 12px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
-              <Target size={13} color="#38BDF8" />
-              Bugünkü Okuma
-            </span>
-            <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
-              ⏱ {coach?.todayMinutes ?? 0} dk
-            </span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--text-main)' }}>
-              {coach?.todayPages ?? 0} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {coach?.dailyTargetPages ?? profile.daily_target_pages ?? 30} sayfa</span>
-            </span>
-            <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#38BDF8' }}>
-              %{coach?.todayProgressPercent ?? 0}
-            </span>
-          </div>
-          <div style={{ height: '5px', backgroundColor: 'rgba(14, 165, 233, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
-            <div
-              style={{
-                width: `${coach?.todayProgressPercent ?? 0}%`,
-                height: '100%',
-                backgroundColor: '#38BDF8',
-                borderRadius: '999px',
-                transition: 'width 0.4s ease'
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Aylık Kitap Hedefi */}
-        <div
-          style={{
-            backgroundColor: 'rgba(245, 158, 11, 0.06)',
-            border: '1px solid rgba(245, 158, 11, 0.2)',
-            borderRadius: 'var(--radius-md)',
-            padding: '10px 12px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 800, color: '#F59E0B', textTransform: 'uppercase' }}>
-              <BookOpen size={13} color="#F59E0B" />
-              Bu Ayın Hedefi
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsEditingTarget(!isEditingTarget)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                fontSize: '10px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
                 alignItems: 'center',
-                gap: '3px',
-                padding: 0
+                gap: '10px',
+                flexWrap: 'wrap',
+                minWidth: 0,
+                boxSizing: 'border-box'
               }}
             >
-              <Edit3 size={11} />
-              <span>{isEditingTarget ? 'Kapat' : 'Hedefleri Düzenle'}</span>
-            </button>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--text-main)' }}>
-              {coach?.monthlyCompletedCount ?? 0} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {coach?.monthlyTargetBooks ?? profile.monthly_target_books ?? 2} kitap</span>
-            </span>
-            <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#F59E0B' }}>
-              %{coach?.monthlyProgressPercent ?? 0}
-            </span>
-          </div>
-          <div style={{ height: '5px', backgroundColor: 'rgba(245, 158, 11, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
-            <div
-              style={{
-                width: `${coach?.monthlyProgressPercent ?? 0}%`,
-                height: '100%',
-                backgroundColor: '#F59E0B',
-                borderRadius: '999px',
-                transition: 'width 0.4s ease'
-              }}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* OKUMA KUYRUĞU SÜRESİ (MADDE 1 + MADDE 5) */}
-      {queueRunway && (
-        <div
-          style={{
-            marginTop: '10px',
-            padding: '10px 12px',
-            borderRadius: 'var(--radius-md)',
-            border: queueRunway.status === 'saturated'
-              ? '1px solid rgba(239, 68, 68, 0.35)'
-              : queueRunway.status === 'buy_window_open'
-              ? '1px solid rgba(14, 165, 233, 0.35)'
-              : '1px solid var(--border)',
-            backgroundColor: queueRunway.status === 'saturated'
-              ? 'rgba(239, 68, 68, 0.06)'
-              : queueRunway.status === 'buy_window_open'
-              ? 'rgba(14, 165, 233, 0.06)'
-              : 'var(--surface-subtle)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '10px',
-            flexWrap: 'wrap'
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)' }}>
-              📚 Okuma Kuyruğu: {queueRunway.unreadBookCount} okunmamış kitap ({queueRunway.unreadPages.toLocaleString('tr-TR')} sayfa
-              {queueRunway.totalRemainingHours > 0 ? ` • ~${queueRunway.totalRemainingHours.toLocaleString('tr-TR')} sa okuma` : ''})
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              {queueRunway.unreadPages > 0 ? (
-                <>
-                  {queueRunway.calculationMode === 'wpm_minutes' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, flex: '1 1 200px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)' }}>
+                  📚 Okuma Kuyruğu: {queueRunway.unreadBookCount} okunmamış kitap ({queueRunway.unreadPages.toLocaleString('tr-TR')} sayfa
+                  {queueRunway.totalRemainingHours > 0 ? ` • ~${queueRunway.totalRemainingHours.toLocaleString('tr-TR')} sa okuma` : ''})
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  {queueRunway.unreadPages > 0 ? (
                     <>
-                      <strong className="tabular-nums">{queueRunway.effectiveWpm}</strong> WPM hızın ve günde ort.{' '}
-                      <strong className="tabular-nums">{queueRunway.dailyPaceMinutes}</strong> dk temponla mevcut kitaplığın seni{' '}
+                      {queueRunway.calculationMode === 'wpm_minutes' ? (
+                        <>
+                          <strong className="tabular-nums">{queueRunway.effectiveWpm}</strong> WPM hızın ve günde ort.{' '}
+                          <strong className="tabular-nums">{queueRunway.dailyPaceMinutes}</strong> dk temponla mevcut kitaplığın seni{' '}
+                        </>
+                      ) : (
+                        <>
+                          <strong className="tabular-nums">{queueRunway.effectiveWpm}</strong> WPM hızın ve güncel temponla (
+                          <strong className="tabular-nums">{queueRunway.dailyPacePages}</strong> sf/gün) mevcut kitaplığın seni{' '}
+                        </>
+                      )}
+                      <strong className="tabular-nums" style={{ color: queueRunway.status === 'saturated' ? '#F87171' : '#38BDF8' }}>
+                        {queueRunway.estimatedMonths} ay ({queueRunway.estimatedDays} gün)
+                      </strong>{' '}
+                      idare eder • Tahmini bitiş: <strong>{queueRunway.estimatedClearDate}</strong>
                     </>
                   ) : (
-                    <>
-                      <strong className="tabular-nums">{queueRunway.effectiveWpm}</strong> WPM hızın ve güncel temponla (
-                      <strong className="tabular-nums">{queueRunway.dailyPacePages}</strong> sf/gün) mevcut kitaplığın seni{' '}
-                    </>
+                    'Rafında okunmayı bekleyen kitap kalmadı.'
                   )}
-                  <strong className="tabular-nums" style={{ color: queueRunway.status === 'saturated' ? '#F87171' : '#38BDF8' }}>
-                    {queueRunway.estimatedMonths} ay ({queueRunway.estimatedDays} gün)
-                  </strong>{' '}
-                  idare eder • Tahmini bitiş: <strong>{queueRunway.estimatedClearDate}</strong>
-                </>
+                </div>
+              </div>
+
+              <div style={{ flexShrink: 0 }}>
+                {queueRunway.status === 'saturated' ? (
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 800,
+                      padding: '4px 9px',
+                      borderRadius: 'var(--radius-full)',
+                      backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                      color: '#F87171',
+                      border: '1px solid rgba(239, 68, 68, 0.3)',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    🛑 6+ Aylık Stok Dolu — Yeni Alım Önerilmez
+                  </span>
+                ) : queueRunway.status === 'buy_window_open' ? (
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 800,
+                      padding: '4px 9px',
+                      borderRadius: 'var(--radius-full)',
+                      backgroundColor: 'rgba(14, 165, 233, 0.14)',
+                      color: '#38BDF8',
+                      border: '1px solid rgba(14, 165, 233, 0.3)',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    🛒 Alım Penceresi Açık ({queueRunway.toBuyCount} alınacak)
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      padding: '4px 9px',
+                      borderRadius: 'var(--radius-full)',
+                      backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                      color: '#34D399',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    ✅ Dengeli Stok
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ADAPTİF OKUMA KOÇU UYARI KARTI (±%20 SAPMA) */}
+          {coach && !coach.isDismissed && coach.status !== 'on_track' && (
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-md)',
+                border: coach.status === 'above'
+                  ? '1px solid rgba(16, 185, 129, 0.35)'
+                  : '1px solid rgba(245, 158, 11, 0.35)',
+                backgroundColor: coach.status === 'above'
+                  ? 'rgba(16, 185, 129, 0.07)'
+                  : 'rgba(245, 158, 11, 0.07)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                minWidth: 0,
+                boxSizing: 'border-box'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', minWidth: 0 }}>
+                  {coach.status === 'above' ? (
+                    <Sparkles size={16} color="#10B981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                  ) : (
+                    <AlertTriangle size={16} color="#F59E0B" style={{ marginTop: '2px', flexShrink: 0 }} />
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
+                      {coach.status === 'above'
+                        ? `Son ${coach.evaluationWindowDays} gün boyunca hedefinin ortalama ${coach.deltaPages} sayfa (%${coach.deviationPercent}) üzerinde okudun! (Ort: ${coach.windowAvgPages} sf/gün)`
+                        : `Son ${coach.evaluationWindowDays} gün boyunca hedefinin ortalama ${Math.abs(coach.deltaPages)} sayfa (%${Math.abs(coach.deviationPercent)}) altında okuyorsun (Ort: ${coach.windowAvgPages} sf/gün), daha çok okumalısın.`}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      {coach.status === 'above'
+                        ? 'Günlük sayfa hedefini aşağıdaki önerilerden biriyle veya kendi belirleyeceğin bir değerle güncelleyebilirsin:'
+                        : 'Ritmi yakalamak için hemen kısa bir okuma seansı açabilir veya bu periyotluk erteleyebilirsin.'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {coach.status === 'above' && coach.suggestions ? (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    disabled={savingCoachAction}
+                    onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.conservative)}
+                    style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid rgba(16, 185, 129, 0.35)', backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    Temkinli: {coach.suggestions.conservative} sf
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingCoachAction}
+                    onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.average)}
+                    style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#10B981', color: '#ffffff', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    Ortalaman (Merkez): {coach.suggestions.average} sf
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingCoachAction}
+                    onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.stretch)}
+                    style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid rgba(99, 102, 241, 0.35)', backgroundColor: 'rgba(99, 102, 241, 0.12)', color: '#A5B4FC', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    Meydan Okuma: {coach.suggestions.stretch} sf
+                  </button>
+
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <input
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={customCoachTarget}
+                      onChange={e => setCustomCoachTarget(e.target.value)}
+                      placeholder="Özel sf"
+                      style={{ width: '74px', padding: '5px 8px', fontSize: '11px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-main)' }}
+                    />
+                    <button
+                      type="button"
+                      disabled={savingCoachAction || !customCoachTarget}
+                      onClick={() => handleApplyCoachDailyTarget(parseInt(customCoachTarget, 10))}
+                      style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text-main)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Uygula
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={savingCoachAction}
+                    onClick={handleDismissCoach}
+                    style={{ marginLeft: 'auto', padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Şimdilik Kalsın
+                  </button>
+                </div>
               ) : (
-                'Rafında okunmayı bekleyen kitap kalmadı.'
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenSession(currentBook?.id)}
+                    style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#F59E0B', color: '#000000', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    📖 Okuma Seansı Başlat
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingCoachAction}
+                    onClick={handleDismissCoach}
+                    style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Şimdilik Kalsın
+                  </button>
+                </div>
               )}
             </div>
-          </div>
-
-          <div style={{ flexShrink: 0 }}>
-            {queueRunway.status === 'saturated' ? (
-              <span
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  padding: '4px 9px',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: 'rgba(239, 68, 68, 0.14)',
-                  color: '#F87171',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                🛑 6+ Aylık Stok Dolu — Yeni Alım Önerilmez
-              </span>
-            ) : queueRunway.status === 'buy_window_open' ? (
-              <span
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  padding: '4px 9px',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: 'rgba(14, 165, 233, 0.14)',
-                  color: '#38BDF8',
-                  border: '1px solid rgba(14, 165, 233, 0.3)',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                🛒 Alım Penceresi Açık ({queueRunway.toBuyCount} alınacak)
-              </span>
-            ) : (
-              <span
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  padding: '4px 9px',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                  color: '#34D399',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                ✅ Dengeli Stok
-              </span>
-            )}
-          </div>
+          )}
         </div>
-      )}
+      </div>
 
       {/* GENİŞLETİLEBİLİR ÜÇLÜ HEDEF & TAKİP SÜRESİ FORMU */}
       {isEditingTarget && (
         <form autoComplete="off"
           onSubmit={handleSaveTarget}
           style={{
-            marginTop: '12px',
+            marginTop: 0,
             padding: '12px',
             borderRadius: 'var(--radius-md)',
             backgroundColor: 'var(--surface-subtle)',
@@ -1243,124 +1363,6 @@ export default function LibraryHeroCard({
             </div>
           </div>
         </form>
-      )}
-
-      {/* ADAPTİF OKUMA KOÇU UYARI KARTI (±%20 SAPMA) */}
-      {coach && !coach.isDismissed && coach.status !== 'on_track' && (
-        <div
-          style={{
-            marginTop: '12px',
-            padding: '12px 14px',
-            borderRadius: 'var(--radius-md)',
-            border: coach.status === 'above'
-              ? '1px solid rgba(16, 185, 129, 0.35)'
-              : '1px solid rgba(245, 158, 11, 0.35)',
-            backgroundColor: coach.status === 'above'
-              ? 'rgba(16, 185, 129, 0.07)'
-              : 'rgba(245, 158, 11, 0.07)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-              {coach.status === 'above' ? (
-                <Sparkles size={16} color="#10B981" style={{ marginTop: '2px', flexShrink: 0 }} />
-              ) : (
-                <AlertTriangle size={16} color="#F59E0B" style={{ marginTop: '2px', flexShrink: 0 }} />
-              )}
-              <div>
-                <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
-                  {coach.status === 'above'
-                    ? `Son ${coach.evaluationWindowDays} gün boyunca hedefinin ortalama ${coach.deltaPages} sayfa (%${coach.deviationPercent}) üzerinde okudun! (Ort: ${coach.windowAvgPages} sf/gün)`
-                    : `Son ${coach.evaluationWindowDays} gün boyunca hedefinin ortalama ${Math.abs(coach.deltaPages)} sayfa (%${Math.abs(coach.deviationPercent)}) altında okuyorsun (Ort: ${coach.windowAvgPages} sf/gün), daha çok okumalısın.`}
-                </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  {coach.status === 'above'
-                    ? 'Günlük sayfa hedefini aşağıdaki önerilerden biriyle veya kendi belirleyeceğin bir değerle güncelleyebilirsin:'
-                    : 'Ritmi yakalamak için hemen kısa bir okuma seansı açabilir veya bu periyotluk erteleyebilirsin.'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {coach.status === 'above' && coach.suggestions ? (
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button
-                type="button"
-                disabled={savingCoachAction}
-                onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.conservative)}
-                style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid rgba(16, 185, 129, 0.35)', backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
-              >
-                Temkinli: {coach.suggestions.conservative} sf
-              </button>
-              <button
-                type="button"
-                disabled={savingCoachAction}
-                onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.average)}
-                style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#10B981', color: '#ffffff', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
-              >
-                Ortalaman (Merkez): {coach.suggestions.average} sf
-              </button>
-              <button
-                type="button"
-                disabled={savingCoachAction}
-                onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.stretch)}
-                style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid rgba(99, 102, 241, 0.35)', backgroundColor: 'rgba(99, 102, 241, 0.12)', color: '#A5B4FC', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
-              >
-                Meydan Okuma: {coach.suggestions.stretch} sf
-              </button>
-
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <input
-                  type="number"
-                  min={1}
-                  max={500}
-                  value={customCoachTarget}
-                  onChange={e => setCustomCoachTarget(e.target.value)}
-                  placeholder="Özel sf"
-                  style={{ width: '74px', padding: '5px 8px', fontSize: '11px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-main)' }}
-                />
-                <button
-                  type="button"
-                  disabled={savingCoachAction || !customCoachTarget}
-                  onClick={() => handleApplyCoachDailyTarget(parseInt(customCoachTarget, 10))}
-                  style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text-main)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  Uygula
-                </button>
-              </div>
-
-              <button
-                type="button"
-                disabled={savingCoachAction}
-                onClick={handleDismissCoach}
-                style={{ marginLeft: 'auto', padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Şimdilik Kalsın
-              </button>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={() => onOpenSession(currentBook?.id)}
-                style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#F59E0B', color: '#000000', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
-              >
-                📖 Okuma Seansı Başlat
-              </button>
-              <button
-                type="button"
-                disabled={savingCoachAction}
-                onClick={handleDismissCoach}
-                style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Şimdilik Kalsın
-              </button>
-            </div>
-          )}
-        </div>
       )}
     </div>
   );
