@@ -316,7 +316,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
                   fallback={
                     <div style={{
                       width: '76px', height: '106px', borderRadius: '8px',
-                      background: 'linear-gradient(135deg, #6366F1, #8B5CF6)', color: 'white',
+                      background: 'var(--primary)', color: 'var(--primary-contrast)',
                       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                       boxShadow: '0 4px 12px rgba(0,0,0,0.15)', gap: '4px'
                     }}>
@@ -334,7 +334,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
             ) : (
               <div style={{
                 width: '76px', height: '106px', borderRadius: '8px',
-                background: 'linear-gradient(135deg, #6366F1, #8B5CF6)', color: 'white',
+                background: 'var(--primary)', color: 'var(--primary-contrast)',
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                 boxShadow: '0 4px 12px rgba(0,0,0,0.15)', gap: '4px'
               }}>
@@ -358,7 +358,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
             <div style={{ marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               <label style={{
                 display: 'inline-flex', alignItems: 'center', gap: '6px',
-                background: '#EEF2FF', color: '#4F46E5', border: '1px solid #C7D2FE',
+                background: 'var(--indigo-bg)', color: 'var(--indigo)', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)',
                 padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700,
                 cursor: 'pointer'
               }}>
@@ -378,7 +378,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
                   onClick={() => setCoverUrl('')}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: '4px',
-                    background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5',
+                    background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)',
                     padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 700,
                     cursor: 'pointer'
                   }}
@@ -417,7 +417,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
                 type="button"
                 onClick={handleDeleteBook}
                 disabled={deleting}
-                style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '6px 10px', fontSize: '11px', cursor: deleting ? 'not-allowed' : 'pointer', fontWeight: 800 }}
+                style={{ background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '6px 10px', fontSize: '11px', cursor: deleting ? 'not-allowed' : 'pointer', fontWeight: 800 }}
               >
                 {deleting ? '...' : 'Sil'}
               </button>
@@ -436,7 +436,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
               onClick={() => setConfirmDelete(true)}
               disabled={deleting}
               aria-label="Kitabı sil"
-              style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '8px', padding: '6px 10px', fontSize: '12px', cursor: 'pointer', fontWeight: 700 }}
+              style={{ background: 'var(--rose-bg)', color: 'var(--rose)', border: 'none', borderRadius: '8px', padding: '6px 10px', fontSize: '12px', cursor: 'pointer', fontWeight: 700 }}
               title="Kitabı Sil"
             >
               🗑️
@@ -445,7 +445,7 @@ export default function BookDetailModal({ isOpen, book, onClose, onSuccess, onOp
         </div>
 
         {errorMsg && (
-          <div style={{ background: '#FEE2E2', color: '#991B1B', padding: '8px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', marginBottom: '12px' }}>
+          <div style={{ background: 'var(--rose-bg)', color: 'var(--rose)', padding: '8px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', marginBottom: '12px' }}>
             ⚠️ {errorMsg}
           </div>
         )}

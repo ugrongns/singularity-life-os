@@ -75,7 +75,7 @@ export default function ActiveReadingWidgetCard({
               <span className="tabular-nums" style={{ color: 'var(--blue)' }}>%{pct}</span>
             </div>
             <div style={{ height: '6px', background: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
-              <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg, #3B82F6, #8B5CF6)', borderRadius: '999px' }} />
+              <div style={{ width: `${pct}%`, height: '100%', background: 'var(--blue)', borderRadius: '999px' }} />
             </div>
           </div>
         </div>

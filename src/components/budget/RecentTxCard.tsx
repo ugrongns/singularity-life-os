@@ -329,7 +329,7 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                                   type="button"
                                   disabled={deletingId === tx.id}
                                   onClick={() => handleDeleteTx(tx.id)}
-                                  style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
+                                  style={{ background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
                                 >
                                   {deletingId === tx.id ? '...' : 'Sil'}
                                 </button>
@@ -431,7 +431,7 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                                     type="button"
                                     disabled={deletingId === tx.id}
                                     onClick={() => handleDeleteTx(tx.id)}
-                                    style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '4px', padding: '2px 5px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
+                                    style={{ background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '4px', padding: '2px 5px', fontSize: '10px', fontWeight: 800, cursor: deletingId === tx.id ? 'not-allowed' : 'pointer' }}
                                   >
                                     {deletingId === tx.id ? '...' : 'Sil'}
                                   </button>
@@ -497,7 +497,7 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     padding: '12px 14px',
-                    background: isUrgent ? '#FEF2F2' : 'var(--surface-subtle)',
+                    background: isUrgent ? 'var(--rose-bg)' : 'var(--surface-subtle)',
                     borderRadius: 'var(--radius-md)',
                     border: isUrgent ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border)',
                     cursor: isCardDue ? 'pointer' : 'default',
@@ -507,24 +507,24 @@ export default function RecentTxCard({ transactions, upcomingPayments = [], onUp
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontWeight: 800, fontSize: '13px', color: 'var(--text-main)' }}>{pay.title}</span>
-                      <span style={{ fontSize: '10px', background: isUrgent ? '#FEE2E2' : 'var(--surface)', color: isUrgent ? '#DC2626' : 'var(--text-muted)', padding: '1px 6px', borderRadius: '4px', fontWeight: 700, border: '1px solid var(--border)' }}>
+                      <span style={{ fontSize: '10px', background: isUrgent ? 'var(--rose-bg)' : 'var(--surface)', color: isUrgent ? 'var(--rose)' : 'var(--text-muted)', padding: '1px 6px', borderRadius: '4px', fontWeight: 700, border: '1px solid var(--border)' }}>
                         {pay.badge}
                       </span>
                     </div>
-                    <div style={{ fontSize: '11px', color: isUrgent ? '#991B1B' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
+                    <div style={{ fontSize: '11px', color: isUrgent ? 'var(--rose)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
                       <span>📅 {formatDate(pay.due_date)}</span>
-                      <span style={{ fontWeight: 800, color: isUrgent ? '#DC2626' : '#2563EB' }}>
+                      <span style={{ fontWeight: 800, color: isUrgent ? 'var(--rose)' : '#2563EB' }}>
                         • {pay.days_left === 0 ? 'Bugün Son Gün!' : pay.days_left < 0 ? `${Math.abs(pay.days_left)} gün gecikti` : `${pay.days_left} gün kaldı`}
                       </span>
                     </div>
                   </div>
 
                   <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
-                    <div className="tabular-nums" style={{ fontWeight: 900, fontSize: '15px', color: isUrgent ? '#DC2626' : 'var(--text-main)' }}>
+                    <div className="tabular-nums" style={{ fontWeight: 900, fontSize: '15px', color: isUrgent ? 'var(--rose)' : 'var(--text-main)' }}>
                       {formatTRY(pay.amount)}
                     </div>
                     {isCardDue && (
-                      <span style={{ fontSize: '10px', color: '#4F46E5', fontWeight: 800, background: '#EEF2FF', padding: '1px 6px', borderRadius: '4px' }}>
+                      <span style={{ fontSize: '10px', color: 'var(--indigo)', fontWeight: 800, background: 'var(--indigo-bg)', padding: '1px 6px', borderRadius: '4px' }}>
                         📄 Ekstre Gör ➔
                       </span>
                     )}

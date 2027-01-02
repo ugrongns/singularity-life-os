@@ -322,7 +322,7 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
             style={{ 
               width: '100%', 
               padding: '12px', 
-              background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', 
+              background: 'var(--primary)', 
               fontWeight: 800, 
               display: 'flex', 
               alignItems: 'center', 
@@ -499,7 +499,7 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
             </div>
 
             <div>
-              <label style={{ fontSize: '10px', color: '#DC2626', fontWeight: 800 }}>V-Yağ (İç Organ):</label>
+              <label style={{ fontSize: '10px', color: 'var(--rose)', fontWeight: 800 }}>V-Yağ (İç Organ):</label>
               <input 
                 type="number" 
                 step="0.1" 
@@ -507,7 +507,7 @@ export function SmartScaleScanModal({ isOpen, memberId = null, onClose, onSucces
                 value={visceralFatRating} 
                 onChange={e => setVisceralFatRating(e.target.value)} 
                 placeholder="14.5" 
-                style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface-subtle)', color: '#DC2626', fontWeight: 800 }} 
+                style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--surface-subtle)', color: 'var(--rose)', fontWeight: 800 }} 
               />
             </div>
             <div>

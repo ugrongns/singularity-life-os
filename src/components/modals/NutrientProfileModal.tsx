@@ -347,7 +347,7 @@ export default function NutrientProfileModal({
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>TÜRKOMP & USDA veritabanı sorgulanıyor.</div>
           </div>
         ) : error ? (
-          <div style={{ padding: '14px', background: '#FEF2F2', border: '1px solid #FCA5A5', color: '#991B1B', borderRadius: '8px', fontSize: '13px', textAlign: 'center' }}>
+          <div style={{ padding: '14px', background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)', color: 'var(--rose)', borderRadius: '8px', fontSize: '13px', textAlign: 'center' }}>
             {error}
           </div>
         ) : data ? (

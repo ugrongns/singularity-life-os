@@ -21,15 +21,15 @@ interface FamilyMember {
 const EMOJI_OPTIONS = ['💍', '👩', '👨', '👦', '👧', '👶', '👵', '👴', '👑', '🤝', '🐶', '🐱', '👤'];
 
 const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  admin: { label: '👑 Aile Lideri', color: '#B45309', bg: '#FEF3C7' },
-  leader: { label: '👑 Aile Lideri', color: '#B45309', bg: '#FEF3C7' },
+  admin: { label: '👑 Aile Lideri', color: 'var(--amber)', bg: 'var(--amber-bg)' },
+  leader: { label: '👑 Aile Lideri', color: 'var(--amber)', bg: 'var(--amber-bg)' },
   spouse: { label: '💍 Eş', color: '#BE185D', bg: '#FCE7F3' },
-  child: { label: '👶 Çocuk', color: '#1D4ED8', bg: '#DBEAFE' },
+  child: { label: '👶 Çocuk', color: 'var(--blue)', bg: '#DBEAFE' },
   roommate: { label: '🏠 Ev Arkadaşı', color: '#6D28D9', bg: '#EDE9FE' },
-  friend: { label: '🤝 Arkadaş', color: '#0369A1', bg: '#E0F2FE' },
+  friend: { label: '🤝 Arkadaş', color: '#0369A1', bg: 'var(--blue-bg)' },
   mother: { label: '👩 Anne', color: '#BE185D', bg: '#FCE7F3' },
-  father: { label: '👨 Baba', color: '#047857', bg: '#D1FAE5' },
-  parent: { label: '👴 Ebeveyn', color: '#047857', bg: '#D1FAE5' },
+  father: { label: '👨 Baba', color: 'var(--emerald)', bg: 'var(--emerald-bg)' },
+  parent: { label: '👴 Ebeveyn', color: 'var(--emerald)', bg: 'var(--emerald-bg)' },
   sibling: { label: '👫 Kardeş', color: '#C2410C', bg: '#FFEDD5' },
   member: { label: '👤 Üye', color: '#4B5563', bg: '#F3F4F6' },
   other: { label: '👤 Diğer', color: '#4B5563', bg: '#F3F4F6' }

@@ -8,17 +8,7 @@ Bu dosya, projede **hiç başlanmamış ve yapılacak olarak tanımlanmış tüm
 
 ## 1. Ürün & Özellik İstekleri
 
-### [BEKLEMEDE] Tema Yenileme — Minimalist Açık/Taş Tonlu Editorial Arayüz
-- **Kayıt tarihi:** 2026-12-24
-- **Referans görsel:** `media_1798109949665_9c7abde2.png` (WinningCircle Intelligence tarzı sade, yüksek okunabilirlikli açık tema).
-- **İstenen tasarım dili & temel özellikler:**
-  - **Renk paleti:** Sıcak kırık beyaz / taş / alabaster arka plan, yumuşak koyu antrasit ana metin, ince çizgi (`hairline`) sınırlar ve çok hafif/sade gölgelendirme.
-  - **Anlamsal renkler:** Neon/parlak renkler yerine mat ve dengeli tonlar (risk/negatif için mat gül kurusu/terrakotta, olumlu/sağlıklı için mat adaçayı yeşili, nötr için sıcak gri/taupe).
-  - **Tipografi & hiyerarşi:** Geniş harf aralıklı küçük büyük-harf bölüm üst başlıkları, net ve iri ana başlıklar, `tabular-nums` sağa hizalı sayısal değerler.
-  - **Layout & bileşenler:** İnce monokrom ikonlu sade sol menü (aktif öğede yumuşak gri vurgu), minimalist üst bar (arama, tema geçişi, bildirim, baş harf rozeti), kutu kalabalığı yerine ince yatay ayırıcı çizgili satırlar, yatay ince aralık/ölçek çubukları (`DÜŞÜK` — `YÜKSEK`) ve küçük durum noktası.
-- **Uygulama öncesi netleştirilecekler:**
-  - Mevcut koyu tema korunarak **yeni açık tema / tema varyantı** olarak mı yoksa mevcut açık temanın yerini alacak şekilde mi uygulanacağı netleştirilmeli.
-  - `src/styles/globals.css` CSS değişkenleri (`[data-theme="light"]` / yeni tema token'ları) üzerinden tüm modüllere tutarlı yayılacak şekilde plan sunulup açık onay alınmalı.
+*(Şu an bekleyen ürün/özellik kaydı yok.)*
 
 ---
 

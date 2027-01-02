@@ -330,7 +330,7 @@ export default function PlateScanModal({
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '10px',
-                    background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+                    background: 'var(--primary)',
                     boxShadow: '0 4px 14px rgba(99, 102, 241, 0.35)',
                     borderRadius: '10px'
                   }}
@@ -700,7 +700,7 @@ export default function PlateScanModal({
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '8px',
-                background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                background: 'var(--primary)',
                 boxShadow: '0 3px 10px rgba(16, 185, 129, 0.3)'
               }}
             >

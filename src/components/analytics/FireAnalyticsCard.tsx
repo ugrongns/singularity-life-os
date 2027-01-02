@@ -139,7 +139,7 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
       sub: 'Minimalist / Temel İhtiyaçlar',
       target: leanTarget,
       progress: leanProgress,
-      color: '#10B981',
+      color: 'var(--emerald)',
       icon: '🌱'
     },
     {
@@ -148,7 +148,7 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
       sub: 'Mevcut Yaşam Standardı',
       target: regularTarget,
       progress: regularProgress,
-      color: '#6366F1',
+      color: 'var(--blue)',
       icon: '🎯'
     },
     {
@@ -157,7 +157,7 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
       sub: 'Lüks, Seyahat & Cömert Bütçe',
       target: fatTarget,
       progress: fatProgress,
-      color: '#EC4899',
+      color: 'var(--indigo)',
       icon: '💎'
     }
   ];
@@ -304,7 +304,7 @@ export default function FireAnalyticsCard({ fireMetrics, inflationMetrics, onRef
             className="budget-bar-fill"
             style={{
               width: `${Math.min(100, Math.max(0, fireProgressPercent))}%`,
-              background: 'linear-gradient(90deg, #6366F1, #38BDF8, #10B981)',
+              background: 'linear-gradient(90deg, var(--scale-rose), var(--scale-taupe), var(--scale-sage))',
               boxShadow: fireProgressPercent > 0 ? '0 0 12px rgba(99, 102, 241, 0.4)' : 'none',
               transition: 'width 0.8s ease'
             }}

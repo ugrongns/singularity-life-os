@@ -32,23 +32,23 @@ const PRIORITY_THEMES = {
   critical: {
     badgeClass: 'icon-badge-rose',
     textColor: 'var(--rose)',
-    tagBg: '#EF4444',
-    border: 'rgba(239, 68, 68, 0.3)',
-    bg: 'var(--rose-bg, rgba(244, 63, 94, 0.12))',
+    tagBg: 'var(--rose)',
+    border: 'color-mix(in oklab, var(--rose) 28%, transparent)',
+    bg: 'var(--rose-bg)',
     Icon: AlertCircle
   },
   warning: {
     badgeClass: 'icon-badge-amber',
     textColor: 'var(--amber)',
-    tagBg: '#F59E0B',
-    border: 'rgba(245, 158, 11, 0.3)',
-    bg: 'var(--amber-bg, rgba(245, 158, 11, 0.12))',
+    tagBg: 'var(--amber)',
+    border: 'color-mix(in oklab, var(--amber) 28%, transparent)',
+    bg: 'var(--amber-bg)',
     Icon: AlertTriangle
   },
   info: {
     badgeClass: 'icon-badge-slate',
     textColor: 'var(--text-muted)',
-    tagBg: '#6B7280',
+    tagBg: 'var(--text-muted)',
     border: 'var(--border)',
     bg: 'var(--surface-subtle)',
     Icon: Info
@@ -103,58 +103,36 @@ export default function NotificationHub({ notifications = [], critical = 0, warn
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      {/* Çan Butonu (Minimum 44x44px Erişilebilir Dokunma Alanı) */}
+      {/* Minimalist Çan Butonu */}
       <button
         id="notification-bell"
         onClick={() => setOpen(!open)}
         aria-label="Bildirimler"
         aria-expanded={open}
-        className="header-action-btn"
+        className="header-icon-btn"
         style={{
-          position: 'relative',
-          border: '1px solid var(--border)',
-          cursor: 'pointer',
-          width: '44px',
-          height: '44px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: '50%',
-          transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
           background: open ? 'var(--surface-subtle)' : 'transparent',
-          color: 'var(--text-main)'
+          color: open ? 'var(--text-main)' : 'var(--text-muted)'
         }}
         title="Bildirimler"
       >
-        <span style={{ display: 'inline-flex', animation: totalBadge > 0 ? 'bell-shake 1.8s ease-in-out infinite' : 'none' }}>
-          <Bell size={20} strokeWidth={1.75} />
-        </span>
+        <Bell size={17} strokeWidth={1.6} />
 
         {totalBadge > 0 && (
           <span
-            className="tabular-nums"
+            aria-label={`${totalBadge} önemli bildirim`}
             style={{
               position: 'absolute',
-              top: '4px',
-              right: '4px',
-              background: critical > 0 ? '#EF4444' : '#F59E0B',
-              color: 'white',
-              borderRadius: '9999px',
-              minWidth: '18px',
-              height: '18px',
-              padding: '0 4px',
-              fontSize: '10px',
-              fontWeight: 800,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '2px solid var(--surface)',
-              boxShadow: '0 2px 6px rgba(0, 0, 0, 0.25)',
-              lineHeight: 1
+              top: '7px',
+              right: '7px',
+              width: '7px',
+              height: '7px',
+              borderRadius: '50%',
+              background: critical > 0 ? 'var(--rose)' : 'var(--amber)',
+              border: '1.5px solid var(--bg)',
+              pointerEvents: 'none'
             }}
-          >
-            {totalBadge > 9 ? '9+' : totalBadge}
-          </span>
+          />
         )}
       </button>
 

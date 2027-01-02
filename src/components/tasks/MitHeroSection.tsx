@@ -168,7 +168,7 @@ export default function MitHeroSection({
           style={{
             width: `${mitPercent}%`,
             height: '100%',
-            background: mitPercent === 100 ? '#10B981' : 'linear-gradient(90deg, #F59E0B, #10B981)',
+            background: mitPercent === 100 ? '#10B981' : 'var(--emerald)',
             transition: 'width 0.3s ease'
           }}
         />

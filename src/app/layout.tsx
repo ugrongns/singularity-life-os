@@ -28,7 +28,10 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#111827',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F4F3EE' },
+    { media: '(prefers-color-scheme: dark)', color: '#0B0C10' }
+  ],
   interactiveWidget: 'resizes-content'
 };
 
@@ -40,13 +43,14 @@ export default function RootLayout({
   return (
     <html lang="tr" suppressHydrationWarning>
       <head>
+        <meta name="color-scheme" content="light dark" />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=localStorage.getItem('singularity_theme');var t=s||(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`
+            __html: `(function(){try{var s=localStorage.getItem('singularity_theme');var m=document.querySelector('meta[name="color-scheme"]');var t='light';if(s==='dark'){t='dark';if(m)m.setAttribute('content','dark');}else if(s==='system'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(m)m.setAttribute('content','light dark');}else{t='light';if(m)m.setAttribute('content','light');}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`
           }}
         />
       </head>

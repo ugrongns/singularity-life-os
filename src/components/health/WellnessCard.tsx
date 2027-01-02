@@ -1059,7 +1059,7 @@ export default function WellnessCard({
               style={{
                 width: `${suppProgress}%`,
                 height: '100%',
-                background: 'linear-gradient(90deg, #10B981 0%, #34D399 100%)',
+                background: 'var(--emerald)',
                 borderRadius: '999px',
                 transition: 'width 0.5s ease'
               }}
@@ -1103,10 +1103,10 @@ export default function WellnessCard({
                   justifyContent: 'center',
                   gap: '6px',
                   borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                  background: 'var(--primary)',
                   boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
                   border: 'none',
-                  color: '#ffffff',
+                  color: 'var(--primary-contrast)',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease'
                 }}

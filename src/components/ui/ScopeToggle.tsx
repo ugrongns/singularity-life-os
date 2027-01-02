@@ -105,7 +105,7 @@ export default function ScopeToggle({
             borderRadius: 'calc(var(--radius-md) - 2px)',
             border: !isShared ? '1px solid rgba(99, 102, 241, 0.35)' : '1px solid transparent',
             background: !isShared ? 'rgba(99, 102, 241, 0.14)' : 'transparent',
-            color: !isShared ? '#4F46E5' : 'var(--text-muted)',
+            color: !isShared ? 'var(--indigo)' : 'var(--text-muted)',
             fontSize: compact ? '11.5px' : '12px',
             fontWeight: !isShared ? 800 : 600,
             cursor: disabled ? 'not-allowed' : 'pointer',

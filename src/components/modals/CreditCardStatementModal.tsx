@@ -276,7 +276,7 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
             Kart ekstresi yükleniyor...
           </div>
         ) : errorMsg ? (
-          <div style={{ textAlign: 'center', padding: '30px', color: '#DC2626', fontSize: '13px', fontWeight: 700 }}>
+          <div style={{ textAlign: 'center', padding: '30px', color: 'var(--rose)', fontSize: '13px', fontWeight: 700 }}>
             {errorMsg}
           </div>
         ) : (
@@ -305,7 +305,7 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
               {(data?.summary?.openCycleDebt || 0) > 0 && (
                 <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.28)', padding: '12px 14px', borderRadius: 'var(--radius-lg)' }}>
                   <div style={{ fontSize: '11px', color: '#2563EB', fontWeight: 800 }}>🗓️ AÇIK DÖNEM (GELECEK EKSTRE)</div>
-                  <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: '#1D4ED8', marginTop: '2px' }}>
+                  <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 900, color: 'var(--blue)', marginTop: '2px' }}>
                     {formatTRY(data?.summary?.openCycleDebt || 0)}
                   </div>
                   <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '3px' }}>
@@ -439,8 +439,8 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
                         </div>
                       </div>
                       <div style={{ padding: '10px', borderRadius: '8px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}>
-                        <div style={{ fontSize: '10px', color: '#DC2626', fontWeight: 700 }}>Toplam Faiz + KKDF/BSMV</div>
-                        <div style={{ fontSize: '15px', fontWeight: 900, color: '#DC2626' }}>{formatTRY(trap.totalInterestAndTax)}</div>
+                        <div style={{ fontSize: '10px', color: 'var(--rose)', fontWeight: 700 }}>Toplam Faiz + KKDF/BSMV</div>
+                        <div style={{ fontSize: '15px', fontWeight: 900, color: 'var(--rose)' }}>{formatTRY(trap.totalInterestAndTax)}</div>
                       </div>
                     </div>
                   </div>
@@ -459,7 +459,7 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
                       </div>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '12px', padding: '8px 10px', borderRadius: '8px', background: 'var(--surface)', border: '1px solid var(--border)' }}>
-                      <span>Toplam Maliyet (Faiz + Vergi + Komisyon): <strong style={{ color: '#DC2626' }}>{formatTRY(cashAdv.totalCost)} (%{cashAdv.costPercent})</strong></span>
+                      <span>Toplam Maliyet (Faiz + Vergi + Komisyon): <strong style={{ color: 'var(--rose)' }}>{formatTRY(cashAdv.totalCost)} (%{cashAdv.costPercent})</strong></span>
                       <span>Net Geri Ödeme: <strong style={{ color: 'var(--text-main)' }}>{formatTRY(cashAdv.totalRepayment)}</strong></span>
                     </div>
                   </div>
@@ -546,7 +546,7 @@ export default function CreditCardStatementModal({ isOpen, accountId, onClose }:
                                   padding: '1px 6px',
                                   borderRadius: '4px',
                                   background: tx.cycle_period === 'open' ? 'rgba(59,130,246,0.1)' : 'rgba(239,68,68,0.1)',
-                                  color: tx.cycle_period === 'open' ? '#2563EB' : '#DC2626'
+                                  color: tx.cycle_period === 'open' ? '#2563EB' : 'var(--rose)'
                                 }}>
                                   {tx.cycle_period === 'open' ? 'Açık Dönem' : 'Kesilmiş Ekstre'}
                                 </span>

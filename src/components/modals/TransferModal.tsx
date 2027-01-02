@@ -190,13 +190,13 @@ export default function TransferModal({
         </div>
 
         {errorMsg && (
-          <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 600, marginBottom: '12px' }}>
+          <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 600, marginBottom: '12px' }}>
             {errorMsg}
           </div>
         )}
 
         {isInsufficientBalance && selectedFrom && (
-          <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <AlertTriangle size={16} strokeWidth={1.75} />
             <span>Yetersiz Bakiye! {selectedFrom.name} hesabında en fazla <strong className="tabular-nums">{formatMoney(selectedFrom.balance)}</strong> nakit var.</span>
           </div>
@@ -248,7 +248,7 @@ export default function TransferModal({
                 <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>
                   Kartın Güncel Toplam Borcu:
                 </span>
-                <span className="tabular-nums" style={{ fontSize: '14px', fontWeight: 800, color: '#DC2626' }}>
+                <span className="tabular-nums" style={{ fontSize: '14px', fontWeight: 800, color: 'var(--rose)' }}>
                   {formatMoney(selectedTo.balance, selectedTo.currency)}
                 </span>
               </div>
@@ -266,7 +266,7 @@ export default function TransferModal({
                   type="button"
                   onClick={handleFillFullDebt}
                   className="btn-subtle"
-                  style={{ flex: 1, padding: '6px 10px', fontSize: '11px', fontWeight: 700, color: '#DC2626' }}
+                  style={{ flex: 1, padding: '6px 10px', fontSize: '11px', fontWeight: 700, color: 'var(--rose)' }}
                 >
                   Tamamını Kapat ({formatMoney(selectedTo.balance)})
                 </button>
@@ -276,7 +276,7 @@ export default function TransferModal({
 
           {/* Farklı Para Birimi Bilgilendirmesi */}
           {isCurrencyMismatch && selectedFrom && selectedTo && (
-            <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1E40AF', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 600 }}>
+            <div style={{ background: 'var(--blue-bg)', border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)', color: 'var(--blue)', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 600 }}>
               💱 <strong>Farklı Para Birimi:</strong> {selectedFrom.name} ({selectedFrom.currency}) ➔ {selectedTo.name} ({selectedTo.currency}). Girilen tutar çıkış hesabının birimi ({selectedFrom.currency}) cinsinden tahsil edilecektir.
             </div>
           )}
@@ -306,7 +306,7 @@ export default function TransferModal({
                 width: '100%', padding: '12px', fontSize: '18px', fontWeight: 900,
                 border: isInsufficientBalance ? '2px solid #EF4444' : '1px solid var(--border)',
                 borderRadius: 'var(--radius-md)',
-                color: isInsufficientBalance ? '#DC2626' : 'var(--text-main)',
+                color: isInsufficientBalance ? 'var(--rose)' : 'var(--text-main)',
                 background: 'var(--surface-subtle)'
               }}
             />

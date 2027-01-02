@@ -1061,7 +1061,7 @@ const NUMERIC_UNIT_PRESETS = [
                     background: 'rgba(239, 68, 68, 0.08)'
                   }}
                 >
-                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#DC2626' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rose)' }}>
                     &ldquo;{detailHabit.title}&rdquo; ve tüm geçmişi kalıcı silinsin mi?
                   </span>
                   <div style={{ display: 'inline-flex', gap: '6px' }}>
@@ -1084,7 +1084,7 @@ const NUMERIC_UNIT_PRESETS = [
                         fontWeight: 700,
                         borderRadius: '8px',
                         border: 'none',
-                        background: '#DC2626',
+                        background: 'var(--rose)',
                         color: '#FFFFFF',
                         cursor: deletingHabit ? 'wait' : 'pointer'
                       }}
@@ -1125,7 +1125,7 @@ const NUMERIC_UNIT_PRESETS = [
                       borderRadius: '8px',
                       border: '1px solid rgba(239, 68, 68, 0.35)',
                       background: 'rgba(239, 68, 68, 0.08)',
-                      color: '#DC2626',
+                      color: 'var(--rose)',
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',

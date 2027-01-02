@@ -46,14 +46,12 @@ export default function QuickIngestHub({
       {/* Kart Başlığı */}
       <div className="card-header-block" style={{ marginBottom: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div className="icon-badge icon-badge-indigo">
-            <Zap size={18} strokeWidth={1.75} />
-          </div>
+          <Zap size={16} strokeWidth={1.6} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--text-muted)' }}>
+            <div className="editorial-eyebrow">
               Sıfır Sürtünme
             </div>
-            <h2 style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+            <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)', margin: '1px 0 0', letterSpacing: '-0.015em' }}>
               Hızlı İşlem Merkezi
             </h2>
           </div>
@@ -61,15 +59,20 @@ export default function QuickIngestHub({
 
         <span
           style={{
-            fontSize: '11px',
-            fontWeight: 700,
-            color: 'var(--emerald)',
-            background: 'var(--emerald-bg)',
-            padding: '3px 8px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            fontSize: '10.5px',
+            fontWeight: 600,
+            color: 'var(--text-muted)',
+            background: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
+            padding: '2px 8px',
             borderRadius: 'var(--radius-full)'
           }}
         >
-          Canlı AI Hub
+          <span className="editorial-status-dot" style={{ background: 'var(--emerald)' }} />
+          Hazır
         </span>
       </div>
 
@@ -159,7 +162,7 @@ export default function QuickIngestHub({
             padding: '8px 12px',
             borderRadius: 'var(--radius-md)',
             background: justActioned === 'water' ? 'var(--blue)' : 'var(--blue-bg)',
-            border: '1px solid rgba(59, 130, 246, 0.3)',
+            border: '1px solid color-mix(in oklab, var(--blue) 26%, transparent)',
             color: justActioned === 'water' ? '#FFFFFF' : 'var(--blue)',
             fontSize: '11px',
             fontWeight: 700,

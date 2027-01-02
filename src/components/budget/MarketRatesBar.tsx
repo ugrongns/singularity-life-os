@@ -23,7 +23,7 @@ export default function MarketRatesBar({ rates, onRefresh, loading = false }: Ma
     const isNegative = changeStr.includes('-');
     const isZero = changeStr.includes('0,00') || changeStr.includes('0.00');
     const bg = isZero ? 'var(--surface-subtle)' : isNegative ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)';
-    const color = isZero ? 'var(--text-muted)' : isNegative ? '#DC2626' : '#059669';
+    const color = isZero ? 'var(--text-muted)' : isNegative ? 'var(--rose)' : '#059669';
     const icon = isZero ? '•' : isNegative ? '▼' : '▲';
 
     return (
@@ -169,7 +169,7 @@ export default function MarketRatesBar({ rates, onRefresh, loading = false }: Ma
             borderRadius: 'var(--radius-full)',
             background: 'rgba(16, 185, 129, 0.08)',
             border: '1px solid rgba(16, 185, 129, 0.25)',
-            color: '#065F46',
+            color: 'var(--emerald)',
             whiteSpace: 'nowrap'
           }}>
             <span style={{

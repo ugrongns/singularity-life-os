@@ -837,7 +837,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
                       {/* Lazer Çizgisi */}
                       <div style={{
                         position: 'absolute', top: '15%', left: '10px', right: '10px', height: '2px',
-                        background: 'linear-gradient(90deg, transparent, #10B981, #34D399, transparent)',
+                        background: 'linear-gradient(90deg, transparent, var(--emerald), transparent)',
                         boxShadow: '0 0 12px #10B981',
                         animation: 'scanLaser 2s ease-in-out infinite alternate'
                       }} />
@@ -873,7 +873,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
                 <div style={{
                   width: '100%', padding: '8px 12px', background: 'var(--emerald-bg)',
                   border: '1px solid var(--emerald)', borderRadius: 'var(--radius-md)',
-                  fontSize: '11px', color: 'var(--emerald-text, #065F46)', display: 'flex', alignItems: 'center', gap: '8px'
+                  fontSize: '11px', color: 'var(--emerald-text, var(--emerald))', display: 'flex', alignItems: 'center', gap: '8px'
                 }}>
                   <span>⚡</span>
                   <span style={{ fontWeight: 600 }}>{qrScanningStatus}</span>
@@ -891,8 +891,8 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
                         padding: '14px 18px',
                         fontSize: '14px',
                         fontWeight: 800,
-                        background: 'linear-gradient(135deg, #10B981, #059669)',
-                        color: '#FFFFFF',
+                        background: 'var(--primary)',
+                        color: 'var(--primary-contrast)',
                         border: 'none',
                         borderRadius: 'var(--radius-md)',
                         display: 'flex',
@@ -1211,7 +1211,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                 <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>ÖDEME YAPAN HESAP / KART:</span>
                 {selectedAccount && (
-                  <span style={{ fontSize: '10px', fontWeight: 700, color: '#4F46E5' }}>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--indigo)' }}>
                     {selectedAccount.owner_name ? `Sahibi: ${selectedAccount.owner_avatar || '👤'} ${selectedAccount.owner_name}` : (selectedAccount.is_joint ? '👥 Ortak Hesap' : '')}
                   </span>
                 )}
@@ -1276,7 +1276,7 @@ export default function ReceiptScanModal({ isOpen, onClose, accounts = [], onSuc
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>TAKSİT DİLİMİ:</div>
                 {!isCreditCard && (
-                  <span style={{ fontSize: '10px', color: '#B45309', fontWeight: 700 }}>
+                  <span style={{ fontSize: '10px', color: 'var(--amber)', fontWeight: 700 }}>
                     ℹ️ Nakit / Vadesiz Hesap (Taksit Yapılamaz)
                   </span>
                 )}

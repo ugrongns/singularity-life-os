@@ -239,8 +239,8 @@ export default function SavingsGoalsCard({ funds, accounts, onUpdate }: SavingsG
                           fontWeight: 800,
                           padding: '3px 7px',
                           borderRadius: '6px',
-                          border: '1px solid #DC2626',
-                          background: '#DC2626',
+                          border: '1px solid var(--rose)',
+                          background: 'var(--rose)',
                           color: '#FFFFFF',
                           cursor: deletingId === fund.id ? 'not-allowed' : 'pointer'
                         }}

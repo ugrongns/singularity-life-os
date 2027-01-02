@@ -420,10 +420,10 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                 padding: '8px',
                 fontSize: '12px',
                 fontWeight: 800,
-                background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+                background: 'var(--primary)',
                 borderRadius: '6px',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--primary-contrast)',
                 cursor: 'pointer'
               }}
             >
@@ -573,7 +573,7 @@ export default function QuotesDrawer({ isOpen, onClose, books, onQuoteAdded, onQ
                   <div
                     style={{
                       fontSize: '11px',
-                      color: '#4F46E5',
+                      color: 'var(--indigo)',
                       background: 'rgba(99, 102, 241, 0.08)',
                       border: '1px solid rgba(99, 102, 241, 0.15)',
                       padding: '6px 10px',

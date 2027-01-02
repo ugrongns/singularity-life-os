@@ -215,14 +215,14 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
 
   const RecordRow = ({ r }: { r: PersonalDebtRecord }) => (
     <div style={{
-      background: 'var(--surface-subtle)', border: `1px solid ${r.is_overdue ? '#FCA5A5' : 'var(--border)'}`,
+      background: 'var(--surface-subtle)', border: `1px solid ${r.is_overdue ? 'color-mix(in oklab, var(--rose) 35%, transparent)' : 'var(--border)'}`,
       borderRadius: 'var(--radius-md)', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'
     }}>
       <div style={{ flex: 1 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '13px', fontWeight: 800 }}>{r.type === 'debt' ? '🔴' : '🟢'} {r.person_name}</span>
-          {r.is_overdue && <span style={{ fontSize: '9px', background: '#FEE2E2', color: '#B91C1C', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>⚠️ Vadesi Geçti!</span>}
-          {r.status === 'partial' && <span style={{ fontSize: '9px', background: '#FEF3C7', color: '#92400E', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>Kısmi Ödeme</span>}
+          {r.is_overdue && <span style={{ fontSize: '9px', background: 'var(--rose-bg)', color: 'var(--rose)', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>⚠️ Vadesi Geçti!</span>}
+          {r.status === 'partial' && <span style={{ fontSize: '9px', background: 'var(--amber-bg)', color: 'var(--amber)', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>Kısmi Ödeme</span>}
         </div>
 
         <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px' }}>
@@ -243,14 +243,14 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, marginLeft: '12px' }}>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>Kalan</div>
-          <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: r.type === 'debt' ? '#DC2626' : '#059669' }}>
+          <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: r.type === 'debt' ? 'var(--rose)' : '#059669' }}>
             {r.type === 'debt' ? '-' : '+'}{formatTRY(r.remaining_tl)}
           </div>
         </div>
         <div style={{ display: 'flex', gap: '4px' }}>
           <button
             onClick={() => { setSelectedRecord(r); setPayAmount(''); setError(null); setIsPayOpen(true); }}
-            style={{ background: '#EEF2FF', color: '#4F46E5', border: '1px solid #C7D2FE', borderRadius: '6px', padding: '4px 8px', fontSize: '10px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}
+            style={{ background: 'var(--indigo-bg)', color: 'var(--indigo)', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)', borderRadius: '6px', padding: '4px 8px', fontSize: '10px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}
           >
             {r.type === 'debt' ? '💸 Öde' : '💰 Tahsil'}
           </button>
@@ -260,7 +260,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
                 type="button"
                 disabled={deletingId === r.id}
                 onClick={() => handleDelete(r.id)}
-                style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '4px 7px', fontSize: '10px', fontWeight: 800, cursor: deletingId === r.id ? 'not-allowed' : 'pointer' }}
+                style={{ background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '4px 7px', fontSize: '10px', fontWeight: 800, cursor: deletingId === r.id ? 'not-allowed' : 'pointer' }}
               >
                 {deletingId === r.id ? '...' : 'Sil'}
               </button>
@@ -352,7 +352,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
           {/* Borçlar */}
           {activeDebts.length > 0 && (
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#DC2626', marginBottom: '8px' }}>🔴 Kişilere Borçlarım</div>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--rose)', marginBottom: '8px' }}>🔴 Kişilere Borçlarım</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {activeDebts.map(r => <RecordRow key={r.id} r={r} />)}
               </div>
@@ -399,7 +399,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
               <button onClick={() => setIsAddOpen(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}>✕</button>
             </div>
 
-            {error && <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>{error}</div>}
+            {error && <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>{error}</div>}
 
             {/* Tür Seçici */}
             <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', background: 'var(--surface-subtle)', padding: '4px', borderRadius: 'var(--radius-md)' }}>
@@ -441,7 +441,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
 
               {/* Canlı TL Karşılığı Önizleme */}
               {indexAmount && indexType !== 'TRY' && (
-                <div style={{ background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '8px', padding: '8px 12px', fontSize: '12px', fontWeight: 700, color: '#3730A3' }}>
+                <div style={{ background: 'var(--indigo-bg)', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)', borderRadius: '8px', padding: '8px 12px', fontSize: '12px', fontWeight: 700, color: '#3730A3' }}>
                   💡 Bugünkü TL Karşılığı:{' '}
                   {indexType === 'GOLD' && `${Number(indexAmount)} gr × ${GOLD_RATE.toLocaleString('tr-TR')} ₺/gr = ${(Number(indexAmount) * GOLD_RATE).toLocaleString('tr-TR')} ₺`}
                   {indexType === 'USD' && `$${Number(indexAmount)} × ${USD_RATE} ₺ = ${(Number(indexAmount) * USD_RATE).toLocaleString('tr-TR')} ₺`}
@@ -507,7 +507,7 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
               </div>
             </div>
 
-            {error && <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>{error}</div>}
+            {error && <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>{error}</div>}
 
             <form autoComplete="off" onSubmit={handlePay} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
@@ -516,10 +516,10 @@ export default function PersonalDebtsCard({ accounts, onToast, onUpdate, marketR
               </div>
 
               <div style={{ display: 'flex', gap: '6px' }}>
-                <button type="button" onClick={() => setPayAmount(selectedRecord.remaining_tl)} style={{ flex: 1, padding: '6px', fontSize: '10px', fontWeight: 800, background: '#F0FDF4', border: '1px solid #86EFAC', borderRadius: '6px', cursor: 'pointer', color: '#065F46' }}>
+                <button type="button" onClick={() => setPayAmount(selectedRecord.remaining_tl)} style={{ flex: 1, padding: '6px', fontSize: '10px', fontWeight: 800, background: 'var(--emerald-bg)', border: '1px solid #86EFAC', borderRadius: '6px', cursor: 'pointer', color: 'var(--emerald)' }}>
                   ✅ Tamamını Öde
                 </button>
-                <button type="button" onClick={() => setPayAmount(Math.round(selectedRecord.remaining_tl / 2))} style={{ flex: 1, padding: '6px', fontSize: '10px', fontWeight: 800, background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '6px', cursor: 'pointer', color: '#3730A3' }}>
+                <button type="button" onClick={() => setPayAmount(Math.round(selectedRecord.remaining_tl / 2))} style={{ flex: 1, padding: '6px', fontSize: '10px', fontWeight: 800, background: 'var(--indigo-bg)', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)', borderRadius: '6px', cursor: 'pointer', color: '#3730A3' }}>
                   ½ Yarısını Öde
                 </button>
               </div>

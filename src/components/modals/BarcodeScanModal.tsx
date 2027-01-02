@@ -336,7 +336,7 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
               type="button"
               className="btn-primary"
               onClick={startLiveCamera}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '14px', background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', fontWeight: 800 }}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '14px', background: 'var(--primary)', fontWeight: 800 }}
             >
               <span>📹</span>
               <span>Canlı Kamera İle Tara (Bip Sesiyle Otomatik)</span>
@@ -478,8 +478,8 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
             </div>
 
             {/* Katkı Maddeleri ve Riskler */}
-            <div style={{ background: result.health_score >= 70 ? '#ECFDF5' : '#FEF2F2', padding: '12px', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: result.health_score >= 70 ? '#065F46' : '#991B1B' }}>
+            <div style={{ background: result.health_score >= 70 ? 'var(--emerald-bg)' : 'var(--rose-bg)', padding: '12px', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: result.health_score >= 70 ? 'var(--emerald)' : 'var(--rose)' }}>
                 🧪 Katkı Maddeleri & E-Kodları:
               </div>
               <div style={{ fontSize: '12px', color: 'var(--text-main)', lineHeight: 1.5 }}>
@@ -494,8 +494,8 @@ export default function BarcodeScanModal({ isOpen, memberId, onClose, onSuccess 
             </div>
 
             {/* Temiz Alternatif Önerisi */}
-            <div style={{ background: '#EFF6FF', padding: '10px 12px', borderRadius: 'var(--radius-md)' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#1E40AF' }}>💡 Sağlıklı Alternatif Tavsiyesi:</div>
+            <div style={{ background: 'var(--blue-bg)', padding: '10px 12px', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--blue)' }}>💡 Sağlıklı Alternatif Tavsiyesi:</div>
               <div style={{ fontSize: '12px', color: '#1E3A8A', marginTop: '2px', lineHeight: 1.4 }}>{result.alternative_suggestions}</div>
             </div>
 

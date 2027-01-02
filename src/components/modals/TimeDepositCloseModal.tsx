@@ -166,7 +166,7 @@ export default function TimeDepositCloseModal({
         )}
 
         {errorMsg && (
-          <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+          <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
             ⚠️ {errorMsg}
           </div>
         )}
@@ -192,7 +192,7 @@ export default function TimeDepositCloseModal({
             </div>
 
             {/* Faiz Geliri Uyarısı / Tahmini */}
-            <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px' }}>
+            <div style={{ background: 'var(--emerald-bg)', border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)', color: 'var(--emerald)', padding: '10px 12px', borderRadius: 'var(--radius-md)', fontSize: '12px' }}>
               🤖 Sistem tarafından hesaplanan tahmini net faiz getirisi: <strong style={{ fontSize: '13px' }}>{formatCurrency(details.calculatedInterest, details.currency)}</strong>. Banka stopaj kesintisi veya valör farkı nedeniyle hesaba geçen gerçek tutarı aşağıda güncelleyebilirsiniz.
             </div>
 

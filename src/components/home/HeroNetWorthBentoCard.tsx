@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Wallet, TrendingUp, TrendingDown, ArrowUpRight, ShieldCheck, Sparkles, Eye, EyeOff } from 'lucide-react';
+import EditorialScaleBar from '@/components/ui/EditorialScaleBar';
 
 interface HeroNetWorthBentoCardProps {
   netWorthData?: {
@@ -121,15 +122,15 @@ export default function HeroNetWorthBentoCard({
 
   return (
     <div
-      className="card"
+      className="card card-hero"
       style={{
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
         gap: compact ? '14px' : '20px',
-        padding: compact ? '18px 20px' : undefined,
+        padding: compact ? '18px 20px' : '24px 26px',
         height: '100%',
-        minHeight: compact ? 'auto' : '260px',
+        minHeight: compact ? 'auto' : '252px',
         position: 'relative',
         overflow: 'hidden'
       }}
@@ -137,25 +138,23 @@ export default function HeroNetWorthBentoCard({
       {/* Üst Bar: Başlık, Çoklu Döviz Toggle & Detay Butonu */}
       <div className="card-header-block" style={{ marginBottom: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div className="icon-badge icon-badge-emerald">
-            <Wallet size={18} strokeWidth={1.75} />
-          </div>
+          <Wallet size={17} strokeWidth={1.6} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--text-muted)' }}>
-              Executive Finans Komuta
+            <div className="editorial-eyebrow">
+              Finans Barometresi
             </div>
-            <h2 style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+            <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)', margin: '1px 0 0', letterSpacing: '-0.015em' }}>
               Konsolide Net Servet
             </h2>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           {/* Döviz Geçiş Hapları */}
           <div
             style={{
               display: 'inline-flex',
-              padding: '3px',
+              padding: '2px',
               background: 'var(--surface-subtle)',
               borderRadius: 'var(--radius-full)',
               border: '1px solid var(--border)'
@@ -167,13 +166,13 @@ export default function HeroNetWorthBentoCard({
                 type="button"
                 onClick={() => setCurrency(c)}
                 style={{
-                  padding: '4px 10px',
+                  padding: '3px 9px',
                   borderRadius: 'var(--radius-full)',
-                  border: 'none',
-                  background: currency === c ? 'var(--blue)' : 'transparent',
-                  color: currency === c ? '#FFFFFF' : 'var(--text-muted)',
-                  fontSize: '11px',
-                  fontWeight: 800,
+                  border: currency === c ? '1px solid var(--border-strong)' : '1px solid transparent',
+                  background: currency === c ? 'var(--surface-elevated)' : 'transparent',
+                  color: currency === c ? 'var(--text-main)' : 'var(--text-muted)',
+                  fontSize: '10.5px',
+                  fontWeight: currency === c ? 700 : 500,
                   cursor: 'pointer',
                   transition: 'all 0.15s ease'
                 }}
@@ -195,9 +194,9 @@ export default function HeroNetWorthBentoCard({
               width: '28px',
               height: '28px',
               borderRadius: 'var(--radius-full)',
-              background: isMasked ? 'rgba(99, 102, 241, 0.14)' : 'var(--surface-subtle)',
-              border: `1px solid ${isMasked ? 'rgba(99, 102, 241, 0.35)' : 'var(--border)'}`,
-              color: isMasked ? 'var(--indigo)' : 'var(--text-muted)',
+              background: isMasked ? 'var(--surface-active)' : 'transparent',
+              border: `1px solid ${isMasked ? 'var(--border-strong)' : 'var(--border)'}`,
+              color: isMasked ? 'var(--text-main)' : 'var(--text-muted)',
               cursor: 'pointer',
               flexShrink: 0
             }}
@@ -255,146 +254,87 @@ export default function HeroNetWorthBentoCard({
           </span>
         </div>
 
-        {/* Varlık & Borç Dağılım Çubuğu */}
-        <div style={{ marginTop: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, marginBottom: '6px' }}>
-            <span style={{ color: 'var(--emerald)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--emerald)', display: 'inline-block' }} />
-              Varlık: {isMasked ? '•••••• ₺' : `${totalAssetsTRY.toLocaleString('tr-TR')} ₺`} (%{assetRatio})
+        {/* Varlık / Borç Editorial Barometre */}
+        <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+              <span className="editorial-status-dot" style={{ background: 'var(--emerald)' }} />
+              Varlık: <strong className="tabular-nums" style={{ color: 'var(--text-main)' }}>{isMasked ? '•••••• ₺' : `${totalAssetsTRY.toLocaleString('tr-TR')} ₺`}</strong> (%{assetRatio})
             </span>
-            <span style={{ color: 'var(--rose)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--rose)', display: 'inline-block' }} />
-              Borç: {isMasked ? '•••••• ₺' : `${debtsTRY.toLocaleString('tr-TR')} ₺`} (%{debtRatio})
+            <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+              <span className="editorial-status-dot" style={{ background: 'var(--rose)' }} />
+              Borç: <strong className="tabular-nums" style={{ color: 'var(--text-main)' }}>{isMasked ? '•••••• ₺' : `${debtsTRY.toLocaleString('tr-TR')} ₺`}</strong> (%{debtRatio})
             </span>
           </div>
-          <div
-            style={{
-              width: '100%',
-              height: '8px',
-              borderRadius: 'var(--radius-full)',
-              background: totalVolume > 0 ? 'rgba(244, 63, 94, 0.25)' : 'var(--border)',
-              overflow: 'hidden',
-              display: 'flex'
-            }}
-          >
-            {totalVolume > 0 ? (
-              <>
-                <div
-                  style={{
-                    width: `${assetRatio}%`,
-                    height: '100%',
-                    background: 'linear-gradient(90deg, #10B981, #059669)',
-                    transition: 'width 0.4s ease'
-                  }}
-                />
-                <div
-                  style={{
-                    width: `${debtRatio}%`,
-                    height: '100%',
-                    background: 'linear-gradient(90deg, #F43F5E, #E11D48)',
-                    transition: 'width 0.4s ease'
-                  }}
-                />
-              </>
-            ) : (
-              <div
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  background: 'var(--surface-subtle)'
-                }}
-              />
-            )}
-          </div>
+          <EditorialScaleBar
+            variant="barometer"
+            value={totalVolume > 0 ? assetRatio : 50}
+            ariaLabel="Varlık ve borç oranı barometresi"
+          />
         </div>
       </div>
 
-      {/* Alt Bölüm: 3 Mini Hızlı FinTech KPI'ı */}
-      <div className="networth-kpi-grid">
+      {/* Alt Bölüm: Hairline Ayırıcılı 3 Özet Metrik */}
+      <div className="networth-kpi-grid" style={{ paddingTop: '14px', borderTop: '1px solid var(--border)', gap: '12px' }}>
         {/* KPI 1: Aylık Net Nakit Akışı */}
-        <div
-          style={{
-            padding: '10px 12px',
-            background: 'var(--surface-subtle)',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border)',
-            minWidth: 0
-          }}
-        >
-          <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '2px' }}>
+        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <div className="editorial-eyebrow" style={{ fontSize: '9.5px' }}>
             Aylık Nakit Akışı
           </div>
           <div
             className="tabular-nums currency-nowrap"
             style={{
               fontSize: '14px',
-              fontWeight: 800,
+              fontWeight: 700,
               color: netCashFlow >= 0 ? 'var(--emerald)' : 'var(--rose)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px'
             }}
           >
-            {netCashFlow >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+            {netCashFlow >= 0 ? <TrendingUp size={13} strokeWidth={1.7} /> : <TrendingDown size={13} strokeWidth={1.7} />}
             <span>{isMasked ? '•••• ₺' : `${netCashFlow >= 0 ? '+' : ''}${netCashFlow.toLocaleString('tr-TR')} ₺`}</span>
           </div>
         </div>
 
         {/* KPI 2: Bütçe Skoru (50/30/20) */}
-        <div
-          style={{
-            padding: '10px 12px',
-            background: 'var(--surface-subtle)',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border)',
-            minWidth: 0
-          }}
-        >
-          <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '2px' }}>
-            50/30/20 Bütçe Skoru
+        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <div className="editorial-eyebrow" style={{ fontSize: '9.5px' }}>
+            Bütçe Disiplini
           </div>
           <div
             className="tabular-nums"
             style={{
               fontSize: '14px',
-              fontWeight: 800,
-              color: scoreValue >= 75 ? 'var(--emerald)' : scoreValue >= 50 ? 'var(--amber)' : 'var(--rose)',
+              fontWeight: 700,
+              color: 'var(--text-main)',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px'
+              gap: '5px'
             }}
           >
-            <ShieldCheck size={14} />
-            <span>%{scoreValue} {scoreValue >= 75 ? 'Mükemmel' : scoreValue >= 50 ? 'Dengeli' : 'Geliştirilmeli'}</span>
+            <ShieldCheck size={13} strokeWidth={1.7} style={{ color: scoreValue >= 75 ? 'var(--emerald)' : scoreValue >= 50 ? 'var(--amber)' : 'var(--rose)' }} />
+            <span>%{scoreValue} <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>{scoreValue >= 75 ? 'Sağlıklı' : scoreValue >= 50 ? 'Dengeli' : 'Dikkat'}</span></span>
           </div>
         </div>
 
         {/* KPI 3: Kalan Günlük Rehber Bütçe */}
-        <div
-          className="networth-kpi-highlight"
-          style={{
-            padding: '10px 12px',
-            background: 'var(--surface-subtle)',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border)',
-            minWidth: 0
-          }}
-        >
-          <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '2px' }}>
-            Günlük Harcama Limiti
+        <div className="networth-kpi-highlight" style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <div className="editorial-eyebrow" style={{ fontSize: '9.5px' }}>
+            Günlük Limit
           </div>
           <div
             className="tabular-nums currency-nowrap"
             style={{
               fontSize: '14px',
-              fontWeight: 800,
-              color: 'var(--blue)',
+              fontWeight: 700,
+              color: 'var(--text-main)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px'
             }}
           >
-            <Sparkles size={14} />
+            <Sparkles size={13} strokeWidth={1.7} style={{ color: 'var(--text-muted)' }} />
             <span>{isMasked ? '•••• ₺ / gün' : `${dailyBudgetGuideline.toLocaleString('tr-TR')} ₺ / gün`}</span>
           </div>
         </div>

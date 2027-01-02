@@ -1114,11 +1114,11 @@ export default function ReadingSessionModal({
               padding: '10px',
               fontSize: '13px',
               fontWeight: 800,
-              background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+              background: 'var(--primary)',
               boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
               borderRadius: '8px',
               border: 'none',
-              color: '#fff',
+              color: 'var(--primary-contrast)',
               cursor:
                 isSubmitting || eligibleBooks.length === 0
                   ? 'not-allowed'

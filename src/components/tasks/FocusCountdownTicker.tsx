@@ -220,7 +220,7 @@ export default function FocusCountdownTicker({
           style={{
             width: `${countdown.progressPercent}%`,
             height: '100%',
-            background: 'linear-gradient(90deg, #10B981, #3B82F6)',
+            background: 'var(--primary)',
             transition: 'width 0.4s ease'
           }}
         />

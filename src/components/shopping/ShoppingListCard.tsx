@@ -1116,7 +1116,7 @@ export default function ShoppingListCard({
                       type="button"
                       disabled={bulkBusy}
                       onClick={handleClearChecked}
-                      style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '10px', fontWeight: 800, cursor: 'pointer' }}
+                      style={{ background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '10px', fontWeight: 800, cursor: 'pointer' }}
                     >
                       {bulkBusy ? '...' : 'Evet, Sil'}
                     </button>
@@ -1148,7 +1148,7 @@ export default function ShoppingListCard({
                       type="button"
                       disabled={bulkBusy}
                       onClick={handleClearAll}
-                      style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '10px', fontWeight: 800, cursor: 'pointer' }}
+                      style={{ background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '10px', fontWeight: 800, cursor: 'pointer' }}
                     >
                       {bulkBusy ? '...' : 'Evet, Sıfırla'}
                     </button>

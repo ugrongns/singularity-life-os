@@ -1566,7 +1566,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                     fontWeight: 800,
                     borderRadius: '10px',
                     background: '#6366F1',
-                    borderColor: '#4F46E5',
+                    borderColor: 'var(--indigo)',
                     opacity: submittingModal === 'ci' ? 0.65 : 1,
                   }}
                 >
@@ -1631,7 +1631,7 @@ export default function OkrClient({ embedded = false }: OkrClientProps) {
                   }
                 }}
                 className="btn-primary"
-                style={{ padding: '8px 16px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', background: '#EF4444', borderColor: '#DC2626' }}
+                style={{ padding: '8px 16px', fontSize: '12px', fontWeight: 800, borderRadius: '10px', background: '#EF4444', borderColor: 'var(--rose)' }}
               >
                 Sil
               </button>

@@ -385,7 +385,7 @@ export default function BookShelfList({
                 fontSize: '12px',
                 fontWeight: activeTab === 'to_buy' ? 800 : 700,
                 background: activeTab === 'to_buy'
-                  ? 'linear-gradient(135deg, #0EA5E9 0%, #6366F1 100%)'
+                  ? 'var(--primary)'
                   : 'var(--surface-subtle)',
                 border: activeTab === 'to_buy' ? '1px solid transparent' : '1px solid var(--border)',
                 color: activeTab === 'to_buy' ? '#ffffff' : 'var(--text-main)',
@@ -420,7 +420,7 @@ export default function BookShelfList({
               fontWeight: activeTab === 'to_buy' ? 700 : 800,
               background: activeTab === 'to_buy'
                 ? 'var(--surface-subtle)'
-                : 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+                : 'var(--primary)',
               boxShadow: activeTab === 'to_buy' ? 'none' : '0 4px 12px rgba(99, 102, 241, 0.25)',
               display: 'inline-flex',
               alignItems: 'center',
@@ -535,8 +535,8 @@ export default function BookShelfList({
               fontSize: '12px',
               fontWeight: 800,
               background: activeTab === 'to_buy'
-                ? 'linear-gradient(135deg, #0EA5E9 0%, #6366F1 100%)'
-                : 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+                ? 'var(--primary)'
+                : 'var(--primary)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
@@ -603,8 +603,8 @@ export default function BookShelfList({
                         style={{
                           width: '100%',
                           height: '100%',
-                          background: 'linear-gradient(135deg, #4338CA 0%, #6366F1 50%, #8B5CF6 100%)',
-                          color: '#ffffff',
+                          background: 'var(--primary)',
+                          color: 'var(--primary-contrast)',
                           padding: '14px',
                           display: 'flex',
                           flexDirection: 'column',
@@ -948,8 +948,8 @@ export default function BookShelfList({
                             width: '36px',
                             height: '52px',
                             borderRadius: '4px',
-                            background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
-                            color: '#fff',
+                            background: 'var(--primary)',
+                            color: 'var(--primary-contrast)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',

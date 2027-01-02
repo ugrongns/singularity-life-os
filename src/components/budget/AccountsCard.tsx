@@ -476,10 +476,10 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
           borderRadius: 'var(--radius-lg)',
           padding: '10px 12px'
         }}>
-          <div style={{ fontSize: '10px', color: '#047857', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
+          <div style={{ fontSize: '10px', color: 'var(--emerald)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
             🟢 Toplam Varlık
           </div>
-          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: '#065F46', marginTop: '3px' }}>
+          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--emerald)', marginTop: '3px' }}>
             {formatMoney(totalAssets)}
           </div>
         </div>
@@ -490,10 +490,10 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
           borderRadius: 'var(--radius-lg)',
           padding: '10px 12px'
         }}>
-          <div style={{ fontSize: '10px', color: '#B91C1C', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
+          <div style={{ fontSize: '10px', color: 'var(--rose)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
             🔴 Toplam Borç
           </div>
-          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: '#991B1B', marginTop: '3px' }}>
+          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--rose)', marginTop: '3px' }}>
             {formatMoney(totalDebts)}
           </div>
         </div>
@@ -504,10 +504,10 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
           borderRadius: 'var(--radius-lg)',
           padding: '10px 12px'
         }}>
-          <div style={{ fontSize: '10px', color: netLiquidity >= 0 ? '#1D4ED8' : '#B91C1C', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
+          <div style={{ fontSize: '10px', color: netLiquidity >= 0 ? 'var(--blue)' : 'var(--rose)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.3px' }}>
             🔵 Net Likidite
           </div>
-          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: netLiquidity >= 0 ? '#1E40AF' : '#991B1B', marginTop: '3px' }}>
+          <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: netLiquidity >= 0 ? 'var(--blue)' : 'var(--rose)', marginTop: '3px' }}>
             {formatMoney(netLiquidity)}
           </div>
         </div>
@@ -643,22 +643,22 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                         </span>
                       )}
                       {isCreditCard && !acc.name.toLowerCase().includes('kredi kart') && (
-                        <span style={{ fontSize: '10px', background: '#FEE2E2', color: '#991B1B', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                        <span style={{ fontSize: '10px', background: 'var(--rose-bg)', color: 'var(--rose)', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
                           Kredi Kartı
                         </span>
                       )}
                       {isLoan && (
-                        <span style={{ fontSize: '10px', background: '#FEF3C7', color: '#92400E', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                        <span style={{ fontSize: '10px', background: 'var(--amber-bg)', color: 'var(--amber)', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
                           🏛️ {acc.interest_type === 'mortgage' ? 'Konut Kredisi' : acc.interest_type === 'vehicle' ? 'Taşıt Kredisi' : 'İhtiyaç Kredisi'}
                         </span>
                       )}
                       {isTimeDeposit && (
-                        <span style={{ fontSize: '10px', background: '#D1FAE5', color: '#065F46', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                        <span style={{ fontSize: '10px', background: 'var(--emerald-bg)', color: 'var(--emerald)', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
                           ⏳ Vadeli Mevduat
                         </span>
                       )}
                       {isMatured && (
-                        <span style={{ fontSize: '10px', background: '#FEE2E2', color: '#B91C1C', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
+                        <span style={{ fontSize: '10px', background: 'var(--rose-bg)', color: 'var(--rose)', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
                           ⚠️ Vade Sonu Geldi!
                         </span>
                       )}
@@ -681,7 +681,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                     className="tabular-nums"
                     style={{
                       fontSize: '16px', fontWeight: 900, whiteSpace: 'nowrap',
-                      color: isCreditCard || isLoan ? '#DC2626' : (acc.type === 'kmh' && acc.balance < 0 ? '#DC2626' : '#10B981')
+                      color: isCreditCard || isLoan ? 'var(--rose)' : (acc.type === 'kmh' && acc.balance < 0 ? 'var(--rose)' : '#10B981')
                     }}
                   >
                     {formatMoney(acc.balance, acc.currency)}
@@ -709,7 +709,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                         padding: '1px 6px',
                         borderRadius: '4px',
                         background: utilizationRate >= 75 ? 'rgba(239, 68, 68, 0.12)' : utilizationRate >= 50 ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)',
-                        color: utilizationRate >= 75 ? '#DC2626' : utilizationRate >= 50 ? '#D97706' : '#059669'
+                        color: utilizationRate >= 75 ? 'var(--rose)' : utilizationRate >= 50 ? '#D97706' : '#059669'
                       }}>
                         %{utilizationRate} Dolu
                       </span>
@@ -728,7 +728,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                       <div style={{
                         height: '100%',
                         width: `${Math.min(100, Math.max(0, utilizationRate))}%`,
-                        background: 'linear-gradient(90deg, #10B981 0%, #F59E0B 50%, #EF4444 100%)',
+                        background: 'linear-gradient(90deg, var(--scale-sage) 0%, var(--scale-taupe) 50%, var(--scale-rose) 100%)',
                         borderRadius: '9999px',
                         transition: 'width 0.4s ease'
                       }} />
@@ -778,7 +778,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                     style={{
                       background: 'rgba(99, 102, 241, 0.08)',
                       border: '1px solid rgba(99, 102, 241, 0.25)',
-                      color: '#4F46E5',
+                      color: 'var(--indigo)',
                       padding: '6px 8px',
                       borderRadius: 'var(--radius-md)',
                       fontSize: '11px',
@@ -801,9 +801,9 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                     onClick={() => { setSelectedCloseAccountId(acc.id); setIsCloseModalOpen(true); }}
                     title="Vadeyi Kapat ve Parayı Aktar"
                     style={{
-                      background: '#D1FAE5',
+                      background: 'var(--emerald-bg)',
                       border: '1px solid #10B981',
-                      color: '#065F46',
+                      color: 'var(--emerald)',
                       padding: '6px 8px',
                       borderRadius: 'var(--radius-md)',
                       fontSize: '11px',
@@ -906,7 +906,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                         cursor: 'pointer',
                         fontSize: '11px',
                         fontWeight: 700,
-                        color: '#DC2626',
+                        color: 'var(--rose)',
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1021,34 +1021,34 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
 
               {/* KMH Özel Formu */}
               {type === 'kmh' && (
-                <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', padding: '14px', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#1E40AF' }}>
+                <div style={{ background: 'var(--blue-bg)', border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)', padding: '14px', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--blue)' }}>
                     ⚡ KMH / Ek Hesap (Hazır Kredi) Parametreleri
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: 700, color: '#1E40AF' }}>TAHSİS EDİLEN KMH LİMİTİ (₺)</label>
+                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--blue)' }}>TAHSİS EDİLEN KMH LİMİTİ (₺)</label>
                       <input
                         type="number"
                         placeholder="0"
                         value={overdraftLimit}
                         onChange={e => setOverdraftLimit(e.target.value === '' ? '' : Number(e.target.value))}
-                        style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid #BFDBFE', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
+                        style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: 700, color: '#1E40AF' }}>AYLIK AKDİ FAİZ ORANI (%)</label>
+                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--blue)' }}>AYLIK AKDİ FAİZ ORANI (%)</label>
                       <input
                         type="number"
                         step="0.01"
                         placeholder="0.0"
                         value={interestRateContractual}
                         onChange={e => setInterestRateContractual(e.target.value === '' ? '' : Number(e.target.value))}
-                        style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid #BFDBFE', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
+                        style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)', borderRadius: 'var(--radius-md)', marginTop: '4px' }}
                       />
                     </div>
                   </div>
-                  <div style={{ fontSize: '11px', color: '#1E40AF', opacity: 0.9 }}>
+                  <div style={{ fontSize: '11px', color: 'var(--blue)', opacity: 0.9 }}>
                     ℹ️ Ek hesaptan harcama yapıldığında bakiye eksiye düşer ve ay sonu faiz simülasyonu çalışır.
                   </div>
                 </div>
@@ -1373,7 +1373,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
 
                       {/* 6. Canlı Hesaplama Özet Şeridi */}
                       {loanSummary.validationError && (
-                        <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', color: '#991B1B', padding: '8px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: 700 }}>
+                        <div style={{ background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 35%, transparent)', color: 'var(--rose)', padding: '8px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: 700 }}>
                           ⚠️ {loanSummary.validationError}
                         </div>
                       )}
@@ -1396,7 +1396,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                               <div style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: 700 }}>
                                 {loanMode === 'existing' ? 'KALAN BORÇ (BAKİYE)' : 'GERİ ÖDENECEK TOPLAM'}
                               </div>
-                              <div className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900, color: '#DC2626' }}>
+                              <div className="tabular-nums" style={{ fontSize: '14px', fontWeight: 900, color: 'var(--rose)' }}>
                                 {formatMoney(loanSummary.remainingDebt, currency)}
                               </div>
                             </div>
@@ -1655,7 +1655,7 @@ export default function AccountsCard({ accounts, familyMembers, onUpdate, onOpen
                 }}
               >
                 {errorMsg && (
-                  <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '10px' }}>
+                  <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '10px' }}>
                     {errorMsg}
                   </div>
                 )}

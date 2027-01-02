@@ -153,7 +153,7 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
         </div>
 
         {errorMsg && (
-          <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', padding: '10px 14px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 600, marginBottom: '14px' }}>
+          <div style={{ background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)', color: 'var(--rose)', padding: '10px 14px', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 600, marginBottom: '14px' }}>
             {errorMsg}
           </div>
         )}
@@ -207,13 +207,13 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
               </div>
 
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#4F46E5' }}>💌 AİLE DAVET KODU (OPSİYONEL)</label>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--indigo)' }}>💌 AİLE DAVET KODU (OPSİYONEL)</label>
                 <input
                   type="text"
                   value={inviteCode}
                   onChange={e => setInviteCode(e.target.value.toUpperCase())}
                   placeholder="Davet kodu"
-                  style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid #C7D2FE', borderRadius: 'var(--radius-md)', marginTop: '4px', background: '#EEF2FF', fontWeight: 700, letterSpacing: '1px' }}
+                  style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)', borderRadius: 'var(--radius-md)', marginTop: '4px', background: 'var(--indigo-bg)', fontWeight: 700, letterSpacing: '1px' }}
                 />
               </div>
 
@@ -257,7 +257,7 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
 
               {isPinSame && (
                 <div style={{
-                  background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B',
+                  background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)',
                   padding: '10px 14px', borderRadius: 'var(--radius-md)', fontSize: '12px',
                   fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px'
                 }}>
@@ -268,11 +268,11 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{
-                  background: isPinSame ? '#FEF2F2' : '#F8FAFC',
+                  background: isPinSame ? 'var(--rose-bg)' : '#F8FAFC',
                   border: isPinSame ? '1px solid #EF4444' : '1px solid #E2E8F0',
                   borderRadius: 'var(--radius-md)', padding: '14px', transition: 'all 0.3s ease'
                 }}>
-                  <label style={{ fontSize: '11px', fontWeight: 800, color: isPinSame ? '#991B1B' : '#0F172A' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 800, color: isPinSame ? 'var(--rose)' : '#0F172A' }}>
                     🔢 6 HANELİ HIZLI GİRİŞ PIN'İ *
                   </label>
                   <input
@@ -297,7 +297,7 @@ export default function OnboardingModal({ isOpen, onSuccess }: Props) {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: isPinSame ? '#991B1B' : 'var(--text-muted)' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: isPinSame ? 'var(--rose)' : 'var(--text-muted)' }}>
                     MASTER PAROLA *
                   </label>
                   <input

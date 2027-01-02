@@ -8,7 +8,8 @@ import FamilyMembersCard from '@/components/settings/FamilyMembersCard';
 import TelegramBotCard from '@/components/settings/TelegramBotCard';
 import AnalyticsSettingsCard from '@/components/settings/AnalyticsSettingsCard';
 
-type SettingsTab = 'all' | 'family' | 'security' | 'telegram' | 'analytics' | 'backup' | 'privacy';
+type SettingsTab = 'all' | 'appearance' | 'family' | 'security' | 'telegram' | 'analytics' | 'backup' | 'privacy';
+type ThemeMode = 'light' | 'dark' | 'system';
 
 interface TabConfig {
   id: SettingsTab;
@@ -19,6 +20,7 @@ interface TabConfig {
 
 const SETTINGS_TABS: TabConfig[] = [
   { id: 'all', label: 'Tüm Tercihler', icon: '⚙️', desc: 'Tüm ayarları tek ekranda inceleyin' },
+  { id: 'appearance', label: 'Görünüm & Tema', icon: '◐', desc: 'Editorial taş, koyu veya sistem' },
   { id: 'family', label: 'Aile & Üyeler', icon: '👥', desc: 'Ortak yaşam & davet kodları' },
   { id: 'security', label: 'Güvenlik & PIN', icon: '🔐', desc: 'PIN kodu & master parola' },
   { id: 'telegram', label: 'Telegram Botu', icon: '🤖', desc: 'Hızlı harcama & bildirim asistanı' },
@@ -46,10 +48,124 @@ interface BackupSummaryData {
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('all');
+  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
   const [data, setData] = useState<BackupSummaryData | null>(null);
   const [loading, setLoading] = useState(true);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [backupRetrying, setBackupRetrying] = useState(false);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('singularity_theme');
+      if (stored === 'dark' || stored === 'light' || stored === 'system') {
+        setThemeMode(stored);
+      } else {
+        setThemeMode('light');
+      }
+    } catch {
+      setThemeMode('light');
+    }
+    const syncStoredTheme = () => {
+      try {
+        const stored = localStorage.getItem('singularity_theme');
+        if (stored === 'dark' || stored === 'light' || stored === 'system') {
+          setThemeMode(stored);
+        }
+      } catch {
+        // yoksay
+      }
+    };
+    window.addEventListener('singularity-theme-change', syncStoredTheme);
+    return () => window.removeEventListener('singularity-theme-change', syncStoredTheme);
+  }, []);
+
+  const handleSelectThemeMode = (nextMode: ThemeMode) => {
+    setThemeMode(nextMode);
+    try {
+      localStorage.setItem('singularity_theme', nextMode);
+    } catch {
+      // yoksay
+    }
+    const resolved =
+      nextMode === 'system'
+        ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+        : nextMode;
+    document.documentElement.setAttribute('data-theme', resolved);
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.setAttribute('content', nextMode === 'system' ? 'light dark' : resolved);
+    window.dispatchEvent(new CustomEvent('singularity-theme-change'));
+  };
+
+  const renderAppearanceCard = () => {
+    const options: Array<{ id: ThemeMode; title: string; desc: string; swatch: string; accent: string }> = [
+      { id: 'light', title: 'Editorial Taş (Açık)', desc: 'Sıcak alabaster zemin, hairline ayırıcılar ve mat semantik tonlar', swatch: '#F4F3EE', accent: '#1A1917' },
+      { id: 'dark', title: 'OLED Koyu', desc: 'Düşük parlaklıkta sakin antrasit editorial koyu yüzey', swatch: '#0B0C10', accent: '#F3F2EE' },
+      { id: 'system', title: 'Sistem Tercihi', desc: 'İşletim sisteminin açık/koyu mod ayarını otomatik takip eder', swatch: 'linear-gradient(135deg, #F4F3EE 50%, #0B0C10 50%)', accent: '#6F6A62' },
+    ];
+    return (
+      <div className="card">
+        <div className="editorial-section-header" style={{ marginBottom: '4px' }}>
+          <div>
+            <div className="editorial-eyebrow">Görünüm &amp; Tema</div>
+            <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)', marginTop: '2px' }}>
+              Arayüz Renk Modu
+            </div>
+          </div>
+          <span style={{ fontSize: '11px', color: 'var(--text-subtle)' }}>
+            {themeMode === 'light' ? 'Editorial Taş' : themeMode === 'dark' ? 'OLED Koyu' : 'Sistem'}
+          </span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
+          {options.map((opt) => {
+            const selected = themeMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => handleSelectThemeMode(opt.id)}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  gap: '8px',
+                  padding: '12px 14px',
+                  borderRadius: 'var(--radius-md)',
+                  border: `1px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
+                  background: selected ? 'var(--surface-active)' : 'var(--surface-subtle)',
+                  color: 'var(--text-main)',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  transition: 'border-color 0.15s ease, background-color 0.15s ease',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                  <span
+                    style={{
+                      width: '28px',
+                      height: '18px',
+                      borderRadius: '4px',
+                      background: opt.swatch,
+                      border: '1px solid var(--border-strong)',
+                      display: 'inline-block',
+                    }}
+                  />
+                  {selected && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', fontWeight: 600, color: 'var(--emerald)' }}>
+                      <span className="editorial-status-dot" style={{ background: 'var(--emerald)' }} />
+                      Aktif
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{opt.title}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4 }}>{opt.desc}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
   const fetchData = async (isRetry = false) => {
     if (isRetry) setBackupRetrying(true);
@@ -221,6 +337,7 @@ export default function SettingsPage() {
         <main style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {activeTab === 'all' && (
             <>
+              {renderAppearanceCard()}
               <FamilyMembersCard />
               <SecuritySettingsCard />
               <TelegramBotCard />
@@ -237,6 +354,12 @@ export default function SettingsPage() {
               )}
               {renderPrivacyCard()}
             </>
+          )}
+
+          {activeTab === 'appearance' && (
+            <div>
+              {renderAppearanceCard()}
+            </div>
           )}
 
           {activeTab === 'family' && (

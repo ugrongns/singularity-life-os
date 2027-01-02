@@ -127,7 +127,7 @@ export default function NutritionFastingWidgetCard({
           </button>
         </div>
         <div style={{ height: '6px', background: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
-          <div style={{ width: `${calPct}%`, height: '100%', background: 'linear-gradient(90deg, #6366F1, #10B981)', borderRadius: '999px' }} />
+          <div style={{ width: `${calPct}%`, height: '100%', background: 'var(--emerald)', borderRadius: '999px' }} />
         </div>
       </div>
 

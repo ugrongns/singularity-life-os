@@ -426,7 +426,7 @@ export default function FastingTimerCard({ fastingData, memberId, onToggleFastin
               padding: '12px',
               fontSize: '13px',
               fontWeight: 800,
-              background: 'linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%)',
+              background: 'var(--primary)',
               boxShadow: '0 4px 14px rgba(139, 92, 246, 0.3)',
               display: 'flex',
               alignItems: 'center',

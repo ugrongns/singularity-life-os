@@ -253,10 +253,10 @@ export default function VoiceCommandModal({ isOpen, onClose, onSuccess }: VoiceC
               onClick={toggleRecording}
               style={{
                 width: '80px', height: '80px', borderRadius: '50%',
-                background: isRecording ? '#EF4444' : 'linear-gradient(135deg, #10B981, #059669)',
+                background: isRecording ? '#EF4444' : 'var(--primary)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 boxShadow: isRecording ? '0 0 0 12px rgba(239, 68, 68, 0.25)' : '0 6px 20px rgba(16, 185, 129, 0.4)',
-                cursor: 'pointer', fontSize: '36px', color: 'white',
+                cursor: 'pointer', fontSize: '36px', color: 'var(--primary-contrast)',
                 transition: 'all 0.3s ease',
                 animation: isRecording ? 'pulse 1.5s infinite' : 'none'
               }}

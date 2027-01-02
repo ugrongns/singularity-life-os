@@ -240,7 +240,7 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
         {/* Kullanıcı Avatarı & Başlık */}
         <div style={{
           width: '76px', height: '76px', borderRadius: '50%',
-          background: 'linear-gradient(135deg, #10B981, #059669)',
+          background: 'var(--primary)',
           margin: '0 auto 14px', display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontSize: '36px', boxShadow: '0 0 28px rgba(16, 185, 129, 0.45)',
           border: '2px solid rgba(255, 255, 255, 0.2)'
@@ -259,7 +259,7 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
         {cooldown > 0 && (
           <div style={{
             background: 'rgba(239, 68, 68, 0.25)', border: '1px solid rgba(239, 68, 68, 0.5)',
-            color: '#FCA5A5', padding: '9px 12px', borderRadius: '12px', fontSize: '12px',
+            color: 'var(--rose)', padding: '9px 12px', borderRadius: '12px', fontSize: '12px',
             fontWeight: 800, marginBottom: '18px'
           }}>
             ⏳ Bekleme süresi: {cooldown} sn
@@ -268,8 +268,8 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
 
         {errorMsg && (
           <div style={{
-            background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(239, 68, 68, 0.45)',
-            color: '#FCA5A5', padding: '9px 12px', borderRadius: '12px', fontSize: '12px',
+            background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+            color: 'var(--rose)', padding: '9px 12px', borderRadius: '10px', fontSize: '12px',
             fontWeight: 800, marginBottom: '18px'
           }}>
             {errorMsg}
@@ -367,8 +367,8 @@ export default function LockScreenModal({ isOpen, user, onSuccess }: Props) {
               className="btn-primary"
               style={{
                 padding: '14px', fontSize: '14px', fontWeight: 800,
-                background: 'linear-gradient(135deg, #10B981, #059669)',
-                border: 'none', borderRadius: '14px', color: 'white', cursor: 'pointer'
+                background: 'var(--primary)',
+                border: 'none', borderRadius: '14px', color: 'var(--primary-contrast)', cursor: 'pointer'
               }}
             >
               {loading ? 'Doğrulanıyor...' : 'Kilidi Aç'}

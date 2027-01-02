@@ -1108,8 +1108,8 @@ export default function AddBookModal({ isOpen, onClose, onSuccess, onOpenBookDet
                     ? 'rgba(245, 158, 11, 0.4)'
                     : existingBook && allowDuplicate
                     ? 'linear-gradient(135deg, #F59E0B, #D97706)'
-                    : 'linear-gradient(135deg, #10B981, #059669)',
-                  color: '#FFFFFF',
+                    : 'var(--primary)',
+                  color: 'var(--primary-contrast)',
                   border: 'none',
                   padding: '12px 24px',
                   borderRadius: '12px',

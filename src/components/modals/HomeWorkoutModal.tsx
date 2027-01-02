@@ -1097,7 +1097,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
                         padding: '3px 7px',
                         borderRadius: '999px',
                         background: isNewPr ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.14)',
-                        color: isNewPr ? '#DC2626' : '#D97706'
+                        color: isNewPr ? 'var(--rose)' : '#D97706'
                       }}>
                         {isNewPr ? `🔥 Yeni PR! (${currentMax} kg)` : `🏆 PR: ${prWeight} kg`}
                       </span>
@@ -1245,7 +1245,7 @@ export default function HomeWorkoutModal({ isOpen, memberId, onClose, onSuccess 
               type="submit"
               className="btn-primary"
               disabled={submitting}
-              style={{ padding: '12px', fontSize: '14px', fontWeight: 800, background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', marginTop: 0 }}
+              style={{ padding: '12px', fontSize: '14px', fontWeight: 800, background: 'var(--primary)', marginTop: 0 }}
             >
               {submitting ? 'Kaydediliyor...' : '💾 Antrenmanı Günlüğe Kaydet'}
             </button>

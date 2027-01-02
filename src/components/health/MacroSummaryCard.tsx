@@ -198,11 +198,11 @@ export default function MacroSummaryCard({
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+            background: 'var(--primary)',
             boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)',
             borderRadius: '8px',
             border: 'none',
-            color: '#ffffff',
+            color: 'var(--primary-contrast)',
             cursor: 'pointer'
           }}
         >
@@ -276,7 +276,7 @@ export default function MacroSummaryCard({
             <defs>
               <linearGradient id="calorieRingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor={isOverCalorieLimit ? '#EF4444' : '#10B981'} />
-                <stop offset="100%" stopColor={isOverCalorieLimit ? '#DC2626' : '#34D399'} />
+                <stop offset="100%" stopColor={isOverCalorieLimit ? 'var(--rose)' : '#34D399'} />
               </linearGradient>
             </defs>
 
@@ -360,7 +360,7 @@ export default function MacroSummaryCard({
                 style={{
                   width: `${Math.min(100, percentages.protein)}%`,
                   height: '100%',
-                  background: 'linear-gradient(90deg, #6366F1 0%, #818CF8 100%)',
+                  background: 'var(--indigo)',
                   borderRadius: '999px',
                   transition: 'width 0.5s ease'
                 }}
@@ -408,7 +408,7 @@ export default function MacroSummaryCard({
                 style={{
                   width: `${Math.min(100, percentages.fat)}%`,
                   height: '100%',
-                  background: 'linear-gradient(90deg, #10B981 0%, #34D399 100%)',
+                  background: 'var(--emerald)',
                   borderRadius: '999px',
                   transition: 'width 0.5s ease'
                 }}

@@ -672,9 +672,9 @@ export default function PageCalibrationModal({
                   borderRadius: 'var(--radius-md)',
                   border: 'none',
                   background: isCameraReady
-                    ? 'linear-gradient(135deg, #4F46E5, #6366F1)'
+                    ? 'var(--primary)'
                     : 'var(--border)',
-                  color: '#FFFFFF',
+                  color: 'var(--primary-contrast)',
                   cursor: isCameraReady ? 'pointer' : 'not-allowed',
                   boxShadow: isCameraReady ? '0 3px 12px rgba(79, 70, 229, 0.4)' : 'none',
                   display: 'flex',
@@ -1046,8 +1046,8 @@ export default function PageCalibrationModal({
                   whiteSpace: 'nowrap',
                   borderRadius: 'var(--radius-md)',
                   border: 'none',
-                  background: 'linear-gradient(135deg, #4F46E5, #6366F1)',
-                  color: '#FFFFFF',
+                  background: 'var(--primary)',
+                  color: 'var(--primary-contrast)',
                   cursor: isSubmitting ? 'not-allowed' : 'pointer',
                   boxShadow: '0 3px 12px rgba(79, 70, 229, 0.4)',
                   display: 'flex',

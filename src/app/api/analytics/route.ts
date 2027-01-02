@@ -36,6 +36,8 @@ import {
   calculateFireProgress
 } from '@/lib/module4-utils';
 
+export async function GET(): Promise<NextResponse>;
+export async function GET(req: Request): Promise<NextResponse>;
 export async function GET(req?: Request) {
   try {
     await initDatabase();

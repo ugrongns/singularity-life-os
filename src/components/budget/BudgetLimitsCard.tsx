@@ -242,9 +242,9 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
 
       {/* Gelir ve Harcama Özeti */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
-        <div style={{ background: 'var(--emerald-bg)', padding: '10px 12px', borderRadius: 'var(--radius-md)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Aylık Toplam Gelir</div>
-          <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 700, color: 'var(--emerald)', marginTop: '2px' }}>
+        <div style={{ background: 'var(--emerald-bg)', padding: '10px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+          <div className="editorial-eyebrow" style={{ fontSize: '9.5px' }}>Aylık Toplam Gelir</div>
+          <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 700, color: 'var(--emerald)', marginTop: '3px' }}>
             +{formatTRY(monthlySummary.totalIncome || 0)}
           </div>
         </div>
@@ -423,8 +423,8 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
                 {cat.group_50_30_20 && (
                   <span style={{
                     fontSize: '9px', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', whiteSpace: 'nowrap',
-                    background: cat.group_50_30_20 === 'needs' ? '#E0F2FE' : cat.group_50_30_20 === 'wants' ? '#FEF3C7' : '#DCFCE7',
-                    color: cat.group_50_30_20 === 'needs' ? '#0369A1' : cat.group_50_30_20 === 'wants' ? '#B45309' : '#15803D'
+                    background: cat.group_50_30_20 === 'needs' ? 'var(--blue-bg)' : cat.group_50_30_20 === 'wants' ? 'var(--amber-bg)' : 'var(--emerald-bg)',
+                    color: cat.group_50_30_20 === 'needs' ? '#0369A1' : cat.group_50_30_20 === 'wants' ? 'var(--amber)' : '#15803D'
                   }}>
                     {cat.group_50_30_20 === 'needs' ? '%50 İhtiyaç' : cat.group_50_30_20 === 'wants' ? '%30 İstek' : '%20 Birikim'}
                   </span>
@@ -473,7 +473,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
             </div>
 
             {errorMsg && (
-              <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+              <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
                 {errorMsg}
               </div>
             )}
@@ -575,7 +575,7 @@ export default function BudgetLimitsCard({ categories, monthlySummary, onUpdate,
                     onClick={handleDelete}
                     disabled={deleting}
                     style={{
-                      background: '#FEF2F2', color: '#DC2626', border: '1px solid #FEE2E2',
+                      background: 'var(--rose-bg)', color: 'var(--rose)', border: '1px solid var(--rose-bg)',
                       borderRadius: 'var(--radius-md)', padding: '10px 14px', fontSize: '12px', fontWeight: 700,
                       cursor: 'pointer'
                     }}

@@ -283,7 +283,7 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
               {scanningAI ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', padding: '24px 0' }}>
                   <div style={{ fontSize: '32px', animation: 'spin 1.5s linear infinite' }}>✨</div>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#4F46E5' }}>AI Belgeyi İnceliyor...</div>
+                  <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--indigo)' }}>AI Belgeyi İnceliyor...</div>
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center' }}>
                     Metinler okunuyor, belge türü ve tarihler tespit ediliyor.
                   </div>
@@ -386,8 +386,8 @@ export default function AddVaultItemModal({ isOpen, item, onClose, onSuccess }: 
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  background: 'linear-gradient(135deg, #4F46E5, #3B82F6)',
-                  color: '#FFFFFF',
+                  background: 'var(--primary)',
+                  color: 'var(--primary-contrast)',
                   padding: '10px 14px',
                   borderRadius: 'var(--radius-md)',
                   fontSize: '13px',

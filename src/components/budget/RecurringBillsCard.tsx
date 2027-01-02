@@ -402,7 +402,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
           onClick={() => setFilter('all')}
           style={{
             padding: '5px 12px', fontSize: '11px', fontWeight: 700, borderRadius: 'var(--radius-full)', border: '1px solid var(--border)',
-            background: filter === 'all' ? '#4F46E5' : 'var(--surface-subtle)',
+            background: filter === 'all' ? 'var(--indigo)' : 'var(--surface-subtle)',
             color: filter === 'all' ? '#FFFFFF' : 'var(--text-muted)', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0
           }}
         >
@@ -412,7 +412,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
           onClick={() => setFilter('pending')}
           style={{
             padding: '5px 12px', fontSize: '11px', fontWeight: 700, borderRadius: 'var(--radius-full)', border: '1px solid var(--border)',
-            background: filter === 'pending' ? '#DC2626' : 'var(--surface-subtle)',
+            background: filter === 'pending' ? 'var(--rose)' : 'var(--surface-subtle)',
             color: filter === 'pending' ? 'white' : 'var(--text-muted)', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0
           }}
         >
@@ -517,8 +517,8 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                     ? 'var(--surface-subtle)'
                     : bill.is_overdue
                     ? '#FFF1F2'
-                    : (bill.days_left <= 3 ? '#FFFBEB' : 'var(--surface)'),
-                  border: `1px solid ${bill.is_paid_this_month ? 'var(--border)' : bill.is_overdue ? '#FECDD3' : (bill.days_left <= 3 ? '#FCD34D' : 'var(--border)')}`,
+                    : (bill.days_left <= 3 ? 'var(--amber-bg)' : 'var(--surface)'),
+                  border: `1px solid ${bill.is_paid_this_month ? 'var(--border)' : bill.is_overdue ? 'color-mix(in oklab, var(--rose) 30%, transparent)' : (bill.days_left <= 3 ? '#FCD34D' : 'var(--border)')}`,
                   borderLeft: `4px solid ${bill.is_paid_this_month ? '#10B981' : bill.is_overdue ? '#EF4444' : (bill.days_left <= 3 ? '#F59E0B' : '#3B82F6')}`,
                   borderRadius: 'var(--radius-lg)',
                   padding: '12px 14px',
@@ -535,7 +535,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
                     <div style={{
                       width: '38px', height: '38px', borderRadius: '10px',
-                      background: bill.is_paid_this_month ? '#D1FAE5' : bill.is_overdue ? '#FEE2E2' : (bill.days_left <= 3 ? '#FEF3C7' : 'var(--surface-subtle)'),
+                      background: bill.is_paid_this_month ? 'var(--emerald-bg)' : bill.is_overdue ? 'var(--rose-bg)' : (bill.days_left <= 3 ? 'var(--amber-bg)' : 'var(--surface-subtle)'),
                       display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px',
                       flexShrink: 0
                     }}>
@@ -550,19 +550,19 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
 
                         {/* Zaman Çizelgesi Geri Sayım Rozeti */}
                         {bill.is_paid_this_month ? (
-                          <span style={{ fontSize: '10px', background: '#D1FAE5', color: '#065F46', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                          <span style={{ fontSize: '10px', background: 'var(--emerald-bg)', color: 'var(--emerald)', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                             ✓ Ödendi
                           </span>
                         ) : bill.is_overdue ? (
-                          <span style={{ fontSize: '10px', background: '#DC2626', color: '#FFFFFF', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                          <span style={{ fontSize: '10px', background: 'var(--rose)', color: '#FFFFFF', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                             🔴 {bill.overdue_days || Math.abs(bill.days_left)} Gün Gecikmede!
                           </span>
                         ) : bill.days_left === 0 ? (
-                          <span style={{ fontSize: '10px', background: '#DC2626', color: '#FFFFFF', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                          <span style={{ fontSize: '10px', background: 'var(--rose)', color: '#FFFFFF', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                             🚨 Bugün Son Gün!
                           </span>
                         ) : bill.days_left <= 3 ? (
-                          <span style={{ fontSize: '10px', background: '#FEF3C7', color: '#92400E', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                          <span style={{ fontSize: '10px', background: 'var(--amber-bg)', color: 'var(--amber)', padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                             ⏳ {bill.days_left} Gün Kaldı
                           </span>
                         ) : (
@@ -575,14 +575,14 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                         <span style={{
                           fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
                           background: bill.type === 'subscription' ? '#EDE9FE' : '#DBEAFE',
-                          color: bill.type === 'subscription' ? '#6D28D9' : '#1E40AF',
+                          color: bill.type === 'subscription' ? '#6D28D9' : 'var(--blue)',
                           whiteSpace: 'nowrap'
                         }}>
                           {bill.type === 'subscription' ? 'Abonelik' : bill.type === 'tax' ? 'Vergi' : 'Fatura'}
                         </span>
 
                         {Boolean(bill.is_auto_pay) && (
-                          <span style={{ fontSize: '10px', background: '#D1FAE5', color: '#065F46', padding: '2px 6px', borderRadius: '4px', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                          <span style={{ fontSize: '10px', background: 'var(--emerald-bg)', color: 'var(--emerald)', padding: '2px 6px', borderRadius: '4px', fontWeight: 700, whiteSpace: 'nowrap' }}>
                             ⚡ Otomatik
                           </span>
                         )}
@@ -624,7 +624,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                           onClick={() => openPayModal(bill)}
                           style={{
                             padding: '6px 12px', fontSize: '11px', fontWeight: 800,
-                            background: 'linear-gradient(135deg, #10B981, #059669)', color: 'white',
+                            background: 'var(--primary)', color: 'var(--primary-contrast)',
                             border: 'none', borderRadius: 'var(--radius-md)', cursor: 'pointer',
                             whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '4px',
                             minHeight: '34px', boxShadow: '0 1px 3px rgba(16, 185, 129, 0.3)'
@@ -654,7 +654,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                             type="button"
                             disabled={deletingId === bill.id}
                             onClick={() => handleDelete(bill.id, bill.name)}
-                            style={{ padding: '6px 8px', fontSize: '11px', fontWeight: 800, background: '#DC2626', color: '#FFFFFF', border: 'none', borderRadius: 'var(--radius-md)', cursor: deletingId === bill.id ? 'not-allowed' : 'pointer', minHeight: '34px' }}
+                            style={{ padding: '6px 8px', fontSize: '11px', fontWeight: 800, background: 'var(--rose)', color: '#FFFFFF', border: 'none', borderRadius: 'var(--radius-md)', cursor: deletingId === bill.id ? 'not-allowed' : 'pointer', minHeight: '34px' }}
                           >
                             {deletingId === bill.id ? '...' : 'Sil'}
                           </button>
@@ -673,7 +673,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                           onClick={() => setConfirmDeleteId(bill.id)}
                           style={{
                             padding: '6px 8px', fontSize: '12px',
-                            background: 'var(--surface)', color: '#DC2626',
+                            background: 'var(--surface)', color: 'var(--rose)',
                             border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', cursor: 'pointer',
                             minHeight: '34px'
                           }}
@@ -717,7 +717,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
             </div>
 
             {errorMsg && (
-              <div style={{ background: '#FEE2E2', border: '1px solid #FECDD3', color: '#991B1B', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', marginBottom: '12px' }}>
+              <div style={{ background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)', color: 'var(--rose)', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', marginBottom: '12px' }}>
                 {errorMsg}
               </div>
             )}
@@ -824,7 +824,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#DC2626' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--rose)' }}>
                     📅 SON ÖDEME GÜNÜ *
                   </label>
                   <input
@@ -834,9 +834,9 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                     placeholder="Gün"
                     value={dueDay}
                     onChange={e => setDueDay(e.target.value === '' ? '' : Number(e.target.value))}
-                    style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', borderColor: '#FCA5A5', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
+                    style={{ width: '100%', padding: '10px 12px', fontSize: '13px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: '4px', borderColor: 'color-mix(in oklab, var(--rose) 35%, transparent)', background: 'var(--surface-subtle)', color: 'var(--text-main)' }}
                   />
-                  <div style={{ fontSize: '10px', color: '#DC2626', marginTop: '2px' }}>Nihai son gün</div>
+                  <div style={{ fontSize: '10px', color: 'var(--rose)', marginTop: '2px' }}>Nihai son gün</div>
                 </div>
               </div>
 
@@ -847,7 +847,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                     🗓️ BU DÖNEMİN ({currentPeriodLabel.toUpperCase()}) FATURASI ÖDENDİ Mİ?
                   </label>
                   {isPaidCurrentPeriod && (
-                    <span style={{ fontSize: '10px', background: '#D1FAE5', color: '#065F46', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
+                    <span style={{ fontSize: '10px', background: 'var(--emerald-bg)', color: 'var(--emerald)', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
                       ✓ Bu Ay Ödendi
                     </span>
                   )}
@@ -959,7 +959,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                 <button
                   type="submit"
                   disabled={saving}
-                  style={{ flex: 2, padding: '10px', borderRadius: 'var(--radius-md)', border: 'none', background: 'linear-gradient(135deg, #3B82F6, #1D4ED8)', color: 'white', fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)' }}
+                  style={{ flex: 2, padding: '10px', borderRadius: 'var(--radius-md)', border: 'none', background: 'linear-gradient(135deg, #3B82F6, var(--blue))', color: 'white', fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)' }}
                 >
                   {saving ? 'Kaydediliyor...' : editingBill ? 'Güncelle' : 'Kaydet & Takvime Ekle'}
                 </button>
@@ -981,7 +981,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
             </div>
 
             {payErrorMsg && (
-              <div role="alert" style={{ background: '#FEE2E2', border: '1px solid #FECDD3', color: '#991B1B', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+              <div role="alert" style={{ background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)', color: 'var(--rose)', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
                 {payErrorMsg}
               </div>
             )}
@@ -992,7 +992,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                 Son Ödeme: {payModalBill.formatted_next_due || `Ayın ${payModalBill.due_day}. günü`}
               </div>
               {payModalBill.amount_type === 'variable' && (
-                <div style={{ fontSize: '11px', background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#92400E', padding: '6px 10px', borderRadius: '6px', marginTop: '8px' }}>
+                <div style={{ fontSize: '11px', background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.3)', color: 'var(--amber)', padding: '6px 10px', borderRadius: '6px', marginTop: '8px' }}>
                   📊 <strong>Değişken Tutar:</strong> Tahmini tutar ≈ {formatTRY(payModalBill.amount)}. Gelen faturadaki kesin tutarı aşağıya yazabilirsiniz.
                 </div>
               )}
@@ -1052,7 +1052,7 @@ export default function RecurringBillsCard({ accounts, categories = [], onToast,
                   type="button"
                   disabled={savingPay}
                   onClick={handleConfirmPay}
-                  style={{ flex: 2, padding: '10px', borderRadius: 'var(--radius-md)', border: 'none', background: 'linear-gradient(135deg, #10B981, #059669)', color: 'white', fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)' }}
+                  style={{ flex: 2, padding: '10px', borderRadius: 'var(--radius-md)', border: 'none', background: 'var(--primary)', color: 'var(--primary-contrast)', fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)' }}
                 >
                   {savingPay ? 'İşleniyor...' : '✓ Ödemeyi Onayla & İşle'}
                 </button>

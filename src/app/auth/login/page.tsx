@@ -65,50 +65,49 @@ export default function LoginPage() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'radial-gradient(ellipse at top, #1E293B 0%, #0F172A 100%)',
+      background: 'var(--bg)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '24px 16px',
-      color: 'white',
+      color: 'var(--text-main)',
       fontFamily: 'system-ui, -apple-system, sans-serif'
     }}>
       <div style={{
         maxWidth: '440px',
         width: '100%',
-        background: 'rgba(255, 255, 255, 0.04)',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
-        backdropFilter: 'blur(20px)',
-        borderRadius: '28px',
-        padding: '40px 32px',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
+        background: 'var(--surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--radius-lg)',
+        padding: '36px 28px',
+        boxShadow: 'var(--shadow-hero)'
       }}>
         
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <div style={{
-            width: '60px', height: '60px', borderRadius: '20px',
-            background: 'linear-gradient(135deg, #10B981, #059669)',
-            color: 'white', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            fontWeight: 900, fontSize: '34px', boxShadow: '0 0 30px rgba(16,185,129,0.35)',
-            marginBottom: '16px'
+            width: '52px', height: '52px', borderRadius: '14px',
+            background: 'var(--primary)',
+            color: 'var(--primary-contrast)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            fontWeight: 800, fontSize: '28px',
+            marginBottom: '14px'
           }}>
             ∞
           </div>
 
-          <h1 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 6px', letterSpacing: '-0.5px' }}>
+          <h1 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 6px', letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
             Singularity Life OS'a Giriş Yap
           </h1>
-          <p style={{ fontSize: '12px', color: '#94A3B8', margin: 0 }}>
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>
             E-posta adresiniz ve Master Parolanız ile oturum açın
           </p>
         </div>
 
         {errorMsg && (
           <div style={{
-            background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(239, 68, 68, 0.4)',
-            color: '#FCA5A5', padding: '12px 14px', borderRadius: '12px', fontSize: '12px',
-            fontWeight: 700, marginBottom: '20px', textAlign: 'center', lineHeight: '1.4'
+            background: 'var(--rose-bg)', border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
+            color: 'var(--rose)', padding: '10px 14px', borderRadius: '8px', fontSize: '12px',
+            fontWeight: 600, marginBottom: '18px', textAlign: 'center', lineHeight: '1.4'
           }}>
             {errorMsg}
           </div>
@@ -116,7 +115,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               E-POSTA ADRESİ VEYA KULLANICI ADI *
             </label>
             <input
@@ -128,15 +127,15 @@ export default function LoginPage() {
               onChange={e => setIdentifier(e.target.value)}
               style={{
                 width: '100%', padding: '13px 14px', fontSize: '14px', marginTop: '6px',
-                borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                background: 'rgba(255,255,255,0.06)', color: 'white'
+                borderRadius: '12px', border: '1px solid var(--border)',
+                background: 'var(--surface-subtle)', color: 'var(--text-main)'
               }}
             />
           </div>
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 MASTER PAROLA *
               </label>
               <button
@@ -155,8 +154,8 @@ export default function LoginPage() {
               onChange={e => setPassword(e.target.value)}
               style={{
                 width: '100%', padding: '13px 14px', fontSize: '14px', marginTop: '6px',
-                borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                background: 'rgba(255,255,255,0.06)', color: 'white'
+                borderRadius: '12px', border: '1px solid var(--border)',
+                background: 'var(--surface-subtle)', color: 'var(--text-main)'
               }}
             />
           </div>
@@ -166,7 +165,7 @@ export default function LoginPage() {
             disabled={loading}
             style={{
               marginTop: '8px', padding: '14px', borderRadius: '14px', border: 'none',
-              background: 'linear-gradient(135deg, #10B981, #059669)', color: 'white',
+              background: 'var(--primary)', color: 'var(--primary-contrast)',
               fontSize: '14px', fontWeight: 900, cursor: 'pointer',
               boxShadow: '0 4px 20px rgba(16,185,129,0.4)', transition: 'all 0.2s ease'
             }}
@@ -176,8 +175,8 @@ export default function LoginPage() {
         </form>
 
         {/* Kayıt Ol Linki */}
-        <div style={{ textAlign: 'center', marginTop: '28px', paddingTop: '18px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-          <span style={{ fontSize: '12px', color: '#94A3B8' }}>Hesabınız yok mu? </span>
+        <div style={{ textAlign: 'center', marginTop: '28px', paddingTop: '18px', borderTop: '1px solid var(--surface-subtle)' }}>
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Hesabınız yok mu? </span>
           <Link
             href="/auth/register"
             style={{ fontSize: '12px', color: '#34D399', fontWeight: 800, textDecoration: 'none' }}

@@ -149,32 +149,31 @@ export default function RegisterPage() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'radial-gradient(ellipse at top, #1E293B 0%, #0F172A 100%)',
+      background: 'var(--bg)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '24px 16px',
-      color: 'white',
+      color: 'var(--text-main)',
       fontFamily: 'system-ui, -apple-system, sans-serif'
     }}>
       <div style={{
         maxWidth: '480px',
         width: '100%',
-        background: 'rgba(255, 255, 255, 0.04)',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
-        backdropFilter: 'blur(20px)',
-        borderRadius: '28px',
-        padding: '36px 32px',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
+        background: 'var(--surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--radius-lg)',
+        padding: '36px 28px',
+        boxShadow: 'var(--shadow-hero)'
       }}>
         
         {/* Logo & Başlık */}
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <div style={{
-            width: '56px', height: '56px', borderRadius: '18px',
-            background: 'linear-gradient(135deg, #10B981, #059669)',
-            color: 'white', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            fontWeight: 900, fontSize: '32px', boxShadow: '0 0 30px rgba(16,185,129,0.35)',
+            width: '52px', height: '52px', borderRadius: '14px',
+            background: 'var(--primary)',
+            color: 'var(--primary-contrast)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            fontWeight: 800, fontSize: '28px',
             marginBottom: '12px'
           }}>
             ∞
@@ -182,7 +181,7 @@ export default function RegisterPage() {
           <h1 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 6px', letterSpacing: '-0.5px' }}>
             Yeni Hesap Oluşturun
           </h1>
-          <p style={{ fontSize: '12px', color: '#94A3B8', margin: 0 }}>
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>
             Singularity Life OS • Kişisel &amp; Aile Yaşam İşletim Sistemi
           </p>
         </div>
@@ -200,10 +199,10 @@ export default function RegisterPage() {
               style={{
                 display: 'flex', alignItems: 'center', gap: '6px',
                 padding: '6px 14px', borderRadius: '20px', cursor: 'pointer',
-                background: step === s.num ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.05)',
-                border: step === s.num ? '1px solid #10B981' : '1px solid rgba(255,255,255,0.1)',
+                background: step === s.num ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
+                border: step === s.num ? '1px solid color-mix(in oklab, var(--emerald) 35%, transparent)' : '1px solid var(--border)',
                 fontSize: '11px', fontWeight: 700,
-                color: step === s.num ? '#34D399' : '#94A3B8'
+                color: step === s.num ? 'var(--emerald)' : 'var(--text-muted)'
               }}
             >
               <span>{s.num}.</span>
@@ -215,7 +214,7 @@ export default function RegisterPage() {
         {errorMsg && (
           <div style={{
             background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(239, 68, 68, 0.4)',
-            color: '#FCA5A5', padding: '12px 14px', borderRadius: '12px', fontSize: '12px',
+            color: 'var(--rose)', padding: '12px 14px', borderRadius: '12px', fontSize: '12px',
             fontWeight: 700, marginBottom: '20px', textAlign: 'center', lineHeight: '1.4'
           }}>
             {errorMsg}
@@ -229,7 +228,7 @@ export default function RegisterPage() {
           {step === 1 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                   AD SOYAD *
                 </label>
                 <input
@@ -240,14 +239,14 @@ export default function RegisterPage() {
                   onChange={e => setFullName(e.target.value)}
                   style={{
                     width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
-                    borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                    background: 'rgba(255,255,255,0.06)', color: 'white'
+                    borderRadius: '12px', border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)', color: 'var(--text-main)'
                   }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                   KULLANICI ADI *
                 </label>
                 <input
@@ -258,14 +257,14 @@ export default function RegisterPage() {
                   onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
                   style={{
                     width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
-                    borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                    background: 'rgba(255,255,255,0.06)', color: 'white'
+                    borderRadius: '12px', border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)', color: 'var(--text-main)'
                   }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                   E-POSTA ADRESİ *
                 </label>
                 <input
@@ -276,14 +275,14 @@ export default function RegisterPage() {
                   onChange={e => setEmail(e.target.value)}
                   style={{
                     width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
-                    borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                    background: 'rgba(255,255,255,0.06)', color: 'white'
+                    borderRadius: '12px', border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)', color: 'var(--text-main)'
                   }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                   AİLE DAVET KODU (OPSİYONEL)
                 </label>
                 <input
@@ -293,8 +292,8 @@ export default function RegisterPage() {
                   onChange={e => setInviteCode(e.target.value.toUpperCase())}
                   style={{
                     width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
-                    borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                    background: 'rgba(255,255,255,0.06)', color: 'white',
+                    borderRadius: '12px', border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)', color: 'var(--text-main)',
                     letterSpacing: '0.5px'
                   }}
                 />
@@ -304,19 +303,19 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                   PROFİL EMOJİSİ
                 </label>
-                <div style={{ display: 'flex', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '8px', marginTop: '6px' }}>
                   {['👑', '⚡', '🚀', '🦁', '🦉', '💎', '🔥', '🛡️', '🧠', '🌟'].map(emo => (
                     <button
                       key={emo}
                       type="button"
                       onClick={() => setAvatarEmoji(emo)}
                       style={{
-                        width: '38px', height: '38px', borderRadius: '10px', fontSize: '20px',
-                        border: avatarEmoji === emo ? '2px solid #10B981' : '1px solid rgba(255,255,255,0.1)',
-                        background: avatarEmoji === emo ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255,255,255,0.05)',
+                        height: '40px', borderRadius: '10px', fontSize: '20px',
+                        border: avatarEmoji === emo ? '2px solid var(--emerald)' : '1px solid var(--border)',
+                        background: avatarEmoji === emo ? 'var(--emerald-bg)' : 'var(--surface-subtle)',
                         cursor: 'pointer'
                       }}
                     >
@@ -331,9 +330,8 @@ export default function RegisterPage() {
                 onClick={() => goToStep(2)}
                 style={{
                   marginTop: '10px', padding: '14px', borderRadius: '14px', border: 'none',
-                  background: 'linear-gradient(135deg, #10B981, #059669)', color: 'white',
-                  fontSize: '14px', fontWeight: 800, cursor: 'pointer',
-                  boxShadow: '0 4px 14px rgba(16,185,129,0.4)'
+                  background: 'var(--primary)', color: 'var(--primary-contrast)',
+                  fontSize: '14px', fontWeight: 700, cursor: 'pointer'
                 }}
               >
                 İleri: Güvenlik & PIN ➔
@@ -351,7 +349,7 @@ export default function RegisterPage() {
               {isPinSameAsPassword && (
                 <div style={{
                   background: 'rgba(239, 68, 68, 0.25)', border: '1px solid #EF4444',
-                  color: '#FCA5A5', padding: '12px 14px', borderRadius: '12px',
+                  color: 'var(--rose)', padding: '12px 14px', borderRadius: '12px',
                   fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px'
                 }}>
                   <span style={{ fontSize: '18px' }}>⚠️</span>
@@ -381,12 +379,12 @@ export default function RegisterPage() {
                     width: '100%', padding: '12px', fontSize: '24px', letterSpacing: '10px',
                     textAlign: 'center', fontWeight: 900, marginTop: '8px',
                     borderRadius: '12px',
-                    border: isPinSameAsPassword ? '2px solid #EF4444' : '1px solid rgba(255,255,255,0.2)',
+                    border: isPinSameAsPassword ? '2px solid #EF4444' : '1px solid var(--border)',
                     background: 'rgba(0,0,0,0.3)',
                     color: isPinSameAsPassword ? '#EF4444' : '#10B981'
                   }}
                 />
-                <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '6px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>
                   Günlük kilit açılışlarında sadece bu PIN kullanılacaktır.
                 </div>
               </div>
@@ -416,22 +414,22 @@ export default function RegisterPage() {
                   style={{
                     width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
                     borderRadius: '12px',
-                    border: isPinSameAsPassword ? '2px solid #EF4444' : '1px solid rgba(255,255,255,0.15)',
-                    background: 'rgba(255,255,255,0.06)', color: 'white'
+                    border: isPinSameAsPassword ? '2px solid #EF4444' : '1px solid var(--border)',
+                    background: 'var(--surface-subtle)', color: 'var(--text-main)'
                   }}
                 />
 
                 {/* Güvenlik Çubuğu */}
                 {password && (
                   <div style={{ marginTop: '6px' }}>
-                    <div style={{ height: '4px', background: 'rgba(255,255,255,0.1)', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div style={{ height: '4px', background: 'var(--border)', borderRadius: '2px', overflow: 'hidden' }}>
                       <div style={{
                         height: '100%', width: `${strength}%`,
                         background: strength > 66 ? '#10B981' : strength > 33 ? '#F59E0B' : '#EF4444',
                         transition: 'all 0.3s ease'
                       }} />
                     </div>
-                    <div style={{ fontSize: '10px', color: '#94A3B8', marginTop: '4px' }}>
+                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
                       {strength > 66 ? 'Güçlü Parola' : strength > 33 ? 'Orta Düzey Parola' : 'Zayıf Parola'}
                     </div>
                   </div>
@@ -439,7 +437,7 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                   MASTER PAROLA TEKRAR *
                 </label>
                 <input
@@ -453,8 +451,8 @@ export default function RegisterPage() {
                   }}
                   style={{
                     width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
-                    borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                    background: 'rgba(255,255,255,0.06)', color: 'white'
+                    borderRadius: '12px', border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)', color: 'var(--text-main)'
                   }}
                 />
               </div>
@@ -465,8 +463,8 @@ export default function RegisterPage() {
                   onClick={() => goToStep(1)}
                   style={{
                     flex: 1, padding: '12px', borderRadius: '12px',
-                    background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.1)',
-                    color: 'white', fontSize: '13px', fontWeight: 700, cursor: 'pointer'
+                    background: 'var(--surface-subtle)', border: '1px solid var(--border)',
+                    color: 'var(--text-main)', fontSize: '13px', fontWeight: 700, cursor: 'pointer'
                   }}
                 >
                   ← Geri
@@ -477,8 +475,8 @@ export default function RegisterPage() {
                   onClick={() => goToStep(3)}
                   style={{
                     flex: 2, padding: '12px', borderRadius: '12px', border: 'none',
-                    background: isPinSameAsPassword ? '#EF4444' : 'linear-gradient(135deg, #10B981, #059669)',
-                    color: 'white',
+                    background: isPinSameAsPassword ? '#EF4444' : 'var(--primary)',
+                    color: 'var(--primary-contrast)',
                     fontSize: '13px', fontWeight: 800,
                     cursor: isPinSameAsPassword ? 'not-allowed' : 'pointer',
                     opacity: isPinSameAsPassword ? 0.75 : 1,
@@ -497,7 +495,7 @@ export default function RegisterPage() {
           {step === 3 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                   ANA PARA BİRİMİ
                 </label>
                 <select
@@ -505,8 +503,8 @@ export default function RegisterPage() {
                   onChange={e => setCurrency(e.target.value)}
                   style={{
                     width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
-                    borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                    background: '#1E293B', color: 'white'
+                    borderRadius: '12px', border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)', color: 'var(--text-main)'
                   }}
                 >
                   <option value="TRY">₺ Türk Lirası (TRY)</option>
@@ -517,7 +515,7 @@ export default function RegisterPage() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                     GÜNLÜK SU HEDEFİ
                   </label>
                   <input
@@ -527,14 +525,14 @@ export default function RegisterPage() {
                     onChange={e => setDailyWater(Number(e.target.value))}
                     style={{
                       width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
-                      borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                      background: 'rgba(255,255,255,0.06)', color: 'white'
+                      borderRadius: '12px', border: '1px solid var(--border)',
+                      background: 'var(--surface-subtle)', color: 'var(--text-main)'
                     }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                     YILLIK KİTAP HEDEFİ
                   </label>
                   <input
@@ -543,8 +541,8 @@ export default function RegisterPage() {
                     onChange={e => setYearlyBooks(Number(e.target.value))}
                     style={{
                       width: '100%', padding: '12px 14px', fontSize: '14px', marginTop: '6px',
-                      borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)',
-                      background: 'rgba(255,255,255,0.06)', color: 'white'
+                      borderRadius: '12px', border: '1px solid var(--border)',
+                      background: 'var(--surface-subtle)', color: 'var(--text-main)'
                     }}
                   />
                 </div>
@@ -556,8 +554,8 @@ export default function RegisterPage() {
                   onClick={() => goToStep(2)}
                   style={{
                     flex: 1, padding: '14px', borderRadius: '14px',
-                    background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.1)',
-                    color: 'white', fontSize: '13px', fontWeight: 700, cursor: 'pointer'
+                    background: 'var(--surface-subtle)', border: '1px solid var(--border)',
+                    color: 'var(--text-main)', fontSize: '13px', fontWeight: 700, cursor: 'pointer'
                   }}
                 >
                   ← Geri
@@ -567,7 +565,7 @@ export default function RegisterPage() {
                   disabled={loading}
                   style={{
                     flex: 2, padding: '14px', borderRadius: '14px', border: 'none',
-                    background: 'linear-gradient(135deg, #10B981, #059669)', color: 'white',
+                    background: 'var(--primary)', color: 'var(--primary-contrast)',
                     fontSize: '14px', fontWeight: 900, cursor: 'pointer',
                     boxShadow: '0 4px 20px rgba(16,185,129,0.5)'
                   }}
@@ -580,8 +578,8 @@ export default function RegisterPage() {
         </form>
 
         {/* Giriş Yap Linki */}
-        <div style={{ textAlign: 'center', marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-          <span style={{ fontSize: '12px', color: '#94A3B8' }}>Zaten bir hesabınız var mı? </span>
+        <div style={{ textAlign: 'center', marginTop: '24px', paddingTop: '16px', borderTop: '1px solid var(--surface-subtle)' }}>
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Zaten bir hesabınız var mı? </span>
           <Link
             href="/auth/login"
             style={{ fontSize: '12px', color: '#34D399', fontWeight: 700, textDecoration: 'none' }}

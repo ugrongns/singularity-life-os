@@ -112,7 +112,7 @@ export default function ReconcileModal({ isOpen, account, onClose, onSuccess }: 
         </div>
 
         {errorMsg && (
-          <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+          <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
             {errorMsg}
           </div>
         )}
@@ -132,7 +132,7 @@ export default function ReconcileModal({ isOpen, account, onClose, onSuccess }: 
               <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
                 {isCreditCard ? 'Kayıtlı Kart Borcu' : 'Kayıtlı Bakiye'}
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 900, color: isCreditCard ? '#DC2626' : '#10B981' }}>
+              <div style={{ fontSize: '15px', fontWeight: 900, color: isCreditCard ? 'var(--rose)' : '#10B981' }}>
                 {formatMoney(currentBalance)} {account.currency}
               </div>
             </div>
@@ -233,19 +233,19 @@ export default function ReconcileModal({ isOpen, account, onClose, onSuccess }: 
             }}>
               {isExactMatch ? (
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#065F46' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--emerald)' }}>
                     ✅ Bakiyeler Birebir Eşleşiyor
                   </div>
-                  <div style={{ fontSize: '11px', color: '#047857', marginTop: '3px' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--emerald)', marginTop: '3px' }}>
                     Sistem ve banka arasında herhangi bir fark bulunmuyor. Ek işlem oluşturulmayacak, hesap son mutabakat tarihi onaylanacaktır.
                   </div>
                 </div>
               ) : isIncome ? (
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#065F46', display: 'flex', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--emerald)', display: 'flex', justifyContent: 'space-between' }}>
                     <span>📈 +{formatMoney(Math.abs(rawDiff))} {account.currency} (Düzeltme Geliri)</span>
                   </div>
-                  <div style={{ fontSize: '11px', color: '#047857', marginTop: '3px' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--emerald)', marginTop: '3px' }}>
                     {isCreditCard
                       ? 'Kart borcunuz azaldığı için aradaki fark bakiye düzeltme geliri (borç ödemesi) olarak kaydedilecektir.'
                       : 'Gerçek bakiyeniz sistemdekinden yüksek olduğu için aradaki fark otomatik "Bakiye Mutabakatı" geliri olarak işlenecektir.'}
@@ -253,10 +253,10 @@ export default function ReconcileModal({ isOpen, account, onClose, onSuccess }: 
                 </div>
               ) : (
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400E', display: 'flex', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--amber)', display: 'flex', justifyContent: 'space-between' }}>
                     <span>📉 -{formatMoney(Math.abs(rawDiff))} {account.currency} (Düzeltme Gideri)</span>
                   </div>
-                  <div style={{ fontSize: '11px', color: '#B45309', marginTop: '3px' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--amber)', marginTop: '3px' }}>
                     {isCreditCard
                       ? 'Kart borcunuz sistemdekinden yüksek olduğu için aradaki fark otomatik "Bakiye Mutabakatı" harcaması olarak kaydedilecektir.'
                       : 'Gerçek bakiyeniz sistemdekinden düşük olduğu için aradaki eksiklik otomatik "Bakiye Mutabakatı" gideri olarak cüzdandan düşülecektir.'}

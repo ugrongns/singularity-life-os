@@ -111,7 +111,7 @@ export default function FutureForecastCard({ forecast, selectedMonth, onSelectMo
                   )}
                 </div>
               ) : (
-                <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: item.committedAmount > 0 ? '#4F46E5' : '#10B981', marginTop: '6px' }}>
+                <div className="tabular-nums" style={{ fontSize: '15px', fontWeight: 900, color: item.committedAmount > 0 ? 'var(--indigo)' : '#10B981', marginTop: '6px' }}>
                   {formatTRY(item.committedAmount)}
                 </div>
               )}

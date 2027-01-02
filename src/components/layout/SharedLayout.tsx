@@ -170,6 +170,36 @@ async function fetchNotificationsCached(): Promise<LayoutNotificationsData | nul
   return _inFlightNotifPromise;
 }
 
+function getUserInitials(fullName?: string | null): string {
+  const parts = String(fullName || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'SL';
+  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase('tr-TR');
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase('tr-TR');
+}
+
+type ThemePreference = 'light' | 'dark' | 'system';
+
+function resolveThemeFromPreference(pref: ThemePreference): 'light' | 'dark' {
+  if (pref === 'dark') return 'dark';
+  if (pref === 'system') {
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  return 'light';
+}
+
+function applyThemeToDocument(pref: ThemePreference): 'light' | 'dark' {
+  const resolved = resolveThemeFromPreference(pref);
+  document.documentElement.setAttribute('data-theme', resolved);
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) {
+    meta.setAttribute('content', pref === 'system' ? 'light dark' : resolved);
+  }
+  return resolved;
+}
+
 export default function SharedLayout({ children, notifications, skipSessionFetch = false }: SharedLayoutProps) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
@@ -199,7 +229,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
   const [isScreenLocked, setIsScreenLocked] = useState(() => {
     return typeof window !== 'undefined' && sessionStorage.getItem('singularity_locked') === 'true';
   });
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>('light');
   const [cachedNotifs, setCachedNotifs] = useState<LayoutNotificationsData>(
     () => notifications || _clientNotifCache?.data || { notifications: [], critical: 0, warning: 0 }
   );
@@ -312,16 +342,29 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
         if (data) setCachedNotifs(data);
       });
     }
-    // Tema ve sol menü tercihini yükle (layout.tsx ile aynı sistem tercihi kuralı)
-    const storedTheme = localStorage.getItem('singularity_theme') as 'dark' | 'light' | null;
-    const savedTheme =
-      storedTheme === 'light' || storedTheme === 'dark'
-        ? storedTheme
-        : window.matchMedia('(prefers-color-scheme: light)').matches
-          ? 'light'
-          : 'dark';
-    setTheme(savedTheme);
-    document.documentElement.setAttribute('data-theme', savedTheme);
+    // Tema ve sol menü tercihini yükle (layout.tsx ile aynı varsayılan Editorial Açık + sistem tercihi desteği)
+    const readThemePref = (): ThemePreference => {
+      const stored = localStorage.getItem('singularity_theme');
+      if (stored === 'dark' || stored === 'light' || stored === 'system') return stored;
+      return 'light';
+    };
+    const syncTheme = () => {
+      setTheme(applyThemeToDocument(readThemePref()));
+    };
+    syncTheme();
+
+    const mql = window.matchMedia('(prefers-color-scheme: light)');
+    const onSystemThemeChange = () => {
+      if (readThemePref() === 'system') syncTheme();
+    };
+    const onStorageChange = (e: StorageEvent) => {
+      if (e.key === 'singularity_theme') syncTheme();
+    };
+    const onThemeCustomEvent = () => syncTheme();
+
+    mql.addEventListener('change', onSystemThemeChange);
+    window.addEventListener('storage', onStorageChange);
+    window.addEventListener('singularity-theme-change', onThemeCustomEvent);
     const savedSidebarCollapsed = localStorage.getItem('singularity_sidebar_collapsed') === 'true';
     setIsSidebarCollapsed(savedSidebarCollapsed);
 
@@ -362,6 +405,9 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
       window.removeEventListener('singularity-lock-screen', onLockScreenEvent);
       window.removeEventListener('singularity-open-modal', onOpenModalEvent);
       window.removeEventListener('singularity-refresh', onRefreshEvent);
+      mql.removeEventListener('change', onSystemThemeChange);
+      window.removeEventListener('storage', onStorageChange);
+      window.removeEventListener('singularity-theme-change', onThemeCustomEvent);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Global olay dinleyicileri yalnızca bileşen mount olduğunda bağlanır
   }, []);
@@ -488,10 +534,10 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
   };
 
   const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
+    const nextTheme: ThemePreference = theme === 'dark' ? 'light' : 'dark';
     localStorage.setItem('singularity_theme', nextTheme);
-    document.documentElement.setAttribute('data-theme', nextTheme);
+    setTheme(applyThemeToDocument(nextTheme));
+    window.dispatchEvent(new CustomEvent('singularity-theme-change'));
   };
 
   const handleLock = () => {
@@ -579,13 +625,13 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             </div>
             {!isSidebarCollapsed && (
               <div className="sidebar-brand-text" style={{ minWidth: 0 }}>
-                <div className="brand-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>Singularity OS</span>
-                  <span style={{ fontSize: '10px', background: 'var(--emerald-bg)', color: 'var(--emerald)', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
+                <div className="brand-title" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '15px', fontWeight: 700, letterSpacing: '-0.02em' }}>
+                  <span>Singularity</span>
+                  <span style={{ fontSize: '9.5px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', border: '1px solid var(--border)', padding: '1px 5px', borderRadius: '4px', fontWeight: 600 }}>
                     v2.1
                   </span>
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Kişisel & Aile Yönetimi</div>
+                <div style={{ fontSize: '10.5px', color: 'var(--text-subtle)' }}>Kişisel &amp; Aile Yönetimi</div>
               </div>
             )}
           </div>
@@ -685,9 +731,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                   aria-label={isSidebarCollapsed ? page.label : undefined}
                   aria-current={isActive ? 'page' : undefined}
                 >
-                  <div className={`icon-badge icon-badge-${page.color}`}>
-                    <IconComponent size={18} strokeWidth={1.75} />
-                  </div>
+                  <IconComponent size={17} strokeWidth={1.6} style={{ flexShrink: 0 }} />
                   {!isSidebarCollapsed && <span className="sidebar-item-label">{page.label}</span>}
                 </Link>
                 {isEditingSidebar && !isSidebarCollapsed && !isLockedHome && (
@@ -721,9 +765,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                       aria-label={page.label}
                       aria-current={isActive ? 'page' : undefined}
                     >
-                      <div className={`icon-badge icon-badge-${page.color}`}>
-                        <IconComponent size={18} strokeWidth={1.75} />
-                      </div>
+                      <IconComponent size={17} strokeWidth={1.6} style={{ flexShrink: 0 }} />
                     </Link>
                   );
                 })}
@@ -754,9 +796,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                             className={`sidebar-item ${isActive ? 'active' : ''}`}
                             aria-current={isActive ? 'page' : undefined}
                           >
-                            <div className={`icon-badge icon-badge-${page.color}`}>
-                              <IconComponent size={18} strokeWidth={1.75} />
-                            </div>
+                            <IconComponent size={17} strokeWidth={1.6} style={{ flexShrink: 0 }} />
                             <span className="sidebar-item-label">{page.label}</span>
                           </Link>
                           {isEditingSidebar && (
@@ -789,10 +829,8 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             aria-label={isSidebarCollapsed ? 'Ayarlar & Yedekleme' : undefined}
             aria-current={pathname === '/settings' ? 'page' : undefined}
           >
-            <div className="icon-badge icon-badge-slate">
-              <Settings size={18} strokeWidth={1.75} />
-            </div>
-            {!isSidebarCollapsed && <span>Ayarlar & Yedekleme</span>}
+            <Settings size={17} strokeWidth={1.6} style={{ flexShrink: 0 }} />
+            {!isSidebarCollapsed && <span>Ayarlar &amp; Yedekleme</span>}
           </Link>
           <button
             className="sidebar-item"
@@ -801,9 +839,7 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             title={isSidebarCollapsed ? 'Ekranı Kilitle' : undefined}
             aria-label="Ekranı Kilitle"
           >
-            <div className="icon-badge icon-badge-rose">
-              <Lock size={18} strokeWidth={1.75} />
-            </div>
+            <Lock size={17} strokeWidth={1.6} style={{ flexShrink: 0 }} />
             {!isSidebarCollapsed && <span>Ekranı Kilitle</span>}
           </button>
         </div>
@@ -854,89 +890,47 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                   <img src="/icon.svg" alt="Singularity" className="header-brand-logo" style={{ width: '22px', height: '22px' }} />
                 </div>
                 <div style={{ minWidth: 0, overflow: 'hidden', flex: '1 1 auto' }}>
-                  <div className="brand-title header-brand-title" style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                  <div className="brand-title header-brand-title" style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', overflow: 'hidden', fontSize: '15px', fontWeight: 700, letterSpacing: '-0.02em' }}>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      Singularity<span className="header-brand-sub"> Life OS</span>
+                      Singularity<span className="header-brand-sub" style={{ fontWeight: 400, color: 'var(--text-muted)' }}> Life OS</span>
                     </span>
-                    <span className="header-version-badge" style={{ fontSize: '10px', background: 'var(--emerald-bg)', color: 'var(--emerald)', padding: '1px 6px', borderRadius: '4px', fontWeight: 800, flexShrink: 0 }}>
+                    <span className="header-version-badge" style={{ fontSize: '9.5px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', border: '1px solid var(--border)', padding: '1px 5px', borderRadius: '4px', fontWeight: 600, flexShrink: 0 }}>
                       v2.1
                     </span>
-                  </div>
-                  <div className="header-subtitle" style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-                    Kişisel & Aile Yönetim Merkezi
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-              {/* 🔍 Global Arama & Komut Paleti Butonu */}
+            <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+              {/* Global Arama & Komut Paleti İkonu */}
               <button
-                className="header-action-btn"
+                className="header-icon-btn"
                 onClick={() => setIsCommandPaletteOpen(true)}
-                style={{
-                  background: 'var(--surface-subtle)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '50%',
-                  width: '44px',
-                  height: '44px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: 'var(--text-main)',
-                  transition: 'all 0.15s'
-                }}
                 title="Ara veya Komut Çalıştır (Ctrl+K)"
                 aria-label="Global Arama ve Komut Paleti"
               >
-                <Search size={18} strokeWidth={1.75} />
+                <Search size={17} strokeWidth={1.6} />
               </button>
 
-              {/* 🌙 / ☀️ Dark/Light Tema Butonu */}
+              {/* Hızlı Sesli Komut İkonu */}
               <button
-                className="header-action-btn"
-                onClick={toggleTheme}
-                style={{
-                  background: 'var(--surface-subtle)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '50%',
-                  width: '44px',
-                  height: '44px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: 'var(--text-main)',
-                  transition: 'all 0.15s'
-                }}
-                title={theme === 'dark' ? 'Aydınlık Moda Geç' : 'Karanlık Moda Geç'}
-                aria-label="Tema Değiştir"
-              >
-                {theme === 'dark' ? <Sun size={18} strokeWidth={1.75} /> : <Moon size={18} strokeWidth={1.75} />}
-              </button>
-
-              {/* Hızlı Sesli Komut Butonu */}
-              <button
-                className="header-action-btn"
+                className="header-icon-btn"
                 onClick={() => setActiveModal('voice')}
-                style={{
-                  background: 'var(--surface-subtle)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '50%',
-                  width: '44px',
-                  height: '44px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: 'var(--text-main)',
-                  transition: 'all 0.15s'
-                }}
                 title="Sesli Çoklu Komut"
                 aria-label="Sesli Çoklu Komut"
               >
-                <Mic size={18} strokeWidth={1.75} />
+                <Mic size={17} strokeWidth={1.6} />
+              </button>
+
+              {/* Tema Değiştir İkonu */}
+              <button
+                className="header-icon-btn"
+                onClick={toggleTheme}
+                title={theme === 'dark' ? 'Editorial Açık Temaya Geç' : 'OLED Koyu Temaya Geç'}
+                aria-label="Tema Değiştir"
+              >
+                {theme === 'dark' ? <Sun size={17} strokeWidth={1.6} /> : <Moon size={17} strokeWidth={1.6} />}
               </button>
 
               {(() => {
@@ -950,26 +944,15 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                 );
               })()}
 
-              {/* Kilit Butonu */}
+              {/* Kullanıcı Baş Harf Rozeti (Kilit / Profil) */}
               <button
-                className="header-action-btn"
+                className="header-avatar-btn"
                 onClick={handleLock}
-                style={{
-                  background: 'var(--surface-subtle)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '50%',
-                  width: '44px',
-                  height: '44px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: 'var(--text-main)'
-                }}
-                title="Ekranı Kilitle"
+                style={{ marginInlineStart: '4px' }}
+                title={`Ekranı Kilitle — ${authSession.user?.full_name || 'Kullanıcı'}`}
                 aria-label="Ekranı Kilitle"
               >
-                <Lock size={18} strokeWidth={1.75} />
+                {getUserInitials(authSession.user?.full_name)}
               </button>
             </div>
           </header>
@@ -1047,13 +1030,13 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                     <span style={{ fontSize: '20px' }}>{contextual.icon}</span>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>
                         ⚡ {contextual.label}
                       </div>
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{contextual.desc}</div>
                     </div>
                   </div>
-                  <span style={{ fontSize: '10px', fontWeight: 800, color: '#3B82F6', background: 'rgba(59, 130, 246, 0.14)', padding: '3px 8px', borderRadius: '999px', flexShrink: 0 }}>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--blue)', background: 'var(--blue-bg)', padding: '3px 8px', borderRadius: '999px', flexShrink: 0 }}>
                     Önerilen
                   </span>
                 </button>
@@ -1068,14 +1051,13 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
                 padding: '14px 16px',
                 borderRadius: 'var(--radius-md)',
                 background: 'var(--emerald-bg)',
-                border: '1px solid rgba(16, 185, 129, 0.35)',
+                border: '1px solid color-mix(in oklab, var(--emerald) 26%, transparent)',
                 color: 'var(--emerald)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '14px',
                 cursor: 'pointer',
                 textAlign: 'left',
-                boxShadow: '0 2px 10px rgba(16, 185, 129, 0.12)',
                 transition: 'all 0.15s ease'
               }}
             >
@@ -1211,10 +1193,10 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             <Link
               href="/"
               className="dock-nav-item"
-              style={{ color: isActive ? 'var(--emerald)' : 'var(--text-muted)' }}
+              style={{ color: isActive ? 'var(--text-main)' : 'var(--text-muted)' }}
               aria-current={isActive ? 'page' : undefined}
             >
-              <Home size={20} strokeWidth={1.75} />
+              <Home size={19} strokeWidth={isActive ? 2 : 1.6} />
               <span style={{ fontSize: '10px', fontWeight: isActive ? 700 : 500 }}>Ana</span>
               {isActive && <div className="dock-active-pill" />}
             </Link>
@@ -1228,10 +1210,10 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             <Link
               href="/budget"
               className="dock-nav-item"
-              style={{ color: isActive ? 'var(--emerald)' : 'var(--text-muted)' }}
+              style={{ color: isActive ? 'var(--text-main)' : 'var(--text-muted)' }}
               aria-current={isActive ? 'page' : undefined}
             >
-              <Wallet size={20} strokeWidth={1.75} />
+              <Wallet size={19} strokeWidth={isActive ? 2 : 1.6} />
               <span style={{ fontSize: '10px', fontWeight: isActive ? 700 : 500 }}>Finans</span>
               {isActive && <div className="dock-active-pill" />}
             </Link>
@@ -1245,24 +1227,24 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             onClick={() => setIsQuickMenuOpen(!isQuickMenuOpen)}
             aria-label="Hızlı İşlem / Ekle"
             style={{
-              width: '46px',
-              height: '46px',
+              width: '44px',
+              height: '44px',
               borderRadius: '50%',
-              background: isQuickMenuOpen ? 'var(--text-main)' : 'linear-gradient(135deg, #10B981, #059669)',
+              background: 'var(--primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 4px 14px rgba(16,185,129,0.45)',
+              boxShadow: 'var(--shadow-md)',
               cursor: 'pointer',
-              color: isQuickMenuOpen ? 'var(--bg)' : 'white',
-              border: '3px solid var(--surface)',
-              transition: 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s',
+              color: 'var(--primary-contrast)',
+              border: '2px solid var(--surface-chrome)',
+              transition: 'transform 0.2s ease, opacity 0.15s ease',
               transform: isQuickMenuOpen ? 'rotate(45deg)' : 'none',
               padding: 0,
               margin: 0
             }}
           >
-            <Plus size={22} strokeWidth={2.4} />
+            <Plus size={20} strokeWidth={2.2} />
           </button>
         </div>
 
@@ -1273,10 +1255,10 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             <Link
               href="/health"
               className="dock-nav-item"
-              style={{ color: isActive ? 'var(--emerald)' : 'var(--text-muted)' }}
+              style={{ color: isActive ? 'var(--text-main)' : 'var(--text-muted)' }}
               aria-current={isActive ? 'page' : undefined}
             >
-              <Activity size={20} strokeWidth={1.75} />
+              <Activity size={19} strokeWidth={isActive ? 2 : 1.6} />
               <span style={{ fontSize: '10px', fontWeight: isActive ? 700 : 500 }}>Sağlık</span>
               {isActive && <div className="dock-active-pill" />}
             </Link>
@@ -1287,10 +1269,10 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
         <button
           onClick={() => setIsMobileDrawerOpen(true)}
           className="dock-nav-item"
-          style={{ color: isMobileDrawerOpen ? 'var(--emerald)' : 'var(--text-muted)' }}
+          style={{ color: isMobileDrawerOpen ? 'var(--text-main)' : 'var(--text-muted)' }}
           aria-label="Tüm Menüyü Aç"
         >
-          <Menu size={20} strokeWidth={1.75} />
+          <Menu size={19} strokeWidth={isMobileDrawerOpen ? 2 : 1.6} />
           <span style={{ fontSize: '10px', fontWeight: isMobileDrawerOpen ? 700 : 500 }}>Menü</span>
           {isMobileDrawerOpen && <div className="dock-active-pill" />}
         </button>
@@ -1458,36 +1440,21 @@ export default function SharedLayout({ children, notifications, skipSessionFetch
             </div>
 
             {/* Drawer Alt İşlemler (Ayarlar & Kilit) */}
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px', marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px', marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <Link
                 href="/settings"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '12px',
-                  padding: '10px 12px', borderRadius: 'var(--radius-md)',
-                  textDecoration: 'none', color: 'var(--text-main)',
-                  fontSize: '13px', fontWeight: 600,
-                  background: pathname === '/settings' ? 'var(--surface-subtle)' : 'transparent'
-                }}
+                className={`sidebar-item ${pathname === '/settings' ? 'active' : ''}`}
               >
-                <div className="icon-badge icon-badge-slate">
-                  <Settings size={18} strokeWidth={1.75} />
-                </div>
-                <span>Ayarlar & Yedekleme</span>
+                <Settings size={17} strokeWidth={1.6} style={{ flexShrink: 0 }} />
+                <span>Ayarlar &amp; Yedekleme</span>
               </Link>
               <button
                 onClick={() => { setIsMobileDrawerOpen(false); handleLock(); }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '12px',
-                  padding: '10px 12px', borderRadius: 'var(--radius-md)',
-                  border: 'none', background: 'transparent',
-                  color: 'var(--text-main)', fontSize: '13px', fontWeight: 600,
-                  cursor: 'pointer', textAlign: 'left', width: '100%'
-                }}
+                className="sidebar-item"
+                style={{ width: '100%', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
               >
-                <div className="icon-badge icon-badge-rose">
-                  <Lock size={18} strokeWidth={1.75} />
-                </div>
+                <Lock size={17} strokeWidth={1.6} style={{ flexShrink: 0 }} />
                 <span>Ekranı Kilitle</span>
               </button>
             </div>

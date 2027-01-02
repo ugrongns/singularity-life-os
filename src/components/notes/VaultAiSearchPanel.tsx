@@ -138,7 +138,7 @@ export default function VaultAiSearchPanel({
             borderRadius: '8px',
             background: 'rgba(220, 38, 38, 0.1)',
             border: '1px solid rgba(220, 38, 38, 0.3)',
-            color: '#DC2626',
+            color: 'var(--rose)',
             fontSize: '12px',
             fontWeight: 700
           }}

@@ -806,7 +806,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                       padding: '12px',
                       fontSize: '13px',
                       fontWeight: 800,
-                      background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                      background: 'var(--primary)',
                       boxShadow: '0 3px 10px rgba(16, 185, 129, 0.25)'
                     }}
                   >
@@ -938,7 +938,7 @@ export default function DietPlanModal({ isOpen, memberId, onClose, onSuccess }: 
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '6px',
-                    background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+                    background: 'var(--primary)',
                     boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)',
                     whiteSpace: 'nowrap'
                   }}

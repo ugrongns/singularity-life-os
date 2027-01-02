@@ -221,12 +221,12 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
           </button>
         </div>
 
-        <div style={{ fontSize: '16px', fontWeight: 800, marginBottom: '12px', color: txType === 'income' ? '#059669' : '#DC2626' }}>
+        <div style={{ fontSize: '16px', fontWeight: 800, marginBottom: '12px', color: txType === 'income' ? '#059669' : 'var(--rose)' }}>
           {txType === 'income' ? '💰 Hesabınıza Gelir Ekleyin' : '➕ Harcama Kaydı Girin'}
         </div>
 
         {(serverError || (txType === 'expense' && limitError)) && (
-          <div style={{ background: '#FEF2F2', border: '1px solid #EF4444', color: '#991B1B', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+          <div style={{ background: 'var(--rose-bg)', border: '1px solid #EF4444', color: 'var(--rose)', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
             {limitError || serverError}
           </div>
         )}
@@ -247,7 +247,7 @@ export default function ManualExpenseModal({ isOpen, onClose, accounts, categori
                 width: '100%', padding: '12px', fontSize: '20px', fontWeight: 800,
                 border: (txType === 'expense' && limitError) ? '2px solid #EF4444' : '1px solid var(--border)',
                 borderRadius: 'var(--radius-md)', marginTop: '4px',
-                color: (txType === 'expense' && limitError) ? '#DC2626' : txType === 'income' ? '#059669' : 'var(--text-main)'
+                color: (txType === 'expense' && limitError) ? 'var(--rose)' : txType === 'income' ? '#059669' : 'var(--text-main)'
               }}
             />
           </div>

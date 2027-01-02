@@ -310,7 +310,7 @@ export default function DigitalVaultCard({
                 fontSize: '12px',
                 fontWeight: 800,
                 background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(59, 130, 246, 0.1))',
-                color: '#4F46E5',
+                color: 'var(--indigo)',
                 border: '1px solid rgba(99, 102, 241, 0.3)',
                 borderRadius: 'var(--radius-md)',
                 cursor: 'pointer'
@@ -444,7 +444,7 @@ export default function DigitalVaultCard({
                 onClick={() => setCategoryFilter('expiring_soon')}
                 style={{
                   padding: '6px 12px', fontSize: '12px', fontWeight: 700, borderRadius: 'var(--radius-full)',
-                  border: categoryFilter === 'expiring_soon' ? '1px solid var(--crimson)' : '1px solid #FECDD3',
+                  border: categoryFilter === 'expiring_soon' ? '1px solid var(--crimson)' : '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
                   background: categoryFilter === 'expiring_soon' ? 'var(--crimson)' : '#FFF1F2',
                   color: categoryFilter === 'expiring_soon' ? '#FFFFFF' : 'var(--crimson)', cursor: 'pointer',
                   transition: 'all 0.15s'
@@ -545,19 +545,19 @@ export default function DigitalVaultCard({
               if (item.days_left !== null) {
                 if (item.days_left <= 0) {
                   statusText = `🔴 Süresi Doldu (${Math.abs(item.days_left)}g önce)`;
-                  statusBg = '#FEE2E2';
-                  statusColor = '#991B1B';
-                  statusBorder = '#FCA5A5';
+                  statusBg = 'var(--rose-bg)';
+                  statusColor = 'var(--rose)';
+                  statusBorder = 'color-mix(in oklab, var(--rose) 35%, transparent)';
                 } else if (item.days_left <= 30) {
                   statusText = `🟡 ${item.days_left} Gün Kaldı`;
-                  statusBg = '#FEF3C7';
-                  statusColor = '#92400E';
+                  statusBg = 'var(--amber-bg)';
+                  statusColor = 'var(--amber)';
                   statusBorder = '#FDE68A';
                 } else {
                   statusText = `🟢 ${item.days_left} Gün Kaldı`;
-                  statusBg = '#D1FAE5';
-                  statusColor = '#065F46';
-                  statusBorder = '#A7F3D0';
+                  statusBg = 'var(--emerald-bg)';
+                  statusColor = 'var(--emerald)';
+                  statusBorder = 'color-mix(in oklab, var(--emerald) 30%, transparent)';
                 }
               }
 
@@ -568,7 +568,7 @@ export default function DigitalVaultCard({
                 <div key={item.id} className="vault-item-card">
                   {/* Pasaport Vize Uyarısı Banner */}
                   {item.visa_warning && (
-                    <div style={{ background: '#DC2626', color: '#FFFFFF', fontSize: '11px', fontWeight: 800, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div style={{ background: 'var(--rose)', color: '#FFFFFF', fontSize: '11px', fontWeight: 800, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span>⚠️</span>
                       <span>VİZE UYARISI: Son 6 aydan az kaldı! Seyahat kısıtlanabilir.</span>
                     </div>
@@ -629,7 +629,7 @@ export default function DigitalVaultCard({
                     {/* Üst Kategori & Sahip Etiketleri */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                       <span style={{
-                        fontSize: '11px', fontWeight: 800, color: '#4F46E5', background: 'rgba(99, 102, 241, 0.1)',
+                        fontSize: '11px', fontWeight: 800, color: 'var(--indigo)', background: 'rgba(99, 102, 241, 0.1)',
                         padding: '2px 8px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px'
                       }}>
                         <span>{icon}</span>
@@ -692,7 +692,7 @@ export default function DigitalVaultCard({
                       {item.expiry_date && (
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span>Geçerlilik:</span>
-                          <span style={{ fontWeight: 700, color: item.days_left !== null && item.days_left <= 0 ? '#DC2626' : 'var(--text-main)' }}>
+                          <span style={{ fontWeight: 700, color: item.days_left !== null && item.days_left <= 0 ? 'var(--rose)' : 'var(--text-main)' }}>
                             {item.expiry_date}
                           </span>
                         </div>
@@ -825,7 +825,7 @@ export default function DigitalVaultCard({
 
                     <span style={{
                       fontSize: '11px', fontWeight: 800, padding: '4px 10px', borderRadius: 'var(--radius-full)',
-                      background: item.days_left <= 7 ? 'var(--amber)' : '#4F46E5',
+                      background: item.days_left <= 7 ? 'var(--amber)' : 'var(--indigo)',
                       color: '#FFFFFF'
                     }}>
                       {item.days_left === 0 ? '🎉 Bugün!' : `${item.days_left} Gün Kaldı`}

@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { calculateHolisticPillarPercentage } from '@/lib/module4-utils';
+import EditorialScaleBar, { type EditorialScaleTone } from '@/components/ui/EditorialScaleBar';
 
 interface TopAction {
   title: string;
@@ -76,31 +77,23 @@ export default function HolisticScoreCard({ scoreData }: Props) {
   const topActions = scoreData?.topActions;
   const recommendation = scoreData?.recommendation;
 
-  // Skor Renk Paleti & Gradyan Tanımları
+  // Editorial Mat Skor Tonları
   const getScoreTheme = (val: number) => {
-    if (val >= 90) return { primary: '#10B981', secondary: '#059669', bg: 'rgba(16, 185, 129, 0.12)', label: 'Elit Performans' };
-    if (val >= 75) return { primary: '#3B82F6', secondary: '#6366F1', bg: 'rgba(59, 130, 246, 0.12)', label: 'Harika Denge' };
-    if (val >= 50) return { primary: '#F59E0B', secondary: '#D97706', bg: 'rgba(245, 158, 11, 0.12)', label: 'Sağlıklı İlerleme' };
-    if (val > 0) return { primary: '#EF4444', secondary: '#B91C1C', bg: 'rgba(239, 68, 68, 0.12)', label: 'Gelişim Alanı' };
-    return { primary: 'var(--text-muted)', secondary: 'var(--border)', bg: 'var(--surface-subtle)', label: 'Veri Bekleniyor' };
+    if (val >= 75) return { primary: 'var(--emerald)', bg: 'var(--emerald-bg)', label: 'Sağlıklı Denge' };
+    if (val >= 50) return { primary: 'var(--amber)', bg: 'var(--amber-bg)', label: 'Dengeli İlerleme' };
+    if (val > 0) return { primary: 'var(--rose)', bg: 'var(--rose-bg)', label: 'Kırılgan / Gelişmeli' };
+    return { primary: 'var(--text-muted)', bg: 'var(--surface-subtle)', label: 'Veri Bekleniyor' };
   };
 
   const theme = getScoreTheme(total);
 
-  // SVG Radial Gauge Geometrisi (r = 72, C ≈ 452.39)
-  const radius = 72;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = Number.isFinite(total)
-    ? circumference - (circumference * Math.min(100, Math.max(0, total))) / 100
-    : circumference;
-
   // 5 Ana Yaşam Sütunu (5 x 20 Puan = 100)
   const pillars = [
-    { key: 'finance', icon: '💰', color: '#10B981', sublabel: 'Bütçe & Pozitif Varlık', link: '/budget', ...breakdown.finance },
-    { key: 'health', icon: '🧬', color: '#3B82F6', sublabel: 'Su, Öğün & Tartı', link: '/health?tab=nutrition', ...breakdown.health },
-    { key: 'wellness', icon: '💊', color: '#8B5CF6', sublabel: 'Uyku, Ruh Hali & Takviye', link: '/health?tab=wellness', ...breakdown.wellness },
-    { key: 'mind', icon: '📚', color: '#EC4899', sublabel: 'Kitap & Seanslar', link: '/library', ...breakdown.mind },
-    { key: 'focus', icon: '🎯', color: '#F59E0B', sublabel: 'MIT, Tamamlama & Pomodoro', link: '/tasks', ...breakdown.focus },
+    { key: 'finance', icon: '💰', color: 'var(--emerald)', sublabel: 'Bütçe & Pozitif Varlık', link: '/budget', ...breakdown.finance },
+    { key: 'health', icon: '🧬', color: 'var(--blue)', sublabel: 'Su, Öğün & Tartı', link: '/health?tab=nutrition', ...breakdown.health },
+    { key: 'wellness', icon: '💊', color: 'var(--indigo)', sublabel: 'Uyku, Ruh Hali & Takviye', link: '/health?tab=wellness', ...breakdown.wellness },
+    { key: 'mind', icon: '📚', color: 'var(--text-main)', sublabel: 'Kitap & Seanslar', link: '/library', ...breakdown.mind },
+    { key: 'focus', icon: '🎯', color: 'var(--amber)', sublabel: 'MIT, Tamamlama & Pomodoro', link: '/tasks', ...breakdown.focus },
   ];
 
   // En Güçlü ve En Zayıf Sütun Tespiti
@@ -118,217 +111,107 @@ export default function HolisticScoreCard({ scoreData }: Props) {
   const hasLeadingEmoji = (text: string) => /^[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u.test(text.trim());
 
   return (
-    <div className="card" style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-      {/* Kart Başlığı & Rozet */}
-      <div className="card-title-row" style={{ marginBottom: 0, flexWrap: 'wrap', gap: '8px' }}>
-        <div className="card-title">
-          <span style={{ fontSize: '20px' }}>🌌</span>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '15px' }}>Bütünsel Yaşam Skoru</div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Holistic Life Score • 5 Temel Yaşam Ekseni</div>
-          </div>
-        </div>
-        <span style={{
-          fontSize: '11px', fontWeight: 800, padding: '4px 10px', borderRadius: 'var(--radius-full)',
-          background: theme.bg, color: theme.primary, border: `1px solid ${theme.primary}40`,
-          display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0
-        }}>
-          {!hasLeadingEmoji(badge) && (
-            <span>{total >= 90 ? '🏆' : total >= 75 ? '⭐' : total >= 50 ? '🌿' : '🌱'}</span>
-          )}
-          <span>{badge}</span>
-        </span>
-      </div>
-
-      {/* 1. KADRAN: SVG Radial Gauge & Executive Özet Kutusu */}
-      <div className="analytics-radial-box">
-        {/* SVG Radial Gauge */}
-        <div style={{ position: 'relative', width: '100%', maxWidth: '170px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <svg className="analytics-radial-svg" viewBox="0 0 200 200">
-            <defs>
-              <linearGradient id="holisticGaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor={theme.primary} />
-                <stop offset="100%" stopColor={theme.secondary} />
-              </linearGradient>
-              <filter id="gaugeGlow" x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="4" result="blur" />
-                <feComposite in="SourceGraphic" in2="blur" operator="over" />
-              </filter>
-            </defs>
-
-            {/* Arka Plan İzi */}
-            <circle
-              cx="100"
-              cy="100"
-              r={radius}
-              fill="none"
-              stroke="var(--border)"
-              strokeWidth="14"
-              strokeLinecap="round"
-              opacity="0.4"
-            />
-
-            {/* İlerleme Yayı */}
-            <circle
-              cx="100"
-              cy="100"
-              r={radius}
-              fill="none"
-              stroke="url(#holisticGaugeGrad)"
-              strokeWidth="14"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={strokeDashoffset}
-              transform="rotate(-90 100 100)"
-              style={{ transition: 'stroke-dashoffset 1s cubic-bezier(0.4, 0, 0.2, 1)' }}
-              filter={total > 0 ? 'url(#gaugeGlow)' : undefined}
-            />
-          </svg>
-
-          {/* Kadran Merkez Metinleri */}
-          <div style={{
-            position: 'absolute', inset: 0,
-            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-            textAlign: 'center', pointerEvents: 'none'
+    <div className="card" style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* 1. ÜST BAROMETRE (WinningCircle Intelligence Referans Deseni) */}
+      <div
+        className="card-hero"
+        style={{
+          borderRadius: 'var(--radius-md)',
+          padding: '18px 20px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span className="editorial-eyebrow">YAŞAM BAROMETRESİ • 5 Temel Yaşam Ekseni</span>
+          <span style={{
+            display: 'inline-flex', alignItems: 'center', gap: '6px',
+            fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)',
+            whiteSpace: 'nowrap'
           }}>
-            <div style={{
-              fontSize: '44px', fontWeight: 900, lineHeight: 1,
-              color: theme.primary, fontVariantNumeric: 'tabular-nums',
-              letterSpacing: '-1px'
-            }}>
-              {total}
+            <span className="editorial-status-dot" style={{ background: theme.primary }} />
+            <span>{badge}</span>
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '20px' }}>
+          <div style={{ minWidth: '132px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            <div className="tabular-nums" style={{ display: 'flex', alignItems: 'baseline', gap: '4px', lineHeight: 1 }}>
+              <span style={{ fontSize: '40px', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--text-main)' }}>
+                {total}
+              </span>
+              <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-subtle)' }}>/ 100</span>
             </div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginTop: '2px' }}>
-              / 100 SKOR
+            <div style={{ fontSize: '12px', fontWeight: 600, color: theme.primary }}>
+              {theme.label}
             </div>
-            <div style={{
-              fontSize: '10px', fontWeight: 800, marginTop: '4px',
-              padding: '2px 8px', borderRadius: '4px',
-              background: 'var(--surface)', color: 'var(--text-main)',
-              border: '1px solid var(--border)'
-            }}>
-              %{total} Uyum
-            </div>
+          </div>
+
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+            <EditorialScaleBar
+              variant="barometer"
+              value={total}
+              ariaLabel="Bütünsel yaşam skoru barometresi"
+            />
           </div>
         </div>
 
-        {/* Yan Executive Özet Metrikleri */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '180px', flex: 1 }}>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            BÜTÜNSEL YAŞAM SENTEZİ
+        {!isAllZero && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', paddingTop: '10px', borderTop: '1px solid var(--border)', fontSize: '11.5px', color: 'var(--text-muted)' }}>
+            <span>
+              En güçlü: <strong style={{ color: 'var(--text-main)' }}>{bestPillar.label}</strong> (%{calculateHolisticPillarPercentage(bestPillar.score, bestPillar.max)})
+            </span>
+            <span>
+              Gelişim alanı: <strong style={{ color: 'var(--text-main)' }}>{weakestPillar.label}</strong> (%{calculateHolisticPillarPercentage(weakestPillar.score, weakestPillar.max)})
+            </span>
           </div>
-
-          {isAllZero ? (
-            <div style={{
-              background: 'var(--surface)', padding: '14px 12px', borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '4px',
-              textAlign: 'center', justifyContent: 'center'
-            }}>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
-                🌱 Henüz veri girişi yapılmadı
-              </div>
-              <div style={{ fontSize: '10px', color: 'var(--text-muted)', lineHeight: '1.4' }}>
-                Harcama, su tüketimi veya okuma seansı kaydederek sütunlarınızı aktive edin.
-              </div>
-            </div>
-          ) : (
-            <>
-              <div style={{
-                background: 'var(--surface)', padding: '10px 12px', borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '18px' }}>{bestPillar.icon}</span>
-                  <div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>En Güçlü Sütun</div>
-                    <div style={{ fontSize: '12px', fontWeight: 800 }}>{bestPillar.label}</div>
-                  </div>
-                </div>
-                <span style={{ fontSize: '12px', fontWeight: 900, color: bestPillar.color, fontVariantNumeric: 'tabular-nums' }}>
-                  %{calculateHolisticPillarPercentage(bestPillar.score, bestPillar.max)}
-                </span>
-              </div>
-
-              <div style={{
-                background: 'var(--surface)', padding: '10px 12px', borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '18px' }}>{weakestPillar.icon}</span>
-                  <div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>Öncelikli Gelişim</div>
-                    <div style={{ fontSize: '12px', fontWeight: 800 }}>{weakestPillar.label}</div>
-                  </div>
-                </div>
-                <span style={{ fontSize: '12px', fontWeight: 900, color: weakestPillar.color, fontVariantNumeric: 'tabular-nums' }}>
-                  %{calculateHolisticPillarPercentage(weakestPillar.score, weakestPillar.max)}
-                </span>
-              </div>
-            </>
-          )}
-
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: '1.4', marginTop: '2px' }}>
-            ⚡ 5 eksendeki günlük veri girişleri skoru anlık optimize eder.
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* 2. BEŞ EKSENLİ DENGE MATRİSİ (5 SÜTUN) */}
+      {/* 2. BEŞ EKSENLİ DENGE MATRİSİ (Hairline Satırlar + DÜŞÜK — YÜKSEK Ölçek) */}
       <div>
-        <div style={{
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          marginBottom: '10px', fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)'
-        }}>
-          <span>5 EKSENLİ YAŞAM MATRİSİ</span>
-          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Maksimum 20 Puan / Eksen</span>
+        <div className="editorial-section-header">
+          <span className="editorial-eyebrow">5 EKSENLİ YAŞAM MATRİSİ</span>
+          <span style={{ fontSize: '11px', color: 'var(--text-subtle)', fontWeight: 500 }}>Maksimum 20 Puan / Eksen</span>
         </div>
 
-        <div className="analytics-pillars-grid">
-          {pillars.map((p, idx) => {
+        <div className="editorial-list">
+          {pillars.map((p) => {
             const pct = calculateHolisticPillarPercentage(p.score, p.max);
-            const statusLabel = pct >= 100 ? 'Mükemmel' : pct >= 75 ? 'Güçlü' : pct >= 50 ? 'Dengeli' : pct > 0 ? 'Gelişmeli' : 'Kayıt Yok';
+            const tone: EditorialScaleTone = pct >= 75 ? 'sage' : pct >= 50 ? 'amber' : pct > 0 ? 'terracotta' : 'neutral';
+            const dotColor = tone === 'sage' ? 'var(--emerald)' : tone === 'amber' ? 'var(--amber)' : tone === 'terracotta' ? 'var(--rose)' : 'var(--text-subtle)';
+            const statusLabel = pct >= 100 ? 'Mükemmel' : pct >= 75 ? 'Güçlü' : pct >= 50 ? 'Dengede' : pct > 0 ? 'Gelişmeli' : 'Kayıt yok';
             return (
               <div
                 key={p.key}
-                style={{
-                  background: 'var(--surface-subtle)', border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-md)', padding: '12px', display: 'flex',
-                  flexDirection: 'column', gap: '8px',
-                  ...(idx === 4 ? { gridColumn: '1 / -1' } : {})
-                }}
+                className="editorial-list-row"
+                style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 1.2fr) minmax(90px, 1fr) minmax(72px, auto)', gap: '14px', alignItems: 'center' }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '18px' }}>{p.icon}</span>
-                    <div>
-                      <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>{p.label}</div>
-                      <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{p.sublabel}</div>
-                    </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {p.label}
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 900, color: p.color, fontVariantNumeric: 'tabular-nums' }}>
-                      {p.score ?? 0} <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>/ {p.max ?? 20}</span>
-                    </div>
-                    <span style={{
-                      fontSize: '9px', fontWeight: 800, padding: '1px 6px', borderRadius: '4px',
-                      background: 'var(--surface)', color: p.color, border: `1px solid ${p.color}40`
-                    }}>
-                      {statusLabel}
-                    </span>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    {p.sublabel}
                   </div>
                 </div>
 
-                {/* İlerleme Çubuğu */}
-                <div className="budget-bar-track" style={{ height: '6px', background: 'var(--surface)' }}>
-                  <div
-                    className="budget-bar-fill"
-                    style={{
-                      width: `${pct}%`,
-                      backgroundColor: p.color,
-                      boxShadow: pct > 0 ? `0 0 8px ${p.color}60` : 'none',
-                      transition: 'width 0.8s ease'
-                    }}
-                  />
+                <EditorialScaleBar
+                  variant="compact"
+                  value={pct}
+                  tone={tone}
+                  ariaLabel={`${p.label} skoru`}
+                />
+
+                <div style={{ textAlign: 'right', minWidth: '68px' }}>
+                  <div className="tabular-nums" style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-main)' }}>
+                    {p.score ?? 0}/{p.max ?? 20}
+                  </div>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginTop: '1px' }}>
+                    <span className="editorial-status-dot" style={{ background: dotColor }} />
+                    <span>{statusLabel}</span>
+                  </div>
                 </div>
               </div>
             );

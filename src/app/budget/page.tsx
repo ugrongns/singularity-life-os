@@ -680,7 +680,7 @@ export default function BudgetPage() {
                   </div>
                   {liveDraft && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px', fontWeight: 700 }}>
-                      <span style={{ padding: '2px 8px', borderRadius: '999px', background: liveDraft.txType === 'income' ? 'var(--emerald-bg)' : 'rgba(239,68,68,0.1)', color: liveDraft.txType === 'income' ? 'var(--emerald)' : '#DC2626' }}>
+                      <span style={{ padding: '2px 8px', borderRadius: '999px', background: liveDraft.txType === 'income' ? 'var(--emerald-bg)' : 'rgba(239,68,68,0.1)', color: liveDraft.txType === 'income' ? 'var(--emerald)' : 'var(--rose)' }}>
                         {liveDraft.txType === 'income' ? '📈 Gelir' : '💸 Gider'}: {liveDraft.numericAmount > 0 ? formatTRY(liveDraft.numericAmount) : 'Tutar bekleniyor'}
                       </span>
                       <span style={{ padding: '2px 8px', borderRadius: '999px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>

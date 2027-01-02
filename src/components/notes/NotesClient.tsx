@@ -1667,7 +1667,7 @@ export default function NotesClient() {
                 padding: '5px 11px',
                 borderRadius: '8px',
                 border: 'none',
-                background: '#DC2626',
+                background: 'var(--rose)',
                 color: '#FFFFFF',
                 fontSize: '11px',
                 fontWeight: 800,
@@ -1828,7 +1828,7 @@ export default function NotesClient() {
                             : 'rgba(16, 185, 129, 0.12)',
                       color:
                         saveStatus === 'error'
-                          ? '#DC2626'
+                          ? 'var(--rose)'
                           : saveStatus === 'dirty' || saveStatus === 'saving'
                             ? '#D97706'
                             : '#10B981'
@@ -1993,7 +1993,7 @@ export default function NotesClient() {
                           padding: '5px 8px',
                           borderRadius: '7px',
                           border: 'none',
-                          background: '#DC2626',
+                          background: 'var(--rose)',
                           color: '#FFFFFF',
                           fontSize: '11px',
                           fontWeight: 800,
@@ -2018,7 +2018,7 @@ export default function NotesClient() {
                       disabled={actionBusy}
                       onClick={() => setPendingDeleteNoteId(activeNote.id)}
                       className="btn-subtle"
-                      style={{ padding: '6px 8px', color: '#DC2626' }}
+                      style={{ padding: '6px 8px', color: 'var(--rose)' }}
                       title="Sil"
                       aria-label="Notu sil"
                     >

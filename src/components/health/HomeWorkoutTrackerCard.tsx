@@ -243,7 +243,7 @@ export default function HomeWorkoutTrackerCard({ memberId = null }: HomeWorkoutT
               padding: '0 14px',
               fontSize: '12px',
               fontWeight: 800,
-              background: 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
+              background: 'linear-gradient(135deg, #EF4444 0%, var(--rose) 100%)',
               boxShadow: '0 2px 8px rgba(239, 68, 68, 0.25)',
               display: 'inline-flex',
               alignItems: 'center',

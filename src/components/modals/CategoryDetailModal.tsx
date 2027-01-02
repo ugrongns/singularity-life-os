@@ -196,9 +196,9 @@ export default function CategoryDetailModal({
 
   // 50/30/20 Rozet Yapılandırması
   const groupRules: Record<string, { label: string; bg: string; color: string; border: string }> = {
-    needs: { label: '🏠 Zorunlu İhtiyaç (%50)', bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE' },
-    wants: { label: '🎯 Yaşam & Keyfi (%30)', bg: '#FAF5FF', color: '#7E22CE', border: '#E9D5FF' },
-    savings: { label: '💎 Tasarruf / Yatırım (%20)', bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' }
+    needs: { label: '🏠 Zorunlu İhtiyaç (%50)', bg: 'var(--blue-bg)', color: 'var(--blue)', border: 'color-mix(in oklab, var(--blue) 30%, transparent)' },
+    wants: { label: '🎯 Yaşam & Keyfi (%30)', bg: 'var(--indigo-bg)', color: 'var(--indigo)', border: 'color-mix(in oklab, var(--indigo) 30%, transparent)' },
+    savings: { label: '💎 Tasarruf / Yatırım (%20)', bg: 'var(--emerald-bg)', color: 'var(--emerald)', border: 'color-mix(in oklab, var(--emerald) 30%, transparent)' }
   };
   const categoryRule = groupRules[data?.category?.group_50_30_20 || 'needs'] || groupRules.needs;
 
@@ -318,9 +318,9 @@ export default function CategoryDetailModal({
                             style={{
                               fontSize: '11px',
                               fontWeight: 800,
-                              background: '#ECFDF5',
-                              color: '#047857',
-                              border: '1px solid #A7F3D0',
+                              background: 'var(--emerald-bg)',
+                              color: 'var(--emerald)',
+                              border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
                               padding: '4px 10px',
                               borderRadius: '9999px'
                             }}
@@ -333,9 +333,9 @@ export default function CategoryDetailModal({
                             style={{
                               fontSize: '11px',
                               fontWeight: 800,
-                              background: '#FEF2F2',
-                              color: '#991B1B',
-                              border: '1px solid #FECACA',
+                              background: 'var(--rose-bg)',
+                              color: 'var(--rose)',
+                              border: '1px solid color-mix(in oklab, var(--rose) 30%, transparent)',
                               padding: '4px 10px',
                               borderRadius: '9999px'
                             }}
@@ -397,9 +397,9 @@ export default function CategoryDetailModal({
                     {data.isCurrentMonth && data.daysRemaining > 0 && (
                       <div
                         style={{
-                          background: data.remainingBudget >= 0 ? '#F0FDF4' : '#FEF2F2',
-                          border: `1px solid ${data.remainingBudget >= 0 ? '#BBF7D0' : '#FECACA'}`,
-                          color: data.remainingBudget >= 0 ? '#166534' : '#991B1B',
+                          background: data.remainingBudget >= 0 ? 'var(--emerald-bg)' : 'var(--rose-bg)',
+                          border: `1px solid ${data.remainingBudget >= 0 ? 'color-mix(in oklab, var(--emerald) 30%, transparent)' : 'color-mix(in oklab, var(--rose) 30%, transparent)'}`,
+                          color: data.remainingBudget >= 0 ? '#166534' : 'var(--rose)',
                           padding: '10px 12px',
                           borderRadius: 'var(--radius-md)',
                           fontSize: '12px',
@@ -532,7 +532,7 @@ export default function CategoryDetailModal({
                       </button>
                     </div>
                     {limitError && (
-                      <div style={{ fontSize: '11px', color: '#DC2626', fontWeight: 600 }}>
+                      <div style={{ fontSize: '11px', color: 'var(--rose)', fontWeight: 600 }}>
                         {limitError}
                       </div>
                     )}
@@ -548,7 +548,7 @@ export default function CategoryDetailModal({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                 <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '10px 12px', textAlign: 'center' }}>
                   <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Toplam Harcama</div>
-                  <div style={{ fontSize: '15px', fontWeight: 900, color: '#DC2626', marginTop: '2px' }} className="tabular-nums">
+                  <div style={{ fontSize: '15px', fontWeight: 900, color: 'var(--rose)', marginTop: '2px' }} className="tabular-nums">
                     {formatMoney(data.totalSpent)}
                   </div>
                 </div>
@@ -619,12 +619,12 @@ export default function CategoryDetailModal({
                                 <span
                                   style={{
                                     fontSize: '10px',
-                                    background: '#EEF2FF',
-                                    color: '#4F46E5',
+                                    background: 'var(--indigo-bg)',
+                                    color: 'var(--indigo)',
                                     padding: '2px 7px',
                                     borderRadius: '4px',
                                     fontWeight: 800,
-                                    border: '1px solid #C7D2FE'
+                                    border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)'
                                   }}
                                 >
                                   Taksit {tx.installment_number}/{tx.total_installments}
@@ -666,7 +666,7 @@ export default function CategoryDetailModal({
                           </div>
 
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: '#DC2626' }}>
+                            <div className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--rose)' }}>
                               -{formatMoney(tx.amount)}
                             </div>
                             <button
@@ -730,9 +730,9 @@ export default function CategoryDetailModal({
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '4px',
-                                    background: '#EEF2FF',
-                                    color: '#4F46E5',
-                                    border: '1px solid #C7D2FE',
+                                    background: 'var(--indigo-bg)',
+                                    color: 'var(--indigo)',
+                                    border: '1px solid color-mix(in oklab, var(--indigo) 30%, transparent)',
                                     cursor: 'pointer'
                                   }}
                                 >

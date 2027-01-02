@@ -212,7 +212,7 @@ export default function BankCsvImportModal({
                       </td>
                       <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{r.date}</td>
                       <td style={{ padding: '8px', fontWeight: 600 }}>{r.description}</td>
-                      <td style={{ padding: '8px', textAlign: 'right', fontWeight: 800, color: r.txType === 'income' ? '#10B981' : '#DC2626' }}>
+                      <td style={{ padding: '8px', textAlign: 'right', fontWeight: 800, color: r.txType === 'income' ? '#10B981' : 'var(--rose)' }}>
                         {r.txType === 'income' ? '+' : '-'}{r.amount.toLocaleString('tr-TR')} ₺
                       </td>
                       <td style={{ padding: '8px', fontSize: '11px', fontWeight: 700 }}>
