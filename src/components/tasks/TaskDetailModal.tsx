@@ -28,6 +28,7 @@ import {
   formatTaskScheduleLabel,
   formatFocusDurationSummary,
   formatPlannedDurationLabel,
+  formatRecurrenceLabel,
   resolveCrossModuleFollowUp
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate, formatTurkishDisplayDate } from '@/lib/date-utils';
@@ -373,11 +374,7 @@ export default function TaskDetailModal({
               }}
             >
               <Repeat size={12} />{' '}
-              {task.recurrence === 'daily'
-                ? 'Günlük Rutin'
-                : task.recurrence === 'weekly'
-                  ? 'Haftalık Rutin'
-                  : 'Aylık Rutin'}
+              {formatRecurrenceLabel(task.recurrence, task.recurrence_rule_json)}
               {task.recurrence_limit ? ` (${task.recurrence_count ?? 1}/${task.recurrence_limit})` : ''}
               {!task.recurrence_limit && task.recurrence_end_date
                 ? ` · Bitiş: ${formatTurkishDisplayDate(task.recurrence_end_date)}`

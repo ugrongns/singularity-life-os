@@ -533,6 +533,7 @@ export default function TasksClient({
     if (schedulingTaskId) return;
     setSchedulingTaskId(task.id);
     const targetDate = task.due_date || todayStr;
+    const hasExplicitDueTime = Boolean(task.due_time && /^\d{2}:\d{2}$/.test(task.due_time.trim()));
     try {
       const res = await fetch('/api/time-blocks', {
         method: 'POST',
@@ -541,7 +542,7 @@ export default function TasksClient({
           action: 'schedule_from_task',
           task_id: task.id,
           date: targetDate,
-          auto_slot: true
+          auto_slot: !hasExplicitDueTime
         })
       });
       const json = await res.json();
@@ -550,12 +551,24 @@ export default function TasksClient({
           json.data?.start_time && json.data?.end_time
             ? `${json.data.start_time}–${json.data.end_time}`
             : 'seçilen güne';
-        const datePrefix = targetDate !== todayStr ? `${targetDate} ` : '';
-        showToast(
-          json.updated
-            ? `🕒 "${task.title}" zaman bloğu ${datePrefix}${slotText} olarak güncellendi!`
-            : `🕒 "${task.title}" ${datePrefix}${slotText} aralığına bloklandı!`
-        );
+        const blockDate = json.data?.date || targetDate;
+        const datePrefix = blockDate !== todayStr ? `${blockDate} ` : '';
+        if (json.already_scheduled) {
+          showToast(
+            `ℹ️ "${task.title}" zaten zaman bloklamaya eklendi (${datePrefix}${slotText}). Değişiklik yapılmadı.`
+          );
+        } else if (json.has_conflict) {
+          showToast(
+            `🕒 "${task.title}" ${datePrefix}${slotText} aralığına bloklandı (bu saatte başka bir blokla çakışma var).`
+          );
+        } else if (json.is_recurring) {
+          showToast(
+            `🔁 "${task.title}" ${datePrefix}${slotText} aralığına periyoduyla birlikte bloklandı!`
+          );
+        } else {
+          showToast(`🕒 "${task.title}" ${datePrefix}${slotText} aralığına bloklandı!`);
+        }
+        await syncTasks();
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
       } else {
         showToast(json.error || 'Zaman bloğu oluşturulamadı.');

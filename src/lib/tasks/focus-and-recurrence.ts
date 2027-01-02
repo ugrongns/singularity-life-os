@@ -1,10 +1,21 @@
-import { getTodayTurkeyDate } from "@/lib/date-utils";
 import {
   type Subtask,
   type TaskItem,
-  type TaskRecurrence,
   type TaskStatus
 } from "@/lib/tasks/types";
+export {
+  calculateNextRecurrenceDate,
+  expandRecurrenceDatesInRange,
+  formatRecurrenceLabel,
+  getIsoWeekday,
+  getNthWeekdayInMonth,
+  ISO_WEEKDAY_LABELS,
+  normalizeDaysOfWeek,
+  NTH_WEEK_LABELS,
+  parseRecurrenceRule,
+  VALID_TASK_RECURRENCES,
+  validateAndSerializeRecurrenceRule
+} from "@/lib/tasks/recurrence";
 
 /**
  * Subtasks JSON dizesini güvenle ayrıştırır
@@ -68,47 +79,6 @@ export function resolveSubtaskDrivenStatus(
     return { nextStatus: 'pending', transition: 'reopened' };
   }
   return { nextStatus: status, transition: 'none' };
-}
-
-/**
- * Tekrarlayan görevin bir sonraki vade tarihini hesaplar
- */
-export function calculateNextRecurrenceDate(
-  currentDueDate: string | null | undefined,
-  recurrence: TaskRecurrence,
-  referenceDate: Date = new Date()
-): string | null {
-  if (!recurrence || recurrence === 'none') return null;
-
-  let baseDate: Date;
-  if (currentDueDate && /^\d{4}-\d{2}-\d{2}$/.test(currentDueDate)) {
-    const [y, m, d] = currentDueDate.split('-').map(Number);
-    baseDate = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-  } else {
-    // Vercel UTC çalışır; tarihsiz rutin tamamlamada Türkiye takvim günü baz alınır
-    const trDay = getTodayTurkeyDate(referenceDate);
-    const [y, m, d] = trDay.split('-').map(Number);
-    baseDate = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-  }
-
-  if (recurrence === 'daily') {
-    baseDate.setUTCDate(baseDate.getUTCDate() + 1);
-  } else if (recurrence === 'weekly') {
-    baseDate.setUTCDate(baseDate.getUTCDate() + 7);
-  } else if (recurrence === 'monthly') {
-    const curDay = baseDate.getUTCDate();
-    const curMonth = baseDate.getUTCMonth();
-    const curYear = baseDate.getUTCFullYear();
-
-    const targetMonth = (curMonth + 1) % 12;
-    const targetYear = curMonth === 11 ? curYear + 1 : curYear;
-    const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
-    const clampedDay = Math.min(curDay, daysInTargetMonth);
-
-    baseDate = new Date(Date.UTC(targetYear, targetMonth, clampedDay, 12, 0, 0));
-  }
-
-  return baseDate.toISOString().slice(0, 10);
 }
 
 /**

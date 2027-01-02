@@ -62,6 +62,92 @@ function getVisibleTimeBlocksCondition(userId: string, familyId?: string | null)
     : eq(timeBlocks.user_id, userId);
 }
 
+export async function inheritTimeBlockForSpawnedTask(params: {
+  userId: string;
+  familyId?: string | null;
+  sourceTaskId: string;
+  nextTaskId: string;
+  nextDueDate: string;
+  title: string;
+  description?: string | null;
+  subtasksJson?: string | null;
+  dueTime?: string | null;
+  plannedMinutes?: number | null;
+  isFamilyShared?: number;
+  nowISO: string;
+}): Promise<boolean> {
+  try {
+    const visibleWhere = getVisibleTimeBlocksCondition(params.userId, params.familyId);
+    const sourceRows = await db
+      .select()
+      .from(timeBlocks)
+      .where(and(eq(timeBlocks.linked_task_id, params.sourceTaskId), visibleWhere));
+
+    if (!Array.isArray(sourceRows) || sourceRows.length === 0) return false;
+
+    // Eğer gelecek tarih için daha önce özelleştirilmiş gerçek bir blok varsa onu yeni göreve bağla
+    const existingForNextDay = sourceRows.find((b) => b.date === params.nextDueDate);
+    if (existingForNextDay) {
+      await db
+        .update(timeBlocks)
+        .set({
+          linked_task_id: params.nextTaskId,
+          is_completed: 0,
+          updated_at: params.nowISO
+        })
+        .where(eq(timeBlocks.id, existingForNextDay.id));
+      return true;
+    }
+
+    const template = sourceRows[0];
+    const cleanDueTime = typeof params.dueTime === 'string' && /^\d{2}:\d{2}$/.test(params.dueTime.trim())
+      ? params.dueTime.trim()
+      : template.start_time;
+    const plannedRaw = Number(params.plannedMinutes);
+    const templateDuration = Math.max(
+      5,
+      parseTimeToMinutes(template.end_time) - parseTimeToMinutes(template.start_time)
+    );
+    const duration =
+      Number.isFinite(plannedRaw) && plannedRaw > 0
+        ? Math.min(480, Math.max(5, Math.round(plannedRaw)))
+        : templateDuration;
+    const startMin = parseTimeToMinutes(cleanDueTime);
+    const endTime =
+      startMin >= 0
+        ? formatMinutesToTime(Math.min(24 * 60 - 1, startMin + duration))
+        : template.end_time;
+
+    const notes = buildTimeBlockNotesFromTask({
+      description: params.description,
+      subtasksJson: params.subtasksJson
+    });
+
+    await db.insert(timeBlocks).values({
+      id: crypto.randomUUID(),
+      user_id: template.user_id || params.userId,
+      family_id: Number(params.isFamilyShared) === 1 ? (params.familyId || template.family_id || null) : null,
+      title: params.title,
+      category: template.category || 'deep_work',
+      date: params.nextDueDate,
+      start_time: cleanDueTime,
+      end_time: endTime,
+      color: template.color || '#3B82F6',
+      is_completed: 0,
+      is_family_shared: Number(params.isFamilyShared) === 1 ? 1 : 0,
+      linked_task_id: params.nextTaskId,
+      linked_book_id: null,
+      linked_habit_id: null,
+      notes,
+      created_at: params.nowISO,
+      updated_at: params.nowISO
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Görev tamamlandığında veya geri alındığında, doğrudan `linked_task_id` ile bağlı
  * görünür zaman bloklarının `is_completed` durumunu günceller.
@@ -162,7 +248,8 @@ export async function syncTaskFromTimeBlockToggle(params: {
       const todayStr = getTodayTurkeyDate(nowDate);
       const rawNextDueDate = calculateNextRecurrenceDate(
         existing.due_date,
-        existing.recurrence as TaskRecurrence
+        existing.recurrence as TaskRecurrence,
+        existing.recurrence_rule_json
       );
       const nextDueDate = rawNextDueDate && rawNextDueDate < todayStr ? todayStr : rawNextDueDate;
       const spawnCheck = canSpawnNextRecurrence({
@@ -231,6 +318,7 @@ export async function syncTaskFromTimeBlockToggle(params: {
             due_date: nextDueDate,
             due_time: existing.due_time,
             recurrence: existing.recurrence,
+            recurrence_rule_json: existing.recurrence_rule_json ?? null,
             recurrence_end_date: existing.recurrence_end_date,
             recurrence_limit: existing.recurrence_limit,
             recurrence_count: spawnCheck.nextCount,
@@ -250,6 +338,20 @@ export async function syncTaskFromTimeBlockToggle(params: {
             updated_at: params.nowISO
           });
           spawnedNextTask = { id: nextTaskId, due_date: nextDueDate };
+          await inheritTimeBlockForSpawnedTask({
+            userId: ownerId,
+            familyId: params.familyId,
+            sourceTaskId: existing.id,
+            nextTaskId,
+            nextDueDate,
+            title: existing.title,
+            description: existing.description,
+            subtasksJson: JSON.stringify(freshSubtasks),
+            dueTime: existing.due_time,
+            plannedMinutes: existing.focus_planned_minutes,
+            isFamilyShared: existing.is_family_shared,
+            nowISO: params.nowISO
+          });
         }
       }
     }
@@ -425,7 +527,7 @@ export async function upsertTimeBlockForTask(params: {
   const startMin = parseTimeToMinutes(cleanDueTime);
   if (startMin < 0) return null;
 
-  const duration = Math.min(480, Math.max(15, Math.round(plannedRaw)));
+  const duration = Math.min(480, Math.max(5, Math.round(plannedRaw)));
   const endMin = Math.min(24 * 60 - 1, startMin + duration);
   if (endMin <= startMin) return null;
 

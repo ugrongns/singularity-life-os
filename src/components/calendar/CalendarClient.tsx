@@ -31,6 +31,7 @@ import {
   detectTimeBlockConflicts,
   findNextAvailableSlot,
   formatMinutesToDuration,
+  formatMinutesToTime,
   getTimeBlockCategoryMeta,
   getTurkeyWeekDates,
   parseTimeToMinutes,
@@ -46,6 +47,10 @@ interface UnscheduledTask {
   due_time?: string | null;
   focus_planned_minutes?: number | null;
   estimated_minutes?: number | null;
+  recurrence?: string | null;
+  recurrence_label?: string | null;
+  is_scheduled?: boolean;
+  scheduled_block?: { id: string; date: string; start_time: string; end_time: string } | null;
 }
 
 interface ActiveBook {
@@ -218,17 +223,23 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
 
   const getTaskQuickSlot = useCallback(
     (task: UnscheduledTask) => {
-      const preferredStart =
-        task.due_time && /^\d{2}:\d{2}$/.test(task.due_time)
-          ? task.due_time
-          : '10:00';
+      const hasExplicitDueTime = Boolean(task.due_time && /^\d{2}:\d{2}$/.test(task.due_time.trim()));
+      const preferredStart = hasExplicitDueTime ? task.due_time!.trim() : '10:00';
       const rawDuration = Number(
         task.focus_planned_minutes ?? task.estimated_minutes ?? 60
       );
       const duration =
         Number.isFinite(rawDuration) && rawDuration > 0
-          ? Math.min(480, Math.max(15, Math.round(rawDuration)))
+          ? Math.min(480, Math.max(5, Math.round(rawDuration)))
           : 60;
+      if (hasExplicitDueTime) {
+        const startMin = parseTimeToMinutes(preferredStart);
+        return {
+          start_time: preferredStart,
+          end_time: formatMinutesToTime(Math.min(24 * 60 - 1, Math.max(0, startMin) + duration)),
+          shifted: false,
+        };
+      }
       return findNextAvailableSlot(dailyBlocks, preferredStart, duration);
     },
     [dailyBlocks]
@@ -287,12 +298,13 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
     setSaving(true);
     try {
       const catMeta = getTimeBlockCategoryMeta(formCategory);
+      const isEditingRealBlock = Boolean(editingBlock && !editingBlock.is_virtual);
       const res = await fetch('/api/time-blocks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: editingBlock ? 'update' : 'create',
-          id: editingBlock?.id,
+          action: isEditingRealBlock ? 'update' : 'create',
+          id: isEditingRealBlock ? editingBlock?.id : undefined,
           title: formTitle.trim(),
           date: formDate,
           start_time: formStart,
@@ -308,7 +320,13 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
       });
       const json = await res.json();
       if (json.success) {
-        notify(editingBlock ? 'Zaman bloğu güncellendi.' : 'Zaman bloğu eklendi.');
+        notify(
+          editingBlock?.is_virtual
+            ? `${formDate} günü için özelleştirilmiş zaman bloğu oluşturuldu.`
+            : isEditingRealBlock
+              ? 'Zaman bloğu güncellendi.'
+              : 'Zaman bloğu eklendi.'
+        );
         setModalOpen(false);
         void fetchData();
       } else {
@@ -322,6 +340,10 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
   };
 
   const handleToggleComplete = async (block: TimeBlockItem) => {
+    if (block.is_virtual) {
+      notify('Bu gelecek periyodik önizleme bloğudur. Bu güne özel değişiklik için bloğa tıklayıp özelleştirebilirsiniz.');
+      return;
+    }
     if (togglingIds.has(block.id)) return;
     setTogglingIds((prev) => new Set(prev).add(block.id));
     const nextCompleted = block.is_completed === 1 ? 0 : 1;
@@ -449,6 +471,10 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
   };
 
   const handleDelete = async (block: TimeBlockItem) => {
+    if (block.is_virtual) {
+      notify('Periyodik önizleme bloğu tek başına silinemez. Seriyi takvimden kaldırmak için aktif gündeki ana bloğu silin.');
+      return;
+    }
     if (deletingIds.has(block.id)) return;
     setDeletingIds((prev) => new Set(prev).add(block.id));
     try {
@@ -509,6 +535,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
 
   const handleQuickScheduleTask = async (task: UnscheduledTask) => {
     const slot = getTaskQuickSlot(task);
+    const hasExplicitDueTime = Boolean(task.due_time && /^\d{2}:\d{2}$/.test(task.due_time.trim()));
     try {
       const res = await fetch('/api/time-blocks', {
         method: 'POST',
@@ -516,21 +543,35 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
         body: JSON.stringify({
           action: 'schedule_from_task',
           task_id: task.id,
-          date: selectedDate,
-          start_time: slot.start_time,
-          end_time: slot.end_time,
-          auto_slot: true,
+          date: task.due_date || selectedDate,
+          ...(hasExplicitDueTime
+            ? {}
+            : { start_time: slot.start_time, end_time: slot.end_time }),
+          auto_slot: !hasExplicitDueTime,
         }),
       });
       const json = await res.json();
       if (json.success) {
         const finalStart = json.data?.start_time || slot.start_time;
         const finalEnd = json.data?.end_time || slot.end_time;
-        notify(
-          slot.shifted || json.shifted
-            ? `"${task.title}" boş aralığa (${finalStart}–${finalEnd}) planlandı.`
-            : `"${task.title}" ${selectedDate} ${finalStart}–${finalEnd} aralığına planlandı.`
-        );
+        const finalDate = json.data?.date || task.due_date || selectedDate;
+        if (json.already_scheduled) {
+          notify(
+            `"${task.title}" zaten zaman bloklamaya eklendi (${finalDate} ${finalStart}–${finalEnd}). Değişiklik yapılmadı.`
+          );
+        } else if (json.has_conflict) {
+          notify(
+            `"${task.title}" ${finalDate} ${finalStart}–${finalEnd} aralığına planlandı (bu saatte çakışma var).`
+          );
+        } else {
+          notify(
+            slot.shifted || json.shifted
+              ? `"${task.title}" boş aralığa (${finalStart}–${finalEnd}) planlandı.`
+              : json.is_recurring
+                ? `"${task.title}" ${finalDate} ${finalStart}–${finalEnd} aralığına periyoduyla birlikte planlandı.`
+                : `"${task.title}" ${finalDate} ${finalStart}–${finalEnd} aralığına planlandı.`
+          );
+        }
         window.dispatchEvent(new CustomEvent('singularity-refresh'));
       } else {
         notify(json.error || 'Planlanamadı.', 'err');
@@ -616,8 +657,13 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
     [blocks]
   );
 
+  const drawerUnscheduledTasks = useMemo(
+    () => unscheduledTasks.filter((t) => !t.is_scheduled),
+    [unscheduledTasks]
+  );
+
   const totalUnscheduledCount =
-    unscheduledTasks.length + activeBooks.length + activeHabits.length;
+    drawerUnscheduledTasks.length + activeBooks.length + activeHabits.length;
 
   if (!initialLoaded && loading) {
     return (
@@ -1056,7 +1102,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                 }}
               >
                 <CheckSquare size={14} />
-                <span>Görevler ({unscheduledTasks.length})</span>
+                <span>Görevler ({drawerUnscheduledTasks.length})</span>
               </button>
 
               <button
@@ -1122,12 +1168,12 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
             }}
           >
             {drawerTab === 'tasks' &&
-              (unscheduledTasks.length === 0 ? (
+              (drawerUnscheduledTasks.length === 0 ? (
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', padding: '8px 4px', gridColumn: '1 / -1' }}>
-                  Bekleyen görev bulunmuyor.
+                  Planlanmamış görev bulunmuyor.
                 </div>
               ) : (
-                unscheduledTasks.map((t) => {
+                drawerUnscheduledTasks.map((t) => {
                   const taskSlot = getTaskQuickSlot(t);
                   const plannedMinutes = Number(t.focus_planned_minutes ?? t.estimated_minutes ?? 0);
                   return (
@@ -1358,15 +1404,18 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
                     gap: '12px',
-                    borderColor: isConflict
+                      borderColor: isConflict
                       ? 'var(--amber)'
+                      : block.is_virtual
+                      ? 'rgba(6, 182, 212, 0.45)'
                       : block.is_completed === 1
                       ? 'rgba(16, 185, 129, 0.35)'
                       : 'var(--border)',
+                    borderStyle: block.is_virtual ? 'dashed' : 'solid',
                     borderLeftWidth: '4px',
                     borderLeftStyle: 'solid',
                     borderLeftColor: block.color || meta.color,
-                    opacity: block.is_completed === 1 ? 0.78 : 1,
+                    opacity: block.is_completed === 1 ? 0.78 : block.is_virtual ? 0.92 : 1,
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: 0, flex: 1 }}>
@@ -1415,6 +1464,27 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                         <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
                           {meta.emoji} {meta.label}
                         </span>
+
+                        {block.recurrence_label && (
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 800,
+                              padding: '2px 8px',
+                              borderRadius: '6px',
+                              background: 'rgba(6, 182, 212, 0.14)',
+                              color: '#06B6D4',
+                              border: '1px solid rgba(6, 182, 212, 0.32)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                            }}
+                          >
+                            <Repeat size={11} />
+                            {block.recurrence_label}
+                            {block.is_virtual ? ' · Önizleme' : ''}
+                          </span>
+                        )}
 
                         {isConflict && (
                           <span
@@ -1521,20 +1591,22 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                       <Edit3 size={14} />
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={deletingIds.has(block.id)}
-                      onClick={() => handleDelete(block)}
-                      className="btn-subtle"
-                      style={{
-                        padding: '7px 9px',
-                        color: 'var(--rose)',
-                        opacity: deletingIds.has(block.id) ? 0.5 : 1,
-                      }}
-                      aria-label="Sil"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {!block.is_virtual && (
+                      <button
+                        type="button"
+                        disabled={deletingIds.has(block.id)}
+                        onClick={() => handleDelete(block)}
+                        className="btn-subtle"
+                        style={{
+                          padding: '7px 9px',
+                          color: 'var(--rose)',
+                          opacity: deletingIds.has(block.id) ? 0.5 : 1,
+                        }}
+                        aria-label="Sil"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -1651,11 +1723,16 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                             padding: '8px 9px',
                             background: 'var(--surface-subtle)',
                             borderWidth: '1px',
-                            borderStyle: 'solid',
-                            borderColor: isConflict ? 'var(--amber)' : 'var(--border)',
+                            borderStyle: b.is_virtual ? 'dashed' : 'solid',
+                            borderColor: isConflict
+                              ? 'var(--amber)'
+                              : b.is_virtual
+                              ? 'rgba(6, 182, 212, 0.45)'
+                              : 'var(--border)',
                             borderLeftWidth: '3px',
+                            borderLeftStyle: 'solid',
                             borderLeftColor: b.color || '#3B82F6',
-                            opacity: b.is_completed === 1 ? 0.65 : 1,
+                            opacity: b.is_completed === 1 ? 0.65 : b.is_virtual ? 0.9 : 1,
                             display: 'flex',
                             flexDirection: 'column',
                             gap: '4px',
@@ -1726,6 +1803,25 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                             {b.title}
                           </div>
 
+                          {b.recurrence_label && (
+                            <div
+                              style={{
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                color: '#06B6D4',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              <Repeat size={10} />
+                              <span>{b.recurrence_label}</span>
+                            </div>
+                          )}
+
                           {b.is_family_shared === 1 && (
                             <div
                               style={{
@@ -1792,6 +1888,22 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
               onSubmit={handleSaveBlock}
               style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
             >
+              {editingBlock?.is_virtual && (
+                <div
+                  style={{
+                    fontSize: '11px',
+                    lineHeight: 1.45,
+                    padding: '8px 10px',
+                    borderRadius: '10px',
+                    background: 'rgba(6, 182, 212, 0.1)',
+                    border: '1px solid rgba(6, 182, 212, 0.3)',
+                    color: '#06B6D4',
+                    fontWeight: 700,
+                  }}
+                >
+                  🔁 Bu blok periyodik görevden ({editingBlock.recurrence_label || 'Rutin'}) otomatik yansıtıldı. Kaydederseniz yalnızca {formDate} günü için özelleştirilmiş gerçek bir zaman bloğu oluşturulur.
+                </div>
+              )}
               <div>
                 <label
                   style={{
@@ -2080,7 +2192,7 @@ export default function CalendarClient({ embedded = false }: CalendarClientProps
                   borderTop: '1px solid var(--border)',
                 }}
               >
-                {editingBlock && (
+                {editingBlock && !editingBlock.is_virtual && (
                   <button
                     type="button"
                     onClick={() => {

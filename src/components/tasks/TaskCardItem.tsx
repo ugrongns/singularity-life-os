@@ -27,6 +27,7 @@ import {
   formatTaskScheduleLabel,
   formatFocusDurationSummary,
   formatPlannedDurationLabel,
+  formatRecurrenceLabel,
   resolveCrossModuleFollowUp
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate, shiftTurkeyDate, formatTurkishDisplayDate } from '@/lib/date-utils';
@@ -284,7 +285,7 @@ export default function TaskCardItem({
               {/* Tekrarlama */}
               {task.recurrence && task.recurrence !== 'none' && (
                 <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '4px', background: 'rgba(6, 182, 212, 0.14)', color: '#22D3EE', border: '1px solid rgba(6, 182, 212, 0.32)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                  <Repeat size={10} /> {task.recurrence === 'daily' ? 'Günlük Rutin' : task.recurrence === 'weekly' ? 'Haftalık Rutin' : 'Aylık Rutin'}
+                  <Repeat size={10} /> {formatRecurrenceLabel(task.recurrence, task.recurrence_rule_json)}
                   {task.recurrence_limit ? ` (${task.recurrence_count ?? 1}/${task.recurrence_limit})` : ''}
                   {!task.recurrence_limit && task.recurrence_end_date ? ` · Bitiş: ${formatTurkishDisplayDate(task.recurrence_end_date)}` : ''}
                 </span>
@@ -421,8 +422,8 @@ export default function TaskCardItem({
 
         {/* Sağ Aksiyon Butonları (Tek Aksiyon Grubu) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: 'auto', flexWrap: 'wrap' }}>
-          {/* Gecikmiş günlük rutinde tek tıkla dünü atla */}
-          {!isDone && isOverdue && task.recurrence === 'daily' && (
+          {/* Gecikmiş periyodik rutinde tek tıkla bu tekrarı atla */}
+          {!isDone && isOverdue && isRoutine && (
             <button
               type="button"
               disabled={deleteActionLoading || reschedulingId !== null}
@@ -436,9 +437,9 @@ export default function TaskCardItem({
                 background: 'rgba(6, 182, 212, 0.12)',
                 border: '1px solid rgba(6, 182, 212, 0.35)'
               }}
-              title="Önceki günü atla ve sonraki periyoda geç"
+              title="Önceki tekrarı atla ve sonraki periyoda geç"
             >
-              ⏭ Dünü Atla
+              ⏭ {task.recurrence === 'daily' ? 'Dünü Atla' : 'Tekrarı Atla'}
             </button>
           )}
           {/* Tek Tıkla Erteleme / Bugüne Al */}
@@ -483,23 +484,41 @@ export default function TaskCardItem({
             </button>
           )}
 
-          {/* Bugüne Tek Tıkla Saate Blokla Butonu */}
-          {!isDone && (
-            <button
-              type="button"
-              disabled={schedulingTaskId === task.id}
-              onClick={() => onQuickScheduleToday(task)}
-              style={{
-                ...actionIconBtnStyle(false, '#6366F1'),
-                background: 'rgba(99, 102, 241, 0.08)',
-                border: '1px solid rgba(99, 102, 241, 0.28)'
-              }}
-              title={task.due_date ? `${task.due_date} için zaman bloğuna yerleştir` : 'Bugün zaman bloğuna yerleştir'}
-              aria-label={`${task.title} görevini zaman bloğuna yerleştir`}
-            >
-              <Clock size={15} />
-            </button>
-          )}
+          {/* Tek Tıkla Saate Blokla / Zaten Bloklandı Durumu Butonu */}
+          {!isDone && (() => {
+            const scheduled = task.scheduled_time_block;
+            const isAlreadyScheduled = Boolean(scheduled);
+            return (
+              <button
+                type="button"
+                disabled={schedulingTaskId === task.id}
+                onClick={() => onQuickScheduleToday(task)}
+                style={{
+                  ...actionIconBtnStyle(false, isAlreadyScheduled ? '#10B981' : '#6366F1'),
+                  background: isAlreadyScheduled
+                    ? 'rgba(16, 185, 129, 0.14)'
+                    : 'rgba(99, 102, 241, 0.08)',
+                  border: isAlreadyScheduled
+                    ? '1px solid rgba(16, 185, 129, 0.45)'
+                    : '1px solid rgba(99, 102, 241, 0.28)'
+                }}
+                title={
+                  scheduled
+                    ? `Zaman bloklamada: ${scheduled.date} ${scheduled.start_time}–${scheduled.end_time}`
+                    : task.due_date
+                      ? `${task.due_date} için zaman bloğuna yerleştir`
+                      : 'Bugün zaman bloğuna yerleştir'
+                }
+                aria-label={
+                  scheduled
+                    ? `${task.title} zaten zaman bloklamada`
+                    : `${task.title} görevini zaman bloğuna yerleştir`
+                }
+              >
+                <Clock size={15} />
+              </button>
+            );
+          })()}
 
           {/* Odaklan / Duraklat (Pomodoro) Butonu */}
           {!isDone && (

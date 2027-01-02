@@ -924,6 +924,7 @@ export const tasks = pgTable('tasks', {
   due_date: text('due_date'),
   due_time: text('due_time'),
   recurrence: text('recurrence').notNull().default('none'),
+  recurrence_rule_json: text('recurrence_rule_json'),
   recurrence_end_date: text('recurrence_end_date'),
   recurrence_limit: integer('recurrence_limit'),
   recurrence_count: integer('recurrence_count').notNull().default(1),
@@ -1105,7 +1106,8 @@ export const timeBlocks = pgTable('time_blocks', {
   updated_at: text('updated_at').notNull()
 }, (table) => [
   index('idx_time_blocks_user_date').on(table.user_id, table.date),
-  index('idx_time_blocks_family_date').on(table.family_id, table.date)
+  index('idx_time_blocks_family_date').on(table.family_id, table.date),
+  index('idx_time_blocks_linked_task_id').on(table.linked_task_id)
 ]);
 
 // ==========================================

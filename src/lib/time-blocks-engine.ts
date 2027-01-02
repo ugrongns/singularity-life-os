@@ -44,6 +44,10 @@ export interface TimeBlockItem {
   linked_book_id?: string | null;
   linked_habit_id?: string | null;
   notes?: string | null;
+  is_virtual?: boolean;
+  source_block_id?: string | null;
+  recurrence?: string | null;
+  recurrence_label?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -179,7 +183,7 @@ export function findNextAvailableSlot(
   preferredStart: string,
   durationMinutes: number
 ): { start_time: string; end_time: string; shifted: boolean } {
-  const safeDuration = Math.max(15, Math.min(720, Math.round(durationMinutes || 30)));
+  const safeDuration = Math.max(5, Math.min(720, Math.round(durationMinutes || 30)));
   const rawPreferred = parseTimeToMinutes(preferredStart);
   const prefStartMin = rawPreferred >= 0 ? rawPreferred : 9 * 60;
   const maxStartMin = 23 * 60 + 59 - safeDuration;

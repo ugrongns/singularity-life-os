@@ -1,7 +1,33 @@
 export type TaskPriority = 'critical' | 'high' | 'medium' | 'low';
 export type TaskPillar = 'general' | 'finance' | 'health' | 'wellness' | 'mind' | 'vehicle_home' | 'work' | 'family';
 export type TaskStatus = 'pending' | 'in_progress' | 'completed';
-export type TaskRecurrence = 'none' | 'daily' | 'weekly' | 'monthly';
+export type TaskRecurrence =
+  | 'none'
+  | 'daily'
+  | 'interval_days'
+  | 'weekdays'
+  | 'weekends'
+  | 'weekly'
+  | 'biweekly'
+  | 'monthly'
+  | 'quarterly'
+  | 'yearly';
+
+export interface TaskRecurrenceRule {
+  interval?: number;
+  days_of_week?: number[]; // ISO 1 (Pzt) .. 7 (Paz)
+  monthly_mode?: 'day_of_month' | 'last_day' | 'nth_weekday';
+  day_of_month?: number; // 1..31
+  nth_week?: 1 | 2 | 3 | 4 | -1; // -1 = Son
+  weekday?: number; // ISO 1..7
+}
+
+export interface TaskScheduledTimeBlock {
+  id: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+}
 
 export interface Subtask {
   id: string;
@@ -22,9 +48,11 @@ export interface TaskItem {
   due_date?: string | null; // YYYY-MM-DD
   due_time?: string | null; // HH:mm
   recurrence: TaskRecurrence;
+  recurrence_rule_json?: string | null;
   recurrence_end_date?: string | null; // YYYY-MM-DD
   recurrence_limit?: number | null;
   recurrence_count?: number;
+  scheduled_time_block?: TaskScheduledTimeBlock | null;
   subtasks_json?: string | null;
   subtasks?: Subtask[];
   subtasks_progress?: { total: number; completed: number; percent: number };
@@ -98,6 +126,7 @@ export interface VirtualRecurrenceItem {
   pillar: TaskPillar;
   priority: TaskPriority;
   recurrence: TaskRecurrence;
+  recurrence_rule_json?: string | null;
   due_date: string;
   due_time?: string | null;
   is_mit: number;

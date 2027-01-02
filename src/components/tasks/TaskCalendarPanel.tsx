@@ -18,7 +18,8 @@ import {
   TaskCalendarDay,
   VirtualRecurrenceItem,
   PILLAR_CONFIGS,
-  buildTaskCalendarMonth
+  buildTaskCalendarMonth,
+  formatRecurrenceLabel
 } from '@/lib/tasks-engine';
 import { formatTurkishDisplayDate } from '@/lib/date-utils';
 
@@ -476,7 +477,7 @@ export default function TaskCalendarPanel({
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 {selectedDayData.virtualRecurrences.map(vr => {
                   const pillarCfg = PILLAR_CONFIGS[vr.pillar] || PILLAR_CONFIGS.general;
-                  const recLabel = vr.recurrence === 'daily' ? 'Günlük' : vr.recurrence === 'weekly' ? 'Haftalık' : 'Aylık';
+                  const recLabel = formatRecurrenceLabel(vr.recurrence, vr.recurrence_rule_json, { short: true });
                   return (
                     <button
                       key={vr.id}

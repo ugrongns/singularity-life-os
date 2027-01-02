@@ -6,20 +6,23 @@ import {
   TaskRecurrence,
   PILLAR_CONFIGS,
   PRIORITY_CONFIGS,
+  VALID_TASK_RECURRENCES,
   parseSubtasks,
   calculateNextRecurrenceDate,
   canSpawnNextRecurrence,
   validateMitConstraint,
   parseOptionalPlannedMinutes,
+  validateAndSerializeRecurrenceRule,
   resolveCrossModuleFollowUp,
   CrossModuleFollowUp
 } from '@/lib/tasks-engine';
+import { inheritTimeBlockForSpawnedTask } from '@/lib/task-timeblock-sync';
 import { eventBus, EVENTS } from '@/lib/events';
 import { getTodayTurkeyDate, shiftTurkeyDate, diffTurkeyCalendarDays } from '@/lib/date-utils';
 
 export type TaskRow = typeof tasks.$inferSelect;
 
-export const VALID_RECURRENCES = new Set(['none', 'daily', 'weekly', 'monthly']);
+export const VALID_RECURRENCES: ReadonlySet<string> = VALID_TASK_RECURRENCES;
 
 export function getVisibleTasksWhere(userId: string, familyId?: string | null) {
   return familyId
@@ -110,6 +113,8 @@ export interface TaskActionBody {
   priority?: string;
   pillar?: string;
   recurrence?: string;
+  recurrence_rule?: unknown;
+  recurrence_rule_json?: string | null;
   start_date?: string | null;
   due_date?: string | null;
   target_date?: string | null;
@@ -127,11 +132,15 @@ export interface TaskActionBody {
   [key: string]: unknown;
 }
 
-export function normalizeValidatedTaskFields(body: TaskActionBody): {
+export function normalizeValidatedTaskFields(
+  body: TaskActionBody,
+  fallbackRecurrence?: TaskRecurrence
+): {
   error?: string;
   priority?: string;
   pillar?: string;
-  recurrence?: string;
+  recurrence?: TaskRecurrence;
+  recurrenceRuleJson?: string | null;
   startDate?: string | null;
   dueDate?: string | null;
   dueTime?: string | null;
@@ -157,13 +166,34 @@ export function normalizeValidatedTaskFields(body: TaskActionBody): {
     pillar = pl;
   }
 
-  let recurrence: string | undefined;
+  let recurrence: TaskRecurrence | undefined;
   if (body.recurrence !== undefined) {
     const r = String(body.recurrence).trim();
     if (!VALID_RECURRENCES.has(r)) {
       return { error: 'Geçersiz tekrarlama sıklığı.' };
     }
-    recurrence = r;
+    recurrence = r as TaskRecurrence;
+  }
+
+  let recurrenceRuleJson: string | null | undefined;
+  if (body.recurrence_rule !== undefined || body.recurrence_rule_json !== undefined) {
+    const rawRule =
+      body.recurrence_rule !== undefined ? body.recurrence_rule : body.recurrence_rule_json;
+    const effectiveRecForRule = recurrence || fallbackRecurrence || 'weekly';
+    const serialized = validateAndSerializeRecurrenceRule(effectiveRecForRule, rawRule);
+    if (serialized.error) {
+      return { error: serialized.error };
+    }
+    recurrenceRuleJson = serialized.ruleJson;
+  } else if (recurrence === 'interval_days') {
+    recurrenceRuleJson = JSON.stringify({ interval: 2 });
+  } else if (
+    recurrence === 'none' ||
+    recurrence === 'daily' ||
+    recurrence === 'weekdays' ||
+    recurrence === 'weekends'
+  ) {
+    recurrenceRuleJson = null;
   }
 
   let startDate: string | null | undefined;
@@ -225,7 +255,7 @@ export function normalizeValidatedTaskFields(body: TaskActionBody): {
     focusPlannedMinutes = parsedDuration.minutes;
   }
 
-  return { priority, pillar, recurrence, startDate, dueDate, dueTime, recurrenceEndDate, recurrenceLimit, focusPlannedMinutes };
+  return { priority, pillar, recurrence, recurrenceRuleJson, startDate, dueDate, dueTime, recurrenceEndDate, recurrenceLimit, focusPlannedMinutes };
 }
 
 export function resolveRescheduleTargetDate(rawDueDate: unknown, todayStr: string): { valid: boolean; dueDate: string | null } {
@@ -254,7 +284,11 @@ export async function spawnNextRecurringTask(
 ): Promise<{ id: string; due_date: string } | null> {
   if (!existing.recurrence || existing.recurrence === 'none') return null;
   const todayStr = getTodayTurkeyDate(new Date(nowISO));
-  const rawNextDueDate = calculateNextRecurrenceDate(existing.due_date, existing.recurrence as TaskRecurrence);
+  const rawNextDueDate = calculateNextRecurrenceDate(
+    existing.due_date,
+    existing.recurrence as TaskRecurrence,
+    existing.recurrence_rule_json
+  );
   // Çok gün gecikmiş rutinlerde geçmişe sahte gecikmiş kopya üretme; en az bugüne (todayStr) getir
   const nextDueDate = rawNextDueDate && rawNextDueDate < todayStr ? todayStr : rawNextDueDate;
   const spawnCheck = canSpawnNextRecurrence({
@@ -311,6 +345,7 @@ export async function spawnNextRecurringTask(
     due_date: nextDueDate,
     due_time: existing.due_time,
     recurrence: existing.recurrence,
+    recurrence_rule_json: existing.recurrence_rule_json ?? null,
     recurrence_end_date: existing.recurrence_end_date,
     recurrence_limit: existing.recurrence_limit,
     recurrence_count: spawnCheck.nextCount,
@@ -328,6 +363,20 @@ export async function spawnNextRecurringTask(
     family_id: familyId,
     created_at: nowISO,
     updated_at: nowISO
+  });
+  await inheritTimeBlockForSpawnedTask({
+    userId: ownerId,
+    familyId,
+    sourceTaskId: existing.id,
+    nextTaskId,
+    nextDueDate,
+    title: existing.title,
+    description: existing.description,
+    subtasksJson: JSON.stringify(freshSubtasks),
+    dueTime: existing.due_time,
+    plannedMinutes: existing.focus_planned_minutes,
+    isFamilyShared: existing.is_family_shared,
+    nowISO
   });
   return { id: nextTaskId, due_date: nextDueDate };
 }

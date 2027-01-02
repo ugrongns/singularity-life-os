@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Repeat, Trash2, X, SkipForward } from 'lucide-react';
-import type { TaskItem } from '@/lib/tasks-engine';
+import { formatRecurrenceLabel, type TaskItem } from '@/lib/tasks-engine';
 
 export interface TaskDeleteModalProps {
   task: TaskItem | null;
@@ -22,12 +22,7 @@ export default function TaskDeleteModal({
   if (!task) return null;
 
   const targetIsRoutine = Boolean(task.recurrence && task.recurrence !== 'none');
-  const recurrenceLabel =
-    task.recurrence === 'daily'
-      ? 'Günlük'
-      : task.recurrence === 'weekly'
-        ? 'Haftalık'
-        : 'Aylık';
+  const recurrenceLabel = formatRecurrenceLabel(task.recurrence, task.recurrence_rule_json, { short: true });
   const canSkip = targetIsRoutine && task.status !== 'completed';
 
   return (

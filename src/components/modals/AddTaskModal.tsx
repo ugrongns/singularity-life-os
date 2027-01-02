@@ -15,12 +15,16 @@ import {
   TaskPillar,
   TaskPriority,
   TaskRecurrence,
+  TaskRecurrenceRule,
   Subtask,
   PILLAR_CONFIGS,
   PRIORITY_CONFIGS,
   TASK_DURATION_PRESETS,
+  ISO_WEEKDAY_LABELS,
   formatPlannedDurationLabel,
-  parseOptionalPlannedMinutes
+  formatRecurrenceLabel,
+  parseOptionalPlannedMinutes,
+  parseRecurrenceRule
 } from '@/lib/tasks-engine';
 import { getTodayTurkeyDate } from '@/lib/date-utils';
 
@@ -57,6 +61,11 @@ export default function AddTaskModal({
   const [dueTime, setDueTime] = useState('');
   const [plannedMinutes, setPlannedMinutes] = useState('');
   const [recurrence, setRecurrence] = useState<TaskRecurrence>('none');
+  const [recurrenceInterval, setRecurrenceInterval] = useState('2');
+  const [recurrenceDaysOfWeek, setRecurrenceDaysOfWeek] = useState<number[]>([]);
+  const [monthlyMode, setMonthlyMode] = useState<'day_of_month' | 'last_day' | 'nth_weekday'>('day_of_month');
+  const [monthlyNthWeek, setMonthlyNthWeek] = useState<1 | 2 | 3 | 4 | -1>(1);
+  const [monthlyWeekday, setMonthlyWeekday] = useState<number>(1);
   const [recurrenceEndMode, setRecurrenceEndMode] = useState<'forever' | 'count' | 'date'>('forever');
   const [recurrenceLimit, setRecurrenceLimit] = useState('');
   const [recurrenceEndDate, setRecurrenceEndDate] = useState('');
@@ -93,7 +102,14 @@ export default function AddTaskModal({
             ? String(initialData.focus_planned_minutes)
             : ''
         );
-        setRecurrence((initialData.recurrence as TaskRecurrence) || 'none');
+        const initRec = (initialData.recurrence as TaskRecurrence) || 'none';
+        const initRule = parseRecurrenceRule(initialData.recurrence_rule_json);
+        setRecurrence(initRec);
+        setRecurrenceInterval(String(initRule?.interval ?? (initRec === 'interval_days' ? 2 : 1)));
+        setRecurrenceDaysOfWeek(initRule?.days_of_week ?? []);
+        setMonthlyMode(initRule?.monthly_mode ?? 'day_of_month');
+        setMonthlyNthWeek(initRule?.nth_week ?? 1);
+        setMonthlyWeekday(initRule?.weekday ?? 1);
         if (initialData.recurrence_limit) {
           setRecurrenceEndMode('count');
           setRecurrenceLimit(String(initialData.recurrence_limit));
@@ -127,6 +143,11 @@ export default function AddTaskModal({
         setDueTime('');
         setPlannedMinutes('');
         setRecurrence('none');
+        setRecurrenceInterval('2');
+        setRecurrenceDaysOfWeek([]);
+        setMonthlyMode('day_of_month');
+        setMonthlyNthWeek(1);
+        setMonthlyWeekday(1);
         setRecurrenceEndMode('forever');
         setRecurrenceLimit('');
         setRecurrenceEndDate('');
@@ -213,6 +234,40 @@ export default function AddTaskModal({
       return;
     }
 
+    let builtRecurrenceRule: TaskRecurrenceRule | null = null;
+    if (recurrence === 'interval_days') {
+      const iv = Number(recurrenceInterval);
+      if (!Number.isInteger(iv) || iv < 2 || iv > 365) {
+        setError('Gün aralığı 2 ile 365 arasında bir tam sayı olmalıdır.');
+        return;
+      }
+      builtRecurrenceRule = { interval: iv };
+    } else if (recurrence === 'weekly' || recurrence === 'biweekly') {
+      const rule: TaskRecurrenceRule = {};
+      if (recurrence === 'weekly') {
+        const iv = Number(recurrenceInterval);
+        if (Number.isInteger(iv) && iv > 1 && iv <= 52) {
+          rule.interval = iv;
+        }
+      }
+      if (recurrenceDaysOfWeek.length > 0) {
+        rule.days_of_week = [...recurrenceDaysOfWeek].sort((a, b) => a - b);
+      }
+      if (Object.keys(rule).length > 0) {
+        builtRecurrenceRule = rule;
+      }
+    } else if (recurrence === 'monthly' || recurrence === 'quarterly') {
+      if (monthlyMode === 'last_day') {
+        builtRecurrenceRule = { monthly_mode: 'last_day' };
+      } else if (monthlyMode === 'nth_weekday') {
+        builtRecurrenceRule = {
+          monthly_mode: 'nth_weekday',
+          nth_week: monthlyNthWeek,
+          weekday: monthlyWeekday
+        };
+      }
+    }
+
     setLoading(true);
     setError(null);
 
@@ -248,6 +303,7 @@ export default function AddTaskModal({
         due_time: dueTime || null,
         focus_planned_minutes: parsedDuration.minutes,
         recurrence,
+        recurrence_rule: builtRecurrenceRule,
         recurrence_end_date: recurrence !== 'none' && recurrenceEndMode === 'date' ? (recurrenceEndDate || null) : null,
         recurrence_limit: recurrence !== 'none' && recurrenceEndMode === 'count' && recurrenceLimit ? Number(recurrenceLimit) : null,
         is_family_shared: isFamilyShared ? 1 : 0,
@@ -578,7 +634,15 @@ export default function AddTaskModal({
               </label>
               <select
                 value={recurrence}
-                onChange={e => setRecurrence(e.target.value as TaskRecurrence)}
+                onChange={e => {
+                  const nextRec = e.target.value as TaskRecurrence;
+                  setRecurrence(nextRec);
+                  if (nextRec === 'interval_days' && (Number(recurrenceInterval) < 2 || !recurrenceInterval)) {
+                    setRecurrenceInterval('2');
+                  } else if (nextRec === 'weekly') {
+                    setRecurrenceInterval('1');
+                  }
+                }}
                 style={{
                   width: '100%',
                   padding: '8px',
@@ -591,11 +655,229 @@ export default function AddTaskModal({
               >
                 <option value="none">Tek Seferlik</option>
                 <option value="daily">Her Gün</option>
-                <option value="weekly">Her Hafta</option>
+                <option value="interval_days">Her N Günde Bir (Örn: 2 Günde Bir)</option>
+                <option value="weekdays">Hafta İçi (Pzt–Cum)</option>
+                <option value="weekends">Hafta Sonu (Cmt–Paz)</option>
+                <option value="weekly">Haftalık / Belirli Günler</option>
+                <option value="biweekly">2 Haftada Bir</option>
                 <option value="monthly">Her Ay</option>
+                <option value="quarterly">3 Ayda Bir (Çeyreklik)</option>
+                <option value="yearly">Yıllık</option>
               </select>
             </div>
           </div>
+
+          {/* Gelişmiş Periyot Kural Detayları */}
+          {(recurrence === 'interval_days' || recurrence === 'weekly' || recurrence === 'biweekly' || recurrence === 'monthly' || recurrence === 'quarterly') && (
+            <div style={{ background: 'rgba(99, 102, 241, 0.06)', border: '1px solid rgba(99, 102, 241, 0.25)', borderRadius: 'var(--radius-md)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#818CF8' }}>
+                  PERİYOT DETAYI
+                </span>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                  {formatRecurrenceLabel(
+                    recurrence,
+                    recurrence === 'interval_days'
+                      ? { interval: Math.max(2, Number(recurrenceInterval) || 2) }
+                      : recurrence === 'weekly' || recurrence === 'biweekly'
+                        ? {
+                            ...(recurrence === 'weekly' && Number(recurrenceInterval) > 1 ? { interval: Number(recurrenceInterval) } : {}),
+                            ...(recurrenceDaysOfWeek.length > 0 ? { days_of_week: recurrenceDaysOfWeek } : {})
+                          }
+                        : monthlyMode === 'last_day'
+                          ? { monthly_mode: 'last_day' }
+                          : monthlyMode === 'nth_weekday'
+                            ? { monthly_mode: 'nth_weekday', nth_week: monthlyNthWeek, weekday: monthlyWeekday }
+                            : null
+                  )}
+                </span>
+              </div>
+
+              {recurrence === 'interval_days' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  {[2, 3, 4, 5, 7].map(n => {
+                    const active = Number(recurrenceInterval) === n;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setRecurrenceInterval(String(n))}
+                        style={{
+                          padding: '4px 9px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: `1px solid ${active ? '#818CF8' : 'var(--border)'}`,
+                          background: active ? 'rgba(99, 102, 241, 0.16)' : 'var(--surface-subtle)',
+                          color: active ? '#818CF8' : 'var(--text-muted)',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {n === 2 ? '2 Günde Bir' : `${n} Günde Bir`}
+                      </button>
+                    );
+                  })}
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <input
+                      type="number"
+                      min={2}
+                      max={365}
+                      value={recurrenceInterval}
+                      onChange={e => setRecurrenceInterval(e.target.value)}
+                      aria-label="Özel gün aralığı"
+                      style={{
+                        width: '62px',
+                        padding: '4px 8px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface-subtle)',
+                        color: 'var(--text-main)',
+                        fontSize: '11px',
+                        fontWeight: 700
+                      }}
+                    />
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>günde bir</span>
+                  </div>
+                </div>
+              )}
+
+              {(recurrence === 'weekly' || recurrence === 'biweekly') && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    {ISO_WEEKDAY_LABELS.map(day => {
+                      const selected = recurrenceDaysOfWeek.includes(day.iso);
+                      return (
+                        <button
+                          key={day.iso}
+                          type="button"
+                          onClick={() =>
+                            setRecurrenceDaysOfWeek(prev =>
+                              prev.includes(day.iso)
+                                ? prev.filter(d => d !== day.iso)
+                                : [...prev, day.iso].sort((a, b) => a - b)
+                            )
+                          }
+                          style={{
+                            padding: '5px 9px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: `1px solid ${selected ? '#818CF8' : 'var(--border)'}`,
+                            background: selected ? 'rgba(99, 102, 241, 0.18)' : 'var(--surface-subtle)',
+                            color: selected ? '#818CF8' : 'var(--text-muted)',
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {day.short}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                    Gün seçilmezse başlangıç tarihinin günü tekrar eder. Çoklu gün seçebilirsiniz (ör. Pzt, Çar, Cum).
+                  </div>
+                  {recurrence === 'weekly' && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Her</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={52}
+                        value={recurrenceInterval}
+                        onChange={e => setRecurrenceInterval(e.target.value)}
+                        aria-label="Haftalık aralık"
+                        style={{
+                          width: '56px',
+                          padding: '4px 8px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface-subtle)',
+                          color: 'var(--text-main)',
+                          fontSize: '11px',
+                          fontWeight: 700
+                        }}
+                      />
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>haftada bir</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(recurrence === 'monthly' || recurrence === 'quarterly') && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    {[
+                      { id: 'day_of_month', label: 'Aynı Ay Günü' },
+                      { id: 'last_day', label: 'Ayın Son Günü' },
+                      { id: 'nth_weekday', label: 'Haftanın Günü (Örn: İlk Pzt)' }
+                    ].map(opt => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setMonthlyMode(opt.id as 'day_of_month' | 'last_day' | 'nth_weekday')}
+                        style={{
+                          padding: '4px 9px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: `1px solid ${monthlyMode === opt.id ? '#818CF8' : 'var(--border)'}`,
+                          background: monthlyMode === opt.id ? 'rgba(99, 102, 241, 0.16)' : 'var(--surface-subtle)',
+                          color: monthlyMode === opt.id ? '#818CF8' : 'var(--text-muted)',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {monthlyMode === 'nth_weekday' && (
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <select
+                        value={monthlyNthWeek}
+                        onChange={e => setMonthlyNthWeek(Number(e.target.value) as 1 | 2 | 3 | 4 | -1)}
+                        aria-label="Ayın kaçıncı haftası"
+                        style={{
+                          padding: '6px 8px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface-subtle)',
+                          color: 'var(--text-main)',
+                          fontSize: '11px',
+                          fontWeight: 700
+                        }}
+                      >
+                        <option value={1}>1. (İlk)</option>
+                        <option value={2}>2.</option>
+                        <option value={3}>3.</option>
+                        <option value={4}>4.</option>
+                        <option value={-1}>Son</option>
+                      </select>
+                      <select
+                        value={monthlyWeekday}
+                        onChange={e => setMonthlyWeekday(Number(e.target.value))}
+                        aria-label="Haftanın günü"
+                        style={{
+                          padding: '6px 8px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface-subtle)',
+                          color: 'var(--text-main)',
+                          fontSize: '11px',
+                          fontWeight: 700
+                        }}
+                      >
+                        {ISO_WEEKDAY_LABELS.map(day => (
+                          <option key={day.iso} value={day.iso}>
+                            {day.full}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Tahmini Süre Seçici (Opsiyonel — focus_planned_minutes) */}
           <div>

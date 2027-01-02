@@ -774,6 +774,7 @@ async function _runInit(): Promise<void> {
         due_date TEXT,
         due_time TEXT,
         recurrence TEXT NOT NULL DEFAULT 'none',
+        recurrence_rule_json TEXT,
         subtasks_json TEXT DEFAULT '[]',
         is_family_shared INTEGER NOT NULL DEFAULT 0,
         assigned_member_id TEXT REFERENCES family_members(id) ON DELETE SET NULL,
@@ -1206,6 +1207,7 @@ async function _runInit(): Promise<void> {
       ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS member_id TEXT;
       ALTER TABLE packaged_food_scans ADD COLUMN IF NOT EXISTS member_id TEXT;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS linked_habit_id TEXT REFERENCES habits(id) ON DELETE SET NULL;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS recurrence_rule_json TEXT;
       ALTER TABLE user_health_profile ADD COLUMN IF NOT EXISTS gender TEXT;
       ALTER TABLE user_health_profile ADD COLUMN IF NOT EXISTS height_cm INTEGER;
       ALTER TABLE user_health_profile ADD COLUMN IF NOT EXISTS age_years INTEGER;
@@ -1251,6 +1253,7 @@ async function _runInit(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_book_covers_family_id ON book_covers (family_id);
       CREATE INDEX IF NOT EXISTS idx_time_blocks_user_date ON time_blocks (user_id, date);
       CREATE INDEX IF NOT EXISTS idx_time_blocks_family_date ON time_blocks (family_id, date);
+      CREATE INDEX IF NOT EXISTS idx_time_blocks_linked_task_id ON time_blocks (linked_task_id);
       CREATE INDEX IF NOT EXISTS idx_okr_objectives_user_id ON okr_objectives (user_id);
       CREATE INDEX IF NOT EXISTS idx_okr_objectives_family_id ON okr_objectives (family_id);
       CREATE INDEX IF NOT EXISTS idx_okr_key_results_obj_id ON okr_key_results (objective_id);

@@ -1,4 +1,5 @@
-import { getTodayTurkeyDate, toTurkeyDay, shiftTurkeyDate, diffTurkeyCalendarDays } from "@/lib/date-utils";
+import { getTodayTurkeyDate, toTurkeyDay, shiftTurkeyDate } from "@/lib/date-utils";
+import { expandRecurrenceDatesInRange } from "@/lib/tasks/recurrence";
 import {
   type CrossModuleAction,
   type TaskCalendarDay,
@@ -391,6 +392,7 @@ export function projectVirtualRecurrences(
       pillar: task.pillar,
       priority: task.priority,
       recurrence: task.recurrence,
+      recurrence_rule_json: task.recurrence_rule_json ?? null,
       due_date: dateStr,
       due_time: task.due_time,
       is_mit: task.is_mit
@@ -407,40 +409,20 @@ export function projectVirtualRecurrences(
     if (rangeStartStr > minDateStr) minDateStr = rangeStartStr;
     if (minDateStr > rangeEndStr) continue;
 
-    if (task.recurrence === 'daily') {
-      let cursor = minDateStr;
-      while (cursor <= rangeEndStr) {
-        pushIfNew(task, cursor);
-        cursor = shiftTurkeyDate(cursor, 1);
-      }
-    } else if (task.recurrence === 'weekly') {
-      const diff = diffTurkeyCalendarDays(minDateStr, task.due_date);
-      if (diff === null) continue;
-      const stepDays = Math.max(7, Math.ceil(diff / 7) * 7);
-      let cursor = shiftTurkeyDate(task.due_date, stepDays);
-      while (cursor <= rangeEndStr) {
-        pushIfNew(task, cursor);
-        cursor = shiftTurkeyDate(cursor, 7);
-      }
-    } else if (task.recurrence === 'monthly') {
-      const anchorDay = Number(task.due_date.slice(8, 10));
-      let curYear = Number(minDateStr.slice(0, 4));
-      let curMonth = Number(minDateStr.slice(5, 7)) - 1;
-      const endYear = Number(rangeEndStr.slice(0, 4));
-      const endMonth = Number(rangeEndStr.slice(5, 7)) - 1;
+    const projectedDates = expandRecurrenceDatesInRange({
+      anchorDate: task.due_date,
+      recurrence: task.recurrence,
+      recurrenceRule: task.recurrence_rule_json,
+      recurrenceEndDate: task.recurrence_end_date,
+      recurrenceLimit: task.recurrence_limit,
+      currentCount: task.recurrence_count,
+      rangeStart: minDateStr,
+      rangeEnd: rangeEndStr,
+      includeAnchor: false
+    });
 
-      while (curYear < endYear || (curYear === endYear && curMonth <= endMonth)) {
-        const clampedDay = Math.min(anchorDay, getDaysInUtcMonth(curYear, curMonth));
-        const candidate = `${curYear}-${String(curMonth + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
-        if (candidate >= minDateStr && candidate <= rangeEndStr) {
-          pushIfNew(task, candidate);
-        }
-        curMonth += 1;
-        if (curMonth > 11) {
-          curMonth = 0;
-          curYear += 1;
-        }
-      }
+    for (const dateStr of projectedDates) {
+      pushIfNew(task, dateStr);
     }
   }
 

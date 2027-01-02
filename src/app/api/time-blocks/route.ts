@@ -2,9 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { db, initDatabase } from '@/db';
 import { timeBlocks, tasks, books, habits, habitLogs, users, familyMembers } from '@/db/schema';
-import { and, asc, desc, eq, gte, lte, ne, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, ne, or } from 'drizzle-orm';
 import { getAuthUser } from '@/lib/auth';
 import { diffTurkeyCalendarDays, getTodayTurkeyDate } from '@/lib/date-utils';
+import {
+  expandRecurrenceDatesInRange,
+  formatRecurrenceLabel,
+  type TaskRecurrence,
+} from '@/lib/tasks-engine';
 import {
   findNextAvailableSlot,
   formatMinutesToTime,
@@ -94,19 +99,47 @@ async function resolveQuickScheduleSlot(
   preferredStart: string,
   preferredEnd: string,
   autoSlot: boolean
-): Promise<{ start_time: string; end_time: string; shifted: boolean }> {
-  if (!autoSlot) {
-    return { start_time: preferredStart, end_time: preferredEnd, shifted: false };
+): Promise<{ start_time: string; end_time: string; shifted: boolean; has_conflict: boolean }> {
+  const prefStartMin = parseTimeToMinutes(preferredStart);
+  const prefEndMin = parseTimeToMinutes(preferredEnd);
+  const duration = Math.max(5, prefEndMin - prefStartMin);
+
+  let safeDayBlocks: Array<{ start_time: string; end_time: string }> = [];
+  try {
+    const dayBlocks = await db
+      .select({ start_time: timeBlocks.start_time, end_time: timeBlocks.end_time })
+      .from(timeBlocks)
+      .where(and(getVisibleTimeBlocksCondition(userId, familyId), eq(timeBlocks.date, date)));
+    if (Array.isArray(dayBlocks)) {
+      safeDayBlocks = dayBlocks;
+    }
+  } catch {
+    safeDayBlocks = [];
   }
-  const duration = Math.max(
-    15,
-    parseTimeToMinutes(preferredEnd) - parseTimeToMinutes(preferredStart)
-  );
-  const dayBlocks = await db
-    .select({ start_time: timeBlocks.start_time, end_time: timeBlocks.end_time })
-    .from(timeBlocks)
-    .where(and(getVisibleTimeBlocksCondition(userId, familyId), eq(timeBlocks.date, date)));
-  return findNextAvailableSlot(dayBlocks, preferredStart, duration);
+
+  const overlapsAny = (s: number, e: number) =>
+    safeDayBlocks.some((b) => {
+      const bs = parseTimeToMinutes(b.start_time);
+      const be = parseTimeToMinutes(b.end_time);
+      return bs >= 0 && be > bs && s < be && e > bs;
+    });
+
+  if (!autoSlot) {
+    return {
+      start_time: preferredStart,
+      end_time: preferredEnd,
+      shifted: false,
+      has_conflict: overlapsAny(prefStartMin, prefEndMin),
+    };
+  }
+
+  const slot = findNextAvailableSlot(safeDayBlocks, preferredStart, duration);
+  const slotStartMin = parseTimeToMinutes(slot.start_time);
+  const slotEndMin = parseTimeToMinutes(slot.end_time);
+  return {
+    ...slot,
+    has_conflict: overlapsAny(slotStartMin, slotEndMin),
+  };
 }
 
 export async function GET(req: NextRequest) {
@@ -146,6 +179,11 @@ export async function GET(req: NextRequest) {
             due_date: tasks.due_date,
             due_time: tasks.due_time,
             focus_planned_minutes: tasks.focus_planned_minutes,
+            recurrence: tasks.recurrence,
+            recurrence_rule_json: tasks.recurrence_rule_json,
+            recurrence_end_date: tasks.recurrence_end_date,
+            recurrence_limit: tasks.recurrence_limit,
+            recurrence_count: tasks.recurrence_count,
           })
           .from(tasks)
           .where(
@@ -155,7 +193,7 @@ export async function GET(req: NextRequest) {
             )
           )
           .orderBy(desc(tasks.updated_at))
-          .limit(40),
+          .limit(80),
         db
           .select({
             id: books.id,
@@ -220,12 +258,121 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const enrichedBlocks = (blockRows ?? []).map((b) => {
+    const taskById = new Map((pendingTasks ?? []).map((t) => [t.id, t]));
+    const pendingTaskIds = (pendingTasks ?? []).map((t) => t.id);
+
+    // Bekleyen görevlere bağlı tüm görünür zaman bloklarını çek (hem planlandı durumu hem periyodik projeksiyon için)
+    let linkedTaskBlockRows: Array<typeof timeBlocks.$inferSelect> = [];
+    if (pendingTaskIds.length > 0) {
+      try {
+        const fetched = await db
+          .select()
+          .from(timeBlocks)
+          .where(
+            and(
+              getVisibleTimeBlocksCondition(user.id, familyId),
+              inArray(timeBlocks.linked_task_id, pendingTaskIds)
+            )
+          )
+          .orderBy(asc(timeBlocks.date), asc(timeBlocks.start_time));
+        if (Array.isArray(fetched)) {
+          linkedTaskBlockRows = fetched;
+        }
+      } catch {
+        linkedTaskBlockRows = [];
+      }
+    }
+
+    const linkedBlockByTaskId = new Map<string, typeof timeBlocks.$inferSelect>();
+    for (const lb of linkedTaskBlockRows) {
+      if (!lb.linked_task_id) continue;
+      const existing = linkedBlockByTaskId.get(lb.linked_task_id);
+      if (!existing || lb.user_id === user.id) {
+        linkedBlockByTaskId.set(lb.linked_task_id, lb);
+      }
+    }
+
+    const realTaskDateKeys = new Set<string>();
+    const enrichedRealBlocks = (blockRows ?? []).map((b) => {
       const owner = ownerMap.get(b.user_id);
+      const linkedTask = b.linked_task_id ? taskById.get(b.linked_task_id) : undefined;
+      if (b.linked_task_id) {
+        realTaskDateKeys.add(`${b.linked_task_id}|${b.date}`);
+      }
+      const isRecurringTask = Boolean(linkedTask?.recurrence && linkedTask.recurrence !== 'none');
       return {
         ...b,
         owner_name: owner?.name || null,
         owner_avatar: owner?.avatar || null,
+        is_virtual: false,
+        recurrence: isRecurringTask ? linkedTask!.recurrence : null,
+        recurrence_label: isRecurringTask
+          ? formatRecurrenceLabel(linkedTask!.recurrence, linkedTask!.recurrence_rule_json, { short: true })
+          : null,
+      };
+    });
+
+    // Periyodik görevlerin görünür tarih aralığındaki (from..to) sanal zaman bloğu projeksiyonu
+    const virtualBlocks: Array<typeof enrichedRealBlocks[number] & { source_block_id: string }> = [];
+    for (const task of pendingTasks ?? []) {
+      if (!task.recurrence || task.recurrence === 'none') continue;
+      const anchorBlock = linkedBlockByTaskId.get(task.id);
+      if (!anchorBlock) continue; // Yalnızca zaman bloklamaya eklenmiş görevler projekte edilir
+
+      const anchorDate =
+        task.due_date && isValidTurkeyDateStr(task.due_date) ? task.due_date : anchorBlock.date;
+      const projectedDates = expandRecurrenceDatesInRange({
+        anchorDate,
+        recurrence: task.recurrence as TaskRecurrence,
+        recurrenceRule: task.recurrence_rule_json,
+        recurrenceEndDate: task.recurrence_end_date,
+        recurrenceLimit: task.recurrence_limit,
+        currentCount: task.recurrence_count,
+        rangeStart: from,
+        rangeEnd: to,
+        includeAnchor: true,
+      });
+
+      const owner = ownerMap.get(anchorBlock.user_id);
+      const recurrenceLabel = formatRecurrenceLabel(task.recurrence, task.recurrence_rule_json, {
+        short: true,
+      });
+
+      for (const dateStr of projectedDates) {
+        if (realTaskDateKeys.has(`${task.id}|${dateStr}`)) continue;
+        virtualBlocks.push({
+          ...anchorBlock,
+          id: `vtb-${task.id}-${dateStr}`,
+          title: task.title,
+          date: dateStr,
+          is_completed: 0,
+          owner_name: owner?.name || null,
+          owner_avatar: owner?.avatar || null,
+          is_virtual: true,
+          source_block_id: anchorBlock.id,
+          recurrence: task.recurrence,
+          recurrence_label: recurrenceLabel,
+        });
+      }
+    }
+
+    const enrichedBlocks = [...enrichedRealBlocks, ...virtualBlocks].sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time);
+    });
+
+    const enrichedPendingTasks = (pendingTasks ?? []).map((t) => {
+      const lb = linkedBlockByTaskId.get(t.id);
+      const isRec = Boolean(t.recurrence && t.recurrence !== 'none');
+      return {
+        ...t,
+        is_scheduled: Boolean(lb),
+        scheduled_block: lb
+          ? { id: lb.id, date: lb.date, start_time: lb.start_time, end_time: lb.end_time }
+          : null,
+        recurrence_label: isRec
+          ? formatRecurrenceLabel(t.recurrence, t.recurrence_rule_json, { short: true })
+          : null,
       };
     });
 
@@ -233,7 +380,7 @@ export async function GET(req: NextRequest) {
       success: true,
       data: {
         blocks: enrichedBlocks,
-        unscheduledTasks: pendingTasks,
+        unscheduledTasks: enrichedPendingTasks,
         activeBooks,
         activeHabits,
       },
@@ -604,14 +751,35 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: 'Görev bulunamadı.' }, { status: 404 });
       }
 
-      const taskDueTime =
-        typeof task.due_time === 'string' && /^\d{2}:\d{2}$/.test(task.due_time.trim())
-          ? task.due_time.trim()
-          : '10:00';
+      // Aynı görev için zaten zaman bloğu varsa saat/süre değiştirmeden bilgi uyarısı dön
+      const [existingLinked] = await db
+        .select()
+        .from(timeBlocks)
+        .where(
+          and(
+            eq(timeBlocks.linked_task_id, task.id),
+            eq(timeBlocks.user_id, user.id)
+          )
+        )
+        .limit(1);
+
+      if (existingLinked) {
+        return NextResponse.json({
+          success: true,
+          already_scheduled: true,
+          shifted: false,
+          data: existingLinked,
+          message: `Bu görev zaten ${existingLinked.date} ${existingLinked.start_time}–${existingLinked.end_time} aralığında zaman bloklamaya eklendi.`,
+        });
+      }
+
+      const hasTaskDueTime =
+        typeof task.due_time === 'string' && /^\d{2}:\d{2}$/.test(task.due_time.trim());
+      const taskDueTime = hasTaskDueTime ? task.due_time!.trim() : '10:00';
       const taskPlannedRaw = Number(task.focus_planned_minutes);
       const defaultDurationMinutes =
         Number.isFinite(taskPlannedRaw) && taskPlannedRaw > 0
-          ? Math.min(480, Math.max(15, Math.round(taskPlannedRaw)))
+          ? Math.min(480, Math.max(5, Math.round(taskPlannedRaw)))
           : 60;
 
       const startTime = hasExplicitStart ? String(body.start_time).trim() : taskDueTime;
@@ -627,64 +795,21 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      // Görevde başlangıç saati tanımlıysa (veya istekte açık saat verildiyse) saat/süre asla kaydırılmaz
+      const effectiveAutoSlot = !hasTaskDueTime && !hasExplicitStart && autoSlot;
       const slot = await resolveQuickScheduleSlot(
         user.id,
         familyId,
         date,
         startTime,
         endTime,
-        autoSlot
+        effectiveAutoSlot
       );
-
-      // Aynı görev için kullanıcının kendi mevcut zaman bloğu varsa mükerrer oluşturmak yerine güncelle (upsert);
-      // başka aile üyesinin paylaştığı zaman bloğunun üzerine yazma (sahiplik izolasyonu)
-      const [existingLinked] = await db
-        .select()
-        .from(timeBlocks)
-        .where(
-          and(
-            eq(timeBlocks.linked_task_id, task.id),
-            eq(timeBlocks.user_id, user.id)
-          )
-        )
-        .limit(1);
 
       const taskNotes = buildTimeBlockNotesFromTask({
         description: task.description,
         subtasksJson: task.subtasks_json,
       });
-
-      if (existingLinked) {
-        const hasExistingNotes =
-          typeof existingLinked.notes === 'string' && existingLinked.notes.trim().length > 0;
-        const resolvedNotes = hasExistingNotes ? existingLinked.notes : taskNotes;
-        const updatedBlock = {
-          ...existingLinked,
-          title: task.title,
-          date,
-          start_time: slot.start_time,
-          end_time: slot.end_time,
-          notes: resolvedNotes,
-          updated_at: now,
-        };
-        await db
-          .update(timeBlocks)
-          .set({
-            title: task.title,
-            date,
-            start_time: slot.start_time,
-            end_time: slot.end_time,
-            ...(!hasExistingNotes && taskNotes ? { notes: taskNotes } : {}),
-            updated_at: now,
-          })
-          .where(
-            and(
-              eq(timeBlocks.id, existingLinked.id),
-              eq(timeBlocks.user_id, user.id)
-            )
-          );
-        return NextResponse.json({ success: true, data: updatedBlock, shifted: slot.shifted, updated: true });
-      }
 
       const newBlock = {
         id: crypto.randomUUID(),
@@ -707,7 +832,15 @@ export async function POST(req: NextRequest) {
       };
 
       await db.insert(timeBlocks).values(newBlock);
-      return NextResponse.json({ success: true, data: newBlock, shifted: slot.shifted });
+      const isRecurring = Boolean(task.recurrence && task.recurrence !== 'none');
+      return NextResponse.json({
+        success: true,
+        already_scheduled: false,
+        data: newBlock,
+        shifted: slot.shifted,
+        has_conflict: slot.has_conflict,
+        is_recurring: isRecurring,
+      });
     }
 
     if (action === 'schedule_from_book') {

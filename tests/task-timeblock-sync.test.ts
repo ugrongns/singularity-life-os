@@ -469,45 +469,41 @@ describe('Görevler ↔ Zaman Bloklama Çift Yönlü Senkronizasyon', () => {
       expect(blockUpdate.set).toHaveBeenCalledWith(expect.objectContaining({ is_completed: 1 }));
     });
 
-    it('POST /api/time-blocks schedule_from_task mevcut bağlı bloğu mükerrer eklemeden günceller (upsert)', async () => {
+    it('POST /api/time-blocks schedule_from_task zaten zaman bloklamada olan görevde değişiklik yapmadan already_scheduled döner', async () => {
       mockSelect
         .mockReturnValueOnce(
           createSelectChain([
             {
               id: 'task-300',
-              title: 'Akşam Planlama',
-              due_date: '2026-12-29',
-              due_time: '20:30',
-              focus_planned_minutes: 60,
+              title: 'Spor',
+              due_date: '2026-12-31',
+              due_time: '08:00',
+              focus_planned_minutes: 90,
               user_id: 'user-1',
               family_id: 'fam-1',
             },
           ])
         )
-        .mockReturnValueOnce(createSelectChain([])) // day blocks for resolveQuickScheduleSlot
         .mockReturnValueOnce(
           createSelectChain([
             {
               id: 'tb-existing-300',
-              title: 'Eski Başlık',
-              date: '2026-12-28',
-              start_time: '10:00',
-              end_time: '11:00',
+              title: 'Spor',
+              date: '2026-12-31',
+              start_time: '08:00',
+              end_time: '09:30',
               linked_task_id: 'task-300',
               user_id: 'user-1',
             },
           ])
         );
 
-      const updateChain = createUpdateChain();
-      mockUpdate.mockReturnValueOnce(updateChain);
-
       const req = new NextRequest('http://localhost/api/time-blocks', {
         method: 'POST',
         body: JSON.stringify({
           action: 'schedule_from_task',
           task_id: 'task-300',
-          date: '2026-12-29',
+          date: '2026-12-31',
           auto_slot: true,
         }),
         headers: { 'Content-Type': 'application/json' },
@@ -518,14 +514,16 @@ describe('Görevler ↔ Zaman Bloklama Çift Yönlü Senkronizasyon', () => {
 
       expect(res.status).toBe(200);
       expect(json.success).toBe(true);
-      expect(json.updated).toBe(true);
+      expect(json.already_scheduled).toBe(true);
+      expect(json.shifted).toBe(false);
       expect(json.data).toMatchObject({
         id: 'tb-existing-300',
-        date: '2026-12-29',
-        start_time: '20:30',
-        end_time: '21:30',
+        date: '2026-12-31',
+        start_time: '08:00',
+        end_time: '09:30',
       });
       expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
     });
   });
 
@@ -710,8 +708,7 @@ describe('Görevler ↔ Zaman Bloklama Çift Yönlü Senkronizasyon', () => {
       );
     });
 
-    it('schedule_from_task mevcut blokta dolu notu korur, boş notu görev detaylarıyla doldurur', async () => {
-      // Senaryo A: mevcut blokta elle yazılmış not var -> korunmalı
+    it('schedule_from_task mevcut blok varken notu ve saati ezmeden already_scheduled döner', async () => {
       mockSelect
         .mockReturnValueOnce(
           createSelectChain([
@@ -728,7 +725,6 @@ describe('Görevler ↔ Zaman Bloklama Çift Yönlü Senkronizasyon', () => {
             },
           ])
         )
-        .mockReturnValueOnce(createSelectChain([]))
         .mockReturnValueOnce(
           createSelectChain([
             {
@@ -744,9 +740,6 @@ describe('Görevler ↔ Zaman Bloklama Çift Yönlü Senkronizasyon', () => {
           ])
         );
 
-      const updateKeep = createUpdateChain();
-      mockUpdate.mockReturnValueOnce(updateKeep);
-
       const reqKeep = new NextRequest('http://localhost/api/time-blocks', {
         method: 'POST',
         body: JSON.stringify({
@@ -758,60 +751,11 @@ describe('Görevler ↔ Zaman Bloklama Çift Yönlü Senkronizasyon', () => {
         headers: { 'Content-Type': 'application/json' },
       });
       const jsonKeep = await (await postTimeBlocks(reqKeep)).json();
+      expect(jsonKeep.success).toBe(true);
+      expect(jsonKeep.already_scheduled).toBe(true);
       expect(jsonKeep.data.notes).toBe('Takvimde elle yazılmış not');
-      expect(updateKeep.set.mock.calls[0]?.[0]).not.toHaveProperty('notes');
-
-      // Senaryo B: mevcut bloğun notu boş -> doldurulmalı
-      mockSelect
-        .mockReturnValueOnce(
-          createSelectChain([
-            {
-              id: 'task-notes-fill',
-              title: 'Planlama 2',
-              description: 'Görevden gelen açıklama',
-              subtasks_json: '[]',
-              due_date: '2026-12-28',
-              due_time: '12:00',
-              focus_planned_minutes: 30,
-              user_id: 'user-1',
-              family_id: 'fam-1',
-            },
-          ])
-        )
-        .mockReturnValueOnce(createSelectChain([]))
-        .mockReturnValueOnce(
-          createSelectChain([
-            {
-              id: 'tb-fill-1',
-              title: 'Planlama 2',
-              date: '2026-12-28',
-              start_time: '12:00',
-              end_time: '12:30',
-              notes: null,
-              linked_task_id: 'task-notes-fill',
-              user_id: 'user-1',
-            },
-          ])
-        );
-
-      const updateFill = createUpdateChain();
-      mockUpdate.mockReturnValueOnce(updateFill);
-
-      const reqFill = new NextRequest('http://localhost/api/time-blocks', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'schedule_from_task',
-          task_id: 'task-notes-fill',
-          date: '2026-12-28',
-          auto_slot: true,
-        }),
-        headers: { 'Content-Type': 'application/json' },
-      });
-      const jsonFill = await (await postTimeBlocks(reqFill)).json();
-      expect(jsonFill.data.notes).toBe('Görevden gelen açıklama');
-      expect(updateFill.set).toHaveBeenCalledWith(
-        expect.objectContaining({ notes: 'Görevden gelen açıklama' })
-      );
+      expect(mockUpdate).not.toHaveBeenCalled();
+      expect(mockInsert).not.toHaveBeenCalled();
     });
 
     it('upsertTimeBlockForTask yeni blokta notes yazar ve mevcut dolu notu korur', async () => {

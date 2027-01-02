@@ -3,6 +3,7 @@ import { getErrorMessage } from '@/lib/error-utils';
 import { db, initDatabase } from '@/db';
 import {
   tasks,
+  timeBlocks,
   familyMembers,
   recurringBills,
   walletsAccounts,
@@ -106,9 +107,11 @@ export async function GET(req: Request) {
         due_date: t.due_date,
         due_time: t.due_time,
         recurrence: (t.recurrence as TaskRecurrence) || 'none',
+        recurrence_rule_json: t.recurrence_rule_json ?? null,
         recurrence_end_date: t.recurrence_end_date ?? null,
         recurrence_limit: t.recurrence_limit ?? null,
         recurrence_count: t.recurrence_count ?? 1,
+        scheduled_time_block: null,
         subtasks_json: t.subtasks_json,
         subtasks,
         subtasks_progress,
@@ -342,6 +345,52 @@ export async function GET(req: Request) {
       console.warn('Cross-module bridge generation notice:', cmErr);
     }
 
+    // 7. Bağlı Zaman Bloğu Özetini Ekle (Görev kartında "Zaman bloklamada" durumu için)
+    if (enrichedTasks.length > 0) {
+      try {
+        const taskIds = enrichedTasks.map(t => t.id);
+        const visibleBlocksWhere = familyId
+          ? or(
+              eq(timeBlocks.user_id, userId),
+              and(eq(timeBlocks.family_id, familyId), eq(timeBlocks.is_family_shared, 1))
+            )
+          : eq(timeBlocks.user_id, userId);
+        const linkedBlocks = await db
+          .select({
+            id: timeBlocks.id,
+            linked_task_id: timeBlocks.linked_task_id,
+            date: timeBlocks.date,
+            start_time: timeBlocks.start_time,
+            end_time: timeBlocks.end_time,
+            user_id: timeBlocks.user_id
+          })
+          .from(timeBlocks)
+          .where(and(inArray(timeBlocks.linked_task_id, taskIds), visibleBlocksWhere));
+
+        if (Array.isArray(linkedBlocks) && linkedBlocks.length > 0) {
+          const blockByTask = new Map<string, { id: string; date: string; start_time: string; end_time: string }>();
+          for (const b of linkedBlocks) {
+            if (!b.linked_task_id) continue;
+            const prev = blockByTask.get(b.linked_task_id);
+            // Kullanıcının kendi bloğu veya en yakın tarihli blok öncelikli
+            if (!prev || b.user_id === userId) {
+              blockByTask.set(b.linked_task_id, {
+                id: b.id,
+                date: b.date,
+                start_time: b.start_time,
+                end_time: b.end_time
+              });
+            }
+          }
+          for (const item of enrichedTasks) {
+            item.scheduled_time_block = blockByTask.get(item.id) ?? null;
+          }
+        }
+      } catch {
+        // Opsiyonel görsel zenginleştirme — ana görev listesini engellemez
+      }
+    }
+
     return NextResponse.json({
       success: true,
       data: {
@@ -510,6 +559,7 @@ export async function POST(req: Request) {
         due_date: dueDate,
         due_time: validated.dueTime ?? null,
         recurrence: createRecurrence,
+        recurrence_rule_json: createRecurrence !== 'none' ? (validated.recurrenceRuleJson ?? null) : null,
         recurrence_end_date: createRecurrenceEndDate,
         recurrence_limit: createRecurrence !== 'none' ? (validated.recurrenceLimit ?? null) : null,
         recurrence_count: 1,
@@ -932,7 +982,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Görev bulunamadı.' }, { status: 404 });
       }
 
-      const validated = normalizeValidatedTaskFields(body);
+      const validated = normalizeValidatedTaskFields(body, (existing.recurrence as TaskRecurrence) || 'none');
       if (validated.error) {
         return NextResponse.json({ success: false, error: validated.error }, { status: 400 });
       }
@@ -955,6 +1005,7 @@ export async function POST(req: Request) {
       if (validated.dueDate !== undefined) updateData.due_date = validated.dueDate;
       if (validated.dueTime !== undefined) updateData.due_time = validated.dueTime;
       if (validated.recurrence !== undefined) updateData.recurrence = validated.recurrence;
+      if (validated.recurrenceRuleJson !== undefined) updateData.recurrence_rule_json = validated.recurrenceRuleJson;
       if (validated.recurrenceEndDate !== undefined) updateData.recurrence_end_date = validated.recurrenceEndDate;
       if (validated.recurrenceLimit !== undefined) updateData.recurrence_limit = validated.recurrenceLimit;
       if (validated.focusPlannedMinutes !== undefined) updateData.focus_planned_minutes = validated.focusPlannedMinutes;
@@ -965,6 +1016,9 @@ export async function POST(req: Request) {
       const effectiveDueDateForCheck = validated.dueDate !== undefined ? validated.dueDate : existing.due_date;
       if (effectiveRecurrence !== 'none') {
         updateData.start_date = null;
+        if (validated.recurrence !== undefined && validated.recurrenceRuleJson === undefined) {
+          updateData.recurrence_rule_json = null;
+        }
         const effectiveRecEnd = validated.recurrenceEndDate !== undefined
           ? validated.recurrenceEndDate
           : existing.recurrence_end_date;
@@ -975,6 +1029,7 @@ export async function POST(req: Request) {
           }, { status: 400 });
         }
       } else {
+        updateData.recurrence_rule_json = null;
         const effectiveStartDate = validated.startDate !== undefined ? validated.startDate : existing.start_date;
         if (effectiveStartDate && effectiveDueDateForCheck && effectiveStartDate > effectiveDueDateForCheck) {
           return NextResponse.json({

@@ -144,7 +144,11 @@ export async function handleScheduleAction(params: {
     const nextDueDate =
       existing.due_date && existing.due_date < todayStr
         ? todayStr
-        : calculateNextRecurrenceDate(existing.due_date || todayStr, existing.recurrence as TaskRecurrence);
+        : calculateNextRecurrenceDate(
+            existing.due_date || todayStr,
+            existing.recurrence as TaskRecurrence,
+            existing.recurrence_rule_json
+          );
     if (!nextDueDate) {
       return NextResponse.json({ success: false, error: 'Sonraki rutin tarihi hesaplanamadı.' }, { status: 400 });
     }

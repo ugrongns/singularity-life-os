@@ -381,7 +381,8 @@ async function spawnRecurringFromSyncedTask(
   const todayStr = getTodayTurkeyDate(new Date(nowISO));
   const rawNextDueDate = calculateNextRecurrenceDate(
     existing.due_date,
-    existing.recurrence as TaskRecurrence
+    existing.recurrence as TaskRecurrence,
+    existing.recurrence_rule_json
   );
   const nextDueDate = rawNextDueDate && rawNextDueDate < todayStr ? todayStr : rawNextDueDate;
   const spawnCheck = canSpawnNextRecurrence({
@@ -425,6 +426,7 @@ async function spawnRecurringFromSyncedTask(
     due_date: nextDueDate,
     due_time: existing.due_time,
     recurrence: existing.recurrence,
+    recurrence_rule_json: existing.recurrence_rule_json ?? null,
     recurrence_end_date: existing.recurrence_end_date,
     recurrence_limit: existing.recurrence_limit,
     recurrence_count: spawnCheck.nextCount,
