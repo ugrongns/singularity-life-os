@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     const {
       id, name, type, balance, credit_limit, cutoff_day, due_day, currency,
       loan_original_amount, loan_total_repayment, monthly_installment_amount, total_installments,
-      paid_installments, loan_mode, loan_category,
+      paid_installments, loan_mode, loan_category, loan_upfront_fee,
       first_installment_date, deposited_account_id,
       maturity_date, interest_rate, interest_type,
       interest_rate_contractual, interest_rate_late, min_payment_percent, overdraft_limit,
@@ -161,8 +161,21 @@ export async function POST(req: Request) {
     } else {
       // Yeni veya Devam Eden Kredi Hesabı Ekleme Mantığı
       if (type === 'loan') {
+        if ((currency || 'TRY') === 'GOLD') {
+          return NextResponse.json(
+            { success: false, error: 'Kredi hesapları için Altın para birimi desteklenmemektedir.' },
+            { status: 400 }
+          );
+        }
         const isExistingLoan = loan_mode === 'existing';
         const origAmt = Number(loan_original_amount) || 0;
+        const upfrontFee = isExistingLoan ? 0 : Math.max(0, Number(loan_upfront_fee) || 0);
+        if (!isExistingLoan && upfrontFee > 0 && upfrontFee >= origAmt) {
+          return NextResponse.json(
+            { success: false, error: 'Masraf / sigorta tutarı çekilen anaparadan küçük olmalıdır.' },
+            { status: 400 }
+          );
+        }
         const countInst = Math.max(1, Math.min(360, parseInt(String(total_installments || 1), 10) || 1));
         const rawPaid = isExistingLoan ? Math.max(0, parseInt(String(paid_installments || 0), 10) || 0) : 0;
 
@@ -270,23 +283,28 @@ export async function POST(req: Request) {
             updated_at: nowISO
           });
 
-          // 1. Yalnızca yeni kredide ve aktarım seçiliyse nakit anaparayı vadesiz hesaba yatır
+          // 1. Yalnızca yeni kredide ve aktarım seçiliyse net nakit anaparayı vadesiz hesaba yatır
           if (effectiveDepositAccId && origAmt > 0) {
+            const netDisbursedAmt = roundCurrency(Math.max(0, origAmt - upfrontFee));
             const [lockedBankAcc] = await tx.select().from(walletsAccounts).where(eq(walletsAccounts.id, effectiveDepositAccId)).for('update');
             if (lockedBankAcc) {
               await tx.update(walletsAccounts)
-                .set({ balance: roundCurrency((Number(lockedBankAcc.balance) || 0) + origAmt), updated_at: nowISO })
+                .set({ balance: roundCurrency((Number(lockedBankAcc.balance) || 0) + netDisbursedAmt), updated_at: nowISO })
                 .where(eq(walletsAccounts.id, effectiveDepositAccId));
+
+              const depositNotes = upfrontFee > 0
+                ? `${name.trim()} çekilen net kredi anaparası (Anapara: ${origAmt.toLocaleString('tr-TR')}, Masraf/Sigorta: ${upfrontFee.toLocaleString('tr-TR')}) [to_wallet:${newLoanId}]`
+                : `${name.trim()} çekilen nakit anapara girişi [to_wallet:${newLoanId}]`;
 
               // Nakit Giriş İşlemi
               await tx.insert(transactions).values({
                 id: `tx-loan-dep-${crypto.randomUUID()}`,
                 wallet_id: effectiveDepositAccId,
                 merchant: `🏛️ Kredi Çekim Anaparası (${name.trim()})`,
-                amount: origAmt,
+                amount: netDisbursedAmt,
                 currency: currency || 'TRY',
                 transaction_date: todayTurkeyStr,
-                notes: `${name.trim()} çekilen nakit anapara girişi [to_wallet:${newLoanId}]`,
+                notes: depositNotes,
                 is_installment: 0,
                 installment_number: 1,
                 total_installments: 1,
@@ -334,10 +352,13 @@ export async function POST(req: Request) {
         });
 
         const currencyCode = currency || 'TRY';
+        const netDisbursedAmt = roundCurrency(Math.max(0, origAmt - upfrontFee));
         const successMsg = isExistingLoan
           ? `Devam eden kredi kaydedildi! Banka hesabına nakit girişi yapılmadı; kalan ${remainingInst}/${countInst} taksit (${remainingDebt.toLocaleString('tr-TR')} ${currencyCode}) planlandı.`
           : effectiveDepositAccId && origAmt > 0
-            ? `Kredi başarıyla eklendi! ${origAmt.toLocaleString('tr-TR')} ${currencyCode} nakit hesabınıza aktarıldı, ${countInst} taksit planlandı.`
+            ? upfrontFee > 0
+              ? `Kredi başarıyla eklendi! ${netDisbursedAmt.toLocaleString('tr-TR')} ${currencyCode} net nakit hesabınıza aktarıldı (${upfrontFee.toLocaleString('tr-TR')} ${currencyCode} masraf/sigorta düşüldü), ${countInst} taksit planlandı.`
+              : `Kredi başarıyla eklendi! ${origAmt.toLocaleString('tr-TR')} ${currencyCode} nakit hesabınıza aktarıldı, ${countInst} taksit planlandı.`
             : `Kredi başarıyla eklendi! ${countInst} taksit planlandı (hesaba aktarım yapılmadı).`;
 
         return NextResponse.json({

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import * as schema from '../src/db/schema';
+import { getTodayTurkeyDate } from '@/lib/date-utils';
 import {
   calculateKeyResultProgress,
   calculateObjectiveProgress,
@@ -278,7 +279,7 @@ describe('🔐 /api/okr Yetki, Aile İzolasyonu, Check-in ve Canlı Metrik Testl
     const { recordedQueries } = setupMockDb(
       new Map<unknown, unknown[]>([
         [schema.okrObjectives, []],
-        [schema.books, [{ id: 'b1', finish_date: '2026-04-10' }]],
+        [schema.books, [{ id: 'b1', finish_date: `${getTodayTurkeyDate().slice(0, 4)}-04-10` }]],
         [schema.sinkingFunds, [{ current_amount: 12500.4 }]],
         [schema.workoutSessions, [{ id: 'w1' }, { id: 'w2' }]],
         [schema.tasks, [{ id: 't1', completed_at: '2099-01-01T00:00:00.000Z' }]],

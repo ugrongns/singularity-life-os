@@ -333,5 +333,153 @@ describe('Kredi Ekleme Formu — Devam Eden Kredi & Otomatik Hesaplama', () => {
         interest_type: 'consumer',
       });
     });
+
+    it('toplam taksit veya toplam geri ödeme anaparadan küçükse isValid false ve validationError döner', () => {
+      const lowInst = computeLoanFormSummary({
+        principal: 300000,
+        totalInstallments: 12,
+        loanCategory: 'consumer',
+        calcMode: 'from_installment',
+        monthlyInstallmentInput: 10000,
+      });
+      expect(lowInst.isValid).toBe(false);
+      expect(lowInst.validationError).toBe('Toplam taksit tutarı çekilen anaparadan küçük olamaz.');
+
+      const lowTotal = computeLoanFormSummary({
+        principal: 300000,
+        totalInstallments: 12,
+        loanCategory: 'consumer',
+        calcMode: 'from_total',
+        totalRepaymentInput: 250000,
+      });
+      expect(lowTotal.isValid).toBe(false);
+      expect(lowTotal.validationError).toBe('Geri ödenecek toplam tutar çekilen anaparadan küçük olamaz.');
+    });
+
+    it('yeni kredide masraf/sigorta tutarını hesaba aktarılan net nakitten düşer', async () => {
+      mockSelect.mockReturnValueOnce(
+        createSelectChain([
+          {
+            id: 'bank-1',
+            name: 'Vadesiz TL',
+            type: 'bank',
+            balance: 10000,
+            currency: 'TRY',
+            is_active: 1,
+            is_family_shared: 1,
+            user_id: 'user-1',
+            family_id: 'fam-1',
+          },
+        ])
+      );
+
+      const insertedRows: Array<{ table: unknown; values: Record<string, unknown> }> = [];
+      const updatedRows: Array<{ table: unknown; values: Record<string, unknown> }> = [];
+
+      mockTransaction.mockImplementationOnce(async (cb: (tx: unknown) => Promise<void>) => {
+        const tx = {
+          insert: (table: unknown) => ({
+            values: (values: Record<string, unknown>) => {
+              insertedRows.push({ table, values });
+              return Promise.resolve(undefined);
+            },
+          }),
+          select: () =>
+            createSelectChain([
+              {
+                id: 'bank-1',
+                name: 'Vadesiz TL',
+                type: 'bank',
+                balance: 10000,
+                currency: 'TRY',
+                is_active: 1,
+                is_family_shared: 1,
+                user_id: 'user-1',
+                family_id: 'fam-1',
+              },
+            ]),
+          update: (table: unknown) => ({
+            set: (values: Record<string, unknown>) => {
+              updatedRows.push({ table, values });
+              return { where: () => Promise.resolve(undefined) };
+            },
+          }),
+        };
+        await cb(tx);
+      });
+
+      const res = await postAccounts(
+        new Request('http://localhost/api/budget/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: 'Masraflı Kredi',
+            type: 'loan',
+            loan_mode: 'new',
+            loan_category: 'consumer',
+            loan_original_amount: 100000,
+            loan_total_repayment: 120000,
+            loan_upfront_fee: 3500,
+            monthly_installment_amount: 10000,
+            total_installments: 12,
+            deposited_account_id: 'bank-1',
+            currency: 'TRY',
+            first_installment_date: '2027-02-15',
+          }),
+        })
+      );
+
+      const json = await res.json();
+      expect(res.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.message).toContain('96.500');
+      expect(json.message).toContain('3.500');
+
+      const bankUpdate = updatedRows.find((r) => r.table === schema.walletsAccounts);
+      expect(bankUpdate?.values).toMatchObject({ balance: 106500 });
+
+      const depositTx = insertedRows.find(
+        (r) => r.table === schema.transactions && r.values.wallet_id === 'bank-1'
+      );
+      expect(depositTx?.values.amount).toBe(96500);
+      expect(String(depositTx?.values.notes)).toContain('3.500');
+    });
+
+    it('yeni kredide masraf/sigorta anaparaya eşit veya büyükse 400 döner', async () => {
+      const res = await postAccounts(
+        new Request('http://localhost/api/budget/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: 'Hatalı Masraflı Kredi',
+            type: 'loan',
+            loan_mode: 'new',
+            loan_original_amount: 100000,
+            loan_upfront_fee: 100000,
+            total_installments: 12,
+          }),
+        })
+      );
+      expect(res.status).toBe(400);
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
+    it('kredi hesabı için Altın (GOLD) para birimi gönderilirse 400 döner', async () => {
+      const res = await postAccounts(
+        new Request('http://localhost/api/budget/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: 'Altın Kredisi',
+            type: 'loan',
+            currency: 'GOLD',
+            loan_original_amount: 100000,
+            total_installments: 12,
+          }),
+        })
+      );
+      expect(res.status).toBe(400);
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
   });
 });

@@ -358,6 +358,7 @@ export interface LoanFormSummaryResult {
   netDisbursedAmount: number;
   monthlyContractualRatePercent: number;
   effectiveAnnualCostRatePercent: number;
+  validationError?: string;
 }
 
 /**
@@ -423,6 +424,12 @@ export function computeLoanFormSummary(params: {
   } else if (params.calcMode === 'from_installment') {
     const inst = Number(params.monthlyInstallmentInput);
     if (!Number.isFinite(inst) || inst <= 0) return empty;
+    if (inst * totalInstallments < principal - 0.01) {
+      return {
+        ...empty,
+        validationError: 'Toplam taksit tutarı çekilen anaparadan küçük olamaz.'
+      };
+    }
     amort = calculateLoanAmortization({
       principal,
       totalInstallments,
@@ -433,6 +440,12 @@ export function computeLoanFormSummary(params: {
   } else {
     const tot = Number(params.totalRepaymentInput);
     if (!Number.isFinite(tot) || tot <= 0) return empty;
+    if (tot < principal - 0.01) {
+      return {
+        ...empty,
+        validationError: 'Geri ödenecek toplam tutar çekilen anaparadan küçük olamaz.'
+      };
+    }
     amort = calculateLoanAmortization({
       principal,
       totalInstallments,
