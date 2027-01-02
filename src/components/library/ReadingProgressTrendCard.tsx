@@ -102,8 +102,8 @@ export default function ReadingProgressTrendCard({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <TrendingUp size={18} color="#3B82F6" />
-          <h2 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
+          <TrendingUp size={18} style={{ color: 'var(--text-muted)' }} />
+          <h2 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-main)' }}>
             Kitap Okuma Hızı (WPM) & Seans Zaman Serisi
           </h2>
         </div>
@@ -205,18 +205,19 @@ export default function ReadingProgressTrendCard({
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(59, 130, 246, 0.12)',
-              color: '#3B82F6',
+              backgroundColor: 'var(--surface-subtle)',
+              border: '1px solid var(--border)',
+              color: 'var(--text-muted)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0
             }}
           >
-            <TrendingUp size={18} color="#3B82F6" />
+            <TrendingUp size={16} />
           </div>
           <div>
-            <h2 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
+            <h2 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-main)' }}>
               Okuma Hızı (WPM) & Seans Zaman Serisi
             </h2>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -260,10 +261,8 @@ export default function ReadingProgressTrendCard({
         {/* Gelişim Oranı */}
         <div
           style={{
-            background: isAccelerating
-              ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(16, 185, 129, 0.04))'
-              : 'linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(245, 158, 11, 0.04))',
-            border: `1px solid ${isAccelerating ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
+            background: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)',
             padding: '12px',
             display: 'flex',
@@ -271,23 +270,23 @@ export default function ReadingProgressTrendCard({
             gap: '4px'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: isAccelerating ? '#10B981' : '#F59E0B', fontSize: '11px', fontWeight: 800 }}>
-            {isAccelerating ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-muted)', fontSize: '10.5px', fontWeight: 600, letterSpacing: '0.05em' }}>
+            {isAccelerating ? <ArrowUpRight size={14} style={{ color: 'var(--emerald)' }} /> : <ArrowDownRight size={14} style={{ color: 'var(--amber)' }} />}
             <span>GELİŞİM ORANI</span>
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 900, color: isAccelerating ? '#10B981' : '#F59E0B' }}>
+          <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 700, color: isAccelerating ? 'var(--emerald)' : 'var(--amber)' }}>
             {isAccelerating ? `+${summary.accelerationPercent}%` : `${summary.accelerationPercent}%`}
           </div>
-          <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-            {isAccelerating ? '🚀 Okuma hızınız arttı' : 'Okuma temposu stabil'}
+          <div style={{ fontSize: '10px', color: 'var(--text-subtle)' }}>
+            {isAccelerating ? 'Okuma hızınız arttı' : 'Okuma temposu stabil'}
           </div>
         </div>
 
         {/* Güncel WPM (Son 7 Seans) */}
         <div
           style={{
-            background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(59, 130, 246, 0.04))',
-            border: '1px solid rgba(59, 130, 246, 0.3)',
+            background: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)',
             padding: '12px',
             display: 'flex',
@@ -295,13 +294,13 @@ export default function ReadingProgressTrendCard({
             gap: '4px'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#3B82F6', fontSize: '11px', fontWeight: 800 }}>
-            <Zap size={14} /> GÜNCEL TEMPO (SON 7)
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-muted)', fontSize: '10.5px', fontWeight: 600, letterSpacing: '0.05em' }}>
+            <Zap size={13} style={{ color: 'var(--blue)' }} /> GÜNCEL TEMPO (SON 7)
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 900, color: '#3B82F6' }}>
-            {summary.recentWpm} <span style={{ fontSize: '12px', fontWeight: 700 }}>WPM</span>
+          <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-main)' }}>
+            {summary.recentWpm} <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>WPM</span>
           </div>
-          <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: '10px', color: 'var(--text-subtle)' }}>
             Tüm zamanlar: {summary.allTimeWpm} WPM
           </div>
         </div>
@@ -309,8 +308,8 @@ export default function ReadingProgressTrendCard({
         {/* Toplam Hacim */}
         <div
           style={{
-            background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.12), rgba(139, 92, 246, 0.04))',
-            border: '1px solid rgba(139, 92, 246, 0.3)',
+            background: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)',
             padding: '12px',
             display: 'flex',
@@ -318,13 +317,13 @@ export default function ReadingProgressTrendCard({
             gap: '4px'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#8B5CF6', fontSize: '11px', fontWeight: 800 }}>
-            <BookOpen size={14} /> TOPLAM HACİM
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-muted)', fontSize: '10.5px', fontWeight: 600, letterSpacing: '0.05em' }}>
+            <BookOpen size={13} style={{ color: 'var(--text-muted)' }} /> TOPLAM HACİM
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 900, color: '#8B5CF6' }}>
-            {summary.totalPagesRead} <span style={{ fontSize: '12px', fontWeight: 700 }}>Sayfa</span>
+          <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-main)' }}>
+            {summary.totalPagesRead} <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>Sayfa</span>
           </div>
-          <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: '10px', color: 'var(--text-subtle)' }}>
             {summary.totalMinutesRead} dk • {summary.totalSessions} Seans
           </div>
         </div>
@@ -343,8 +342,8 @@ export default function ReadingProgressTrendCard({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <TrendingUp size={14} color="#3B82F6" />
+          <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <TrendingUp size={14} style={{ color: 'var(--blue)' }} />
             <span>Seans Bazında WPM Eğrisi</span>
           </div>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
@@ -360,8 +359,8 @@ export default function ReadingProgressTrendCard({
           >
             <defs>
               <linearGradient id="wpmGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
-                <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.0" />
+                <stop offset="0%" style={{ stopColor: 'var(--blue)', stopOpacity: 0.22 }} />
+                <stop offset="100%" style={{ stopColor: 'var(--blue)', stopOpacity: 0 }} />
               </linearGradient>
             </defs>
 
@@ -403,8 +402,8 @@ export default function ReadingProgressTrendCard({
               <path
                 d={linePathD}
                 fill="none"
-                stroke="#3B82F6"
-                strokeWidth="2.5"
+                style={{ stroke: 'var(--blue)' }}
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -417,9 +416,8 @@ export default function ReadingProgressTrendCard({
                 <circle
                   cx={p.x}
                   cy={p.y}
-                  r="4.5"
-                  fill="#3B82F6"
-                  stroke="var(--bg-main)"
+                  r="4"
+                  style={{ fill: 'var(--blue)', stroke: 'var(--surface-subtle)' }}
                   strokeWidth="2"
                 />
                 {/* WPM Değeri Etiketi */}
@@ -452,8 +450,8 @@ export default function ReadingProgressTrendCard({
       {/* 4. Kategori Hız Rozetleri */}
       {summary.categories.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Layers size={14} color="#8B5CF6" />
+          <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Layers size={14} style={{ color: 'var(--text-muted)' }} />
             <span>Kategori Bazında Okuma Hızı</span>
           </div>
 
@@ -463,12 +461,12 @@ export default function ReadingProgressTrendCard({
               onClick={() => setSelectedCategory(null)}
               style={{
                 fontSize: '11px',
-                fontWeight: 700,
+                fontWeight: 600,
                 padding: '4px 10px',
                 borderRadius: '6px',
-                border: '1px solid var(--border)',
-                background: selectedCategory === null ? 'var(--text-main)' : 'var(--surface-subtle)',
-                color: selectedCategory === null ? 'var(--bg-main)' : 'var(--text-muted)',
+                border: selectedCategory === null ? '1px solid var(--primary)' : '1px solid var(--border)',
+                background: selectedCategory === null ? 'var(--primary)' : 'var(--surface-subtle)',
+                color: selectedCategory === null ? 'var(--primary-contrast)' : 'var(--text-muted)',
                 cursor: 'pointer'
               }}
             >
@@ -483,12 +481,12 @@ export default function ReadingProgressTrendCard({
                   onClick={() => setSelectedCategory(isSelected ? null : c.category)}
                   style={{
                     fontSize: '11px',
-                    fontWeight: 700,
+                    fontWeight: 600,
                     padding: '4px 10px',
                     borderRadius: '6px',
-                    border: `1px solid ${isSelected ? '#3B82F6' : 'var(--border)'}`,
-                    background: isSelected ? 'rgba(59, 130, 246, 0.2)' : 'var(--surface-subtle)',
-                    color: isSelected ? '#3B82F6' : 'var(--text-main)',
+                    border: `1px solid ${isSelected ? 'var(--border-strong)' : 'var(--border)'}`,
+                    background: isSelected ? 'var(--surface-active)' : 'var(--surface-subtle)',
+                    color: isSelected ? 'var(--text-main)' : 'var(--text-main)',
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -496,7 +494,7 @@ export default function ReadingProgressTrendCard({
                   }}
                 >
                   <span>{c.category}:</span>
-                  <span style={{ color: '#3B82F6', fontWeight: 800 }}>{c.avgWpm} WPM</span>
+                  <span style={{ color: 'var(--blue)', fontWeight: 700 }}>{c.avgWpm} WPM</span>
                   <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>({c.totalPages}s)</span>
                 </button>
               );
@@ -513,7 +511,7 @@ export default function ReadingProgressTrendCard({
               🕒 Günün Saat Dilimine Göre Okuma Verimi
             </div>
             {summary.bestTimeSlotLabel && (
-              <span style={{ fontSize: '11px', fontWeight: 800, color: '#10B981', background: 'rgba(16, 185, 129, 0.12)', padding: '3px 8px', borderRadius: '999px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--emerald)', background: 'var(--emerald-bg)', padding: '3px 8px', borderRadius: '999px' }}>
                 ⚡ En Verimli: {summary.bestTimeSlotLabel}
               </span>
             )}
@@ -532,13 +530,13 @@ export default function ReadingProgressTrendCard({
                   gap: '3px'
                 }}
               >
-                <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)' }}>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>
                   {slot.icon} {slot.label}
                 </div>
-                <div style={{ fontSize: '13px', fontWeight: 900, color: slot.avgWpm > 0 ? '#3B82F6' : 'var(--text-muted)' }}>
+                <div className="tabular-nums" style={{ fontSize: '14px', fontWeight: 700, color: slot.avgWpm > 0 ? 'var(--blue)' : 'var(--text-muted)' }}>
                   {slot.avgWpm > 0 ? `${slot.avgWpm} WPM` : '—'}
                 </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: '10px', color: 'var(--text-subtle)' }}>
                   {slot.totalPages} sayfa • {slot.sessionCount} seans
                 </div>
               </div>
@@ -584,14 +582,15 @@ export default function ReadingProgressTrendCard({
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                 <div
+                  className="tabular-nums"
                   style={{
                     fontSize: '12px',
-                    fontWeight: 900,
-                    color: '#3B82F6',
-                    background: 'rgba(59, 130, 246, 0.1)',
+                    fontWeight: 700,
+                    color: 'var(--blue)',
+                    background: 'var(--blue-bg)',
                     padding: '4px 8px',
                     borderRadius: '6px',
-                    border: '1px solid rgba(59, 130, 246, 0.25)'
+                    border: '1px solid color-mix(in oklab, var(--blue) 22%, transparent)'
                   }}
                 >
                   {s.wpm} WPM

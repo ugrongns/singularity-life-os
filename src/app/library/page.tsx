@@ -148,7 +148,7 @@ export default function LibraryPage() {
           icon="📚"
           title="Kişisel Kütüphane Yükleniyor..."
           description="Aktif kitaplar, okuma seansları, hız (WPM) trendi ve alıntılar derleniyor"
-          color="#3B82F6"
+          color="var(--primary)"
         />
       </SharedLayout>
     );

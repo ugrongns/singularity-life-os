@@ -232,18 +232,19 @@ export default function LibraryHeroCard({
               width: '36px',
               height: '36px',
               borderRadius: '10px',
-              backgroundColor: 'rgba(99, 102, 241, 0.12)',
-              color: '#6366F1',
+              backgroundColor: 'var(--surface-subtle)',
+              border: '1px solid var(--border)',
+              color: 'var(--text-muted)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0
             }}
           >
-            <BookOpen size={20} color="#6366F1" />
+            <BookOpen size={18} />
           </div>
           <div>
-            <h2 style={{ fontSize: '17px', fontWeight: 900, margin: 0, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
+            <h2 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
               Dijital Kütüphane & Okuma Analitiği
             </h2>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -259,30 +260,30 @@ export default function LibraryHeroCard({
             height: '34px',
             padding: '6px 14px',
             fontSize: '12px',
-            fontWeight: 700,
-            color: '#6366F1',
-            backgroundColor: 'rgba(99, 102, 241, 0.08)',
-            border: '1px solid rgba(99, 102, 241, 0.25)',
+            fontWeight: 600,
+            color: 'var(--text-main)',
+            backgroundColor: 'var(--surface-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: '8px',
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
             whiteSpace: 'nowrap',
-            transition: 'all 0.15s ease'
+            transition: 'background-color 0.15s ease, border-color 0.15s ease'
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'rgba(99, 102, 241, 0.16)';
-            e.currentTarget.style.borderColor = '#6366F1';
+            e.currentTarget.style.backgroundColor = 'var(--surface-active)';
+            e.currentTarget.style.borderColor = 'var(--border-strong)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'rgba(99, 102, 241, 0.08)';
-            e.currentTarget.style.borderColor = 'rgba(99, 102, 241, 0.25)';
+            e.currentTarget.style.backgroundColor = 'var(--surface-subtle)';
+            e.currentTarget.style.borderColor = 'var(--border)';
           }}
         >
-          <Bookmark size={14} color="#6366F1" />
+          <Bookmark size={14} style={{ color: 'var(--text-muted)' }} />
           <span>Alıntı & Çıkarım Defteri</span>
-          <span style={{ fontSize: '12px' }}>➔</span>
+          <span style={{ fontSize: '12px', color: 'var(--text-subtle)' }}>➔</span>
         </button>
       </div>
 
@@ -292,8 +293,8 @@ export default function LibraryHeroCard({
         {currentBook ? (
           <div
             style={{
-              background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(139, 92, 246, 0.05) 100%)',
-              border: '1px solid rgba(99, 102, 241, 0.25)',
+              background: 'var(--surface-hero)',
+              border: '1px solid var(--border)',
               borderRadius: 'var(--radius-lg)',
               padding: '16px',
               display: 'flex',
@@ -308,20 +309,6 @@ export default function LibraryHeroCard({
               boxSizing: 'border-box'
             }}
           >
-            {/* Arka plan zarif ışıltı deseni */}
-            <div
-              style={{
-                position: 'absolute',
-                top: '-30px',
-                right: '-30px',
-                width: '120px',
-                height: '120px',
-                borderRadius: '50%',
-                background: 'radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, transparent 70%)',
-                pointerEvents: 'none'
-              }}
-            />
-
             {/* Çoklu Aktif Kitap Geçiş Şeridi (Birden fazla kitap okunuyorsa) */}
             {readingList.length > 1 && (
               <div
@@ -331,7 +318,7 @@ export default function LibraryHeroCard({
                   justifyContent: 'space-between',
                   gap: '8px',
                   paddingBottom: '8px',
-                  borderBottom: '1px solid rgba(99, 102, 241, 0.18)',
+                  borderBottom: '1px solid var(--border)',
                   flexWrap: 'wrap'
                 }}
               >
@@ -362,10 +349,10 @@ export default function LibraryHeroCard({
                           padding: '4px 10px',
                           borderRadius: '999px',
                           fontSize: '11px',
-                          fontWeight: isSelected ? 800 : 600,
-                          border: isSelected ? '1px solid #6366F1' : '1px solid var(--border)',
-                          background: isSelected ? 'rgba(99, 102, 241, 0.18)' : 'var(--surface)',
-                          color: isSelected ? '#6366F1' : 'var(--text-muted)',
+                          fontWeight: isSelected ? 700 : 500,
+                          border: isSelected ? '1px solid var(--border-strong)' : '1px solid var(--border)',
+                          background: isSelected ? 'var(--surface-active)' : 'var(--surface)',
+                          color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -377,7 +364,7 @@ export default function LibraryHeroCard({
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {b.title}
                         </span>
-                        <span className="tabular-nums" style={{ fontSize: '10px', opacity: 0.85, flexShrink: 0 }}>
+                        <span className="tabular-nums" style={{ fontSize: '10px', opacity: 0.8, flexShrink: 0 }}>
                           %{bPct}
                         </span>
                       </button>
@@ -405,7 +392,7 @@ export default function LibraryHeroCard({
                   >
                     <ChevronLeft size={14} />
                   </button>
-                  <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#6366F1', padding: '0 2px' }}>
+                  <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', padding: '0 2px' }}>
                     {currentBookIndex + 1}/{readingList.length}
                   </span>
                   <button
@@ -442,8 +429,8 @@ export default function LibraryHeroCard({
                   overflow: 'hidden',
                   flexShrink: 0,
                   cursor: onOpenBookDetail ? 'pointer' : 'default',
-                  boxShadow: '0 8px 18px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.1)',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  boxShadow: 'var(--shadow-md)',
+                  border: '1px solid var(--border)',
                   position: 'relative',
                   transition: 'transform 0.2s ease'
                 }}
@@ -480,12 +467,13 @@ export default function LibraryHeroCard({
                   <span
                     style={{
                       fontSize: '10px',
-                      fontWeight: 800,
+                      fontWeight: 700,
                       padding: '2px 8px',
                       borderRadius: 'var(--radius-full)',
-                      backgroundColor: 'rgba(99, 102, 241, 0.16)',
-                      color: '#6366F1',
-                      letterSpacing: '0.04em',
+                      backgroundColor: 'var(--surface)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-muted)',
+                      letterSpacing: '0.05em',
                       textTransform: 'uppercase',
                       whiteSpace: 'nowrap'
                     }}
@@ -497,18 +485,18 @@ export default function LibraryHeroCard({
                       className="tabular-nums"
                       style={{
                         fontSize: '10px',
-                        fontWeight: 700,
+                        fontWeight: 600,
                         padding: '2px 8px',
                         borderRadius: 'var(--radius-full)',
-                        backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                        color: '#10B981',
+                        backgroundColor: 'var(--emerald-bg)',
+                        color: 'var(--emerald)',
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '3px',
                         whiteSpace: 'nowrap'
                       }}
                     >
-                      <Clock size={11} color="#10B981" />
+                      <Clock size={11} />
                       <span>{etaText} kaldı</span>
                     </span>
                   )}
@@ -518,7 +506,7 @@ export default function LibraryHeroCard({
                   onClick={() => onOpenBookDetail && onOpenBookDetail(currentBook)}
                   style={{
                     fontSize: '15px',
-                    fontWeight: 800,
+                    fontWeight: 700,
                     margin: '4px 0 0',
                     color: 'var(--text-main)',
                     lineHeight: '1.25',
@@ -534,7 +522,7 @@ export default function LibraryHeroCard({
                   {currentBook.title}
                 </h3>
 
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {currentBook.author}
                 </div>
 
@@ -542,7 +530,7 @@ export default function LibraryHeroCard({
                   {remaining > 0 ? (
                     <span><strong>{remaining}</strong> sayfa kaldı</span>
                   ) : (
-                    <span style={{ color: '#10B981', fontWeight: 700 }}>Kitap tamamlanmak üzere! 🎉</span>
+                    <span style={{ color: 'var(--emerald)', fontWeight: 700 }}>Kitap tamamlanmak üzere! 🎉</span>
                   )}
                 </div>
               </div>
@@ -550,21 +538,21 @@ export default function LibraryHeroCard({
 
             {/* İlerleme Çubuğu & Sayfa Göstergesi */}
             <div style={{ width: '100%', minWidth: 0 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', fontWeight: 700, marginBottom: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', fontWeight: 600, marginBottom: '6px' }}>
                 <span className="tabular-nums" style={{ color: 'var(--text-main)' }}>
                   Sayfa {currentBook.current_page} / {currentBook.total_pages}
                 </span>
-                <span className="tabular-nums" style={{ color: '#6366F1', fontWeight: 800 }}>
+                <span className="tabular-nums" style={{ color: 'var(--primary)', fontWeight: 700 }}>
                   %{percent}
                 </span>
               </div>
 
-              <div style={{ height: '7px', backgroundColor: 'rgba(99, 102, 241, 0.15)', borderRadius: '999px', overflow: 'hidden', width: '100%' }}>
+              <div style={{ height: '6px', backgroundColor: 'var(--border)', borderRadius: '999px', overflow: 'hidden', width: '100%' }}>
                 <div
                   style={{
                     width: `${percent}%`,
                     height: '100%',
-                    background: 'linear-gradient(90deg, #6366F1 0%, #8B5CF6 100%)',
+                    backgroundColor: 'var(--primary)',
                     borderRadius: '999px',
                     transition: 'width 0.4s ease'
                   }}
@@ -607,7 +595,7 @@ export default function LibraryHeroCard({
                   style={{
                     padding: '8px 10px',
                     borderRadius: '10px',
-                    background: 'var(--surface-subtle)',
+                    background: 'var(--surface)',
                     border: '1px solid var(--border)',
                     display: 'flex',
                     alignItems: 'center',
@@ -618,7 +606,7 @@ export default function LibraryHeroCard({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontWeight: 800, color: '#6366F1' }}>🎯 Hedef Bitiş:</span>
+                    <span style={{ fontWeight: 700, color: 'var(--text-muted)' }}>🎯 Hedef Bitiş:</span>
                     <input
                       type="date"
                       value={targetFinishDate}
@@ -629,15 +617,15 @@ export default function LibraryHeroCard({
                         padding: '3px 6px',
                         borderRadius: '6px',
                         border: '1px solid var(--border)',
-                        background: 'var(--surface)',
+                        background: 'var(--surface-subtle)',
                         color: 'var(--text-main)',
                         fontSize: '11px',
-                        fontWeight: 700
+                        fontWeight: 600
                       }}
                     />
                   </div>
-                  <div style={{ fontWeight: 800, color: 'var(--text-main)' }}>
-                    Günde <span style={{ color: '#10B981' }}>{pagesPerDay} sayfa</span> (~{minsPerDay} dk) • {daysLeft} gün
+                  <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                    Günde <span style={{ color: 'var(--emerald)', fontWeight: 700 }}>{pagesPerDay} sayfa</span> (~{minsPerDay} dk) • {daysLeft} gün
                   </div>
                 </div>
               );
@@ -656,16 +644,16 @@ export default function LibraryHeroCard({
                   height: '36px',
                   padding: '6px 12px',
                   fontSize: '12px',
-                  fontWeight: 800,
+                  fontWeight: 600,
                   background: 'var(--primary)',
-                  boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)',
+                  boxShadow: 'none',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '6px',
                   borderRadius: '8px',
-                  border: 'none',
-                  color: '#ffffff',
+                  border: '1px solid var(--primary)',
+                  color: 'var(--primary-contrast)',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap'
                 }}
@@ -683,7 +671,7 @@ export default function LibraryHeroCard({
                     height: '36px',
                     padding: '6px 12px',
                     fontSize: '12px',
-                    fontWeight: 700,
+                    fontWeight: 600,
                     backgroundColor: 'var(--surface)',
                     border: '1px solid var(--border)',
                     borderRadius: '8px',
@@ -724,8 +712,9 @@ export default function LibraryHeroCard({
                 width: '48px',
                 height: '48px',
                 borderRadius: '12px',
-                backgroundColor: 'rgba(99, 102, 241, 0.1)',
-                color: '#6366F1',
+                backgroundColor: 'var(--surface)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-muted)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -735,7 +724,7 @@ export default function LibraryHeroCard({
               📖
             </div>
             <div>
-              <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)' }}>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
                 Şu An Aktif Okunan Kitap Yok
               </div>
               <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px', maxWidth: '320px' }}>
@@ -751,8 +740,8 @@ export default function LibraryHeroCard({
             {/* KPI 1: YILLIK OKUMA HEDEFİ */}
             <div
               style={{
-                backgroundColor: 'rgba(16, 185, 129, 0.05)',
-                border: '1px solid rgba(16, 185, 129, 0.2)',
+                backgroundColor: 'var(--surface-subtle)',
+                border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-md)',
                 padding: '10px 12px',
                 display: 'flex',
@@ -765,8 +754,8 @@ export default function LibraryHeroCard({
             >
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 800, color: '#10B981', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-                    <Trophy size={13} color="#10B981" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
+                    <Trophy size={12} style={{ color: 'var(--emerald)' }} />
                     <span>{currentYear} Hedefi</span>
                   </div>
                   <button
@@ -777,7 +766,7 @@ export default function LibraryHeroCard({
                       border: 'none',
                       color: 'var(--text-muted)',
                       fontSize: '10px',
-                      fontWeight: 700,
+                      fontWeight: 600,
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -804,8 +793,8 @@ export default function LibraryHeroCard({
                         width: '54px',
                         padding: '4px 6px',
                         fontSize: '13px',
-                        fontWeight: 800,
-                        border: '1px solid #10B981',
+                        fontWeight: 700,
+                        border: '1px solid var(--border-strong)',
                         borderRadius: '6px',
                         background: 'var(--surface)',
                         color: 'var(--text-main)'
@@ -817,11 +806,11 @@ export default function LibraryHeroCard({
                       style={{
                         padding: '4px 8px',
                         fontSize: '11px',
-                        fontWeight: 700,
+                        fontWeight: 600,
                         borderRadius: '6px',
                         border: 'none',
-                        background: '#10B981',
-                        color: '#fff',
+                        background: 'var(--primary)',
+                        color: 'var(--primary-contrast)',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
@@ -834,10 +823,10 @@ export default function LibraryHeroCard({
                   </form>
                 ) : (
                   <div style={{ marginTop: '6px' }}>
-                    <div className="tabular-nums" style={{ fontSize: '18px', fontWeight: 900, color: 'var(--text-main)', lineHeight: '1.1' }}>
-                      {profile.completedBooksCount} <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {profile.yearly_target_books}</span>
+                    <div className="tabular-nums" style={{ fontSize: '19px', fontWeight: 700, color: 'var(--text-main)', lineHeight: '1.1' }}>
+                      {profile.completedBooksCount} <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>/ {profile.yearly_target_books}</span>
                     </div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: '10px', color: 'var(--text-subtle)', marginTop: '2px', whiteSpace: 'nowrap' }}>
                       Kitap Tamamlandı
                     </div>
                   </div>
@@ -845,16 +834,16 @@ export default function LibraryHeroCard({
               </div>
 
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: 700, color: '#10B981', marginBottom: '4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '4px' }}>
                   <span>İlerleme</span>
-                  <span className="tabular-nums">%{profile.targetProgressPercent}</span>
+                  <span className="tabular-nums" style={{ color: 'var(--emerald)', fontWeight: 700 }}>%{profile.targetProgressPercent}</span>
                 </div>
-                <div style={{ height: '6px', backgroundColor: 'rgba(16, 185, 129, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
+                <div style={{ height: '5px', backgroundColor: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
                   <div
                     style={{
                       width: `${profile.targetProgressPercent}%`,
                       height: '100%',
-                      backgroundColor: '#10B981',
+                      backgroundColor: 'var(--emerald)',
                       borderRadius: '999px',
                       transition: 'width 0.4s ease'
                     }}
@@ -866,8 +855,8 @@ export default function LibraryHeroCard({
             {/* KPI 2: OKUMA HIZI & WPM KALİBRASYONU */}
             <div
               style={{
-                backgroundColor: 'rgba(99, 102, 241, 0.05)',
-                border: '1px solid rgba(99, 102, 241, 0.2)',
+                backgroundColor: 'var(--surface-subtle)',
+                border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-md)',
                 padding: '10px 12px',
                 display: 'flex',
@@ -879,16 +868,16 @@ export default function LibraryHeroCard({
               }}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 800, color: '#6366F1', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-                  <Zap size={13} color="#6366F1" />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
+                  <Zap size={12} style={{ color: 'var(--blue)' }} />
                   <span>Okuma Hızı</span>
                 </div>
 
                 <div style={{ marginTop: '6px' }}>
-                  <div className="tabular-nums" style={{ fontSize: '18px', fontWeight: 900, color: '#6366F1', lineHeight: '1.1' }}>
-                    {profile.calibrated_avg_wpm} <span style={{ fontSize: '11px', fontWeight: 700 }}>WPM</span>
+                  <div className="tabular-nums" style={{ fontSize: '19px', fontWeight: 700, color: 'var(--text-main)', lineHeight: '1.1' }}>
+                    {profile.calibrated_avg_wpm} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>WPM</span>
                   </div>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontSize: '10px', color: 'var(--text-subtle)', marginTop: '2px', whiteSpace: 'nowrap' }}>
                     Ortalama Kelime / Dk
                   </div>
                 </div>
@@ -896,8 +885,9 @@ export default function LibraryHeroCard({
 
               <div
                 style={{
-                  backgroundColor: 'rgba(99, 102, 241, 0.08)',
-                  padding: '5px 7px',
+                  backgroundColor: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  padding: '4px 7px',
                   borderRadius: '6px',
                   display: 'flex',
                   alignItems: 'center',
@@ -908,7 +898,7 @@ export default function LibraryHeroCard({
                 }}
               >
                 <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Sayfa Başı:</span>
-                <span className="tabular-nums" style={{ fontWeight: 800, color: '#6366F1', whiteSpace: 'nowrap' }}>
+                <span className="tabular-nums" style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
                   ~{profile.avgMinutesPerPage} dk
                 </span>
               </div>
@@ -920,8 +910,8 @@ export default function LibraryHeroCard({
             {/* Günlük Sayfa & Süre */}
             <div
               style={{
-                backgroundColor: 'rgba(14, 165, 233, 0.06)',
-                border: '1px solid rgba(14, 165, 233, 0.2)',
+                backgroundColor: 'var(--surface-subtle)',
+                border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-md)',
                 padding: '10px 12px',
                 display: 'flex',
@@ -933,28 +923,28 @@ export default function LibraryHeroCard({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
-                  <Target size={13} color="#38BDF8" />
+                <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  <Target size={12} style={{ color: 'var(--blue)' }} />
                   Bugünkü Okuma
                 </span>
-                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-subtle)' }}>
                   ⏱ {coach?.todayMinutes ?? 0} dk
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px', flexWrap: 'wrap' }}>
-                <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--text-main)' }}>
-                  {coach?.todayPages ?? 0} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {coach?.dailyTargetPages ?? profile.daily_target_pages ?? 30} sayfa</span>
+                <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
+                  {coach?.todayPages ?? 0} <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>/ {coach?.dailyTargetPages ?? profile.daily_target_pages ?? 30} sayfa</span>
                 </span>
-                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#38BDF8' }}>
+                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--blue)' }}>
                   %{coach?.todayProgressPercent ?? 0}
                 </span>
               </div>
-              <div style={{ height: '5px', backgroundColor: 'rgba(14, 165, 233, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
+              <div style={{ height: '5px', backgroundColor: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
                 <div
                   style={{
                     width: `${coach?.todayProgressPercent ?? 0}%`,
                     height: '100%',
-                    backgroundColor: '#38BDF8',
+                    backgroundColor: 'var(--blue)',
                     borderRadius: '999px',
                     transition: 'width 0.4s ease'
                   }}
@@ -965,8 +955,8 @@ export default function LibraryHeroCard({
             {/* Aylık Kitap Hedefi */}
             <div
               style={{
-                backgroundColor: 'rgba(245, 158, 11, 0.06)',
-                border: '1px solid rgba(245, 158, 11, 0.2)',
+                backgroundColor: 'var(--surface-subtle)',
+                border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-md)',
                 padding: '10px 12px',
                 display: 'flex',
@@ -978,8 +968,8 @@ export default function LibraryHeroCard({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 800, color: '#F59E0B', textTransform: 'uppercase' }}>
-                  <BookOpen size={13} color="#F59E0B" />
+                <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  <BookOpen size={12} style={{ color: 'var(--amber)' }} />
                   Bu Ayın Hedefi
                 </span>
                 <button
@@ -990,7 +980,7 @@ export default function LibraryHeroCard({
                     border: 'none',
                     color: 'var(--text-muted)',
                     fontSize: '10px',
-                    fontWeight: 700,
+                    fontWeight: 600,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -1003,19 +993,19 @@ export default function LibraryHeroCard({
                 </button>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px', flexWrap: 'wrap' }}>
-                <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 900, color: 'var(--text-main)' }}>
-                  {coach?.monthlyCompletedCount ?? 0} <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>/ {coach?.monthlyTargetBooks ?? profile.monthly_target_books ?? 2} kitap</span>
+                <span className="tabular-nums" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
+                  {coach?.monthlyCompletedCount ?? 0} <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>/ {coach?.monthlyTargetBooks ?? profile.monthly_target_books ?? 2} kitap</span>
                 </span>
-                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 800, color: '#F59E0B' }}>
+                <span className="tabular-nums" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--amber)' }}>
                   %{coach?.monthlyProgressPercent ?? 0}
                 </span>
               </div>
-              <div style={{ height: '5px', backgroundColor: 'rgba(245, 158, 11, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
+              <div style={{ height: '5px', backgroundColor: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
                 <div
                   style={{
                     width: `${coach?.monthlyProgressPercent ?? 0}%`,
                     height: '100%',
-                    backgroundColor: '#F59E0B',
+                    backgroundColor: 'var(--amber)',
                     borderRadius: '999px',
                     transition: 'width 0.4s ease'
                   }}
@@ -1030,16 +1020,8 @@ export default function LibraryHeroCard({
               style={{
                 padding: '10px 12px',
                 borderRadius: 'var(--radius-md)',
-                border: queueRunway.status === 'saturated'
-                  ? '1px solid rgba(239, 68, 68, 0.35)'
-                  : queueRunway.status === 'buy_window_open'
-                  ? '1px solid rgba(14, 165, 233, 0.35)'
-                  : '1px solid var(--border)',
-                backgroundColor: queueRunway.status === 'saturated'
-                  ? 'rgba(239, 68, 68, 0.06)'
-                  : queueRunway.status === 'buy_window_open'
-                  ? 'rgba(14, 165, 233, 0.06)'
-                  : 'var(--surface-subtle)',
+                border: '1px solid var(--border)',
+                backgroundColor: 'var(--surface-subtle)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -1068,7 +1050,7 @@ export default function LibraryHeroCard({
                           <strong className="tabular-nums">{queueRunway.dailyPacePages}</strong> sf/gün) mevcut kitaplığın seni{' '}
                         </>
                       )}
-                      <strong className="tabular-nums" style={{ color: queueRunway.status === 'saturated' ? '#F87171' : '#38BDF8' }}>
+                      <strong className="tabular-nums" style={{ color: queueRunway.status === 'saturated' ? 'var(--rose)' : 'var(--blue)' }}>
                         {queueRunway.estimatedMonths} ay ({queueRunway.estimatedDays} gün)
                       </strong>{' '}
                       idare eder • Tahmini bitiş: <strong>{queueRunway.estimatedClearDate}</strong>
@@ -1084,12 +1066,12 @@ export default function LibraryHeroCard({
                   <span
                     style={{
                       fontSize: '10px',
-                      fontWeight: 800,
+                      fontWeight: 700,
                       padding: '4px 9px',
                       borderRadius: 'var(--radius-full)',
-                      backgroundColor: 'rgba(239, 68, 68, 0.14)',
-                      color: '#F87171',
-                      border: '1px solid rgba(239, 68, 68, 0.3)',
+                      backgroundColor: 'var(--rose-bg)',
+                      color: 'var(--rose)',
+                      border: '1px solid color-mix(in oklab, var(--rose) 28%, transparent)',
                       whiteSpace: 'nowrap'
                     }}
                   >
@@ -1099,12 +1081,12 @@ export default function LibraryHeroCard({
                   <span
                     style={{
                       fontSize: '10px',
-                      fontWeight: 800,
+                      fontWeight: 700,
                       padding: '4px 9px',
                       borderRadius: 'var(--radius-full)',
-                      backgroundColor: 'rgba(14, 165, 233, 0.14)',
-                      color: '#38BDF8',
-                      border: '1px solid rgba(14, 165, 233, 0.3)',
+                      backgroundColor: 'var(--blue-bg)',
+                      color: 'var(--blue)',
+                      border: '1px solid color-mix(in oklab, var(--blue) 28%, transparent)',
                       whiteSpace: 'nowrap'
                     }}
                   >
@@ -1117,8 +1099,9 @@ export default function LibraryHeroCard({
                       fontWeight: 700,
                       padding: '4px 9px',
                       borderRadius: 'var(--radius-full)',
-                      backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                      color: '#34D399',
+                      backgroundColor: 'var(--emerald-bg)',
+                      color: 'var(--emerald)',
+                      border: '1px solid color-mix(in oklab, var(--emerald) 25%, transparent)',
                       whiteSpace: 'nowrap'
                     }}
                   >
@@ -1135,12 +1118,8 @@ export default function LibraryHeroCard({
               style={{
                 padding: '10px 12px',
                 borderRadius: 'var(--radius-md)',
-                border: coach.status === 'above'
-                  ? '1px solid rgba(16, 185, 129, 0.35)'
-                  : '1px solid rgba(245, 158, 11, 0.35)',
-                backgroundColor: coach.status === 'above'
-                  ? 'rgba(16, 185, 129, 0.07)'
-                  : 'rgba(245, 158, 11, 0.07)',
+                border: '1px solid var(--border)',
+                backgroundColor: 'var(--surface-subtle)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '10px',
@@ -1151,12 +1130,12 @@ export default function LibraryHeroCard({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', minWidth: 0 }}>
                   {coach.status === 'above' ? (
-                    <Sparkles size={16} color="#10B981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                    <Sparkles size={16} style={{ color: 'var(--emerald)', marginTop: '2px', flexShrink: 0 }} />
                   ) : (
-                    <AlertTriangle size={16} color="#F59E0B" style={{ marginTop: '2px', flexShrink: 0 }} />
+                    <AlertTriangle size={16} style={{ color: 'var(--amber)', marginTop: '2px', flexShrink: 0 }} />
                   )}
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-main)' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>
                       {coach.status === 'above'
                         ? `Son ${coach.evaluationWindowDays} gün boyunca hedefinin ortalama ${coach.deltaPages} sayfa (%${coach.deviationPercent}) üzerinde okudun! (Ort: ${coach.windowAvgPages} sf/gün)`
                         : `Son ${coach.evaluationWindowDays} gün boyunca hedefinin ortalama ${Math.abs(coach.deltaPages)} sayfa (%${Math.abs(coach.deviationPercent)}) altında okuyorsun (Ort: ${coach.windowAvgPages} sf/gün), daha çok okumalısın.`}
@@ -1176,7 +1155,7 @@ export default function LibraryHeroCard({
                     type="button"
                     disabled={savingCoachAction}
                     onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.conservative)}
-                    style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid rgba(16, 185, 129, 0.35)', backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                    style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid var(--border)', backgroundColor: 'var(--emerald-bg)', color: 'var(--emerald)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
                   >
                     Temkinli: {coach.suggestions.conservative} sf
                   </button>
@@ -1184,7 +1163,7 @@ export default function LibraryHeroCard({
                     type="button"
                     disabled={savingCoachAction}
                     onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.average)}
-                    style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#10B981', color: '#ffffff', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                    style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', backgroundColor: 'var(--primary)', color: 'var(--primary-contrast)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
                   >
                     Ortalaman (Merkez): {coach.suggestions.average} sf
                   </button>
@@ -1192,7 +1171,7 @@ export default function LibraryHeroCard({
                     type="button"
                     disabled={savingCoachAction}
                     onClick={() => handleApplyCoachDailyTarget(coach.suggestions!.stretch)}
-                    style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid rgba(99, 102, 241, 0.35)', backgroundColor: 'rgba(99, 102, 241, 0.12)', color: '#A5B4FC', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                    style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text-main)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
                   >
                     Meydan Okuma: {coach.suggestions.stretch} sf
                   </button>
@@ -1211,7 +1190,7 @@ export default function LibraryHeroCard({
                       type="button"
                       disabled={savingCoachAction || !customCoachTarget}
                       onClick={() => handleApplyCoachDailyTarget(parseInt(customCoachTarget, 10))}
-                      style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text-main)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                      style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text-main)', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
                     >
                       Uygula
                     </button>
@@ -1221,7 +1200,7 @@ export default function LibraryHeroCard({
                     type="button"
                     disabled={savingCoachAction}
                     onClick={handleDismissCoach}
-                    style={{ marginLeft: 'auto', padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                    style={{ marginLeft: 'auto', padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
                   >
                     Şimdilik Kalsın
                   </button>
@@ -1231,7 +1210,7 @@ export default function LibraryHeroCard({
                   <button
                     type="button"
                     onClick={() => onOpenSession(currentBook?.id)}
-                    style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', backgroundColor: '#F59E0B', color: '#000000', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                    style={{ padding: '6px 12px', borderRadius: '7px', border: '1px solid color-mix(in oklab, var(--amber) 35%, transparent)', backgroundColor: 'var(--amber-bg)', color: 'var(--amber)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
                   >
                     📖 Okuma Seansı Başlat
                   </button>
@@ -1239,7 +1218,7 @@ export default function LibraryHeroCard({
                     type="button"
                     disabled={savingCoachAction}
                     onClick={handleDismissCoach}
-                    style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                    style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
                   >
                     Şimdilik Kalsın
                   </button>
@@ -1320,9 +1299,9 @@ export default function LibraryHeroCard({
                       fontSize: '11px',
                       fontWeight: 700,
                       borderRadius: '6px',
-                      border: Number(windowDaysInput) === d ? '1px solid #6366F1' : '1px solid var(--border)',
-                      background: Number(windowDaysInput) === d ? 'rgba(99, 102, 241, 0.15)' : 'var(--surface)',
-                      color: Number(windowDaysInput) === d ? '#818CF8' : 'var(--text-muted)',
+                      border: Number(windowDaysInput) === d ? '1px solid var(--border-strong)' : '1px solid var(--border)',
+                      background: Number(windowDaysInput) === d ? 'var(--surface-active)' : 'var(--surface)',
+                      color: Number(windowDaysInput) === d ? 'var(--text-main)' : 'var(--text-muted)',
                       cursor: 'pointer'
                     }}
                   >
@@ -1356,7 +1335,7 @@ export default function LibraryHeroCard({
               <button
                 type="submit"
                 disabled={savingTarget}
-                style={{ padding: '6px 14px', fontSize: '11px', fontWeight: 800, borderRadius: '6px', border: 'none', background: '#10B981', color: '#fff', cursor: 'pointer' }}
+                style={{ padding: '6px 14px', fontSize: '11px', fontWeight: 600, borderRadius: '6px', border: 'none', background: 'var(--primary)', color: 'var(--primary-contrast)', cursor: 'pointer' }}
               >
                 {savingTarget ? 'Kaydediliyor...' : '✓ Hedefleri Kaydet'}
               </button>

@@ -163,18 +163,19 @@ export default function BookShelfList({
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(99, 102, 241, 0.12)',
-              color: '#6366F1',
+              backgroundColor: 'var(--surface-subtle)',
+              border: '1px solid var(--border)',
+              color: 'var(--text-muted)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0
             }}
           >
-            <BookOpen size={18} color="#6366F1" />
+            <BookOpen size={16} />
           </div>
           <div>
-            <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
+            <h2 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-main)' }}>
               Kitaplığım & Okuma Rafları
             </h2>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -211,12 +212,12 @@ export default function BookShelfList({
                 height: '34px',
                 padding: '0 10px',
                 boxSizing: 'border-box',
-                backgroundColor: languageFilter === 'all' ? 'var(--surface-subtle)' : 'rgba(99, 102, 241, 0.12)',
-                border: languageFilter === 'all' ? '1px solid var(--border)' : '1px solid rgba(99, 102, 241, 0.4)',
-                color: languageFilter === 'all' ? 'var(--text-main)' : '#6366F1',
+                backgroundColor: languageFilter === 'all' ? 'var(--surface-subtle)' : 'var(--surface-active)',
+                border: languageFilter === 'all' ? '1px solid var(--border)' : '1px solid var(--border-strong)',
+                color: 'var(--text-main)',
                 borderRadius: '8px',
                 fontSize: '12px',
-                fontWeight: 700,
+                fontWeight: 600,
                 whiteSpace: 'nowrap',
                 cursor: 'pointer'
               }}
@@ -225,7 +226,7 @@ export default function BookShelfList({
                 size={13}
                 style={{
                   flexShrink: 0,
-                  color: languageFilter === 'all' ? 'var(--text-muted)' : '#6366F1'
+                  color: languageFilter === 'all' ? 'var(--text-muted)' : 'var(--text-main)'
                 }}
               />
               <span>{languageFilter === 'all' ? 'Tüm Diller' : languageFilter}</span>
@@ -233,7 +234,7 @@ export default function BookShelfList({
                 size={13}
                 style={{
                   flexShrink: 0,
-                  color: languageFilter === 'all' ? 'var(--text-muted)' : '#6366F1',
+                  color: languageFilter === 'all' ? 'var(--text-muted)' : 'var(--text-main)',
                   transform: isLanguageMenuOpen ? 'rotate(180deg)' : 'none',
                   transition: 'transform 0.15s ease'
                 }}
@@ -254,7 +255,7 @@ export default function BookShelfList({
                   border: '1px solid var(--border)',
                   borderRadius: '10px',
                   padding: '4px',
-                  boxShadow: '0 10px 24px rgba(0, 0, 0, 0.12)',
+                  boxShadow: 'var(--shadow-lg)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '2px'
@@ -284,10 +285,10 @@ export default function BookShelfList({
                         padding: '7px 10px',
                         borderRadius: '7px',
                         border: 'none',
-                        backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
-                        color: isSelected ? '#6366F1' : 'var(--text-main)',
+                        backgroundColor: isSelected ? 'var(--surface-active)' : 'transparent',
+                        color: 'var(--text-main)',
                         fontSize: '12px',
-                        fontWeight: isSelected ? 700 : 500,
+                        fontWeight: isSelected ? 600 : 500,
                         textAlign: 'left',
                         whiteSpace: 'nowrap',
                         cursor: 'pointer'
@@ -326,7 +327,7 @@ export default function BookShelfList({
               style={{
                 background: viewMode === 'grid' ? 'var(--surface)' : 'transparent',
                 border: 'none',
-                color: viewMode === 'grid' ? '#6366F1' : 'var(--text-muted)',
+                color: viewMode === 'grid' ? 'var(--text-main)' : 'var(--text-muted)',
                 height: '100%',
                 padding: '0 8px',
                 borderRadius: '6px',
@@ -336,8 +337,8 @@ export default function BookShelfList({
                 justifyContent: 'center',
                 gap: '4px',
                 fontSize: '11px',
-                fontWeight: 700,
-                boxShadow: viewMode === 'grid' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
+                fontWeight: 600,
+                boxShadow: viewMode === 'grid' ? 'var(--shadow-sm)' : 'none',
                 transition: 'all 0.15s ease'
               }}
               title="Kapak Izgarası (Vitrin)"
@@ -352,7 +353,7 @@ export default function BookShelfList({
               style={{
                 background: viewMode === 'list' ? 'var(--surface)' : 'transparent',
                 border: 'none',
-                color: viewMode === 'list' ? '#6366F1' : 'var(--text-muted)',
+                color: viewMode === 'list' ? 'var(--text-main)' : 'var(--text-muted)',
                 height: '100%',
                 padding: '0 8px',
                 borderRadius: '6px',
@@ -362,8 +363,8 @@ export default function BookShelfList({
                 justifyContent: 'center',
                 gap: '4px',
                 fontSize: '11px',
-                fontWeight: 700,
-                boxShadow: viewMode === 'list' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
+                fontWeight: 600,
+                boxShadow: viewMode === 'list' ? 'var(--shadow-sm)' : 'none',
                 transition: 'all 0.15s ease'
               }}
               title="Detaylı Liste"
@@ -383,13 +384,13 @@ export default function BookShelfList({
                 flexShrink: 0,
                 padding: '0 11px',
                 fontSize: '12px',
-                fontWeight: activeTab === 'to_buy' ? 800 : 700,
+                fontWeight: 600,
                 background: activeTab === 'to_buy'
                   ? 'var(--primary)'
                   : 'var(--surface-subtle)',
                 border: activeTab === 'to_buy' ? '1px solid transparent' : '1px solid var(--border)',
-                color: activeTab === 'to_buy' ? '#ffffff' : 'var(--text-main)',
-                boxShadow: activeTab === 'to_buy' ? '0 4px 12px rgba(14, 165, 233, 0.25)' : 'none',
+                color: activeTab === 'to_buy' ? 'var(--primary-contrast)' : 'var(--text-main)',
+                boxShadow: 'none',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -417,18 +418,18 @@ export default function BookShelfList({
               flexShrink: 0,
               padding: '0 12px',
               fontSize: '12px',
-              fontWeight: activeTab === 'to_buy' ? 700 : 800,
+              fontWeight: 600,
               background: activeTab === 'to_buy'
                 ? 'var(--surface-subtle)'
                 : 'var(--primary)',
-              boxShadow: activeTab === 'to_buy' ? 'none' : '0 4px 12px rgba(99, 102, 241, 0.25)',
+              boxShadow: 'none',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '5px',
               borderRadius: '8px',
               border: activeTab === 'to_buy' ? '1px solid var(--border)' : '1px solid transparent',
-              color: activeTab === 'to_buy' ? 'var(--text-main)' : '#ffffff',
+              color: activeTab === 'to_buy' ? 'var(--text-main)' : 'var(--primary-contrast)',
               cursor: 'pointer',
               whiteSpace: 'nowrap',
               maxWidth: '100%'
@@ -456,12 +457,12 @@ export default function BookShelfList({
       >
         {(
           [
-            { id: 'reading', label: '📖 Okunuyor', count: readingBooks.length, color: '#6366F1' },
+            { id: 'reading', label: '📖 Okunuyor', count: readingBooks.length, color: 'var(--text-main)' },
             { id: 'all', label: '📚 Tümü', count: ownedBooks.length, color: 'var(--text-main)' },
-            { id: 'completed', label: '🏆 Tamamlandı', count: completedBooks.length, color: '#10B981' },
-            { id: 'wishlist', label: '📌 Okunacak', count: wishlistBooks.length, color: '#F59E0B' },
-            { id: 'to_buy', label: '🛒 Alınacaklar', count: toBuyBooks.length, color: '#0EA5E9' },
-            { id: 'lent', label: '🤝 Emanet', count: lentBooks.length, color: '#EC4899' }
+            { id: 'completed', label: '🏆 Tamamlandı', count: completedBooks.length, color: 'var(--emerald)' },
+            { id: 'wishlist', label: '📌 Okunacak', count: wishlistBooks.length, color: 'var(--amber)' },
+            { id: 'to_buy', label: '🛒 Alınacaklar', count: toBuyBooks.length, color: 'var(--blue)' },
+            { id: 'lent', label: '🤝 Emanet', count: lentBooks.length, color: 'var(--rose)' }
           ] as const
         ).map(tab => {
           const isSelected = activeTab === tab.id;
@@ -474,14 +475,14 @@ export default function BookShelfList({
                 flex: '1 0 auto',
                 padding: '6px 12px',
                 fontSize: '12px',
-                fontWeight: isSelected ? 800 : 600,
+                fontWeight: isSelected ? 600 : 500,
                 borderRadius: '6px',
-                border: 'none',
+                border: isSelected ? '1px solid var(--border)' : '1px solid transparent',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
                 backgroundColor: isSelected ? 'var(--surface)' : 'transparent',
                 color: isSelected ? tab.color : 'var(--text-muted)',
-                boxShadow: isSelected ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
+                boxShadow: isSelected ? 'var(--shadow-sm)' : 'none',
                 transition: 'all 0.15s ease',
                 display: 'flex',
                 alignItems: 'center',
@@ -492,10 +493,10 @@ export default function BookShelfList({
               <span
                 style={{
                   fontSize: '10px',
-                  fontWeight: 800,
+                  fontWeight: 700,
                   padding: '1px 5px',
                   borderRadius: '10px',
-                  backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.12)' : 'var(--surface)',
+                  backgroundColor: isSelected ? 'var(--surface-active)' : 'var(--surface)',
                   color: isSelected ? tab.color : 'var(--text-muted)'
                 }}
               >
@@ -641,7 +642,7 @@ export default function BookShelfList({
                         style={{
                           width: `${percent}%`,
                           height: '100%',
-                          backgroundColor: percent === 100 ? '#10B981' : '#6366F1'
+                          backgroundColor: percent === 100 ? 'var(--emerald)' : 'var(--primary)'
                         }}
                       />
                     </div>
@@ -657,10 +658,10 @@ export default function BookShelfList({
                         right: '6px',
                         zIndex: 3,
                         fontSize: '9px',
-                        fontWeight: 800,
-                        backgroundColor: 'rgba(15, 23, 42, 0.85)',
-                        color: '#E0E7FF',
-                        border: '1px solid rgba(99, 102, 241, 0.45)',
+                        fontWeight: 700,
+                        backgroundColor: 'rgba(20, 20, 19, 0.85)',
+                        color: '#ECEBE6',
+                        border: '1px solid rgba(255, 255, 255, 0.18)',
                         padding: '2px 5px',
                         borderRadius: '4px',
                         backdropFilter: 'blur(4px)',
@@ -687,12 +688,11 @@ export default function BookShelfList({
                       <span
                         style={{
                           fontSize: '9px',
-                          fontWeight: 800,
-                          backgroundColor: 'rgba(245, 158, 11, 0.9)',
-                          color: '#000000',
+                          fontWeight: 700,
+                          backgroundColor: 'var(--amber)',
+                          color: '#141413',
                           padding: '2px 5px',
-                          borderRadius: '4px',
-                          backdropFilter: 'blur(4px)'
+                          borderRadius: '4px'
                         }}
                       >
                         🤝 Emanet
@@ -701,12 +701,11 @@ export default function BookShelfList({
                       <span
                         style={{
                           fontSize: '9px',
-                          fontWeight: 800,
-                          backgroundColor: 'rgba(16, 185, 129, 0.9)',
-                          color: '#ffffff',
+                          fontWeight: 700,
+                          backgroundColor: 'var(--emerald)',
+                          color: '#FAF9F6',
                           padding: '2px 5px',
-                          borderRadius: '4px',
-                          backdropFilter: 'blur(4px)'
+                          borderRadius: '4px'
                         }}
                       >
                         ✓ Bitti
@@ -742,9 +741,9 @@ export default function BookShelfList({
                           width: '100%',
                           padding: '6px 10px',
                           fontSize: '11px',
-                          fontWeight: 800,
-                          backgroundColor: '#6366F1',
-                          color: '#ffffff',
+                          fontWeight: 600,
+                          backgroundColor: 'var(--primary)',
+                          color: 'var(--primary-contrast)',
                           border: 'none',
                           borderRadius: '6px',
                           cursor: 'pointer',
@@ -752,7 +751,7 @@ export default function BookShelfList({
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '5px',
-                          boxShadow: '0 2px 8px rgba(99, 102, 241, 0.4)'
+                          boxShadow: 'none'
                         }}
                       >
                         <Clock size={12} />
@@ -832,13 +831,13 @@ export default function BookShelfList({
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', width: '100%' }} onClick={e => e.stopPropagation()}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
                           <span style={{
-                            color: book.priority === 'high' ? '#EF4444' : book.priority === 'low' ? 'var(--text-muted)' : '#F59E0B',
-                            fontWeight: 800
+                            color: book.priority === 'high' ? 'var(--rose)' : book.priority === 'low' ? 'var(--text-muted)' : 'var(--amber)',
+                            fontWeight: 700
                           }}>
                             {book.priority === 'high' ? '🔴 Yüksek' : book.priority === 'low' ? '⚪ Düşük' : '🟡 Orta'}
                           </span>
                           {typeof book.estimated_price === 'number' && book.estimated_price > 0 && (
-                            <span className="tabular-nums" style={{ fontWeight: 700, color: '#38BDF8' }}>
+                            <span className="tabular-nums" style={{ fontWeight: 700, color: 'var(--blue)' }}>
                               ~{book.estimated_price.toLocaleString('tr-TR')} ₺
                             </span>
                           )}
@@ -855,11 +854,11 @@ export default function BookShelfList({
                                 gap: '3px',
                                 padding: '3px 6px',
                                 borderRadius: '5px',
-                                border: '1px solid rgba(14, 165, 233, 0.35)',
-                                backgroundColor: 'rgba(14, 165, 233, 0.1)',
-                                color: '#38BDF8',
+                                border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
+                                backgroundColor: 'var(--blue-bg)',
+                                color: 'var(--blue)',
                                 fontSize: '10px',
-                                fontWeight: 700,
+                                fontWeight: 600,
                                 textDecoration: 'none'
                               }}
                             >
@@ -879,11 +878,11 @@ export default function BookShelfList({
                                 gap: '3px',
                                 padding: '3px 6px',
                                 borderRadius: '5px',
-                                border: '1px solid rgba(16, 185, 129, 0.35)',
-                                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                                color: '#10B981',
+                                border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
+                                backgroundColor: 'var(--emerald-bg)',
+                                color: 'var(--emerald)',
                                 fontSize: '10px',
-                                fontWeight: 800,
+                                fontWeight: 700,
                                 cursor: 'pointer'
                               }}
                             >
@@ -894,13 +893,13 @@ export default function BookShelfList({
                         </div>
                       </div>
                     ) : book.status === 'wishlist' ? (
-                      <span style={{ color: '#F59E0B', fontWeight: 700 }}>📌 İstek Listesi</span>
+                      <span style={{ color: 'var(--amber)', fontWeight: 600 }}>📌 İstek Listesi</span>
                     ) : (
                       <>
                         <span className="tabular-nums">
                           {book.current_page}/{book.total_pages} sf
                         </span>
-                        <span className="tabular-nums" style={{ fontWeight: 800, color: percent === 100 ? '#10B981' : '#6366F1' }}>
+                        <span className="tabular-nums" style={{ fontWeight: 700, color: percent === 100 ? 'var(--emerald)' : 'var(--primary)' }}>
                           %{percent}
                         </span>
                       </>
@@ -926,9 +925,9 @@ export default function BookShelfList({
                 onClick={() => setSelectedBookDetail(book)}
                 style={{
                   padding: '12px 14px',
-                  backgroundColor: book.is_lent_out ? 'rgba(245, 158, 11, 0.08)' : 'var(--surface-subtle)',
+                  backgroundColor: 'var(--surface-subtle)',
                   borderRadius: 'var(--radius-md)',
-                  border: book.is_lent_out ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid var(--border)',
+                  border: book.is_lent_out ? '1px solid color-mix(in oklab, var(--amber) 35%, transparent)' : '1px solid var(--border)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
@@ -975,12 +974,12 @@ export default function BookShelfList({
                         {normalizeBookLanguage(book.language) !== 'Türkçe' && (
                           <span
                             style={{
-                              backgroundColor: 'rgba(99, 102, 241, 0.12)',
-                              color: '#6366F1',
-                              fontWeight: 700,
+                              backgroundColor: 'var(--surface-active)',
+                              color: 'var(--text-main)',
+                              fontWeight: 600,
                               padding: '1px 6px',
                               borderRadius: '4px',
-                              border: '1px solid rgba(99, 102, 241, 0.25)'
+                              border: '1px solid var(--border)'
                             }}
                           >
                             🌐 {normalizeBookLanguage(book.language)}
@@ -990,10 +989,10 @@ export default function BookShelfList({
                           <span style={{ color: 'var(--text-muted)' }}>📍 {book.shelf_location}</span>
                         )}
                         {book.rating && (
-                          <span style={{ color: '#F59E0B', fontWeight: 800 }}>★ {book.rating}/5</span>
+                          <span style={{ color: 'var(--amber)', fontWeight: 700 }}>★ {book.rating}/5</span>
                         )}
                         {book.stats?.wpm ? (
-                          <span style={{ color: '#6366F1', fontWeight: 700, backgroundColor: 'rgba(99, 102, 241, 0.1)', padding: '1px 5px', borderRadius: '4px' }}>
+                          <span style={{ color: 'var(--blue)', fontWeight: 600, backgroundColor: 'var(--blue-bg)', padding: '1px 5px', borderRadius: '4px' }}>
                             ⚡ {book.stats.wpm} WPM
                           </span>
                         ) : null}
@@ -1003,30 +1002,30 @@ export default function BookShelfList({
 
                   <div style={{ flexShrink: 0 }}>
                     {book.is_lent_out ? (
-                      <span style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#D97706', fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
+                      <span style={{ background: 'var(--amber-bg)', color: 'var(--amber)', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
                         🤝 Emanet
                       </span>
                     ) : book.status === 'completed' ? (
-                      <span style={{ fontSize: '10px', background: 'rgba(16, 185, 129, 0.15)', color: '#10B981', fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
+                      <span style={{ fontSize: '10px', background: 'var(--emerald-bg)', color: 'var(--emerald)', fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
                         ✓ Bitti
                       </span>
                     ) : book.status === 'to_buy' ? (
                       <span style={{
                         fontSize: '10px',
-                        background: book.priority === 'high' ? 'rgba(239, 68, 68, 0.15)' : book.priority === 'low' ? 'var(--surface)' : 'rgba(245, 158, 11, 0.15)',
-                        color: book.priority === 'high' ? '#EF4444' : book.priority === 'low' ? 'var(--text-muted)' : '#F59E0B',
-                        fontWeight: 800,
+                        background: book.priority === 'high' ? 'var(--rose-bg)' : book.priority === 'low' ? 'var(--surface)' : 'var(--amber-bg)',
+                        color: book.priority === 'high' ? 'var(--rose)' : book.priority === 'low' ? 'var(--text-muted)' : 'var(--amber)',
+                        fontWeight: 700,
                         padding: '2px 8px',
                         borderRadius: 'var(--radius-full)'
                       }}>
                         {book.priority === 'high' ? '🔴 Yüksek' : book.priority === 'low' ? '⚪ Düşük' : '🟡 Orta'}
                       </span>
                     ) : book.status === 'wishlist' ? (
-                      <span style={{ fontSize: '10px', background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B', fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
+                      <span style={{ fontSize: '10px', background: 'var(--amber-bg)', color: 'var(--amber)', fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
                         📌 Okunacak
                       </span>
                     ) : (
-                      <span className="tabular-nums" style={{ fontSize: '12px', fontWeight: 800, color: '#10B981' }}>
+                      <span className="tabular-nums" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--emerald)' }}>
                         %{percent}
                       </span>
                     )}
@@ -1035,12 +1034,12 @@ export default function BookShelfList({
 
                 {/* İlerleme Çubuğu */}
                 {book.status !== 'wishlist' && book.status !== 'to_buy' && (
-                  <div style={{ height: '5px', backgroundColor: 'rgba(99, 102, 241, 0.15)', borderRadius: '999px', overflow: 'hidden' }}>
+                  <div style={{ height: '5px', backgroundColor: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
                     <div
                       style={{
                         width: `${percent}%`,
                         height: '100%',
-                        backgroundColor: percent === 100 ? '#10B981' : '#6366F1',
+                        backgroundColor: percent === 100 ? 'var(--emerald)' : 'var(--primary)',
                         borderRadius: '999px'
                       }}
                     />
@@ -1052,7 +1051,7 @@ export default function BookShelfList({
                   {book.status === 'to_buy' ? (
                     <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       {typeof book.estimated_price === 'number' && book.estimated_price > 0 && (
-                        <strong className="tabular-nums" style={{ color: '#38BDF8' }}>
+                        <strong className="tabular-nums" style={{ color: 'var(--blue)' }}>
                           ~{book.estimated_price.toLocaleString('tr-TR')} ₺
                         </strong>
                       )}
@@ -1075,10 +1074,10 @@ export default function BookShelfList({
                           height: '28px',
                           padding: '4px 10px',
                           fontSize: '11px',
-                          fontWeight: 700,
-                          backgroundColor: 'rgba(14, 165, 233, 0.1)',
-                          color: '#38BDF8',
-                          border: '1px solid rgba(14, 165, 233, 0.35)',
+                          fontWeight: 600,
+                          backgroundColor: 'var(--blue-bg)',
+                          color: 'var(--blue)',
+                          border: '1px solid color-mix(in oklab, var(--blue) 30%, transparent)',
                           borderRadius: '6px',
                           textDecoration: 'none',
                           display: 'inline-flex',
@@ -1098,10 +1097,10 @@ export default function BookShelfList({
                           height: '28px',
                           padding: '4px 10px',
                           fontSize: '11px',
-                          fontWeight: 800,
-                          backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                          color: '#10B981',
-                          border: '1px solid rgba(16, 185, 129, 0.35)',
+                          fontWeight: 700,
+                          backgroundColor: 'var(--emerald-bg)',
+                          color: 'var(--emerald)',
+                          border: '1px solid color-mix(in oklab, var(--emerald) 30%, transparent)',
                           borderRadius: '6px',
                           cursor: 'pointer',
                           display: 'inline-flex',
@@ -1121,10 +1120,10 @@ export default function BookShelfList({
                           height: '28px',
                           padding: '4px 10px',
                           fontSize: '11px',
-                          fontWeight: 700,
-                          backgroundColor: 'rgba(99, 102, 241, 0.1)',
-                          color: '#6366F1',
-                          border: '1px solid rgba(99, 102, 241, 0.3)',
+                          fontWeight: 600,
+                          backgroundColor: 'var(--surface)',
+                          color: 'var(--text-main)',
+                          border: '1px solid var(--border-strong)',
                           borderRadius: '6px',
                           cursor: 'pointer',
                           display: 'flex',

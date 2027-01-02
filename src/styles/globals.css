@@ -1,36 +1,37 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  /* Editorial Taş / Alabaster Açık Tema (Varsayılan) */
-  --bg: #F4F3EE;
-  --bg-main: #F4F3EE;
+  /* Editorial Taş / Fildişi Açık Tema (Varsayılan) */
+  --bg: #F5F4F0;
+  --bg-main: #F5F4F0;
   --surface: #FAF9F6;
-  --surface-chrome: #F7F6F3;
-  --surface-hero: #EFECE6;
+  --surface-chrome: #EEEDE8;
+  --surface-hero: #F2F0EA;
   --surface-elevated: #FFFFFF;
-  --surface-subtle: #ECEAE3;
-  --surface-active: #E6E3DB;
-  --glass-surface: rgba(250, 249, 246, 0.9);
-  --glass-border: #E4E1DA;
-  --border: #E4E1DA;
-  --border-subtle: #ECE9E2;
-  --border-strong: #D1CCC2;
-  --text-main: #1A1917;
-  --text-muted: #6F6A62;
-  --text-subtle: #969188;
+  --surface-subtle: #F1EFE9;
+  --surface-active: #E6E4DC;
+  --glass-surface: rgba(250, 249, 246, 0.92);
+  --glass-border: #E4E2DA;
+  --border: #E4E2DA;
+  --border-subtle: #ECEAE3;
+  --border-strong: #CECBC2;
+  --text-main: #1C1B19;
+  --text-muted: #6E6A63;
+  --text-subtle: #949088;
 
-  --primary: #1A1917;
+  --primary: #465463;
+  --primary-hover: #3A4653;
   --primary-contrast: #FAF9F6;
-  --emerald: #3F7356;
-  --emerald-bg: #E9F0EC;
-  --blue: #476482;
-  --blue-bg: #EBF0F4;
-  --indigo: #5E5A6E;
-  --indigo-bg: #EFEFF3;
-  --amber: #9C6B27;
-  --amber-bg: #F4EEE2;
-  --rose: #A44E52;
-  --rose-bg: #F5EAEA;
+  --emerald: #3F7A5B;
+  --emerald-bg: rgba(63, 122, 91, 0.10);
+  --blue: #4A6A8A;
+  --blue-bg: rgba(74, 106, 138, 0.10);
+  --indigo: #5A6275;
+  --indigo-bg: rgba(90, 98, 117, 0.10);
+  --amber: #9E6E2B;
+  --amber-bg: rgba(158, 110, 43, 0.10);
+  --rose: #B45353;
+  --rose-bg: rgba(180, 83, 83, 0.10);
 
   --scale-rose: #B88488;
   --scale-taupe: #AEA393;
@@ -41,70 +42,74 @@
   --radius-lg: 12px;
   --radius-full: 9999px;
 
-  --shadow-sm: 0 1px 2px rgba(28, 27, 24, 0.03);
-  --shadow-md: 0 4px 14px rgba(28, 27, 24, 0.045);
-  --shadow-lg: 0 14px 32px rgba(28, 27, 24, 0.07);
-  --shadow-hero: 0 8px 24px rgba(28, 27, 24, 0.055);
-  --shadow-xl: 0 20px 44px rgba(28, 27, 24, 0.12);
+  --shadow-sm: 0 1px 2px rgba(28, 27, 25, 0.025);
+  --shadow-md: 0 3px 10px rgba(28, 27, 25, 0.04);
+  --shadow-lg: 0 14px 32px rgba(28, 27, 25, 0.07);
+  --shadow-hero: 0 4px 16px rgba(28, 27, 25, 0.04);
+  --shadow-xl: 0 20px 44px rgba(28, 27, 25, 0.12);
 
   accent-color: var(--primary);
 }
 
-/* 🌙 OLED Koyu Editorial Tema */
+/* 🌙 Sıcak Kömür Koyu Editorial Tema */
 [data-theme="dark"],
 body.dark-mode {
   color-scheme: dark;
-  --bg: #0B0C10;
-  --bg-main: #0B0C10;
-  --surface: #12141B;
-  --surface-chrome: #0F1117;
-  --surface-hero: #161922;
-  --surface-elevated: #1A1D27;
-  --surface-subtle: #191C26;
-  --surface-active: rgba(255, 255, 255, 0.09);
-  --glass-surface: rgba(18, 20, 27, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.10);
-  --border: rgba(255, 255, 255, 0.10);
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.20);
-  --text-main: #F3F2EE;
-  --text-muted: #9A968E;
-  --text-subtle: #6E6A63;
+  --bg: #111110;
+  --bg-main: #111110;
+  --surface: #1A1A18;
+  --surface-chrome: #141413;
+  --surface-hero: #1D1D1B;
+  --surface-elevated: #21211E;
+  --surface-subtle: #20201D;
+  --surface-active: #272724;
+  --glass-surface: rgba(20, 20, 19, 0.90);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --text-main: #ECEBE6;
+  --text-muted: #98968F;
+  --text-subtle: #6E6C66;
 
-  --primary: #F3F2EE;
-  --primary-contrast: #0B0C10;
-  --emerald: #6FA888;
-  --emerald-bg: rgba(111, 168, 136, 0.14);
-  --blue: #7FA1C3;
-  --blue-bg: rgba(127, 161, 195, 0.14);
-  --indigo: #9B96B0;
-  --indigo-bg: rgba(155, 150, 176, 0.14);
-  --amber: #D4A75E;
-  --amber-bg: rgba(212, 167, 94, 0.14);
-  --rose: #D17B7E;
-  --rose-bg: rgba(209, 123, 126, 0.14);
+  --primary: #9BA8B4;
+  --primary-hover: #ACB8C3;
+  --primary-contrast: #141413;
+  --emerald: #68A885;
+  --emerald-bg: rgba(104, 168, 133, 0.12);
+  --blue: #7FA0BE;
+  --blue-bg: rgba(127, 160, 190, 0.12);
+  --indigo: #949EB0;
+  --indigo-bg: rgba(148, 158, 176, 0.12);
+  --amber: #CFA35E;
+  --amber-bg: rgba(207, 163, 94, 0.12);
+  --rose: #D27674;
+  --rose-bg: rgba(210, 118, 116, 0.12);
 
   --scale-rose: #9E6367;
   --scale-taupe: #7F776B;
   --scale-sage: #5F876D;
 
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.55);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.65);
-  --shadow-hero: 0 10px 28px rgba(0, 0, 0, 0.5);
-  --shadow-xl: 0 24px 56px rgba(0, 0, 0, 0.72);
+  --shadow-sm: none;
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --shadow-hero: none;
+  --shadow-xl: 0 20px 48px rgba(0, 0, 0, 0.65);
 }
 
-/* 🌙 Dark modda kartlara 1px ince üst aydınlatma (Top Illumination Highlight) */
+/* 🌙 Dark modda düz mat kartlar (gölgesiz, ince kenarlık); yalnızca yüzen katmanlarda gölge */
 [data-theme="dark"] .card,
 [data-theme="dark"] .networth-card,
+[data-theme="dark"] .account-item {
+  box-shadow: none;
+}
+
 [data-theme="dark"] .modal-card,
 [data-theme="dark"] .bottom-sheet,
-[data-theme="dark"] .account-item,
 [data-theme="dark"] .quick-action-sheet,
 [data-theme="dark"] .drawer-content,
 [data-theme="dark"] .toast-glass {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
 }
 
 /* Temel Form ve Kontrol Elemanları */
@@ -196,7 +201,9 @@ select option {
 }
 
 [data-theme="dark"] .btn-primary:hover {
-  opacity: 0.9;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  opacity: 1;
 }
 
 [data-theme="dark"] .btn-subtle {
@@ -1546,13 +1553,15 @@ body {
   justify-content: center;
   gap: 7px;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: opacity 0.15s ease;
+  box-shadow: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   margin-bottom: 14px;
 }
 
 .sidebar-quick-btn:hover {
-  opacity: 0.9;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  opacity: 1;
 }
 
 .sidebar-menu-list {
@@ -1601,7 +1610,7 @@ body {
 .sidebar-edit-btn.editing {
   background: var(--emerald-bg);
   color: var(--emerald);
-  border-color: rgba(16, 185, 129, 0.35);
+  border-color: color-mix(in oklab, var(--emerald) 35%, transparent);
 }
 
 .sidebar-reset-btn {
@@ -1660,18 +1669,18 @@ body {
 
 .sidebar-pin-btn:hover {
   color: var(--emerald);
-  border-color: rgba(16, 185, 129, 0.45);
+  border-color: color-mix(in oklab, var(--emerald) 45%, transparent);
   background: var(--emerald-bg);
 }
 
 .sidebar-pin-btn.pinned {
   color: var(--emerald);
-  border-color: rgba(16, 185, 129, 0.3);
+  border-color: color-mix(in oklab, var(--emerald) 35%, transparent);
 }
 
 .sidebar-pin-btn.pinned:hover {
   color: var(--rose);
-  border-color: rgba(244, 63, 94, 0.35);
+  border-color: color-mix(in oklab, var(--rose) 35%, transparent);
   background: var(--rose-bg);
 }
 
@@ -1740,11 +1749,12 @@ body {
   gap: 10px;
   padding: 8px 10px;
   border-radius: 8px;
+  border: 1px solid transparent;
   color: var(--text-muted);
   text-decoration: none;
   font-size: 13px;
   font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   position: relative;
   outline: none;
 }
@@ -1761,6 +1771,7 @@ body {
 
 .sidebar-item.active {
   background: var(--surface-active);
+  border-color: var(--border-strong);
   color: var(--text-main);
   font-weight: 600;
   box-shadow: none;

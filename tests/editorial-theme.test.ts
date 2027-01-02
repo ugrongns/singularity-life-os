@@ -15,21 +15,23 @@ function walkFiles(dir: string, out: string[] = []): string[] {
 }
 
 describe('Editorial Taş / Alabaster Tema & Ölçek Çubuğu Sözleşmesi', () => {
-  it('globals.css Editorial Taş açık ve OLED koyu tokenlarını ve editorial yardımcı sınıflarını tanımlar', () => {
+  it('globals.css Editorial Taş açık ve Sıcak Kömür koyu tokenlarını ve editorial yardımcı sınıflarını tanımlar', () => {
     const css = fs.readFileSync(path.join(root, 'src/styles/globals.css'), 'utf8');
 
-    // Açık Editorial Taş token'ları
-    expect(css).toContain('--bg: #F4F3EE;');
+    // Açık Editorial Taş / Fildişi token'ları
+    expect(css).toContain('--bg: #F5F4F0;');
     expect(css).toContain('--surface: #FAF9F6;');
-    expect(css).toContain('--surface-chrome: #F7F6F3;');
-    expect(css).toContain('--surface-hero: #EFECE6;');
-    expect(css).toContain('--text-main: #1A1917;');
-    expect(css).toContain('--emerald: #3F7356;');
-    expect(css).toContain('--rose: #A44E52;');
+    expect(css).toContain('--surface-chrome: #EEEDE8;');
+    expect(css).toContain('--surface-hero: #F2F0EA;');
+    expect(css).toContain('--text-main: #1C1B19;');
+    expect(css).toContain('--primary: #465463;');
+    expect(css).toContain('--emerald: #3F7A5B;');
+    expect(css).toContain('--rose: #B45353;');
 
-    // Koyu OLED Editorial token'ları
-    expect(css).toContain('--bg: #0B0C10;');
-    expect(css).toContain('--surface: #12141B;');
+    // Koyu Sıcak Kömür Editorial token'ları
+    expect(css).toContain('--bg: #111110;');
+    expect(css).toContain('--surface: #1A1A18;');
+    expect(css).toContain('--primary: #9BA8B4;');
 
     // Editorial yardımcı sınıfları
     expect(css).toContain('.editorial-eyebrow');
@@ -44,8 +46,8 @@ describe('Editorial Taş / Alabaster Tema & Ölçek Çubuğu Sözleşmesi', () =
     const layout = fs.readFileSync(path.join(root, 'src/app/layout.tsx'), 'utf8');
     expect(layout).toContain('<meta name="color-scheme" content="light dark" />');
     expect(layout).toContain("var t='light'");
-    expect(layout).toContain("color: '#F4F3EE'");
-    expect(layout).toContain("color: '#0B0C10'");
+    expect(layout).toContain("color: '#F5F4F0'");
+    expect(layout).toContain("color: '#111110'");
   });
 
   it('clampScalePercent sınır değerleri (0, 41, 100, negatif, taşma, NaN) güvenli kelepçeler', () => {
